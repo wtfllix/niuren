@@ -11,6 +11,12 @@ type MusicPlayerProps = {
   tracks: MusicTrack[];
 };
 
+const MOBILE_PLAYBACK_QUERY = "(max-width: 760px), (max-width: 900px) and (pointer: coarse)";
+
+function mobilePlaybackBlocked() {
+  return typeof window !== "undefined" && window.matchMedia(MOBILE_PLAYBACK_QUERY).matches;
+}
+
 function chooseRandomTrack(length: number, currentIndex: number | null) {
   if (length <= 1) return 0;
   let nextIndex = Math.floor(Math.random() * length);
@@ -48,6 +54,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   const audioRef = useRef<HTMLAudioElement>(null);
   const autoplayAttemptedRef = useRef(false);
   const waitingForInteractionRef = useRef(false);
+  const resumeAfterLeavingRef = useRef(false);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [viewPreference, setViewPreference] = useState<{ pathname: string; expanded: boolean } | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -68,7 +75,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
       const audio = audioRef.current;
       if (!audio) return;
       audio.volume = 0.2;
-      if (!enabled || !tracks.length) return;
+      if (!enabled || !tracks.length || mobilePlaybackBlocked()) return;
 
       const nextIndex = chooseRandomTrack(tracks.length, null);
       setCurrentIndex(nextIndex);
@@ -87,6 +94,10 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   useEffect(() => {
     const resumeAfterInteraction = (event: Event) => {
       if (!waitingForInteractionRef.current) return;
+      if (mobilePlaybackBlocked()) {
+        waitingForInteractionRef.current = false;
+        return;
+      }
       const target = event.target;
       if (target instanceof Element && target.closest(".music-player")) return;
 
@@ -108,10 +119,63 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
     };
   }, []);
 
+  useEffect(() => {
+    const pauseWhenLeaving = () => {
+      const audio = audioRef.current;
+      if (audio && !audio.paused) {
+        resumeAfterLeavingRef.current = true;
+        audio.pause();
+      }
+      waitingForInteractionRef.current = false;
+    };
+    const resumeWhenReturning = () => {
+      if (!resumeAfterLeavingRef.current) return;
+      if (mobilePlaybackBlocked()) {
+        resumeAfterLeavingRef.current = false;
+        return;
+      }
+      const audio = audioRef.current;
+      resumeAfterLeavingRef.current = false;
+      if (!audio) return;
+      setError("");
+      void audio.play().catch(() => {
+        setError("自动继续播放失败，请点击播放键继续。");
+      });
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) pauseWhenLeaving();
+      else resumeWhenReturning();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", pauseWhenLeaving);
+    window.addEventListener("pageshow", resumeWhenReturning);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", pauseWhenLeaving);
+      window.removeEventListener("pageshow", resumeWhenReturning);
+    };
+  }, []);
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia(MOBILE_PLAYBACK_QUERY);
+    const stopMobilePlayback = () => {
+      if (!mobileQuery.matches) return;
+      resumeAfterLeavingRef.current = false;
+      waitingForInteractionRef.current = false;
+      const audio = audioRef.current;
+      if (audio && !audio.paused) audio.pause();
+    };
+
+    stopMobilePlayback();
+    mobileQuery.addEventListener("change", stopMobilePlayback);
+    return () => mobileQuery.removeEventListener("change", stopMobilePlayback);
+  }, []);
+
   if (!enabled) return null;
 
   const playRandom = () => {
-    if (!tracks.length) return;
+    if (!tracks.length || mobilePlaybackBlocked()) return;
     const nextIndex = chooseRandomTrack(tracks.length, currentIndex);
     const audio = audioRef.current;
     if (!audio) return;
@@ -129,6 +193,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   };
 
   const togglePlayback = () => {
+    if (mobilePlaybackBlocked()) return;
     const audio = audioRef.current;
     if (!audio || currentIndex === null) {
       playRandom();

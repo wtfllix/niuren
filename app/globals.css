@@ -901,6 +901,10 @@ body::before { opacity: .08; }
   .music-disc.large { width: 44px; height: 44px; }
 }
 
+@media (max-width: 760px), (max-width: 900px) and (pointer: coarse) {
+  .music-player { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .music-disc.is-playing { animation: none; }
   .music-launcher { transition: none; }
