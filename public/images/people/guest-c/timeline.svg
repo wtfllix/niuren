@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title desc">
+  <title id="title">嘉宾 C 演示合照</title><desc id="desc">等待替换的双人合照占位图</desc>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a8bbc2"/><stop offset="1" stop-color="#526978"/></linearGradient></defs>
+  <rect width="800" height="600" fill="url(#bg)"/><circle cx="250" cy="235" r="95" fill="#f2e8d4"/><path d="M80 590c12-162 77-235 170-235s159 73 170 235" fill="#34494e"/><circle cx="555" cy="215" r="104" fill="#e5b98f"/><path d="M385 590c13-176 78-255 174-255s161 79 174 255" fill="#7d555c"/><text x="40" y="55" fill="#fffaf0" font-family="sans-serif" font-size="22" letter-spacing="5">DEMO ARCHIVE 03</text><text x="400" y="545" text-anchor="middle" fill="#fffaf0" font-family="sans-serif" font-size="34" font-weight="700">合照待补</text>
+</svg>

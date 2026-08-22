@@ -1,0 +1,181 @@
+# 牛人探花
+
+围绕虎牙主播 KarsaJ（牛人）整理的女性嘉宾人物档案与 Bilibili 视频导览站。
+
+网站不托管或播放视频，核心路径是：**时间轴 → 嘉宾资料弹窗 → Bilibili 原视频**。
+
+当前版本：`v1.0.0`（首个准备发行的版本）
+
+## V1 功能
+
+- S 形相遇时间轴，节点展示嘉宾照片并在本页打开资料弹窗
+- 嘉宾简介、标签、社交链接与经典视频列表
+- 嘉宾目录与姓名、别名、标签搜索
+- 浏览器本地“夯拉榜”及高清分享图
+- 公共五星评分与评分统计
+- 直播弹幕墙与随机音乐播放器
+- 基础 SEO、Open Graph、sitemap 和 robots 配置
+- 手机与桌面自适应
+- 仅限本机开发环境的简易内容管理页
+
+实验性小游戏代码目前保留在仓库中，但没有公开入口，也不会被搜索引擎收录。
+
+## 技术栈
+
+- Next.js 16、React 19、TypeScript
+- Tailwind CSS 4 与项目自定义 CSS
+- JSON 内容库，无需内容数据库
+- PostgreSQL 17，仅用于公共五星评分
+- Docker Compose、Nginx、Cloudflare
+- Vitest、ESLint、GitHub Actions
+
+生产结构：
+
+```text
+访客
+  ↓
+Cloudflare（DNS / HTTPS / CDN / WAF）
+  ↓
+Nginx（反向代理 / 限流 / 静态缓存）
+  ↓
+Next.js standalone 容器
+  ↓
+PostgreSQL（仅评分数据）
+```
+
+## 主要页面
+
+| 地址 | 用途 |
+| --- | --- |
+| `/` | 首页与相遇时间轴 |
+| `/people` | 全部嘉宾与搜索 |
+| `/ranking` | 浏览器本地夯拉榜 |
+| `/stats` | 公共五星评分统计 |
+| `/manage` | 本地人物维护，仅开发环境开放 |
+| `/manage/music` | 本地音乐维护，仅开发环境开放 |
+| `/health` | 容器与反向代理健康检查 |
+
+生产环境中的 `/manage`、`/manage/music` 及其写入接口会返回 404，不能作为线上后台使用。
+
+## 本地运行
+
+建议使用 Node.js 24，最低要求为 Node.js 22。
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+打开 <http://localhost:3000>。如果暂时不测试评分，把 `.env.local` 中的 `RATINGS_ENABLED` 改为 `false`。
+
+### 本地测试五星评分
+
+需要 Docker Engine 与 Docker Compose 插件。让 `.env` 和 `.env.local` 使用同一组数据库密码：
+
+```bash
+cp .env.example .env
+cp .env.example .env.local
+docker compose up -d db
+npm run dev
+```
+
+数据库只绑定到 `127.0.0.1:5432`。首次创建数据卷时会自动执行 [评分表结构](deploy/postgres/001-ratings.sql)。如果本机的 5432 已被占用，可在 `.env` 中设置 `POSTGRES_PORT=5433`，并同步修改 `.env.local` 的 `DATABASE_URL`。
+
+停止本地数据库：
+
+```bash
+docker compose stop db
+```
+
+## 内容维护
+
+推荐在本地开发服务中维护内容：
+
+- <http://localhost:3000/manage>：人物、合照、简介、社交账号和 Bilibili 视频
+- <http://localhost:3000/manage/music>：歌曲上传、自动转码、歌名和歌手
+
+保存后的文件位置：
+
+- 人物资料：[content/people.json](content/people.json)
+- 页面文案：[content/site-copy.json](content/site-copy.json)
+- 弹幕内容：[content/danmaku.json](content/danmaku.json)
+- 播放列表：[content/music.json](content/music.json)
+- 人物图片：`public/images/people/<slug>/`
+- 网页音乐：`public/audio/`（二进制音频不进入 Git）
+
+保存只会修改本地文件。正式网站需要将内容和图片提交到 Git、推送到 GitHub，然后在 VPS 重新构建 Web 镜像。音乐配置会提交，实际音频文件需要单独同步到 VPS。
+
+内容维护约定：
+
+1. 人物和视频 `id` 发布后不要修改或复用。
+2. `slug` 只使用小写英文、数字和连字符。
+3. 视频地址必须是 Bilibili HTTPS 链接。
+4. 时间轴合照建议使用 4:3，优先采用压缩后的 WebP、AVIF 或 JPG。
+5. 页面通用文案的字段说明见 [content/COPY_GUIDE.md](content/COPY_GUIDE.md)。
+
+## 环境变量
+
+完整模板见 [.env.example](.env.example)。
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | 生产必填 | 正式站点完整 URL，用于 canonical、sitemap 和分享信息 |
+| `NEXT_PUBLIC_CF_BEACON_TOKEN` | 否 | Cloudflare Web Analytics Token；留空则不加载 |
+| `NEXT_PUBLIC_CORRECTION_URL` | 否 | 纠错或删除申请地址；留空则隐藏入口 |
+| `RATINGS_ENABLED` | 否 | 是否启用公共五星评分，默认 `true` |
+| `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
+| `POSTGRES_PORT` | 否 | PostgreSQL 本机回环端口，默认 `5432` |
+| `DATABASE_URL` | 本地开发必填 | 本地 Next.js 连接 PostgreSQL 的地址 |
+| `DATABASE_SSL` | 否 | 外部托管数据库要求 TLS 时设为 `true` |
+| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分设备 Cookie |
+
+`NEXT_PUBLIC_*` 会进入浏览器构建产物，不能存放密码、API Token 或私钥。`.env` 与 `.env.local` 已被 Git 忽略，不要强制提交。
+
+推荐生成密钥：
+
+```bash
+openssl rand -hex 32
+openssl rand -hex 48
+```
+
+## 发布前验收
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+构建会校验人物数据、重复 ID、日期、Bilibili 域名和本地素材路径。GitHub Actions 会在推送到 `main` 或创建 Pull Request 时执行同一套检查。
+
+## 部署
+
+完整流程见 [DEPLOYMENT.md](DEPLOYMENT.md)，包含：
+
+- 首次同步 GitHub
+- Ubuntu VPS、Docker、Nginx 与 Cloudflare 配置
+- PostgreSQL 初始化和备份
+- 更新、回滚、日志排查与发布检查表
+
+最简容器启动命令：
+
+```bash
+cp .env.example .env
+docker compose build
+docker compose up -d
+curl --fail http://127.0.0.1:3000/health
+```
+
+请先填写正式环境变量，不要把示例密码直接用于生产。
+
+## 数据与版权说明
+
+- 本项目是非官方资料整理站，视频和相关素材版权归原作者及平台所有。
+- 发布人物照片、简介、社交链接和音乐前，请确认来源、授权范围和删除机制。
+- `public/images/` 内的图片会随公开 GitHub 仓库一起公开下载；无法确认再分发权时，建议使用私有仓库或在发布前移除相关素材。
+- `public/audio/` 已被 Git 忽略，音乐文件需要通过 SSH/SFTP 单独同步到 VPS，不能依赖 `git pull`。
+- 仓库目前未附加开源许可证。公开可见不等于允许他人复制、修改或再分发代码；需要开放授权时请另行选择并添加 `LICENSE`。
+
+项目范围与后续规划见 [implement.md](implement.md)。

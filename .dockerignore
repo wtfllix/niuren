@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+coverage
+.env*
+*.log
+*.tsbuildinfo
+local-assets
+implement.md

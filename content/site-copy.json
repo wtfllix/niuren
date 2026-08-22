@@ -1,0 +1,144 @@
+{
+  "site": {
+    "name": "牛人探花",
+    "streamer": "KarsaJ（牛人）",
+    "logoMark": "牛",
+    "logoSubtitle": "",
+    "description": "沿时间线整理虎牙主播 KarsaJ 与历年女性嘉宾的公开节目与视频资料。"
+  },
+  "navigation": {
+    "home": "主页",
+    "people": "嘉宾列表",
+    "ranking": "夯拉榜",
+    "blindGame": "盲排挑战",
+    "bracketGame": "二选一",
+    "stats": "评分统计"
+  },
+  "accessibility": {
+    "homeLinkLabel": "牛人探花首页",
+    "mainNavigationLabel": "主导航",
+    "skipLink": "跳到主要内容",
+    "demoNoticeLabel": "演示内容说明",
+    "directorySearchLabel": "搜索全部人物",
+    "photoAltSuffix": "与牛人的合照",
+    "demoPhotoSuffix": "占位图"
+  },
+  "home": {
+    "eyebrow": "",
+    "titleLine1": "顺着这条线，",
+    "titleLine2Prefix": "看看牛人",
+    "titleHighlight": "都遇见了谁",
+    "description": "",
+    "primaryButton": "开始顺藤摸瓜",
+    "secondaryButton": "直接看嘉宾列表"
+  },
+  "demoNotice": {
+    "badge": "施工中",
+    "title": "部分内容仍在整理 👀",
+    "description": "带有“演示”标记的档案仍是占位内容，之后会逐步替换为已核验资料。",
+    "personBadge": "演示档案",
+    "personDescription": "本页不对应真实人物，内容将在资料核验后替换。",
+    "imageBadge": "演示"
+  },
+  "timeline": {
+    "title": "顺着这根线，看看都遇见了谁",
+    "continues": "未完待续 · 下一位会是谁？",
+    "emptyDescription": "时间线上暂时还没有人物。"
+  },
+  "people": {
+    "eyebrow": "到底都遇见过谁",
+    "title": "嘉宾们，都在这里啦",
+    "description": "还是按第一次见面的时间排。记不清名字也没事，外号、标签和年份都能搜。",
+    "searchPlaceholder": "搜索姓名、别名或标签……",
+    "resultSuffix": "份档案",
+    "emptyBadge": "未找到",
+    "emptyTitle": "没有匹配的人物",
+    "clearSearch": "清除搜索",
+    "encounterPrefix": "第",
+    "encounterSuffix": "次遇见",
+    "firstSeenPrefix": "初次见面",
+    "cardLink": "翻到她的这一页"
+  },
+  "ranking": {
+    "title": "从夯到拉排名",
+    "boardTitle": "牛人探花榜",
+    "shareButton": "分享榜单",
+    "shareGenerating": "正在生成…",
+    "shareDialogTitle": "分享牛人探花榜",
+    "shareCopied": "高清榜单已复制，可以直接粘贴分享。",
+    "shareReady": "高清榜单已生成，请复制图片或下载保存。",
+    "shareFailed": "分享图片生成失败，请稍后重试。",
+    "shareCopyFailed": "浏览器未允许复制图片，可以下载后分享。",
+    "shareCopyButton": "复制图片",
+    "shareDownloadButton": "下载图片",
+    "shareClose": "关闭分享预览",
+    "resetButton": "全部重排",
+    "resetConfirm": "确定清空当前排名，让所有嘉宾回到待排名区吗？",
+    "poolTitle": "待排名嘉宾",
+    "poolHint": "所有嘉宾默认从这里出发，也可以随时拖回来。",
+    "poolAction": "放回待排名",
+    "emptyPool": "全部排完了！还可以继续调整顺序。"
+  },
+  "stats": {
+    "title": "五星评分统计",
+    "description": "汇总每位嘉宾获得的星级、评分人数与具体分布。"
+  },
+  "person": {
+    "backButton": "回去接着顺藤摸瓜",
+    "eyebrowPrefix": "她的这一页",
+    "aliasesPrefix": "亦称",
+    "photoPrefix": "PHOTO",
+    "factFirstSeen": "第一次见面",
+    "factVideos": "可以考古",
+    "factStatus": "还会更新吗",
+    "factVideoSuffix": "个节目",
+    "statusDemo": "等真实故事",
+    "statusActive": "当然会",
+    "sourcesTitle": "这些信息从哪儿来？",
+    "sourcesPending": "来源整理中。",
+    "videosKicker": "快乐考古时间",
+    "videosTitle": "一起出现的节目",
+    "modalVideosTitle": "经典视频回顾",
+    "videoCountPrefix": "找到",
+    "videoCountSuffix": "个",
+    "bilibiliButton": "去 B 站考古",
+    "videosPending": "相关视频仍在整理中。"
+  },
+  "footer": {
+    "tagline": "顺着时间线，快乐考古每一次相遇。",
+    "copyright": "非官方资料整理站。视频及相关素材版权归原作者与平台所有。",
+    "correctionLink": "纠错与删除申请"
+  },
+  "notFound": {
+    "eyebrow": "PAGE NOT FOUND · 404",
+    "title": "这一页还不存在",
+    "description": "它可能被移动、尚未整理，或者链接有误。",
+    "button": "返回遇见路线"
+  },
+  "seo": {
+    "defaultTitle": "牛人探花｜KarsaJ 人物与视频时间线",
+    "titleTemplate": "%s｜牛人探花",
+    "homeOpenGraphTitle": "牛人探花｜沿时间看看都遇见了谁",
+    "peopleTitle": "嘉宾列表",
+    "peopleDescription": "浏览牛人探花收录的全部人物，并按姓名、别名或标签查找。",
+    "peopleOpenGraphTitle": "嘉宾列表｜牛人探花",
+    "rankingTitle": "女嘉宾从夯到拉排名",
+    "rankingDescription": "使用牛人探花收录的嘉宾数据，在浏览器中制作你的从夯到拉五档排名。",
+    "statsTitle": "五星评分统计",
+    "statsDescription": "查看牛人探花嘉宾五星评分的平均星级、参与人数与分布。",
+    "blindGameTitle": "盲排挑战",
+    "blindGameDescription": "随机抽取五位嘉宾，在不知道下一位是谁的情况下完成盲排挑战。",
+    "bracketGameTitle": "二选一冠军赛",
+    "bracketGameDescription": "让嘉宾随机配对并逐轮二选一，选出你的最终冠军。",
+    "personTitleSuffix": "这一页",
+    "personDescriptionSuffix": "查看初次见面时间与相关 Bilibili 节目。",
+    "notFoundTitle": "这一页不存在"
+  },
+  "openGraphImage": {
+    "alt": "牛人探花 — KarsaJ 人物时间线",
+    "kicker": "KARSAJ · 2024 至今",
+    "title": "牛人探花",
+    "subtitle": "沿着时间，看看牛人都遇见了谁",
+    "stamp": "持续整理"
+  }
+}

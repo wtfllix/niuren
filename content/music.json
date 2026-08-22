@@ -1,0 +1,31 @@
+{
+  "enabled": true,
+  "buttonLabel": "随机听一首",
+  "emptyText": "音乐待添加",
+  "tracks": [
+    {
+      "id": "all-i-got",
+      "title": "All I Got",
+      "artist": "BAEKHYUN",
+      "src": "/audio/All I Got.mp3"
+    },
+    {
+      "id": "amusement-park",
+      "title": "Amusement Park",
+      "artist": "BAEKHYUN",
+      "src": "/audio/Amusement Park.mp3"
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy",
+      "artist": "BAEKHYUN",
+      "src": "/audio/Privacy.mp3"
+    },
+    {
+      "id": "cry-for-love",
+      "title": "Cry For Love",
+      "artist": "BAEKHYUN",
+      "src": "/audio/Cry For Love.mp3"
+    }
+  ]
+}

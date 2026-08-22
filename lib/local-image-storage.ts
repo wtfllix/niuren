@@ -1,0 +1,64 @@
+import "server-only";
+
+import fs from "node:fs/promises";
+import path from "node:path";
+
+export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const namePattern = /^[a-z0-9_-]+$/i;
+const imageTypes = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+} as const;
+
+export type SupportedImageType = keyof typeof imageTypes;
+
+export function isSupportedImageType(value: string): value is SupportedImageType {
+  return value in imageTypes;
+}
+
+function hasValidSignature(bytes: Uint8Array, type: SupportedImageType) {
+  if (type === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === "image/png") return bytes.slice(0, 8).every((value, index) => value === [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a][index]);
+  if (type === "image/webp") {
+    return new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
+  }
+  const brand = new TextDecoder().decode(bytes.slice(8, 12));
+  return new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp" && ["avif", "avis"].includes(brand);
+}
+
+export async function storePersonImage({
+  bytes,
+  mimeType,
+  slug,
+  imageName,
+}: {
+  bytes: Uint8Array;
+  mimeType: SupportedImageType;
+  slug: string;
+  imageName: string;
+}) {
+  if (!slugPattern.test(slug) || !namePattern.test(imageName)) {
+    throw new Error("请先填写有效的页面短地址。");
+  }
+  if (!bytes.length || bytes.length > MAX_IMAGE_SIZE) throw new Error("图片不能超过 5MB。");
+  if (!hasValidSignature(bytes, mimeType)) throw new Error("图片内容与文件格式不匹配。");
+
+  const publicDirectory = path.resolve(process.cwd(), "public", "images", "people");
+  const personDirectory = path.resolve(publicDirectory, slug);
+  if (path.dirname(personDirectory) !== publicDirectory) {
+    throw new Error("图片目录校验失败。操作已停止。");
+  }
+
+  await fs.mkdir(personDirectory, { recursive: true, mode: 0o700 });
+  const filename = `${imageName}-${Date.now()}.${imageTypes[mimeType]}`;
+  const targetPath = path.resolve(personDirectory, filename);
+  if (path.dirname(targetPath) !== personDirectory) {
+    throw new Error("图片路径校验失败。操作已停止。");
+  }
+  await fs.writeFile(targetPath, bytes, { flag: "wx", mode: 0o600 });
+  return `/images/people/${slug}/${filename}`;
+}

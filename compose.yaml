@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: niuren
+      POSTGRES_USER: niuren
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置数据库密码}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - rating-data:/var/lib/postgresql/data
+      - ./deploy/postgres/001-ratings.sql:/docker-entrypoint-initdb.d/001-ratings.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?请在 .env 中配置正式站点地址}
+        NEXT_PUBLIC_CF_BEACON_TOKEN: ${NEXT_PUBLIC_CF_BEACON_TOKEN:-}
+        NEXT_PUBLIC_CORRECTION_URL: ${NEXT_PUBLIC_CORRECTION_URL:-}
+    image: niuren-tanhua:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?请在 .env 中配置正式站点地址}
+      NEXT_PUBLIC_CF_BEACON_TOKEN: ${NEXT_PUBLIC_CF_BEACON_TOKEN:-}
+      NEXT_PUBLIC_CORRECTION_URL: ${NEXT_PUBLIC_CORRECTION_URL:-}
+      RATINGS_ENABLED: ${RATINGS_ENABLED:-true}
+      DATABASE_URL: postgresql://niuren:${POSTGRES_PASSWORD:?请在 .env 中配置数据库密码}@db:5432/niuren
+      DATABASE_SSL: "false"
+      RATING_COOKIE_SECRET: ${RATING_COOKIE_SECRET:?请在 .env 中配置评分 Cookie 密钥}
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=64m,uid=1001,gid=1001
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 160
+    mem_limit: 768m
+    cpus: 1.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  rating-data:

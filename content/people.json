@@ -1,0 +1,241 @@
+[
+  {
+    "id": "person_demo_001",
+    "slug": "guest1",
+    "name": "Yamzzi",
+    "aliases": [
+      "丫丫"
+    ],
+    "summary": "瓦罗兰特女子职业选手",
+    "firstSeen": "2023-08-18",
+    "tags": [
+      "2023"
+    ],
+    "timelinePhoto": "/images/people/guest1/timeline-1787391789183.png",
+    "coverImage": "/images/people/guest-a/cover-1787311176420.jpg",
+    "isDemo": false,
+    "socialLinks": [
+      {
+        "platform": "X",
+        "handle": "@__yamzzI__",
+        "url": "https://x.com/__yamzzI__"
+      },
+      {
+        "platform": "Instagram",
+        "handle": "@yam_zzi",
+        "url": "https://www.instagram.com/yam_zzi/"
+      },
+      {
+        "platform": "抖音",
+        "handle": "Yamzzi01"
+      },
+      {
+        "platform": "虎牙",
+        "handle": "Yamzzi",
+        "url": "https://www.huya.com/video/u/1199558737722"
+      }
+    ],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_mt480yoz_53f6301f",
+        "title": "【karsaj yamzzi】yamzzi她说海底捞不算饭！丫丫党的最后一舞！（匿名的好友）",
+        "date": "2024-11-17",
+        "description": "https://www.bilibili.com/video/BV1rmUkYDEzT",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1rmUkYDEzT",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest1/video-video_mt480yoz_53f6301f-1787393644586.jpg"
+      },
+      {
+        "id": "video_mt4831oo_168324a9",
+        "title": "【双视角】苏弟yamzzi双排：丫丫被防城港口音逗笑 苏弟听眼鼻嘴轻哼：不听眼鼻嘴就滚！",
+        "date": "2025-07-17",
+        "description": "Bilibili 视频，简介待补充。",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1NxgAzbEHc",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest1/video-video_mt4831oo_168324a9-1787393742280.jpg"
+      },
+      {
+        "id": "video_mt483gig_24e0a0c9",
+        "title": "【karsaj yamzzi】关于冰淇淋的含义",
+        "date": "2024-09-07",
+        "description": "-",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1NTHReVEBG",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest1/video-video_mt483gig_24e0a0c9-1787393761151.jpg"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_002",
+    "slug": "guest-b",
+    "name": "嘉宾 B",
+    "aliases": [
+      "档案 B"
+    ],
+    "summary": "第二位演示人物，用来呈现同一年内不同月份的时间节点。",
+    "firstSeen": "2024-11-09",
+    "tags": [
+      "2024",
+      "特别节目"
+    ],
+    "timelinePhoto": "/images/people/guest-b/timeline.svg",
+    "isDemo": true,
+    "socialLinks": [],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_demo_002",
+        "title": "演示节目条目：特别篇",
+        "date": "2024-11-09",
+        "description": "演示内容，正式上线前替换为已核验的 Bilibili 原视频。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_003",
+    "slug": "guest-c",
+    "name": "嘉宾 C",
+    "aliases": [
+      "档案 C"
+    ],
+    "summary": "跨入 2025 年的演示节点，帮助检验时间线路径的转弯与延展。",
+    "firstSeen": "2025-01-16",
+    "tags": [
+      "2025",
+      "新年篇"
+    ],
+    "timelinePhoto": "/images/people/guest-c/timeline.svg",
+    "isDemo": true,
+    "socialLinks": [],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_demo_003",
+        "title": "演示节目条目：新年篇",
+        "date": "2025-01-16",
+        "description": "演示视频说明，不代表任何真实事件。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_004",
+    "slug": "guest-d",
+    "name": "嘉宾 D",
+    "aliases": [
+      "档案 D"
+    ],
+    "summary": "用于测试较长时间轴、标签展示和多视频列表的演示档案。",
+    "firstSeen": "2025-06-28",
+    "tags": [
+      "2025",
+      "夏日篇"
+    ],
+    "timelinePhoto": "/images/people/guest-d/timeline.svg",
+    "isDemo": true,
+    "socialLinks": [],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_demo_004",
+        "title": "演示节目条目：夏日篇（上）",
+        "date": "2025-06-28",
+        "description": "第一条演示视频记录。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      },
+      {
+        "id": "video_demo_005",
+        "title": "演示节目条目：夏日篇（下）",
+        "date": "2025-07-02",
+        "description": "第二条演示视频记录，用于验证节目列表排序。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_005",
+    "slug": "guest-e",
+    "name": "嘉宾 E",
+    "aliases": [
+      "档案 E"
+    ],
+    "summary": "展示 2026 年节点与大尺寸拍立得卡片效果的演示人物。",
+    "firstSeen": "2026-02-14",
+    "tags": [
+      "2026",
+      "重逢"
+    ],
+    "timelinePhoto": "/images/people/guest-e/timeline.svg",
+    "isDemo": true,
+    "socialLinks": [],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_demo_006",
+        "title": "演示节目条目：春日篇",
+        "date": "2026-02-14",
+        "description": "演示内容，等待真实资料替换。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_006",
+    "slug": "guest-f",
+    "name": "嘉宾 F",
+    "aliases": [
+      "档案 F"
+    ],
+    "summary": "代表时间线继续向后延伸的演示节点。",
+    "firstSeen": "2026-08-08",
+    "tags": [
+      "2026",
+      "最新档案"
+    ],
+    "timelinePhoto": "/images/people/guest-f/timeline.svg",
+    "isDemo": true,
+    "socialLinks": [],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_demo_007",
+        "title": "演示节目条目：最新记录",
+        "date": "2026-08-08",
+        "description": "演示内容，等待真实资料替换。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      }
+    ]
+  }
+]

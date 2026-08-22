@@ -1,0 +1,487 @@
+# 牛人探花 V1 部署指南
+
+本文档面向 Ubuntu VPS，目标架构为：
+
+```text
+GitHub → VPS Git 工作区 → Docker Compose
+                              ├─ Next.js Web
+                              └─ PostgreSQL
+Cloudflare → Nginx → 127.0.0.1:3000
+```
+
+示例正式域名使用 `niu123.net`，代码目录使用 `/opt/niuren`。如果你的实际值不同，请统一替换。
+
+## 1. 上线前准备
+
+需要提前准备：
+
+- 一台 Ubuntu 22.04 或 24.04 VPS
+- 已接入 Cloudflare 的域名
+- 一个 GitHub 仓库，含媒体素材时建议设为 Private
+- 可以使用 `sudo` 的非 root 用户
+- VPS 上开放的 SSH 管理入口
+
+官方参考：
+
+- [Docker Engine 安装](https://docs.docker.com/engine/install/ubuntu/)
+- [将本地代码添加到 GitHub](https://docs.github.com/en/migrations/import-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+- [Cloudflare Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/)
+- [Cloudflare Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)
+- [Cloudflare 官方 IP 段](https://www.cloudflare.com/ips/)
+
+### 1.1 素材与仓库可见性
+
+`public/images/` 中的图片会进入 Git 历史。公开 GitHub 仓库意味着任何人都可以下载这些图片。无法确认照片或其他素材的再分发权时，应使用私有仓库或先移除相关素材。
+
+`public/audio/` 中的音频已被 Git 忽略，不会上传 GitHub；但部署时仍会进入你自己构建的 Docker 镜像，并由正式网站向访客提供。上线前仍需确认网站播放这些音乐所需的授权。
+
+管理页仅供本机开发使用。不要为了在线编辑而把 `NODE_ENV` 改成 `development` 部署到公网。
+
+## 2. 首次同步到 GitHub
+
+先在本地完成发行检查：
+
+```bash
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+确认没有秘密文件被 Git 跟踪：
+
+```bash
+git ls-files '.env' '.env.local' '*.pem' '*-key.pem'
+```
+
+上面的命令应没有输出。`.env.example` 是不含真实密钥的公开模板，可以正常提交。
+
+如果当前目录还不是 Git 仓库：
+
+```bash
+git init
+git add .
+git commit -m "release: v1.0.0"
+git branch -M main
+git remote add origin git@github.com:YOUR_NAME/YOUR_REPOSITORY.git
+git push -u origin main
+```
+
+如果已有 Git 仓库，只需提交当前封板内容：
+
+```bash
+git add .
+git commit -m "release: v1.0.0"
+git push origin main
+```
+
+建议为封板版本添加不可变标签：
+
+```bash
+git tag -a v1.0.0 -m "牛人探花首个发行版"
+git push origin v1.0.0
+```
+
+推送后等待 GitHub Actions 中的 `CI` 工作流全部通过，再部署到 VPS。
+
+## 3. 准备 VPS
+
+### 3.1 基础软件
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl git nginx openssl ufw
+```
+
+按照 [Docker 官方 Ubuntu 安装文档](https://docs.docker.com/engine/install/ubuntu/) 安装 Docker Engine、Buildx 与 Compose 插件。安装后确认：
+
+```bash
+docker --version
+docker compose version
+sudo systemctl enable --now docker
+sudo systemctl enable --now nginx
+```
+
+如果当前用户没有 Docker 权限，可以在本文命令前加 `sudo`。不要为了省事让 Docker API 监听公网端口。
+
+### 3.2 基础防火墙
+
+先放行 SSH，确认规则无误后再启用防火墙：
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+sudo ufw status verbose
+```
+
+上线稳定后，建议在 VPS 服务商防火墙或 UFW 中将 80/443 的来源进一步限制为 [Cloudflare 官方 IPv4/IPv6 段](https://www.cloudflare.com/ips/)，避免攻击者绕过 Cloudflare 直连源站。
+
+操作防火墙时保留当前 SSH 会话，并用第二个终端验证新连接成功后再退出，避免把自己锁在服务器外。
+
+## 4. 拉取发行代码
+
+```bash
+sudo mkdir -p /opt/niuren
+sudo chown "$USER":"$USER" /opt/niuren
+git clone git@github.com:YOUR_NAME/YOUR_REPOSITORY.git /opt/niuren
+cd /opt/niuren
+git checkout v1.0.0
+```
+
+私有仓库推荐使用只读 Deploy Key；不要把个人 GitHub 密码或长期 Token 写进脚本。
+
+## 5. 配置生产环境变量
+
+```bash
+cd /opt/niuren
+cp .env.example .env
+chmod 600 .env
+openssl rand -hex 32
+openssl rand -hex 48
+```
+
+将第一条随机结果用作数据库密码，第二条用作评分 Cookie 密钥，然后编辑 `.env`：
+
+```dotenv
+NEXT_PUBLIC_SITE_URL=https://niu123.net
+NEXT_PUBLIC_CF_BEACON_TOKEN=
+NEXT_PUBLIC_CORRECTION_URL=
+
+RATINGS_ENABLED=true
+POSTGRES_PASSWORD=这里填写第一条随机结果
+POSTGRES_PORT=5432
+DATABASE_URL=postgresql://niuren:这里填写同一个数据库密码@127.0.0.1:5432/niuren
+DATABASE_SSL=false
+RATING_COOKIE_SECRET=这里填写第二条随机结果
+```
+
+注意：
+
+- 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
+- Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
+- `NEXT_PUBLIC_*` 在镜像构建时写入前端产物，修改后必须重新构建镜像。
+- 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
+
+可以只检查 Compose 配置是否合法而不打印展开后的秘密：
+
+```bash
+docker compose config --quiet
+```
+
+## 6. 启动数据库和网站
+
+### 6.1 单独同步音乐文件
+
+Git 仓库只保存 `content/music.json`，不保存 MP3。首次构建前，从本地电脑把音频单独同步到 VPS：
+
+```bash
+ssh YOUR_VPS_USER@YOUR_VPS_HOST 'mkdir -p /opt/niuren/public/audio'
+rsync -av --progress public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+```
+
+文件名必须与 `content/music.json` 中的 `src` 完全一致，包括空格和大小写。同步完成后在 VPS 检查：
+
+```bash
+cd /opt/niuren
+find public/audio -maxdepth 1 -type f -print
+```
+
+如果暂时不发布音乐，应把 `content/music.json` 的 `enabled` 改为 `false` 并清空 `tracks`，不要在生产构建中设置 `ALLOW_MISSING_AUDIO_FILES=true`。这个变量只供不含私有音频的 GitHub Actions 校验使用。
+
+### 6.2 构建并启动
+
+```bash
+cd /opt/niuren
+docker compose build --pull
+docker compose up -d
+docker compose ps
+curl --fail http://127.0.0.1:3000/health
+```
+
+健康接口应返回包含 `"status":"ok"` 的 JSON。
+
+Compose 的安全边界：
+
+- Web 仅发布到宿主机 `127.0.0.1:3000`
+- PostgreSQL 仅发布到宿主机 `127.0.0.1:5432`
+- Web 容器使用只读文件系统、丢弃 Linux capabilities，并限制资源
+- 评分数据保存在 Docker 命名卷 `rating-data`
+- 日志自动轮转，避免无限占满磁盘
+
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+
+## 7. 配置 Cloudflare Origin Certificate
+
+在 Cloudflare 控制台进入：
+
+`SSL/TLS → Origin Server → Create Certificate`
+
+证书主机名至少包含：
+
+- `niu123.net`
+- `*.niu123.net`（如果使用 `www` 或其他子域名）
+
+在 VPS 保存证书和私钥：
+
+```bash
+sudo install -d -m 700 /etc/nginx/ssl
+sudo nano /etc/nginx/ssl/niuren-origin.pem
+sudo nano /etc/nginx/ssl/niuren-origin-key.pem
+sudo chmod 644 /etc/nginx/ssl/niuren-origin.pem
+sudo chmod 600 /etc/nginx/ssl/niuren-origin-key.pem
+sudo chown root:root /etc/nginx/ssl/niuren-origin.pem /etc/nginx/ssl/niuren-origin-key.pem
+```
+
+Origin Certificate 只用于 Cloudflare 到源站的连接，不是普通浏览器直接访问源站时使用的公共证书。
+
+## 8. 配置 Cloudflare 真实访客 IP
+
+Nginx 只有在明确的 Cloudflare IP 段上才应信任 `CF-Connecting-IP`。生成配置：
+
+```bash
+set -euo pipefail
+cf_v4_file="$(mktemp)"
+cf_v6_file="$(mktemp)"
+cf_nginx_file="$(mktemp)"
+curl -fsSL https://www.cloudflare.com/ips-v4 -o "${cf_v4_file:?}"
+curl -fsSL https://www.cloudflare.com/ips-v6 -o "${cf_v6_file:?}"
+awk 'NF { print "set_real_ip_from " $0 ";" }' "${cf_v4_file:?}" > "${cf_nginx_file:?}"
+awk 'NF { print "set_real_ip_from " $0 ";" }' "${cf_v6_file:?}" >> "${cf_nginx_file:?}"
+test "$(wc -l < "${cf_nginx_file:?}")" -ge 10
+sudo install -d -m 755 /etc/nginx/snippets
+sudo install -m 644 "${cf_nginx_file:?}" /etc/nginx/snippets/cloudflare-real-ip.conf
+rm -f "${cf_v4_file:?}" "${cf_v6_file:?}" "${cf_nginx_file:?}"
+```
+
+Cloudflare IP 段可能调整。应定期对照官方列表更新，更新后始终先运行 `sudo nginx -t` 再重载。
+
+## 9. 安装 Nginx 站点配置
+
+```bash
+cd /opt/niuren
+sudo install -m 644 deploy/nginx/rate-limit.conf /etc/nginx/conf.d/00-niuren-rate-limit.conf
+sudo install -m 644 deploy/nginx/niuren.conf.example /etc/nginx/sites-available/niuren.conf
+sudo nano /etc/nginx/sites-available/niuren.conf
+```
+
+至少修改：
+
+- 两处 `server_name example.com www.example.com`
+- `ssl_certificate` 与 `ssl_certificate_key` 路径
+
+启用站点：
+
+```bash
+sudo ln -s /etc/nginx/sites-available/niuren.conf /etc/nginx/sites-enabled/niuren.conf
+sudo rm /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+如果软链接已存在，不要重复创建；直接修改配置并执行后两条验证命令即可。
+
+当前模板已经包含：
+
+- 每 IP 请求与连接数限制
+- 评分写入接口的请求体限制和方法白名单
+- 静态图片、音频与 Next.js 构建文件的长期缓存
+- 普通页面仅允许 GET/HEAD
+- 反向代理真实协议和访客 IP
+
+不要把生产环境的 `/api/manage/*` 放行。项目自身也会在生产环境拒绝管理写入，但 Nginx 的方法限制是额外防线。
+
+## 10. 配置 Cloudflare
+
+### DNS
+
+- `A`：`@` → VPS IPv4，代理状态开启（橙色云）
+- `AAAA`：仅在 VPS 正确配置 IPv6 时添加
+- `CNAME`：`www` → `niu123.net`，代理状态开启（如果需要 www）
+
+### SSL/TLS
+
+- 加密模式设置为 **Full (strict)**
+- 开启 Always Use HTTPS
+- 不要使用 Flexible 模式
+
+### 缓存
+
+- `/api/*` 和 `/health`：绕过缓存
+- `/_next/static/*`、`/images/*`、`/audio/*`：允许长期缓存
+- 第一版不建议额外启用全站 `Cache Everything`，避免内容发布后仍显示旧 HTML
+
+如果设置了 `NEXT_PUBLIC_CF_BEACON_TOKEN`，重新构建镜像后 Cloudflare Web Analytics 才会加载。
+
+### 安全
+
+- 开启 Cloudflare 托管 WAF 规则
+- 对评分 PUT 接口设置合理的边缘限频
+- 开启机器人与 DDoS 防护
+- 将源站 80/443 防火墙来源限制为 Cloudflare IP 段
+
+## 11. 上线验收
+
+先从服务器检查：
+
+```bash
+cd /opt/niuren
+docker compose ps
+docker compose logs --tail=100 web
+docker compose logs --tail=100 db
+curl --fail http://127.0.0.1:3000/health
+sudo nginx -t
+curl --fail https://niu123.net/health
+```
+
+再用浏览器逐项检查：
+
+- 首页、嘉宾列表、夯拉榜和评分统计正常打开
+- 时间轴节点弹窗能够打开与关闭
+- Bilibili 链接跳转正确
+- 五星评分能提交、刷新后仍保留
+- 手机端导航、弹窗和播放器没有遮挡
+- `/manage` 和 `/manage/music` 在正式域名返回 404
+- 页面源代码中的 canonical、Open Graph 与 sitemap 使用正式域名
+- HTTPS 证书有效，HTTP 会跳转到 HTTPS
+- `robots.txt` 与 `sitemap.xml` 正常访问
+
+安全响应头抽查：
+
+```bash
+curl --head https://niu123.net/
+```
+
+应能看到 CSP、HSTS、`X-Content-Type-Options`、`X-Frame-Options` 等响应头。
+
+## 12. 日常发布内容
+
+内容管理必须在本地完成：
+
+1. 本地运行 `npm run dev`
+2. 在 `/manage` 或 `/manage/music` 保存内容
+3. 执行测试和生产构建
+4. 提交 `content/` 与 `public/images/` 的改动
+5. 推送 GitHub
+6. 如果音乐有变化，单独同步 `public/audio/` 到 VPS
+7. VPS 拉取并重建 Web
+
+VPS 更新：
+
+```bash
+cd /opt/niuren
+git pull --ff-only origin main
+docker compose build web
+docker compose up -d web
+curl --fail http://127.0.0.1:3000/health
+```
+
+人物 JSON、图片、弹幕、文案和音乐都会进入构建产物，所以内容变化也需要重新构建，不能只重启容器。
+
+如果 Cloudflare 曾缓存 HTML，发布后清理对应页面缓存；带文件名版本的图片和音频通常无需全站清缓存。
+
+## 13. PostgreSQL 备份
+
+代码、内容 JSON 与公开图片由 Git 保存；音乐文件和访客评分不在 Git 中，必须单独备份。
+
+创建备份：
+
+```bash
+cd /opt/niuren
+install -d -m 700 backups
+backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+test -n "${backup_stamp:?}"
+docker compose exec -T db pg_dump -U niuren -d niuren --format=custom > "backups/ratings-${backup_stamp}.dump"
+docker compose exec -T db pg_restore --list < "backups/ratings-${backup_stamp}.dump" > /dev/null
+```
+
+将备份复制到另一台机器或对象存储；只保存在同一台 VPS 上不能防止磁盘故障。
+
+建议至少每日备份，并定期实际演练恢复。
+
+### 恢复数据库
+
+恢复会覆盖当前评分数据。先停止 Web、再次备份当前数据库，并确认恢复文件路径无误：
+
+```bash
+cd /opt/niuren
+docker compose stop web
+docker compose exec -T db pg_restore -U niuren -d niuren --clean --if-exists < backups/CONFIRMED-BACKUP.dump
+docker compose up -d web
+curl --fail http://127.0.0.1:3000/health
+```
+
+不要运行 `docker compose down -v`，其中 `-v` 会删除包含评分数据的持久卷。
+
+## 14. 数据库迁移
+
+新增 SQL 迁移前必须备份。当前迁移是幂等的，可以这样执行：
+
+```bash
+cd /opt/niuren
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/001-ratings.sql
+```
+
+以后增加 `002-*.sql` 时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
+
+## 15. 回滚
+
+仅回滚应用代码：
+
+```bash
+cd /opt/niuren
+git fetch --tags
+git checkout v1.0.0
+docker compose build web
+docker compose up -d web
+curl --fail http://127.0.0.1:3000/health
+```
+
+数据库结构发生变化时不能盲目回滚代码。应先确认旧版本是否兼容新结构；必要时使用经过验证的数据库备份恢复。
+
+## 16. 日志与故障排查
+
+| 现象 | 优先检查 |
+| --- | --- |
+| Nginx 返回 502 | `docker compose ps`、Web 日志、`127.0.0.1:3000/health` |
+| 评分显示不可用 | DB 是否健康、`RATINGS_ENABLED`、数据库密码、迁移是否执行 |
+| 页面还是旧内容 | 是否重新构建 Web、是否命中 Cloudflare HTML 缓存 |
+| canonical 仍是示例域名 | `.env` 的 `NEXT_PUBLIC_SITE_URL`，修改后重新构建 |
+| 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
+| `/manage` 返回 404 | 生产环境的预期安全行为 |
+| 容器不断重启 | `docker compose logs --tail=200 web` 与容器健康状态 |
+
+常用命令：
+
+```bash
+docker compose ps
+docker compose logs --tail=200 web
+docker compose logs --tail=200 db
+docker stats --no-stream
+df -h
+sudo journalctl -u nginx --since "30 minutes ago"
+```
+
+日志或截图发给他人前先检查是否含 IP、路径、域名后台信息或其他敏感数据。
+
+## 17. V1 最终发布检查表
+
+- [ ] 演示嘉宾和占位文案已删除或确认保留
+- [ ] 所有 Bilibili、社交链接和日期已核验
+- [ ] 图片、音乐与文字具有合适的使用权限
+- [ ] 纠错/删除申请渠道可用
+- [ ] GitHub 仓库可见性符合素材授权范围
+- [ ] `.env`、证书私钥和 Token 没有进入 Git
+- [ ] GitHub Actions 全部通过
+- [ ] PostgreSQL 已备份且备份可读取
+- [ ] Docker 容器健康，Nginx 配置测试通过
+- [ ] Cloudflare DNS 已代理，SSL 为 Full (strict)
+- [ ] 源站防火墙仅保留必要端口
+- [ ] 正式域名首页、嘉宾、夯拉榜和评分统计已验收
+- [ ] 正式环境管理页返回 404
+- [ ] 手机和桌面端均已检查
+- [ ] 已创建 `v1.0.0` Git 标签
+
+完成以上项目后，V1 即具备正式发行条件。

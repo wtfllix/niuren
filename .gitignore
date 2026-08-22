@@ -1,0 +1,27 @@
+# dependencies
+/node_modules
+
+# next
+/.next/
+/out/
+*.tsbuildinfo
+
+# testing
+/coverage
+
+# local
+.DS_Store
+/local-assets/
+/.agents/
+/.codex/
+/.repo-git/
+/public/audio/*
+!/public/audio/.gitkeep
+*.pem
+.env*
+!.env.example
+
+# logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*

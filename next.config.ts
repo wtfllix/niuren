@@ -1,0 +1,79 @@
+import type { NextConfig } from "next";
+
+const isDev = process.env.NODE_ENV === "development";
+const scriptSources = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com"];
+
+if (isDev) scriptSources.push("'unsafe-eval'");
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src ${scriptSources.join(" ")}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://cloudflareinsights.com",
+  "media-src 'self'",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  },
+  ...(isDev
+    ? []
+    : [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000; includeSubDomains; preload",
+        },
+      ]),
+];
+
+const nextConfig: NextConfig = {
+  output: "standalone",
+  serverExternalPackages: ["ffmpeg-static", "pg"],
+  poweredByHeader: false,
+  reactStrictMode: true,
+  experimental: {
+    useTypeScriptCli: false,
+    webpackBuildWorker: false,
+  },
+  // Type safety remains a hard build gate in package.json. Next 16.3's internal
+  // --showConfig parser is bypassed here because it fails in restricted runners.
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  images: {
+    unoptimized: true,
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: securityHeaders,
+      },
+      {
+        source: "/images/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
+      },
+      {
+        source: "/audio/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

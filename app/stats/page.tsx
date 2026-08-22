@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { RatingStats } from "@/components/rating-stats";
+import { people } from "@/lib/content";
+import { copy } from "@/lib/copy";
+
+export const metadata: Metadata = {
+  title: copy.seo.statsTitle,
+  description: copy.seo.statsDescription,
+  alternates: { canonical: "/stats" },
+  openGraph: {
+    title: `${copy.seo.statsTitle}｜${copy.site.name}`,
+    description: copy.seo.statsDescription,
+    url: "/stats",
+  },
+};
+
+export default function StatsPage() {
+  return (
+    <div className="stats-page shell">
+      <header className="stats-heading">
+        <p className="eyebrow">FIVE STAR RATING</p>
+        <h1>{copy.stats.title}</h1>
+        <p>{copy.stats.description}</p>
+      </header>
+      <RatingStats people={people} />
+    </div>
+  );
+}
