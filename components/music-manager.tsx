@@ -3,7 +3,16 @@
 import { useId, useState } from "react";
 import type { MusicConfig, MusicTrack } from "@/lib/music";
 
-type SaveState = "idle" | "saving" | "saved" | "error";
+type SaveState = "idle" | "saving" | "saved" | "warning" | "error";
+
+type AudioUploadResult = {
+  ok?: boolean;
+  path?: string;
+  title?: string;
+  error?: string;
+};
+
+const MAX_TRACKS = 100;
 
 export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
   const uploadInputId = useId();
@@ -12,6 +21,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 });
 
   const markChanged = () => {
     setDirty(true);
@@ -32,33 +42,59 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
     markChanged();
   };
 
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    setUploading(true);
-    setMessage("正在转换为浏览器通用的 MP3……");
-    setSaveState("saving");
-    try {
-      const formData = new FormData();
-      formData.set("file", file);
-      const response = await fetch("/api/manage/audio", { method: "POST", body: formData });
-      const result = await response.json() as { ok?: boolean; path?: string; title?: string; error?: string };
-      if (!response.ok || !result.ok || !result.path) throw new Error(result.error ?? "歌曲上传失败。");
-
-      const track: MusicTrack = {
-        id: `track_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 6)}`,
-        title: result.title || "新歌曲",
-        artist: "",
-        src: result.path,
-      };
-      setConfig((current) => ({ ...current, tracks: [...current.tracks, track] }));
-      setDirty(true);
-      setSaveState("idle");
-      setMessage("歌曲已转换，请填写歌手并点击“保存音乐设置”。");
-    } catch (error) {
+  const upload = async (files: File[]) => {
+    if (!files.length) return;
+    const availableSlots = Math.max(0, MAX_TRACKS - config.tracks.length);
+    if (!availableSlots) {
       setSaveState("error");
-      setMessage(error instanceof Error ? error.message : "歌曲上传失败。");
+      setMessage(`播放列表最多保存 ${MAX_TRACKS} 首歌曲。`);
+      return;
+    }
+    const selectedFiles = files.slice(0, availableSlots);
+    const skippedCount = files.length - selectedFiles.length;
+    setUploading(true);
+    setUploadProgress({ current: 1, total: selectedFiles.length });
+    setSaveState("saving");
+    const uploadedTracks: MusicTrack[] = [];
+    const failures: string[] = [];
+    try {
+      for (const [index, file] of selectedFiles.entries()) {
+        setUploadProgress({ current: index + 1, total: selectedFiles.length });
+        setMessage(`正在处理 ${index + 1}/${selectedFiles.length}：${file.name}`);
+        try {
+          const formData = new FormData();
+          formData.set("file", file);
+          const response = await fetch("/api/manage/audio", { method: "POST", body: formData });
+          const result = await response.json() as AudioUploadResult;
+          if (!response.ok || !result.ok || !result.path) {
+            throw new Error(result.error ?? "歌曲上传失败。");
+          }
+          uploadedTracks.push({
+            id: `track_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 6)}`,
+            title: result.title || "新歌曲",
+            artist: "",
+            src: result.path,
+          });
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : "上传失败";
+          failures.push(`${file.name}（${reason}）`);
+        }
+      }
+
+      if (uploadedTracks.length) {
+        setConfig((current) => ({ ...current, tracks: [...current.tracks, ...uploadedTracks] }));
+        setDirty(true);
+      }
+
+      const summary = [`成功 ${uploadedTracks.length} 首`];
+      if (failures.length) summary.push(`失败 ${failures.length} 首：${failures.slice(0, 3).join("、")}${failures.length > 3 ? "……" : ""}`);
+      if (skippedCount) summary.push(`另有 ${skippedCount} 首因达到 ${MAX_TRACKS} 首上限未处理`);
+      summary.push(uploadedTracks.length ? "请补充歌手并保存音乐设置。" : "请检查文件后重试。");
+      setSaveState(failures.length || skippedCount ? (uploadedTracks.length ? "warning" : "error") : "idle");
+      setMessage(summary.join("；"));
     } finally {
       setUploading(false);
+      setUploadProgress({ current: 0, total: 0 });
     }
   };
 
@@ -102,15 +138,16 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
         </div>
         <div className="manager-toolbar-actions">
           <label className={`manager-audio-upload ${uploading ? "is-disabled" : ""}`} htmlFor={uploadInputId}>
-            {uploading ? "正在转换…" : "＋ 上传歌曲"}
+            {uploading ? `正在转换 ${uploadProgress.current}/${uploadProgress.total}` : "＋ 批量上传歌曲"}
           </label>
           <input
             id={uploadInputId}
             type="file"
+            multiple
             accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav"
             disabled={uploading}
             onChange={(event) => {
-              void upload(event.target.files?.[0]);
+              void upload(Array.from(event.target.files ?? []));
               event.target.value = "";
             }}
           />
@@ -132,7 +169,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
       </section>
 
       <section className="manager-form-section">
-        <header><span>02</span><div><h2>播放列表</h2><p>上传后会自动转换为兼容性更好的 MP3，单个文件最大 60MB。</p></div></header>
+        <header><span>02</span><div><h2>播放列表</h2><p>可一次选择多首，系统会逐首转换为 MP3；单个文件最大 60MB。</p></div></header>
         <div className="manager-track-list">
           {config.tracks.map((track, index) => (
             <article className="manager-track" key={track.id}>
@@ -153,7 +190,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
               >移除</button>
             </article>
           ))}
-          {!config.tracks.length ? <p className="manager-no-videos">还没有歌曲，点击右上角“上传歌曲”即可。</p> : null}
+          {!config.tracks.length ? <p className="manager-no-videos">还没有歌曲，点击右上角“批量上传歌曲”即可。</p> : null}
         </div>
       </section>
     </section>

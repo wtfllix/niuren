@@ -93,7 +93,7 @@ docker compose stop db
 推荐在本地开发服务中维护内容：
 
 - <http://localhost:3000/manage>：人物、合照、简介、社交账号和 Bilibili 视频
-- <http://localhost:3000/manage/music>：歌曲上传、自动转码、歌名和歌手
+- <http://localhost:3000/manage/music>：歌曲批量上传、逐首自动转码、歌名和歌手
 
 保存后的文件位置：
 

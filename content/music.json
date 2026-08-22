@@ -4,28 +4,52 @@
   "emptyText": "音乐待添加",
   "tracks": [
     {
-      "id": "all-i-got",
-      "title": "All I Got",
-      "artist": "BAEKHYUN",
-      "src": "/audio/All I Got.mp3"
+      "id": "track_mt4k0y4s_54db63",
+      "title": "你还怕大雨吗？",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-7-你还怕大雨吗-mt4k0x4n.mp3"
     },
     {
-      "id": "amusement-park",
-      "title": "Amusement Park",
-      "artist": "BAEKHYUN",
-      "src": "/audio/Amusement Park.mp3"
+      "id": "track_mt4k0zgh_144530",
+      "title": "慢慢",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-8-慢慢-mt4k0y5v.mp3"
     },
     {
-      "id": "privacy",
-      "title": "Privacy",
-      "artist": "BAEKHYUN",
-      "src": "/audio/Privacy.mp3"
+      "id": "track_mt4k115v_5871cb",
+      "title": "等你下课",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-9-mt4k0zhz.mp3"
     },
     {
-      "id": "cry-for-love",
-      "title": "Cry For Love",
-      "artist": "BAEKHYUN",
-      "src": "/audio/Cry For Love.mp3"
+      "id": "track_mt4k123d_c65d35",
+      "title": "慢冷",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-10-慢冷-mt4k116v.mp3"
+    },
+    {
+      "id": "track_mt4k13o1_22e4b1",
+      "title": "天后",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-11-天后-mt4k124n.mp3"
+    },
+    {
+      "id": "track_mt4k15hu_7fc514",
+      "title": "你还要我怎样",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-3-你还要我怎样-mt4k13pu.mp3"
+    },
+    {
+      "id": "track_mt4k16wj_ccb034",
+      "title": "明明就",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-5-明明就-mt4k15iw.mp3"
+    },
+    {
+      "id": "track_mt4k18k0_d4ad04",
+      "title": "绅士",
+      "artist": "苏的CD机",
+      "src": "/audio/苏的CD机-6-绅士-mt4k16xx.mp3"
     }
   ]
 }

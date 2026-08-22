@@ -717,6 +717,7 @@ body::before { opacity: .08; }
 .manager-message { margin: 15px 0 0; padding: 10px 13px; border-radius: 7px; font-size: 11px; }
 .manager-message.is-saving { color: #745618; background: #fff0c8; }
 .manager-message.is-saved { color: #275f55; background: #daf0e9; }
+.manager-message.is-warning { color: #79551b; background: #fff0c8; }
 .manager-message.is-error { color: #913f3c; background: #fbe0dc; }
 .manager-form-section { margin-top: 32px; padding: 24px; background: #fffaf0; border: 1px solid rgba(39,51,74,.16); border-radius: 14px; }
 .manager-form-section > header { display: flex; align-items: center; gap: 13px; margin-bottom: 22px; }
