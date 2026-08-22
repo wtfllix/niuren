@@ -12,6 +12,7 @@ import {
   type RankingZoneId,
 } from "@/lib/ranking";
 import { copyRankingPoster, generateRankingPoster } from "@/lib/ranking-poster";
+import { registerAndGetVisitorCount } from "@/lib/visitor-client";
 import type { PersonSummary } from "@/lib/types";
 
 const STORAGE_KEY = "niuren-ranking-v1";
@@ -23,6 +24,23 @@ type SharePreview = {
   width: number;
 };
 
+type ShareMode = "copy" | "share";
+
+function rankingPosterFilename() {
+  return `牛人探花榜-${new Date().toISOString().slice(0, 10)}.png`;
+}
+
+function createPosterFile(blob: Blob) {
+  return new File([blob], rankingPosterFilename(), { type: "image/png" });
+}
+
+function supportsNativeFileShare(file: File) {
+  return window.matchMedia("(max-width: 760px), (pointer: coarse)").matches
+    && typeof navigator.share === "function"
+    && typeof navigator.canShare === "function"
+    && navigator.canShare({ files: [file] });
+}
+
 export function RankingBoard({ people }: { people: PersonSummary[] }) {
   const personIds = useMemo(() => people.map((person) => person.id), [people]);
   const personById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
@@ -30,9 +48,11 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
   const shareUrlRef = useRef<string | null>(null);
   const [board, setBoard] = useState<RankingState>(() => createRankingState(people.map((person) => person.id)));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [rankPickerId, setRankPickerId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [sharePreview, setSharePreview] = useState<SharePreview | null>(null);
+  const [shareMode, setShareMode] = useState<ShareMode>("copy");
   const [shareStatus, setShareStatus] = useState("");
 
   useEffect(() => {
@@ -58,10 +78,36 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
     if (shareUrlRef.current) URL.revokeObjectURL(shareUrlRef.current);
   }, []);
 
+  useEffect(() => {
+    if (!rankPickerId) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setRankPickerId(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [rankPickerId]);
+
+  const pickerPerson = rankPickerId ? personById.get(rankPickerId) : null;
+  const pickerZone = rankPickerId
+    ? ([...rankingTiers.map((tier) => tier.id), "unranked"] as RankingZoneId[])
+      .find((zoneId) => board[zoneId].includes(rankPickerId))
+    : undefined;
+
   const movePerson = (personId: string, destination: RankingZoneId, beforeId?: string) => {
     if (!personById.has(personId)) return;
     setBoard((current) => moveRankingItem(current, personId, destination, beforeId));
     setSelectedId(null);
+    setRankPickerId(null);
+  };
+
+  const activateCard = (personId: string) => {
+    const usesPicker = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    if (usesPicker) {
+      setSelectedId(personId);
+      setRankPickerId(personId);
+      return;
+    }
+    setSelectedId((current) => current === personId ? null : personId);
   };
 
   const droppedPersonId = (event: React.DragEvent) => (
@@ -98,7 +144,11 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
         key={person.id}
         draggable
         aria-pressed={selected}
-        onClick={() => setSelectedId((current) => current === personId ? null : personId)}
+        aria-haspopup="dialog"
+        onClick={() => activateCard(personId)}
+        onPointerUp={(event) => {
+          if (event.pointerType !== "mouse") activateCard(personId);
+        }}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("text/plain", personId);
@@ -126,6 +176,7 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
     const emptyBoard = createRankingState(personIds);
     setBoard(emptyBoard);
     setSelectedId(null);
+    setRankPickerId(null);
     window.localStorage.removeItem(STORAGE_KEY);
   };
 
@@ -133,16 +184,23 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
     setSharing(true);
     setShareStatus("");
     try {
-      const poster = await generateRankingPoster(board, people);
+      const visitorCount = await registerAndGetVisitorCount();
+      const poster = await generateRankingPoster(board, people, { visitorCount });
       if (shareUrlRef.current) URL.revokeObjectURL(shareUrlRef.current);
       const url = URL.createObjectURL(poster.blob);
       shareUrlRef.current = url;
       setSharePreview({ ...poster, url });
-      try {
-        await copyRankingPoster(poster.blob);
-        setShareStatus(copy.ranking.shareCopied);
-      } catch {
+      const nativeShareAvailable = supportsNativeFileShare(createPosterFile(poster.blob));
+      setShareMode(nativeShareAvailable ? "share" : "copy");
+      if (nativeShareAvailable) {
         setShareStatus(copy.ranking.shareReady);
+      } else {
+        try {
+          await copyRankingPoster(poster.blob);
+          setShareStatus(copy.ranking.shareCopied);
+        } catch {
+          setShareStatus(copy.ranking.shareReadyFallback);
+        }
       }
     } catch (error) {
       setShareStatus(error instanceof Error ? error.message : copy.ranking.shareFailed);
@@ -151,13 +209,37 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
     }
   };
 
-  const copyShareImage = async () => {
+  const downloadShareImage = () => {
     if (!sharePreview) return;
+    const link = document.createElement("a");
+    link.href = sharePreview.url;
+    link.download = rankingPosterFilename();
+    link.click();
+  };
+
+  const shareOrCopyImage = async () => {
+    if (!sharePreview) return;
+    if (shareMode === "share") {
+      try {
+        await navigator.share({
+          files: [createPosterFile(sharePreview.blob)],
+          title: copy.ranking.shareDialogTitle,
+        });
+        setShareStatus(copy.ranking.shareShared);
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          setShareStatus(copy.ranking.shareCancelled);
+          return;
+        }
+      }
+    }
     try {
       await copyRankingPoster(sharePreview.blob);
       setShareStatus(copy.ranking.shareCopied);
     } catch {
-      setShareStatus(copy.ranking.shareCopyFailed);
+      downloadShareImage();
+      setShareStatus(copy.ranking.shareDownloadedFallback);
     }
   };
 
@@ -191,7 +273,7 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
                 <strong>{tier.label}</strong>
               </button>
               <div
-                className={`ranking-lane ${board[tier.id].length ? "" : "is-empty"}`}
+                className="ranking-lane"
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => handleZoneDrop(event, tier.id)}
               >
@@ -217,6 +299,48 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
         </section>
       </div>
 
+      {pickerPerson ? (
+        <div className="ranking-picker-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setRankPickerId(null);
+        }}>
+          <section className="ranking-picker" role="dialog" aria-modal="true" aria-labelledby="ranking-picker-title">
+            <header>
+              <span className="ranking-picker-photo">
+                {pickerPerson.coverImage ? (
+                  <Image src={pickerPerson.coverImage} alt="" fill sizes="58px" draggable={false} />
+                ) : (
+                  <span className="ranking-photo-placeholder" aria-hidden="true">暂无照片</span>
+                )}
+              </span>
+              <div>
+                <small>{copy.ranking.pickerEyebrow}</small>
+                <h2 id="ranking-picker-title">{pickerPerson.name}</h2>
+              </div>
+              <button className="ranking-picker-close" type="button" onClick={() => setRankPickerId(null)} aria-label={copy.ranking.pickerClose}>×</button>
+            </header>
+            <div className="ranking-picker-options">
+              {rankingTiers.map((tier) => (
+                <button
+                  className={`ranking-picker-option picker-${tier.id} ${pickerZone === tier.id ? "is-current" : ""}`}
+                  type="button"
+                  key={tier.id}
+                  onClick={() => movePerson(pickerPerson.id, tier.id)}
+                >
+                  <strong>{tier.label}</strong>
+                  <span>{tier.description}</span>
+                  {pickerZone === tier.id ? <small>{copy.ranking.pickerCurrent}</small> : null}
+                </button>
+              ))}
+              {pickerZone !== "unranked" ? (
+                <button className="ranking-picker-unranked" type="button" onClick={() => movePerson(pickerPerson.id, "unranked")}>
+                  {copy.ranking.poolAction}
+                </button>
+              ) : null}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
       {sharePreview ? (
         <div className="ranking-share-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) closeSharePreview();
@@ -239,8 +363,10 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
               />
             </div>
             <footer>
-              <button type="button" onClick={() => void copyShareImage()}>{copy.ranking.shareCopyButton}</button>
-              <a href={sharePreview.url} download={`牛人探花榜-${new Date().toISOString().slice(0, 10)}.png`}>
+              <button type="button" onClick={() => void shareOrCopyImage()}>
+                {shareMode === "share" ? copy.ranking.shareNativeButton : copy.ranking.shareCopyButton}
+              </button>
+              <a href={sharePreview.url} download={rankingPosterFilename()}>
                 {copy.ranking.shareDownloadButton}
               </a>
             </footer>

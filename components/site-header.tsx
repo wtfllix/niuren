@@ -14,6 +14,7 @@ export function SiteHeader() {
         </Link>
         <nav className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
           <Link href="/">{copy.navigation.home}</Link>
+          <a href="https://www.huya.com/116864" target="_blank" rel="noopener noreferrer">{copy.navigation.liveRoom}</a>
           <Link href="/people">{copy.navigation.people}</Link>
           <Link href="/ranking">{copy.navigation.ranking}</Link>
           <Link href="/stats">{copy.navigation.stats}</Link>

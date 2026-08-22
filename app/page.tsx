@@ -7,6 +7,7 @@ import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
 import { danmaku } from "@/lib/danmaku";
 import { DanmakuWall } from "@/components/danmaku-wall";
+import { VisitorBanner } from "@/components/visitor-banner";
 
 export default function HomePage() {
   return (
@@ -21,6 +22,7 @@ export default function HomePage() {
         }}
       />
       <section className="hero shell">
+        <VisitorBanner />
         <div>
           {copy.home.eyebrow ? <p className="eyebrow">{copy.home.eyebrow}</p> : null}
           <h1>

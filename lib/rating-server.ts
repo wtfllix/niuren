@@ -1,10 +1,7 @@
 import "server-only";
-import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import type { PoolClient, QueryResultRow } from "pg";
+import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { emptyRatingSummary, type RatingSummary, type StarDistribution } from "@/lib/rating-types";
-
-declare global {
-  var niurenRatingPool: Pool | undefined;
-}
 
 type AggregateRow = QueryResultRow & {
   person_id: string;
@@ -18,21 +15,7 @@ type AggregateRow = QueryResultRow & {
 };
 
 export function ratingsEnabled() {
-  return process.env.RATINGS_ENABLED === "true" && Boolean(process.env.DATABASE_URL);
-}
-
-function getPool() {
-  if (!ratingsEnabled()) return null;
-  if (!global.niurenRatingPool) {
-    global.niurenRatingPool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      max: 10,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
-      ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined,
-    });
-  }
-  return global.niurenRatingPool;
+  return process.env.RATINGS_ENABLED === "true" && databaseConfigured();
 }
 
 function rowToSummary(row: AggregateRow | undefined, personId: string, viewerScore: number | null): RatingSummary {
@@ -56,7 +39,7 @@ function rowToSummary(row: AggregateRow | undefined, personId: string, viewerSco
 }
 
 export async function getRatingSummary(personId: string, deviceHash?: string) {
-  const pool = getPool();
+  const pool = ratingsEnabled() ? getDatabasePool() : null;
   if (!pool) return emptyRatingSummary(personId);
   const [aggregateResult, viewerResult] = await Promise.all([
     pool.query<AggregateRow>(
@@ -79,7 +62,7 @@ export async function getRatingSummary(personId: string, deviceHash?: string) {
 }
 
 export async function getAllRatingSummaries(personIds: string[]) {
-  const pool = getPool();
+  const pool = ratingsEnabled() ? getDatabasePool() : null;
   if (!pool) return personIds.map(emptyRatingSummary);
   const result = await pool.query<AggregateRow>(
     `SELECT person_id, rating_count, rating_sum, star_1, star_2, star_3, star_4, star_5
@@ -122,7 +105,7 @@ async function refreshAggregate(client: PoolClient, personId: string) {
 }
 
 export async function saveRating(personId: string, deviceHash: string, score: number) {
-  const pool = getPool();
+  const pool = ratingsEnabled() ? getDatabasePool() : null;
   if (!pool) throw new Error("评分功能尚未启用。");
   const client = await pool.connect();
   try {

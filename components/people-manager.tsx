@@ -10,6 +10,8 @@ type PeopleManagerProps = {
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
+const socialPlatforms = ["Bilibili", "抖音", "小红书", "微博", "虎牙", "斗鱼", "快手", "Instagram", "X", "YouTube"];
+
 type ImageUploadFieldProps = {
   label: string;
   slug: string;
@@ -116,7 +118,7 @@ function createVideo(person: Person): Video {
 }
 
 function createSocialLink(): SocialLink {
-  return { platform: "新平台", handle: "账号名称", url: undefined };
+  return { platform: "", handle: "账号名称", url: undefined };
 }
 
 function BilibiliImporter({
@@ -186,6 +188,7 @@ function BilibiliImporter({
 }
 
 export function PeopleManager({ initialPeople }: PeopleManagerProps) {
+  const socialPlatformListId = useId();
   const [people, setPeople] = useState<Person[]>(() => structuredClone(initialPeople));
   const [selectedId, setSelectedId] = useState(initialPeople[0]?.id ?? "");
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -338,13 +341,16 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
                     <button type="button" onClick={() => updatePerson({ socialLinks: [...selected.socialLinks, createSocialLink()] })}>＋ 添加账号</button>
                   </header>
                   {selected.socialLinks.map((link, linkIndex) => (
-                    <div className="manager-social-row" key={`${link.platform}-${linkIndex}`}>
-                      <label><span>平台</span><input value={link.platform} onChange={(event) => updateSocialLink(linkIndex, { platform: event.target.value })} /></label>
+                    <div className="manager-social-row" key={`social-link-${linkIndex}`}>
+                      <label><span>平台</span><input list={socialPlatformListId} value={link.platform} maxLength={30} placeholder="选择或输入平台" onChange={(event) => updateSocialLink(linkIndex, { platform: event.target.value })} /></label>
                       <label><span>账号名称</span><input value={link.handle} onChange={(event) => updateSocialLink(linkIndex, { handle: event.target.value })} /></label>
                       <label><span>主页链接（可选）</span><input type="url" value={link.url ?? ""} onChange={(event) => updateSocialLink(linkIndex, { url: event.target.value || undefined })} /></label>
-                      <button type="button" aria-label={`删除 ${link.platform} 账号`} onClick={() => updatePerson({ socialLinks: selected.socialLinks.filter((_, index) => index !== linkIndex) })}>×</button>
+                      <button type="button" aria-label={`删除 ${link.platform || "这个"}账号`} onClick={() => updatePerson({ socialLinks: selected.socialLinks.filter((_, index) => index !== linkIndex) })}>×</button>
                     </div>
                   ))}
+                  <datalist id={socialPlatformListId}>
+                    {socialPlatforms.map((platform) => <option value={platform} key={platform} />)}
+                  </datalist>
                   {!selected.socialLinks.length ? <p>还没有社交账号。</p> : null}
                 </div>
                 <label className="manager-field-wide"><span>标签</span><input value={tagDrafts[selected.id] ?? selected.tags.join("、")} onChange={(event) => { const value = event.target.value; setTagDrafts((current) => ({ ...current, [selected.id]: value })); updatePerson({ tags: splitList(value) }); }} /><small>多个标签用逗号或顿号分隔</small></label>

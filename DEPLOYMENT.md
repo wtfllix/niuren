@@ -143,7 +143,7 @@ openssl rand -hex 32
 openssl rand -hex 48
 ```
 
-将第一条随机结果用作数据库密码，第二条用作评分 Cookie 密钥，然后编辑 `.env`：
+将第一条随机结果用作数据库密码，第二条用作匿名设备 Cookie 密钥，然后编辑 `.env`：
 
 ```dotenv
 NEXT_PUBLIC_SITE_URL=https://niu123.net
@@ -151,6 +151,7 @@ NEXT_PUBLIC_CF_BEACON_TOKEN=
 NEXT_PUBLIC_CORRECTION_URL=
 
 RATINGS_ENABLED=true
+VISITOR_COUNTER_ENABLED=true
 POSTGRES_PASSWORD=这里填写第一条随机结果
 POSTGRES_PORT=5432
 DATABASE_URL=postgresql://niuren:这里填写同一个数据库密码@127.0.0.1:5432/niuren
@@ -208,10 +209,10 @@ Compose 的安全边界：
 - Web 仅发布到宿主机 `127.0.0.1:3000`
 - PostgreSQL 仅发布到宿主机 `127.0.0.1:5432`
 - Web 容器使用只读文件系统、丢弃 Linux capabilities，并限制资源
-- 评分数据保存在 Docker 命名卷 `rating-data`
+- 评分和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql` 和 `deploy/postgres/002-visitors.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -286,7 +287,7 @@ sudo systemctl reload nginx
 当前模板已经包含：
 
 - 每 IP 请求与连接数限制
-- 评分写入接口的请求体限制和方法白名单
+- 评分及访客统计接口的请求体限制和方法白名单
 - 静态图片、音频与 Next.js 构建文件的长期缓存
 - 普通页面仅允许 GET/HEAD
 - 反向代理真实协议和访客 IP
@@ -342,6 +343,7 @@ curl --fail https://niu123.net/health
 - 时间轴节点弹窗能够打开与关闭
 - Bilibili 链接跳转正确
 - 五星评分能提交、刷新后仍保留
+- 首页显示匿名小牛崽累计人数，同一浏览器刷新不会重复增加
 - 手机端导航、弹窗和播放器没有遮挡
 - `/manage` 和 `/manage/music` 在正式域名返回 404
 - 页面源代码中的 canonical、Open Graph 与 sitemap 使用正式域名
@@ -384,7 +386,7 @@ curl --fail http://127.0.0.1:3000/health
 
 ## 13. PostgreSQL 备份
 
-代码、内容 JSON 与公开图片由 Git 保存；音乐文件和访客评分不在 Git 中，必须单独备份。
+代码、内容 JSON 与公开图片由 Git 保存；音乐文件、访客评分和匿名访客计数不在 Git 中，必须单独备份。
 
 创建备份：
 
@@ -393,8 +395,8 @@ cd /opt/niuren
 install -d -m 700 backups
 backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 test -n "${backup_stamp:?}"
-docker compose exec -T db pg_dump -U niuren -d niuren --format=custom > "backups/ratings-${backup_stamp}.dump"
-docker compose exec -T db pg_restore --list < "backups/ratings-${backup_stamp}.dump" > /dev/null
+docker compose exec -T db pg_dump -U niuren -d niuren --format=custom > "backups/niuren-${backup_stamp}.dump"
+docker compose exec -T db pg_restore --list < "backups/niuren-${backup_stamp}.dump" > /dev/null
 ```
 
 将备份复制到另一台机器或对象存储；只保存在同一台 VPS 上不能防止磁盘故障。
@@ -422,9 +424,10 @@ curl --fail http://127.0.0.1:3000/health
 ```bash
 cd /opt/niuren
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/001-ratings.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/002-visitors.sql
 ```
 
-以后增加 `002-*.sql` 时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
+以后增加 `003-*.sql` 时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
 
 ## 15. 回滚
 
@@ -447,6 +450,7 @@ curl --fail http://127.0.0.1:3000/health
 | --- | --- |
 | Nginx 返回 502 | `docker compose ps`、Web 日志、`127.0.0.1:3000/health` |
 | 评分显示不可用 | DB 是否健康、`RATINGS_ENABLED`、数据库密码、迁移是否执行 |
+| 首页不显示小牛崽人数 | DB 是否健康、`VISITOR_COUNTER_ENABLED`、`002-visitors.sql` 是否执行 |
 | 页面还是旧内容 | 是否重新构建 Web、是否命中 Cloudflare HTML 缓存 |
 | canonical 仍是示例域名 | `.env` 的 `NEXT_PUBLIC_SITE_URL`，修改后重新构建 |
 | 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
@@ -480,6 +484,7 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] Cloudflare DNS 已代理，SSL 为 Full (strict)
 - [ ] 源站防火墙仅保留必要端口
 - [ ] 正式域名首页、嘉宾、夯拉榜和评分统计已验收
+- [ ] 同一浏览器刷新首页不会重复增加小牛崽人数
 - [ ] 正式环境管理页返回 404
 - [ ] 手机和桌面端均已检查
 - [ ] 已创建 `v1.0.0` Git 标签

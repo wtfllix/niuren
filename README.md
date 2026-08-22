@@ -11,8 +11,9 @@
 - S 形相遇时间轴，节点展示嘉宾照片并在本页打开资料弹窗
 - 嘉宾简介、标签、社交链接与经典视频列表
 - 嘉宾目录与姓名、别名、标签搜索
-- 浏览器本地“夯拉榜”及高清分享图
+- 浏览器本地“夯拉榜”及带站点访客数的高清分享图
 - 公共五星评分与评分统计
+- 首页匿名独立访客累计人数
 - 直播弹幕墙与随机音乐播放器
 - 基础 SEO、Open Graph、sitemap 和 robots 配置
 - 手机与桌面自适应
@@ -25,7 +26,7 @@
 - Next.js 16、React 19、TypeScript
 - Tailwind CSS 4 与项目自定义 CSS
 - JSON 内容库，无需内容数据库
-- PostgreSQL 17，仅用于公共五星评分
+- PostgreSQL 17，用于公共五星评分和匿名访客计数
 - Docker Compose、Nginx、Cloudflare
 - Vitest、ESLint、GitHub Actions
 
@@ -40,7 +41,7 @@ Nginx（反向代理 / 限流 / 静态缓存）
   ↓
 Next.js standalone 容器
   ↓
-PostgreSQL（仅评分数据）
+PostgreSQL（评分与匿名访客数据）
 ```
 
 ## 主要页面
@@ -67,9 +68,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-打开 <http://localhost:3000>。如果暂时不测试评分，把 `.env.local` 中的 `RATINGS_ENABLED` 改为 `false`。
+打开 <http://localhost:3000>。如果暂时不测试评分或访客计数，可以把 `.env.local` 中的 `RATINGS_ENABLED` 或 `VISITOR_COUNTER_ENABLED` 改为 `false`。
 
-### 本地测试五星评分
+### 本地测试五星评分和访客计数
 
 需要 Docker Engine 与 Docker Compose 插件。让 `.env` 和 `.env.local` 使用同一组数据库密码：
 
@@ -80,7 +81,7 @@ docker compose up -d db
 npm run dev
 ```
 
-数据库只绑定到 `127.0.0.1:5432`。首次创建数据卷时会自动执行 [评分表结构](deploy/postgres/001-ratings.sql)。如果本机的 5432 已被占用，可在 `.env` 中设置 `POSTGRES_PORT=5433`，并同步修改 `.env.local` 的 `DATABASE_URL`。
+数据库只绑定到 `127.0.0.1:5432`。首次创建数据卷时会自动执行[评分表结构](deploy/postgres/001-ratings.sql)和[访客表结构](deploy/postgres/002-visitors.sql)。如果数据库卷已经存在，需要按照 [部署指南的数据库迁移章节](DEPLOYMENT.md#14-数据库迁移)手动执行新增迁移。如果本机的 5432 已被占用，可在 `.env` 中设置 `POSTGRES_PORT=5433`，并同步修改 `.env.local` 的 `DATABASE_URL`。
 
 停止本地数据库：
 
@@ -124,11 +125,12 @@ docker compose stop db
 | `NEXT_PUBLIC_CF_BEACON_TOKEN` | 否 | Cloudflare Web Analytics Token；留空则不加载 |
 | `NEXT_PUBLIC_CORRECTION_URL` | 否 | 纠错或删除申请地址；留空则隐藏入口 |
 | `RATINGS_ENABLED` | 否 | 是否启用公共五星评分，默认 `true` |
+| `VISITOR_COUNTER_ENABLED` | 否 | 是否启用首页匿名独立访客计数，默认 `true` |
 | `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
 | `POSTGRES_PORT` | 否 | PostgreSQL 本机回环端口，默认 `5432` |
 | `DATABASE_URL` | 本地开发必填 | 本地 Next.js 连接 PostgreSQL 的地址 |
 | `DATABASE_SSL` | 否 | 外部托管数据库要求 TLS 时设为 `true` |
-| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分设备 Cookie |
+| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分及访客设备 Cookie |
 
 `NEXT_PUBLIC_*` 会进入浏览器构建产物，不能存放密码、API Token 或私钥。`.env` 与 `.env.local` 已被 Git 忽略，不要强制提交。
 

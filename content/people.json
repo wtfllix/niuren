@@ -73,19 +73,23 @@
   {
     "id": "person_demo_002",
     "slug": "guest-b",
-    "name": "嘉宾 B",
-    "aliases": [
-      "档案 B"
-    ],
-    "summary": "第二位演示人物，用来呈现同一年内不同月份的时间节点。",
+    "name": "Kita",
+    "aliases": [],
+    "summary": "无畏契约甜妹主播",
     "firstSeen": "2024-11-09",
     "tags": [
       "2024",
-      "特别节目"
+      "甜妹"
     ],
     "timelinePhoto": "/images/people/guest-b/timeline.svg",
+    "coverImage": "/images/people/guest-b/cover-1787416155113.png",
     "isDemo": true,
-    "socialLinks": [],
+    "socialLinks": [
+      {
+        "platform": "抖音",
+        "handle": "Babykita"
+      }
+    ],
     "sources": [
       {
         "label": "演示资料，无真实来源"
@@ -93,44 +97,22 @@
     ],
     "videos": [
       {
-        "id": "video_demo_002",
-        "title": "演示节目条目：特别篇",
-        "date": "2024-11-09",
-        "description": "演示内容，正式上线前替换为已核验的 Bilibili 原视频。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
-      }
-    ]
-  },
-  {
-    "id": "person_demo_003",
-    "slug": "guest-c",
-    "name": "嘉宾 C",
-    "aliases": [
-      "档案 C"
-    ],
-    "summary": "跨入 2025 年的演示节点，帮助检验时间线路径的转弯与延展。",
-    "firstSeen": "2025-01-16",
-    "tags": [
-      "2025",
-      "新年篇"
-    ],
-    "timelinePhoto": "/images/people/guest-c/timeline.svg",
-    "isDemo": true,
-    "socialLinks": [],
-    "sources": [
+        "id": "video_mt4lfz50_8b29121d",
+        "title": "苏弟，kita双排，我喜欢这个小孩音",
+        "date": "2024-11-16",
+        "description": "-",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1VKUeYmE9U",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-b/video-video_mt4lfz50_8b29121d-1787416180277.jpg"
+      },
       {
-        "label": "演示资料，无真实来源"
-      }
-    ],
-    "videos": [
-      {
-        "id": "video_demo_003",
-        "title": "演示节目条目：新年篇",
-        "date": "2025-01-16",
-        "description": "演示视频说明，不代表任何真实事件。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
+        "id": "video_mt4lgl2l_37c16fe8",
+        "title": "苏弟和Kita双排 雨落下的那个夜晚 我还傻傻呆在了原地",
+        "date": "2024-11-17",
+        "description": "Bilibili 视频，简介待补充。",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1VgUiYXEyj",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-b/video-video_mt4lgl2l_37c16fe8-1787416208957.jpg"
       }
     ]
   },
@@ -233,6 +215,44 @@
         "title": "演示节目条目：最新记录",
         "date": "2026-08-08",
         "description": "演示内容，等待真实资料替换。",
+        "bilibiliUrl": "https://www.bilibili.com/",
+        "sourceLabel": "演示入口"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_003",
+    "slug": "guest-c",
+    "name": "冷水鱼",
+    "aliases": [
+      "冷水鱼"
+    ],
+    "summary": "虎牙户外主播",
+    "firstSeen": "2026-08-16",
+    "tags": [
+      "2026",
+      "户外"
+    ],
+    "timelinePhoto": "/images/people/guest-c/timeline.svg",
+    "isDemo": true,
+    "socialLinks": [
+      {
+        "platform": "虎牙",
+        "handle": "冷水鱼",
+        "url": "https://www.huya.com/31252224"
+      }
+    ],
+    "sources": [
+      {
+        "label": "演示资料，无真实来源"
+      }
+    ],
+    "videos": [
+      {
+        "id": "video_demo_003",
+        "title": "演示节目条目：新年篇",
+        "date": "2025-01-16",
+        "description": "演示视频说明，不代表任何真实事件。",
         "bilibiliUrl": "https://www.bilibili.com/",
         "sourceLabel": "演示入口"
       }

@@ -33,6 +33,10 @@ export type RankingPoster = {
   height: number;
 };
 
+type RankingPosterOptions = {
+  visitorCount?: number | null;
+};
+
 function roundedRect(
   context: CanvasRenderingContext2D,
   x: number,
@@ -102,6 +106,51 @@ function drawPlaceholder(
   context.fillText("暂无照片", x + width / 2, y + height / 2);
 }
 
+function drawRankingWatermark(
+  context: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  radius: number,
+  clipX: number,
+  clipY: number,
+  clipWidth: number,
+  clipHeight: number,
+) {
+  const traceLooseCircle = (circleRadius: number, phase: number, verticalScale: number) => {
+    const steps = 72;
+    context.beginPath();
+    for (let step = 0; step <= steps; step += 1) {
+      const angle = step / steps * Math.PI * 2;
+      const wobble = 1
+        + Math.sin(angle * 3 + phase) * .022
+        + Math.cos(angle * 5 - phase) * .012;
+      const x = centerX + Math.cos(angle) * circleRadius * wobble;
+      const y = centerY + Math.sin(angle) * circleRadius * wobble * verticalScale;
+      if (step === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.closePath();
+  };
+
+  context.save();
+  context.beginPath();
+  context.rect(clipX, clipY, clipWidth, clipHeight);
+  context.clip();
+  context.lineCap = "round";
+  context.strokeStyle = "rgba(39,51,74,.05)";
+  context.lineWidth = 6;
+  traceLooseCircle(radius * .97, 2.1, 1.02);
+  context.stroke();
+  context.fillStyle = "rgba(39,51,74,.065)";
+  context.font = `700 ${Math.round(radius * 1.23)}px "KaiTi", "STKaiti", serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.translate(centerX, centerY);
+  context.rotate(-.1);
+  context.fillText("牛", 0, radius * .07);
+  context.restore();
+}
+
 function posterDate() {
   const parts = new Intl.DateTimeFormat("zh-CN", {
     year: "numeric",
@@ -115,6 +164,7 @@ function posterDate() {
 export async function generateRankingPoster(
   board: RankingState,
   people: PersonSummary[],
+  options: RankingPosterOptions = {},
 ): Promise<RankingPoster> {
   const peopleById = new Map(people.map((person) => [person.id, person]));
   const rows: PosterRow[] = rankingTiers.map((tier) => ({
@@ -203,6 +253,9 @@ export async function generateRankingPoster(
   }));
 
   const tableHeight = rowHeights.reduce((sum, height) => sum + height, 0);
+  const watermarkCenterX = PAGE_PADDING + LABEL_WIDTH + laneWidth / 2;
+  const watermarkCenterY = HEADER_HEIGHT + tableHeight / 2;
+  const watermarkRadius = Math.min(laneWidth * .18, tableHeight * .3, 220);
   let rowY = HEADER_HEIGHT;
   context.save();
   roundedRect(context, PAGE_PADDING, HEADER_HEIGHT, contentWidth, tableHeight, TABLE_RADIUS);
@@ -214,24 +267,16 @@ export async function generateRankingPoster(
     context.fillRect(PAGE_PADDING, rowY, LABEL_WIDTH, rowHeight);
     context.fillStyle = rowIndex % 2 === 0 ? "rgba(255,252,245,.86)" : "rgba(250,244,232,.8)";
     context.fillRect(PAGE_PADDING + LABEL_WIDTH, rowY, laneWidth, rowHeight);
-
-    const lineCount = rowHeight / CELL_HEIGHT;
-    context.strokeStyle = "rgba(39,51,74,.14)";
-    context.lineWidth = 1.5;
-    for (let column = 0; column <= cardsPerLine; column += 1) {
-      const lineX = PAGE_PADDING + LABEL_WIDTH + column * cellWidth;
-      context.beginPath();
-      context.moveTo(lineX, rowY);
-      context.lineTo(lineX, rowY + rowHeight);
-      context.stroke();
-    }
-    for (let line = 1; line < lineCount; line += 1) {
-      const lineY = rowY + line * CELL_HEIGHT;
-      context.beginPath();
-      context.moveTo(PAGE_PADDING + LABEL_WIDTH, lineY);
-      context.lineTo(POSTER_WIDTH - PAGE_PADDING, lineY);
-      context.stroke();
-    }
+    drawRankingWatermark(
+      context,
+      watermarkCenterX,
+      watermarkCenterY,
+      watermarkRadius,
+      PAGE_PADDING + LABEL_WIDTH,
+      rowY,
+      laneWidth,
+      rowHeight,
+    );
 
     context.fillStyle = colors.foreground;
     context.font = `900 ${row.label.length >= 3 ? 36 : 46}px "PingFang SC", "Microsoft YaHei", sans-serif`;
@@ -245,13 +290,6 @@ export async function generateRankingPoster(
     context.moveTo(PAGE_PADDING, rowY + rowHeight);
     context.lineTo(POSTER_WIDTH - PAGE_PADDING, rowY + rowHeight);
     context.stroke();
-
-    if (!row.personIds.length) {
-      context.fillStyle = "rgba(39,51,74,.24)";
-      context.font = '600 18px "PingFang SC", "Microsoft YaHei", sans-serif';
-      context.textAlign = "center";
-      context.fillText("—", PAGE_PADDING + LABEL_WIDTH + laneWidth / 2, rowY + rowHeight / 2);
-    }
 
     row.personIds.forEach((personId, index) => {
       const person = peopleById.get(personId);
@@ -289,10 +327,29 @@ export async function generateRankingPoster(
   roundedRect(context, PAGE_PADDING, HEADER_HEIGHT, contentWidth, tableHeight, TABLE_RADIUS);
   context.stroke();
 
-  context.fillStyle = "#263a45";
-  context.fillRect(PAGE_PADDING, rowY + 22, contentWidth, 2);
+  if (
+    Number.isSafeInteger(options.visitorCount)
+    && Number(options.visitorCount) > 0
+  ) {
+    const visitorCount = new Intl.NumberFormat("zh-CN").format(Number(options.visitorCount));
+    const badgeX = PAGE_PADDING + 17;
+    const badgeY = rowY + 54;
+    context.fillStyle = "#a44f3f";
+    context.beginPath();
+    context.arc(badgeX, badgeY, 17, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#fff8e9";
+    context.font = '800 20px "KaiTi", "STKaiti", serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("牛", badgeX, badgeY + 1);
+    context.fillStyle = "#3f746c";
+    context.font = '800 24px "PingFang SC", "Microsoft YaHei", sans-serif';
+    context.textAlign = "left";
+    context.fillText(`已有 ${visitorCount} 位小牛崽来过`, badgeX + 31, badgeY);
+  }
   context.fillStyle = "#a44f3f";
-  context.font = '800 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+  context.font = '850 28px "PingFang SC", "Microsoft YaHei", sans-serif';
   context.textAlign = "right";
   context.textBaseline = "middle";
   context.fillText("来源：牛人探花  niu123.net", POSTER_WIDTH - PAGE_PADDING, rowY + 54);
