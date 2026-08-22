@@ -27,12 +27,14 @@
 - Tailwind CSS 4 与项目自定义 CSS
 - JSON 内容库，无需内容数据库
 - PostgreSQL 17，用于公共五星评分和匿名访客计数
-- Docker Compose、Nginx、Cloudflare
-- Vitest、ESLint、GitHub Actions
+- Docker Compose、Nginx、Cloudflare、GitHub Container Registry
+- Vitest、ESLint、GitHub Actions 自动构建镜像
 
 生产结构：
 
 ```text
+GitHub Actions → GHCR Web 镜像
+                    ↓
 访客
   ↓
 Cloudflare（DNS / HTTPS / CDN / WAF）
@@ -40,8 +42,8 @@ Cloudflare（DNS / HTTPS / CDN / WAF）
 Nginx（反向代理 / 限流 / 静态缓存）
   ↓
 Next.js standalone 容器
-  ↓
-PostgreSQL（评分与匿名访客数据）
+  ├─ PostgreSQL（评分与匿名访客数据）
+  └─ VPS 只读音乐目录
 ```
 
 ## 主要页面
@@ -105,7 +107,7 @@ docker compose stop db
 - 人物图片：`public/images/people/<slug>/`
 - 网页音乐：`public/audio/`（二进制音频不进入 Git）
 
-保存只会修改本地文件。正式网站需要将内容和图片提交到 Git、推送到 GitHub，然后在 VPS 重新构建 Web 镜像。音乐配置会提交，实际音频文件需要单独同步到 VPS。
+保存只会修改本地文件。正式网站需要将内容和图片提交到 Git 并推送到 GitHub，由 Actions 自动构建 GHCR Web 镜像；VPS 随后拉取新镜像。音乐配置会提交，实际音频文件需要单独同步到 VPS，并以只读目录挂载进容器。
 
 内容维护约定：
 
@@ -124,6 +126,8 @@ docker compose stop db
 | `NEXT_PUBLIC_SITE_URL` | 生产必填 | 正式站点完整 URL，用于 canonical、sitemap 和分享信息 |
 | `NEXT_PUBLIC_CF_BEACON_TOKEN` | 否 | Cloudflare Web Analytics Token；留空则不加载 |
 | `NEXT_PUBLIC_CORRECTION_URL` | 否 | 纠错或删除申请地址；留空则隐藏入口 |
+| `WEB_IMAGE` | 否 | Web 镜像地址，默认 `ghcr.io/wtfllix/niuren` |
+| `IMAGE_TAG` | 否 | Web 镜像标签，默认 `latest`；回滚时可使用 `sha-*` 标签 |
 | `RATINGS_ENABLED` | 否 | 是否启用公共五星评分，默认 `true` |
 | `VISITOR_COUNTER_ENABLED` | 否 | 是否启用首页匿名独立访客计数，默认 `true` |
 | `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
@@ -150,7 +154,7 @@ npm test
 npm run build
 ```
 
-构建会校验人物数据、重复 ID、日期、Bilibili 域名和本地素材路径。GitHub Actions 会在推送到 `main` 或创建 Pull Request 时执行同一套检查。
+构建会校验人物数据、重复 ID、日期、Bilibili 域名和本地素材路径。GitHub Actions 会在推送到 `main` 或创建 Pull Request 时执行同一套检查；`main` 校验成功后还会构建 `linux/amd64` 镜像并推送到 GHCR。
 
 ## 部署
 
@@ -165,7 +169,7 @@ npm run build
 
 ```bash
 cp .env.example .env
-docker compose build
+docker compose pull web
 docker compose up -d
 curl --fail http://127.0.0.1:3000/health
 ```
@@ -177,7 +181,7 @@ curl --fail http://127.0.0.1:3000/health
 - 本项目是非官方资料整理站，视频和相关素材版权归原作者及平台所有。
 - 发布人物照片、简介、社交链接和音乐前，请确认来源、授权范围和删除机制。
 - `public/images/` 内的图片会随公开 GitHub 仓库一起公开下载；无法确认再分发权时，建议使用私有仓库或在发布前移除相关素材。
-- `public/audio/` 已被 Git 忽略，音乐文件需要通过 SSH/SFTP 单独同步到 VPS，不能依赖 `git pull`。
+- `public/audio/` 已被 Git 和 Docker 构建上下文忽略，音乐文件需要通过 SSH/SFTP 单独同步到 VPS，再由 Compose 只读挂载，不能依赖镜像或 `git pull`。
 - 仓库目前未附加开源许可证。公开可见不等于允许他人复制、修改或再分发代码；需要开放授权时请另行选择并添加 `LICENSE`。
 
 项目范围与后续规划见 [implement.md](implement.md)。

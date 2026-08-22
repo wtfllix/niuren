@@ -7,3 +7,5 @@ coverage
 *.tsbuildinfo
 local-assets
 implement.md
+public/audio/*
+!public/audio/.gitkeep

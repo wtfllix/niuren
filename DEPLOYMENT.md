@@ -3,9 +3,12 @@
 本文档面向 Ubuntu VPS，目标架构为：
 
 ```text
-GitHub → VPS Git 工作区 → Docker Compose
-                              ├─ Next.js Web
-                              └─ PostgreSQL
+GitHub → Actions 构建 → GHCR Web 镜像
+   └────→ VPS Git 工作区（Compose、迁移和 Nginx 配置）
+                         ↓
+                    Docker Compose
+                     ├─ 拉取 Next.js Web 镜像
+                     └─ PostgreSQL
 Cloudflare → Nginx → 127.0.0.1:3000
 ```
 
@@ -33,7 +36,7 @@ Cloudflare → Nginx → 127.0.0.1:3000
 
 `public/images/` 中的图片会进入 Git 历史。公开 GitHub 仓库意味着任何人都可以下载这些图片。无法确认照片或其他素材的再分发权时，应使用私有仓库或先移除相关素材。
 
-`public/audio/` 中的音频已被 Git 忽略，不会上传 GitHub；但部署时仍会进入你自己构建的 Docker 镜像，并由正式网站向访客提供。上线前仍需确认网站播放这些音乐所需的授权。
+`public/audio/` 中的音频已被 Git 和 Docker 构建上下文忽略，不会上传 GitHub 或进入 GHCR 镜像。它们单独保存在 VPS，并以只读目录挂载给 Web 容器。上线前仍需确认网站播放这些音乐所需的授权。
 
 管理页仅供本机开发使用。不要为了在线编辑而把 `NODE_ENV` 改成 `development` 部署到公网。
 
@@ -83,7 +86,12 @@ git tag -a v1.0.0 -m "牛人探花首个发行版"
 git push origin v1.0.0
 ```
 
-推送后等待 GitHub Actions 中的 `CI` 工作流全部通过，再部署到 VPS。
+推送后等待 GitHub Actions 中的 `CI` 工作流全部通过。`verify` 成功后，`publish-image` 会自动构建 `linux/amd64` 镜像并发布：
+
+- `ghcr.io/wtfllix/niuren:latest`：当前 `main`
+- `ghcr.io/wtfllix/niuren:sha-<提交短哈希>`：用于精确发布和回滚
+
+首次发布后，在 GitHub 仓库或个人主页的 Packages 中确认 `niuren` 容器包已经出现。容器包可以设为公开以匿名拉取；如果保持私有，VPS 必须登录 GHCR。
 
 ## 3. 准备 VPS
 
@@ -126,9 +134,10 @@ sudo ufw status verbose
 ```bash
 sudo mkdir -p /opt/niuren
 sudo chown "$USER":"$USER" /opt/niuren
-git clone git@github.com:YOUR_NAME/YOUR_REPOSITORY.git /opt/niuren
+git clone git@github.com:wtfllix/niuren.git /opt/niuren
 cd /opt/niuren
-git checkout v1.0.0
+git checkout main
+git pull --ff-only origin main
 ```
 
 私有仓库推荐使用只读 Deploy Key；不要把个人 GitHub 密码或长期 Token 写进脚本。
@@ -149,6 +158,8 @@ openssl rand -hex 48
 NEXT_PUBLIC_SITE_URL=https://niu123.net
 NEXT_PUBLIC_CF_BEACON_TOKEN=
 NEXT_PUBLIC_CORRECTION_URL=
+WEB_IMAGE=ghcr.io/wtfllix/niuren
+IMAGE_TAG=latest
 
 RATINGS_ENABLED=true
 VISITOR_COUNTER_ENABLED=true
@@ -163,7 +174,9 @@ RATING_COOKIE_SECRET=这里填写第二条随机结果
 
 - 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
-- `NEXT_PUBLIC_*` 在镜像构建时写入前端产物，修改后必须重新构建镜像。
+- `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
+- 在 GitHub 仓库 `Settings → Secrets and variables → Actions → Variables` 中可配置 `NEXT_PUBLIC_SITE_URL`、`NEXT_PUBLIC_CF_BEACON_TOKEN` 和 `NEXT_PUBLIC_CORRECTION_URL`。站点地址未配置时工作流默认使用 `https://niu123.net`。
+- `IMAGE_TAG=latest` 适合日常更新；需要锁定或回滚时改为 Actions 生成的 `sha-*` 标签。
 - 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
 
 可以只检查 Compose 配置是否合法而不打印展开后的秘密：
@@ -190,13 +203,25 @@ cd /opt/niuren
 find public/audio -maxdepth 1 -type f -print
 ```
 
-如果暂时不发布音乐，应把 `content/music.json` 的 `enabled` 改为 `false` 并清空 `tracks`，不要在生产构建中设置 `ALLOW_MISSING_AUDIO_FILES=true`。这个变量只供不含私有音频的 GitHub Actions 校验使用。
+如果暂时不发布音乐，应把 `content/music.json` 的 `enabled` 改为 `false` 并清空 `tracks`。GitHub 构建使用 `ALLOW_MISSING_AUDIO_FILES=true`，因为私有音频永远不进入构建上下文；正式运行时仍由 VPS 挂载目录提供文件。
 
-### 6.2 构建并启动
+### 6.2 登录 GHCR（私有容器包需要）
+
+如果 GitHub Packages 中的 `niuren` 容器包是私有的，创建一个仅含 `read:packages` 权限的 Personal Access Token，然后在 VPS 执行：
+
+```bash
+read -rsp "GHCR read token: " ghcr_token
+printf '%s' "${ghcr_token:?}" | docker login ghcr.io -u wtfllix --password-stdin
+unset ghcr_token
+```
+
+不要把 Token 直接写进命令行、`.env`、Compose 或 Git。公开容器包可以跳过登录。
+
+### 6.3 拉取镜像并启动
 
 ```bash
 cd /opt/niuren
-docker compose build --pull
+docker compose pull web
 docker compose up -d
 docker compose ps
 curl --fail http://127.0.0.1:3000/health
@@ -208,6 +233,8 @@ Compose 的安全边界：
 
 - Web 仅发布到宿主机 `127.0.0.1:3000`
 - PostgreSQL 仅发布到宿主机 `127.0.0.1:5432`
+- Web 镜像由 GHCR 拉取，VPS 不保存 Docker 构建缓存
+- `/opt/niuren/public/audio` 只读挂载到容器 `/app/public/audio`
 - Web 容器使用只读文件系统、丢弃 Linux capabilities，并限制资源
 - 评分和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
@@ -314,7 +341,7 @@ sudo systemctl reload nginx
 - `/_next/static/*`、`/images/*`、`/audio/*`：允许长期缓存
 - 第一版不建议额外启用全站 `Cache Everything`，避免内容发布后仍显示旧 HTML
 
-如果设置了 `NEXT_PUBLIC_CF_BEACON_TOKEN`，重新构建镜像后 Cloudflare Web Analytics 才会加载。
+如果设置了 GitHub Actions 变量 `NEXT_PUBLIC_CF_BEACON_TOKEN`，下一次推送 `main` 并生成新镜像后 Cloudflare Web Analytics 才会加载。
 
 ### 安全
 
@@ -364,23 +391,25 @@ curl --head https://niu123.net/
 
 1. 本地运行 `npm run dev`
 2. 在 `/manage` 或 `/manage/music` 保存内容
-3. 执行测试和生产构建
+3. 执行测试和生产构建检查
 4. 提交 `content/` 与 `public/images/` 的改动
 5. 推送 GitHub
-6. 如果音乐有变化，单独同步 `public/audio/` 到 VPS
-7. VPS 拉取并重建 Web
+6. 等待 GitHub Actions 的 `verify` 与 `publish-image` 成功
+7. 如果音乐有变化，单独同步 `public/audio/` 到 VPS
+8. VPS 拉取新 Web 镜像
 
 VPS 更新：
 
 ```bash
 cd /opt/niuren
 git pull --ff-only origin main
-docker compose build web
+docker compose pull web
 docker compose up -d web
 curl --fail http://127.0.0.1:3000/health
+docker image prune -f
 ```
 
-人物 JSON、图片、弹幕、文案和音乐都会进入构建产物，所以内容变化也需要重新构建，不能只重启容器。
+人物 JSON、图片、弹幕、文案和音乐配置都会进入 GHCR 镜像，所以这些内容变化必须等待 Actions 生成新镜像，不能只重启容器。实际 MP3 位于 VPS 挂载目录，文件变化无需重建镜像，但 `content/music.json` 变化仍需要新镜像。
 
 如果 Cloudflare 曾缓存 HTML，发布后清理对应页面缓存；带文件名版本的图片和音频通常无需全站清缓存。
 
@@ -431,28 +460,34 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 
 ## 15. 回滚
 
-仅回滚应用代码：
+Web 镜像会同时保留 `latest` 和 `sha-*` 标签。回滚时先在 GitHub Actions 或 Packages 页面找到确认可用的提交标签，然后编辑 VPS `.env`：
+
+```dotenv
+IMAGE_TAG=sha-确认过的短提交哈希
+```
+
+再拉取并重建 Web 容器：
 
 ```bash
 cd /opt/niuren
-git fetch --tags
-git checkout v1.0.0
-docker compose build web
+docker compose pull web
 docker compose up -d web
 curl --fail http://127.0.0.1:3000/health
 ```
 
-数据库结构发生变化时不能盲目回滚代码。应先确认旧版本是否兼容新结构；必要时使用经过验证的数据库备份恢复。
+恢复最新版时把 `IMAGE_TAG` 改回 `latest` 并重复上述命令。数据库结构发生变化时不能盲目回滚镜像，应先确认旧版本是否兼容新结构；必要时使用经过验证的数据库备份恢复。
 
 ## 16. 日志与故障排查
 
 | 现象 | 优先检查 |
 | --- | --- |
 | Nginx 返回 502 | `docker compose ps`、Web 日志、`127.0.0.1:3000/health` |
+| `docker compose pull web` 无权限 | GHCR 包是否私有、VPS 是否用 `read:packages` Token 登录 |
+| GHCR 没有新镜像 | GitHub Actions 的 `verify`、`publish-image` 是否全部成功 |
 | 评分显示不可用 | DB 是否健康、`RATINGS_ENABLED`、数据库密码、迁移是否执行 |
 | 首页不显示小牛崽人数 | DB 是否健康、`VISITOR_COUNTER_ENABLED`、`002-visitors.sql` 是否执行 |
-| 页面还是旧内容 | 是否重新构建 Web、是否命中 Cloudflare HTML 缓存 |
-| canonical 仍是示例域名 | `.env` 的 `NEXT_PUBLIC_SITE_URL`，修改后重新构建 |
+| 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
+| canonical 仍是示例域名 | GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 变量和 `publish-image` 构建记录 |
 | 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
 | `/manage` 返回 404 | 生产环境的预期安全行为 |
 | 容器不断重启 | `docker compose logs --tail=200 web` 与容器健康状态 |
@@ -479,6 +514,8 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] GitHub 仓库可见性符合素材授权范围
 - [ ] `.env`、证书私钥和 Token 没有进入 Git
 - [ ] GitHub Actions 全部通过
+- [ ] GHCR 中存在 `latest` 和本次提交的 `sha-*` 镜像
+- [ ] VPS 能拉取 GHCR 镜像，音乐目录已只读挂载
 - [ ] PostgreSQL 已备份且备份可读取
 - [ ] Docker 容器健康，Nginx 配置测试通过
 - [ ] Cloudflare DNS 已代理，SSL 为 Full (strict)
