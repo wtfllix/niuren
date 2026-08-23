@@ -6,12 +6,13 @@ export function runtimeConfigurationErrors() {
   const errors: string[] = [];
   const ratingsEnabled = process.env.RATINGS_ENABLED === "true";
   const visitorsEnabled = process.env.VISITOR_COUNTER_ENABLED !== "false";
-  const databaseRequired = ratingsEnabled || visitorsEnabled;
+  const commentsEnabled = process.env.COMMENTS_ENABLED === "true";
+  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled;
   const databaseUrl = process.env.DATABASE_URL?.trim();
   const cookieSecret = process.env.RATING_COOKIE_SECRET?.trim();
 
   if (databaseRequired && !databaseUrl) {
-    errors.push("启用评分或访客统计时必须设置 DATABASE_URL。");
+    errors.push("启用评分、访客统计或留言时必须设置 DATABASE_URL。");
   } else if (databaseRequired && databaseUrl) {
     try {
       const url = new URL(databaseUrl);
@@ -26,7 +27,34 @@ export function runtimeConfigurationErrors() {
     databaseRequired
     && (!cookieSecret || cookieSecret.length < 32 || cookieSecret.includes("replace-with"))
   ) {
-    errors.push("启用评分或访客统计时，RATING_COOKIE_SECRET 必须至少为 32 个字符。");
+    errors.push("启用评分、访客统计或留言时，RATING_COOKIE_SECRET 必须至少为 32 个字符。");
+  }
+  if (commentsEnabled) {
+    const teamDomain = process.env.CF_ACCESS_TEAM_DOMAIN?.trim();
+    const audience = process.env.CF_ACCESS_AUD?.trim();
+    const adminEmails = (process.env.COMMENT_ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim())
+      .filter(Boolean);
+    let validTeamDomain = false;
+    try {
+      const teamUrl = new URL(teamDomain?.startsWith("https://") ? teamDomain : `https://${teamDomain}`);
+      validTeamDomain = teamUrl.protocol === "https:" && teamUrl.hostname.endsWith(".cloudflareaccess.com");
+    } catch {
+      validTeamDomain = false;
+    }
+    if (
+      !validTeamDomain
+      || !audience
+      || audience.length < 16
+      || !adminEmails.length
+      || adminEmails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      || teamDomain?.includes("your-team")
+      || audience.includes("replace-with")
+      || adminEmails.some((email) => email.endsWith("@example.com"))
+    ) {
+      errors.push("启用留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。");
+    }
   }
 
   return errors;

@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 const sections = [
   [copy.privacy.deviceTitle, copy.privacy.deviceDescription],
   [copy.privacy.ratingTitle, copy.privacy.ratingDescription],
+  [copy.privacy.commentTitle, copy.privacy.commentDescription],
   [copy.privacy.analyticsTitle, copy.privacy.analyticsDescription],
   [copy.privacy.controlTitle, copy.privacy.controlDescription],
 ] as const;

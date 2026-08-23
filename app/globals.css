@@ -628,6 +628,28 @@ body::before { opacity: .08; }
 .rating-stars button.is-active { color: #f2ae3f; text-shadow: 0 1px #9b6623; }
 .rating-stars button:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); }
 .rating-stars button:disabled { cursor: default; opacity: .62; }
+.person-comments { margin-top: 17px; padding-top: 15px; border-top: 1px solid rgba(39,51,74,.18); }
+.person-comments > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.person-comments > header > div { display: flex; align-items: baseline; gap: 8px; }
+.person-comments > header strong { font-size: 13px; }
+.person-comments > header span,
+.person-comments > header small { color: var(--ink-soft); font-size: 9px; }
+.person-comments-loading,
+.person-comments-empty { margin: 11px 0 0; padding: 13px; color: var(--ink-soft); background: rgba(255,250,240,.58); border: 1px dashed rgba(39,51,74,.2); border-radius: 8px; font-size: 10px; text-align: center; }
+.person-comment-list { display: grid; gap: 7px; margin: 11px 0 0; padding: 0; list-style: none; }
+.person-comment-list li { padding: 9px 11px; background: rgba(255,250,240,.78); border: 1px solid rgba(39,51,74,.14); border-radius: 8px; }
+.person-comment-list p { margin: 0; overflow-wrap: anywhere; font-size: 11px; line-height: 1.65; }
+.person-comment-list time { display: block; margin-top: 4px; color: #8a8b81; font-size: 8px; }
+.person-comments-more { width: 100%; margin-top: 7px; padding: 7px; color: var(--ink-soft); background: transparent; border: 1px dashed rgba(39,51,74,.23); border-radius: 7px; font-size: 9px; cursor: pointer; }
+.person-comment-form { display: grid; gap: 7px; margin-top: 12px; }
+.person-comment-form label { font-size: 10px; font-weight: 750; }
+.person-comment-form textarea { width: 100%; min-height: 58px; padding: 9px 10px; resize: vertical; color: var(--ink); background: white; border: 1px solid rgba(39,51,74,.25); border-radius: 8px; outline: 0; font: inherit; font-size: 10px; line-height: 1.6; }
+.person-comment-form textarea:focus { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(63,116,108,.12); }
+.person-comment-form > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.person-comment-form > div span { color: #8a8b81; font-size: 8px; }
+.person-comment-form button { min-height: 31px; padding: 0 12px; color: white; background: var(--forest); border: 0; border-radius: 999px; font-size: 9px; font-weight: 800; cursor: pointer; }
+.person-comment-form button:disabled { cursor: default; opacity: .55; }
+.person-comment-message { margin: 8px 0 0; color: #5f653f; font-size: 9px; line-height: 1.55; }
 
 @media (max-width: 760px) {
   .person-modal { width: calc(100vw - 18px); height: calc(100dvh - 18px); border-radius: 17px; box-shadow: 5px 6px 0 rgba(244,173,67,.72); }
@@ -784,6 +806,26 @@ body::before { opacity: .08; }
 .manager-empty { margin: 0; padding: 55px 20px; color: var(--ink-soft); text-align: center; border: 1px dashed rgba(39,51,74,.22); }
 .manager-empty button { color: white; background: var(--forest); border: 0; }
 
+.comment-manager { min-height: 520px; padding: 26px 30px 40px; background: rgba(255,250,240,.72); border: 1.5px solid rgba(39,51,74,.5); border-radius: 20px; }
+.comment-manager-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(39,51,74,.15); }
+.comment-manager-toolbar > div { display: grid; gap: 4px; }
+.comment-manager-toolbar > div strong { font-size: 18px; }
+.comment-manager-toolbar > div span { color: var(--ink-soft); font-size: 9px; }
+.comment-manager-toolbar nav { display: flex; gap: 7px; }
+.comment-manager-toolbar nav button { min-height: 34px; padding: 0 12px; color: var(--ink-soft); background: white; border: 1px solid rgba(39,51,74,.22); border-radius: 999px; font-size: 10px; font-weight: 750; cursor: pointer; }
+.comment-manager-toolbar nav button.is-active { color: white; background: var(--forest-dark); border-color: var(--forest-dark); }
+.comment-manager-list { display: grid; gap: 12px; margin: 20px 0 0; padding: 0; list-style: none; }
+.comment-manager-list > li { padding: 17px 18px; background: #fffaf0; border: 1px solid rgba(39,51,74,.17); border-radius: 12px; }
+.comment-manager-list > li > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.comment-manager-list > li > header strong { font-size: 13px; }
+.comment-manager-list time { color: var(--ink-soft); font-size: 9px; }
+.comment-manager-list p { margin: 13px 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.75; }
+.comment-manager-list footer { display: flex; justify-content: flex-end; gap: 8px; }
+.comment-manager-list footer button { min-height: 34px; padding: 0 13px; border-radius: 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
+.comment-manager-list footer button:disabled { cursor: wait; opacity: .55; }
+.comment-reject { color: #a34d4a; background: transparent; border: 1px solid rgba(163,77,74,.4); }
+.comment-approve { color: white; background: var(--forest); border: 1px solid var(--forest); }
+
 .music-manager { min-height: 620px; padding: 28px 30px 50px; background: rgba(255,250,240,.72); border: 1.5px solid rgba(39,51,74,.5); border-radius: 20px; }
 .music-manager .manager-toolbar-actions > input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .manager-audio-upload { display: inline-flex; align-items: center; padding: 9px 14px; color: var(--ink); background: #ffe5a5; border: 1px solid rgba(39,51,74,.3); border-radius: 8px; font-size: 11px; font-weight: 750; cursor: pointer; }
@@ -832,6 +874,11 @@ body::before { opacity: .08; }
   .manager-track-fields small { grid-column: auto; }
   .manager-track audio { grid-column: 1 / -1; }
   .manager-remove-track { grid-column: 2; justify-self: end; }
+  .comment-manager { padding: 18px 13px 30px; }
+  .comment-manager-toolbar { align-items: stretch; flex-direction: column; }
+  .comment-manager-toolbar nav { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .comment-manager-toolbar nav button { padding-inline: 6px; }
+  .comment-manager-list > li { padding: 14px; }
 }
 
 /* Multiline bios and social profiles */

@@ -38,7 +38,7 @@ Cloudflare → Nginx → 127.0.0.1:3000
 
 `public/audio/` 中的音频已被 Git 和 Docker 构建上下文忽略，不会上传 GitHub 或进入 GHCR 镜像。它们单独保存在 VPS，并以只读目录挂载给 Web 容器。上线前仍需确认网站播放这些音乐所需的授权。
 
-管理页仅供本机开发使用。不要为了在线编辑而把 `NODE_ENV` 改成 `development` 部署到公网。
+人物与音乐管理页仅供本机开发使用。留言审核页是唯一允许在线使用的管理页，并且必须经过 Cloudflare Access 身份验证。不要为了在线编辑而把 `NODE_ENV` 改成 `development` 部署到公网。
 
 ## 2. 首次同步到 GitHub
 
@@ -184,11 +184,16 @@ WEB_PORT=3000
 
 RATINGS_ENABLED=true
 VISITOR_COUNTER_ENABLED=true
+COMMENTS_ENABLED=false
 POSTGRES_PASSWORD=这里填写第一条随机结果
 POSTGRES_PORT=5432
 DATABASE_URL=postgresql://niuren:这里填写同一个数据库密码@127.0.0.1:5432/niuren
 DATABASE_SSL=false
 RATING_COOKIE_SECRET=这里填写第二条随机结果
+
+CF_ACCESS_TEAM_DOMAIN=
+CF_ACCESS_AUD=
+COMMENT_ADMIN_EMAILS=
 ```
 
 注意：
@@ -200,6 +205,7 @@ RATING_COOKIE_SECRET=这里填写第二条随机结果
 - 当前 Actions 工作流将公开域名固定为 `https://niu123.net`。域名变更时必须同时修改工作流构建参数和 VPS `.env`；canonical、sitemap 和分享信息以构建镜像时的值为准。
 - `WEB_PORT` 默认是 `3000`；如果宿主机已有其他服务占用该端口，可改为 `3100`，并同步修改 Nginx upstream 与本机健康检查地址。
 - `IMAGE_TAG=latest` 适合日常更新；需要锁定或回滚时改为 Actions 生成的 `sha-*` 标签。
+- 留言功能应先保持 `COMMENTS_ENABLED=false`；完成第 10 节的 Cloudflare Access 配置和 `003-comments.sql` 迁移后再启用。
 - 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
 
 可以只检查 Compose 配置是否合法而不打印展开后的秘密：
@@ -263,7 +269,7 @@ curl --fail http://127.0.0.1:3000/health
 
 健康接口应返回包含 `"status":"ok"` 的 JSON。
 
-如果返回 503 且包含 `"configuration":"invalid"`，优先检查 `DATABASE_URL`、`RATING_COOKIE_SECRET`、`RATINGS_ENABLED` 和 `VISITOR_COUNTER_ENABLED`。示例密码及短于 32 字符的 Cookie 密钥会被拒绝。
+如果返回 503 且包含 `"configuration":"invalid"`，优先检查数据库、Cookie 密钥和已开启功能所需的环境变量。留言开启时还必须提供有效的 Cloudflare Access 团队域名、Audience 和管理员邮箱。
 
 Compose 的安全边界：
 
@@ -272,10 +278,10 @@ Compose 的安全边界：
 - Web 镜像由 GHCR 拉取，VPS 不保存 Docker 构建缓存
 - `/opt/niuren/public/audio` 只读挂载到容器 `/app/public/audio`
 - Web 容器使用只读文件系统、丢弃 Linux capabilities，并限制资源
-- 评分和匿名访客数据保存在 Docker 命名卷 `rating-data`
+- 评分、嘉宾留言和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql` 和 `deploy/postgres/002-visitors.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql` 和 `003-comments.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -350,13 +356,13 @@ sudo systemctl reload nginx
 当前模板已经包含：
 
 - 每 IP 请求与连接数限制
-- 评分及访客统计接口的请求体限制和方法白名单
+- 评分、留言及访客统计接口的请求体限制和方法白名单
 - 静态图片、音频与 Next.js 构建文件的长期缓存
 - 普通页面仅允许 GET/HEAD
 - 反向代理真实协议和访客 IP
 - 清除客户端传入的 `CF-Connecting-IP`，应用只采用 Nginx 重写的 `X-Real-IP`
 
-不要把生产环境的 `/api/manage/*` 放行。项目自身也会在生产环境拒绝管理写入，但 Nginx 的方法限制是额外防线。
+除经过 Cloudflare Access 和源站 JWT 双重验证的 `/api/manage/comments` 外，不要把生产环境的 `/api/manage/*` 放行。Nginx 的方法限制是额外防线。
 
 ## 10. 配置 Cloudflare
 
@@ -386,6 +392,27 @@ sudo systemctl reload nginx
 - 对评分 PUT 接口设置合理的边缘限频
 - 开启机器人与 DDoS 防护
 - 将源站 80/443 防火墙来源限制为 Cloudflare IP 段
+
+### 留言审核 Access
+
+留言提交后默认进入 PostgreSQL 的 `pending` 状态，只有通过 `/manage/comments` 审核后才会公开。启用前在 Cloudflare 控制台完成：
+
+1. 进入 `Zero Trust → Access controls → Applications`，创建一个 Self-hosted 应用。
+2. 在同一个应用中添加两个受保护路径：`niu123.net/manage/comments*` 和 `niu123.net/api/manage/comments*`。
+3. Allow 策略只包含实际管理员邮箱，不要允许任意邮箱域名。
+4. 登录方式可选 One-time PIN，管理员访问时通过邮箱验证码登录。
+5. 从应用设置复制 Audience 标签，并确认 Zero Trust 团队域名。
+
+随后填写 VPS `.env`：
+
+```dotenv
+CF_ACCESS_TEAM_DOMAIN=你的团队名.cloudflareaccess.com
+CF_ACCESS_AUD=Access应用的Audience标签
+COMMENT_ADMIN_EMAILS=你的管理员邮箱
+COMMENTS_ENABLED=true
+```
+
+应用会在源站验证 `Cf-Access-Jwt-Assertion` 的签名、签发方、Audience 和管理员邮箱。只检查请求头是否存在是不安全的。配置完成后重建 Web 容器，并分别确认未登录访问审核页会进入 Access 登录页、登录后可以读取待审核列表。
 
 ## 11. 上线验收
 
@@ -463,7 +490,7 @@ docker image prune -f
 
 ## 13. PostgreSQL 备份
 
-代码、内容 JSON 与公开图片由 Git 保存；音乐文件、访客评分和匿名访客计数不在 Git 中，必须单独备份。
+代码、内容 JSON 与公开图片由 Git 保存；音乐文件、访客评分、嘉宾留言和匿名访客计数不在 Git 中，必须单独备份。
 
 创建备份：
 
@@ -502,6 +529,7 @@ curl --fail http://127.0.0.1:3000/health
 cd /opt/niuren
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/001-ratings.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/002-visitors.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/003-comments.sql
 ```
 
 以后增加 `003-*.sql` 时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
@@ -534,6 +562,8 @@ curl --fail http://127.0.0.1:3000/health
 | GHCR 没有新镜像 | GitHub Actions 的 `verify`、`publish-image` 是否全部成功 |
 | 评分显示不可用 | DB 是否健康、`RATINGS_ENABLED`、数据库密码、迁移是否执行 |
 | 首页不显示小牛崽人数 | DB 是否健康、`VISITOR_COUNTER_ENABLED`、`002-visitors.sql` 是否执行 |
+| 节点弹窗不显示留言区 | DB 是否健康、`COMMENTS_ENABLED`、`003-comments.sql` 和 Access 环境变量是否配置 |
+| 留言审核页返回 404/401 | Cloudflare Access 是否覆盖页面和 API 两个路径、JWT Audience 与管理员邮箱是否一致 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
 | canonical 域名不正确 | Actions 工作流中的 `NEXT_PUBLIC_SITE_URL` 和 `publish-image` 构建记录 |
 | 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
@@ -575,7 +605,7 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] 正式域名首页、嘉宾、夯拉榜和评分统计已验收
 - [ ] 隐私说明页、纠错/删除渠道和页脚入口已验收
 - [ ] 同一浏览器刷新首页不会重复增加小牛崽人数
-- [ ] 正式环境管理页返回 404
+- [ ] 正式环境人物和音乐管理页返回 404，留言审核页必须通过 Cloudflare Access 登录
 - [ ] 手机和桌面端均已检查
 - [ ] 发行提交完成且本地工作区干净
 - [ ] 已创建 `v1.0.0` Git 标签

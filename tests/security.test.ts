@@ -89,4 +89,32 @@ describe("生产运行配置", () => {
     vi.stubEnv("RATING_COOKIE_SECRET", "replace-with-at-least-32-random-characters");
     expect(runtimeConfigurationErrors()).toHaveLength(2);
   });
+
+  it("启用留言时要求 Cloudflare Access 审核配置", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RATINGS_ENABLED", "false");
+    vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
+    vi.stubEnv("COMMENTS_ENABLED", "true");
+    vi.stubEnv("DATABASE_URL", "postgresql://niuren:strong-password@db:5432/niuren");
+    vi.stubEnv("RATING_COOKIE_SECRET", "a-secure-cookie-secret-with-32-characters");
+    vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "");
+    vi.stubEnv("CF_ACCESS_AUD", "");
+    vi.stubEnv("COMMENT_ADMIN_EMAILS", "");
+    expect(runtimeConfigurationErrors()).toEqual([
+      "启用留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。",
+    ]);
+  });
+
+  it("接受完整的留言审核配置", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RATINGS_ENABLED", "false");
+    vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
+    vi.stubEnv("COMMENTS_ENABLED", "true");
+    vi.stubEnv("DATABASE_URL", "postgresql://niuren:strong-password@db:5432/niuren");
+    vi.stubEnv("RATING_COOKIE_SECRET", "a-secure-cookie-secret-with-32-characters");
+    vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "niuren.cloudflareaccess.com");
+    vi.stubEnv("CF_ACCESS_AUD", "0123456789abcdef0123456789abcdef");
+    vi.stubEnv("COMMENT_ADMIN_EMAILS", "owner@niu123.net");
+    expect(runtimeConfigurationErrors()).toEqual([]);
+  });
 });

@@ -132,11 +132,15 @@ docker compose stop db
 | `WEB_PORT` | 否 | Web 在宿主机回环地址监听的端口，默认 `3000`；端口占用时可改为 `3100` |
 | `RATINGS_ENABLED` | 否 | 是否启用公共五星评分，默认 `true` |
 | `VISITOR_COUNTER_ENABLED` | 否 | 是否启用首页匿名独立访客计数，默认 `true` |
+| `COMMENTS_ENABLED` | 否 | 是否启用审核后展示的嘉宾留言，默认 `false` |
 | `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
 | `POSTGRES_PORT` | 否 | PostgreSQL 本机回环端口，默认 `5432` |
 | `DATABASE_URL` | 本地开发必填 | 本地 Next.js 连接 PostgreSQL 的地址 |
 | `DATABASE_SSL` | 否 | 外部托管数据库要求 TLS 时设为 `true` |
-| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分及访客设备 Cookie |
+| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分、留言及访客设备 Cookie |
+| `CF_ACCESS_TEAM_DOMAIN` | 启用留言时必填 | Cloudflare Access 团队域名，例如 `team.cloudflareaccess.com` |
+| `CF_ACCESS_AUD` | 启用留言时必填 | 留言审核 Access 应用的 Audience 标签 |
+| `COMMENT_ADMIN_EMAILS` | 启用留言时必填 | 可审核留言的邮箱，多个邮箱用英文逗号分隔 |
 
 `NEXT_PUBLIC_*` 会进入浏览器构建产物，不能存放密码、API Token 或私钥。`.env` 与 `.env.local` 已被 Git 忽略，不要强制提交。
 

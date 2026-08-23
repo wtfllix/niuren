@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef } from "react";
 import { ArrowUpRightIcon, PlayIcon } from "@/components/icons";
+import { PersonComments } from "@/components/person-comments";
 import { RatingWidget } from "@/components/rating-widget";
 import { SocialLinks } from "@/components/social-links";
 import { copy } from "@/lib/copy";
@@ -38,7 +39,7 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
 
       const focusable = Array.from(
         modalRef.current?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       );
       if (!focusable.length) return;
@@ -96,6 +97,7 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
             <h2 id={`person-modal-title-${person.id}`}>{person.name}</h2>
             {person.aliases.length ? <p className="person-modal-aliases">{copy.person.aliasesPrefix}：{person.aliases.join("、")}</p> : null}
             <RatingWidget personId={person.id} personName={person.name} />
+            <PersonComments key={person.id} personId={person.id} personName={person.name} />
             <p className="person-modal-summary">{person.summary}</p>
             <SocialLinks links={person.socialLinks} />
             <div className="card-tags large">

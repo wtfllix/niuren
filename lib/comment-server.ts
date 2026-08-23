@@ -1,0 +1,150 @@
+import "server-only";
+import type { PoolClient, QueryResultRow } from "pg";
+import { commentAdminConfigured } from "@/lib/comment-admin";
+import { databaseConfigured, getDatabasePool } from "@/lib/database";
+import type { AdminComment, CommentStatus, PersonComment } from "@/lib/comment-types";
+
+type CommentRow = QueryResultRow & {
+  id: string | number;
+  person_id: string;
+  content: string;
+  status: CommentStatus;
+  created_at: Date;
+  reviewed_at: Date | null;
+};
+
+const PUBLIC_COMMENT_LIMIT = 50;
+const ADMIN_COMMENT_LIMIT = 200;
+const DAILY_DEVICE_LIMIT = 5;
+const DAILY_PERSON_LIMIT = 2;
+
+export class CommentRateLimitError extends Error {}
+export class DuplicateCommentError extends Error {}
+
+export function commentsEnabled() {
+  return process.env.COMMENTS_ENABLED === "true" && databaseConfigured() && commentAdminConfigured();
+}
+
+function toPublicComment(row: CommentRow): PersonComment {
+  return {
+    id: String(row.id),
+    content: row.content,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
+export async function getApprovedComments(personId: string) {
+  const pool = commentsEnabled() ? getDatabasePool() : null;
+  if (!pool) return { comments: [] as PersonComment[], count: 0 };
+  const [commentsResult, countResult] = await Promise.all([
+    pool.query<CommentRow>(
+      `SELECT id, person_id, content, status, created_at, reviewed_at
+       FROM person_comments
+       WHERE person_id = $1 AND status = 'approved'
+       ORDER BY reviewed_at DESC, id DESC
+       LIMIT $2`,
+      [personId, PUBLIC_COMMENT_LIMIT],
+    ),
+    pool.query<{ count: string | number }>(
+      `SELECT COUNT(*) AS count
+       FROM person_comments
+       WHERE person_id = $1 AND status = 'approved'`,
+      [personId],
+    ),
+  ]);
+  return {
+    comments: commentsResult.rows.map(toPublicComment),
+    count: Number(countResult.rows[0]?.count ?? 0),
+  };
+}
+
+async function checkSubmissionLimits(
+  client: PoolClient,
+  personId: string,
+  deviceHash: string,
+  content: string,
+) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [deviceHash]);
+  const limitResult = await client.query<{ total_count: string | number; person_count: string | number }>(
+    `SELECT
+       COUNT(*) AS total_count,
+       COUNT(*) FILTER (WHERE person_id = $2) AS person_count
+     FROM person_comments
+     WHERE device_id_hash = $1 AND created_at >= NOW() - INTERVAL '24 hours'`,
+    [deviceHash, personId],
+  );
+  const limits = limitResult.rows[0];
+  if (
+    Number(limits?.total_count ?? 0) >= DAILY_DEVICE_LIMIT
+    || Number(limits?.person_count ?? 0) >= DAILY_PERSON_LIMIT
+  ) {
+    throw new CommentRateLimitError("今天提交的留言有点多，请明天再来。");
+  }
+
+  const duplicateResult = await client.query(
+    `SELECT 1
+     FROM person_comments
+     WHERE device_id_hash = $1
+       AND person_id = $2
+       AND content = $3
+       AND created_at >= NOW() - INTERVAL '7 days'
+     LIMIT 1`,
+    [deviceHash, personId, content],
+  );
+  if (duplicateResult.rowCount) throw new DuplicateCommentError("这条留言已经提交过了。");
+}
+
+export async function submitComment(personId: string, deviceHash: string, content: string) {
+  const pool = commentsEnabled() ? getDatabasePool() : null;
+  if (!pool) throw new Error("留言功能尚未启用。");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await checkSubmissionLimits(client, personId, deviceHash, content);
+    const result = await client.query<CommentRow>(
+      `INSERT INTO person_comments (person_id, device_id_hash, content)
+       VALUES ($1, $2, $3)
+       RETURNING id, person_id, content, status, created_at, reviewed_at`,
+      [personId, deviceHash, content],
+    );
+    await client.query("COMMIT");
+    return toPublicComment(result.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getCommentsForReview(status: CommentStatus) {
+  const pool = commentsEnabled() ? getDatabasePool() : null;
+  if (!pool) return [] as Omit<AdminComment, "personName">[];
+  const result = await pool.query<CommentRow>(
+    `SELECT id, person_id, content, status, created_at, reviewed_at
+     FROM person_comments
+     WHERE status = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2`,
+    [status, ADMIN_COMMENT_LIMIT],
+  );
+  return result.rows.map((row) => ({
+    ...toPublicComment(row),
+    personId: row.person_id,
+    personName: "",
+    status: row.status,
+    reviewedAt: row.reviewed_at?.toISOString() ?? null,
+  }));
+}
+
+export async function reviewComment(id: string, status: Exclude<CommentStatus, "pending">, reviewedBy: string) {
+  const pool = commentsEnabled() ? getDatabasePool() : null;
+  if (!pool) throw new Error("留言功能尚未启用。");
+  const result = await pool.query(
+    `UPDATE person_comments
+     SET status = $2, reviewed_at = NOW(), reviewed_by = $3
+     WHERE id = $1`,
+    [id, status, reviewedBy],
+  );
+  return Boolean(result.rowCount);
+}
