@@ -4,9 +4,9 @@
 
 网站不托管或播放视频，核心路径是：**时间轴 → 嘉宾资料弹窗 → Bilibili 原视频**。
 
-当前版本：`v1.0.0`（首个准备发行的版本）
+当前版本：`v1.1.0`（新增“想对牛人说”便利贴墙）
 
-## V1 功能
+## 功能
 
 - S 形相遇时间轴，节点展示嘉宾照片并在本页打开资料弹窗
 - 嘉宾简介、标签、社交链接与经典视频列表
@@ -14,6 +14,7 @@
 - 浏览器本地“夯拉榜”及带站点访客数的高清分享图
 - 公共五星评分与评分统计
 - 首页匿名独立访客累计人数
+- “想对牛人说”匿名便利贴墙
 - 直播弹幕墙与随机音乐播放器
 - 基础 SEO、Open Graph、sitemap 和 robots 配置
 - 手机与桌面自适应
@@ -54,12 +55,25 @@ Next.js standalone 容器
 | `/people` | 全部嘉宾与搜索 |
 | `/ranking` | 浏览器本地夯拉榜 |
 | `/stats` | 公共五星评分统计 |
+| `/say` | “想对牛人说”匿名便利贴墙 |
 | `/privacy` | 匿名 Cookie、评分、访客统计与访问分析说明 |
 | `/manage` | 本地人物维护，仅开发环境开放 |
 | `/manage/music` | 本地音乐维护，仅开发环境开放 |
+| `/manage/comments` | 受 Cloudflare Access 保护的统一留言审核后台 |
 | `/health` | 容器与反向代理健康检查 |
 
 生产环境中的 `/manage`、`/manage/music` 及其写入接口会返回 404，不能作为线上后台使用。
+
+## 便利贴接口
+
+“想对牛人说”页面使用同源 JSON 接口：
+
+- `GET /api/v1/notes`：按提交时间从新到旧读取 20 张便利贴；响应中的 `nextCursor` 可作为下一次请求的 `cursor` 参数，页面会自动向下加载。
+- `POST /api/v1/notes`：提交 `{"nickname":"可重复昵称","content":"想说的话"}`，昵称为 1–16 个字符且无需唯一，内容为 2–300 个字符；提交后进入统一留言后台，审核通过才会公开展示。
+
+提交接口要求 `Content-Type: application/json` 和有效的同源 `Origin`，并按匿名设备和 IP 限流。便利贴不支持网址，每个匿名设备 24 小时最多提交 3 张。
+
+`004-niuren-notes.sql` 会在便利贴表为空时写入 10 条初始内容，其中 5 条直接展示、5 条进入待审核，便于验证完整审核流程。已有任何便利贴时不会重复写入；迁移也会将尚未人工处理的对应初始内容转入待审核，审核完成后重复执行不会重置结果。
 
 ## 本地运行
 
@@ -84,7 +98,7 @@ docker compose up -d db
 npm run dev
 ```
 
-数据库只绑定到 `127.0.0.1:5432`。首次创建数据卷时会自动执行[评分表结构](deploy/postgres/001-ratings.sql)和[访客表结构](deploy/postgres/002-visitors.sql)。如果数据库卷已经存在，需要按照 [部署指南的数据库迁移章节](DEPLOYMENT.md#14-数据库迁移)手动执行新增迁移。如果本机的 5432 已被占用，可在 `.env` 中设置 `POSTGRES_PORT=5433`，并同步修改 `.env.local` 的 `DATABASE_URL`。
+数据库只绑定到 `127.0.0.1:5432`。首次创建数据卷时会自动依次执行 `deploy/postgres/` 下的表结构脚本。如果数据库卷已经存在，需要按照 [部署指南的数据库迁移章节](DEPLOYMENT.md#14-数据库迁移)手动执行新增迁移。如果本机的 5432 已被占用，可在 `.env` 中设置 `POSTGRES_PORT=5433`，并同步修改 `.env.local` 的 `DATABASE_URL`。
 
 停止本地数据库：
 
@@ -133,14 +147,15 @@ docker compose stop db
 | `RATINGS_ENABLED` | 否 | 是否启用公共五星评分，默认 `true` |
 | `VISITOR_COUNTER_ENABLED` | 否 | 是否启用首页匿名独立访客计数，默认 `true` |
 | `COMMENTS_ENABLED` | 否 | 是否启用审核后展示的嘉宾留言，默认 `false` |
+| `NIUREN_NOTES_ENABLED` | 否 | 是否启用“想对牛人说”便利贴墙；需完成数据库迁移和留言审核 Access 配置 |
 | `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
 | `POSTGRES_PORT` | 否 | PostgreSQL 本机回环端口，默认 `5432` |
 | `DATABASE_URL` | 本地开发必填 | 本地 Next.js 连接 PostgreSQL 的地址 |
 | `DATABASE_SSL` | 否 | 外部托管数据库要求 TLS 时设为 `true` |
-| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分、留言及访客设备 Cookie |
-| `CF_ACCESS_TEAM_DOMAIN` | 启用留言时必填 | Cloudflare Access 团队域名，例如 `team.cloudflareaccess.com` |
-| `CF_ACCESS_AUD` | 启用留言时必填 | 留言审核 Access 应用的 Audience 标签 |
-| `COMMENT_ADMIN_EMAILS` | 启用留言时必填 | 可审核留言的邮箱，多个邮箱用英文逗号分隔 |
+| `RATING_COOKIE_SECRET` | 生产必填 | 至少 32 字符，用于签名匿名评分、留言、便利贴及访客设备 Cookie |
+| `CF_ACCESS_TEAM_DOMAIN` | 启用任一公开留言时必填 | Cloudflare Access 团队域名，例如 `team.cloudflareaccess.com` |
+| `CF_ACCESS_AUD` | 启用任一公开留言时必填 | 统一留言审核 Access 应用的 Audience 标签 |
+| `COMMENT_ADMIN_EMAILS` | 启用任一公开留言时必填 | 可审核留言和便利贴的邮箱，多个邮箱用英文逗号分隔 |
 
 `NEXT_PUBLIC_*` 会进入浏览器构建产物，不能存放密码、API Token 或私钥。`.env` 与 `.env.local` 已被 Git 忽略，不要强制提交。
 

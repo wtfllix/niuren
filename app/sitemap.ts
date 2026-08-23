@@ -13,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteConfig.url}/people`, lastModified: latestDate, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteConfig.url}/ranking`, lastModified: latestDate, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteConfig.url}/stats`, lastModified: latestDate, changeFrequency: "daily", priority: 0.7 },
+    { url: `${siteConfig.url}/say`, changeFrequency: "daily", priority: 0.7 },
     { url: `${siteConfig.url}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     ...people.map((person) => ({
       url: `${siteConfig.url}/people/${person.slug}`,

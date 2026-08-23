@@ -13,6 +13,7 @@ services:
       - ./deploy/postgres/001-ratings.sql:/docker-entrypoint-initdb.d/001-ratings.sql:ro
       - ./deploy/postgres/002-visitors.sql:/docker-entrypoint-initdb.d/002-visitors.sql:ro
       - ./deploy/postgres/003-comments.sql:/docker-entrypoint-initdb.d/003-comments.sql:ro
+      - ./deploy/postgres/004-niuren-notes.sql:/docker-entrypoint-initdb.d/004-niuren-notes.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s
@@ -43,6 +44,7 @@ services:
       RATINGS_ENABLED: ${RATINGS_ENABLED:-true}
       VISITOR_COUNTER_ENABLED: ${VISITOR_COUNTER_ENABLED:-true}
       COMMENTS_ENABLED: ${COMMENTS_ENABLED:-false}
+      NIUREN_NOTES_ENABLED: ${NIUREN_NOTES_ENABLED:-false}
       DATABASE_URL: postgresql://niuren:${POSTGRES_PASSWORD:?请在 .env 中配置数据库密码}@db:5432/niuren
       DATABASE_SSL: "false"
       RATING_COOKIE_SECRET: ${RATING_COOKIE_SECRET:?请在 .env 中配置匿名设备 Cookie 密钥}

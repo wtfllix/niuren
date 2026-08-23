@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { copy } from "@/lib/copy";
 import { VisitorBanner } from "@/components/visitor-banner";
+import { SiteNavigation } from "@/components/site-navigation";
 
 export function SiteHeader() {
   return (
@@ -14,14 +15,7 @@ export function SiteHeader() {
           </span>
         </Link>
         <VisitorBanner />
-        <nav className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
-          <Link href="/">{copy.navigation.home}</Link>
-          <a href="https://www.huya.com/116864" target="_blank" rel="noopener noreferrer">{copy.navigation.liveRoom}</a>
-          <Link href="/people">{copy.navigation.people}</Link>
-          <Link href="/ranking">{copy.navigation.ranking}</Link>
-          <Link href="/stats">{copy.navigation.stats}</Link>
-          <a href="https://kook.vip/2LFfNQ" target="_blank" rel="noopener noreferrer">{copy.navigation.community}</a>
-        </nav>
+        <SiteNavigation />
       </div>
     </header>
   );

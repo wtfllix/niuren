@@ -19,8 +19,8 @@ export default async function CommentManagePage() {
     <div className="manager-page shell">
       <header className="manager-heading">
         <p>COMMENT MODERATION</p>
-        <h1>嘉宾留言审核</h1>
-        <span>留言只有审核通过后才会显示在对应嘉宾的节点弹窗中。</span>
+        <h1>公开留言审核</h1>
+        <span>统一审核嘉宾留言与“想对牛人说”便利贴，通过后才会在对应页面公开展示。</span>
       </header>
       <CommentManager />
     </div>

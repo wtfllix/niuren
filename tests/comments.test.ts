@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { COMMENT_MAX_LENGTH } from "@/lib/comment-types";
-import { formatCommentForDanmaku, mergeDanmakuMessages } from "@/lib/comment-feed";
-import { commentReviewSchema, commentSubmissionSchema } from "@/lib/comment-validation";
+import { createDanmakuFeedItems, formatCommentForDanmaku, mergeDanmakuMessages } from "@/lib/comment-feed";
+import {
+  commentReviewSchema,
+  commentSubmissionSchema,
+  moderationReviewSchema,
+} from "@/lib/comment-validation";
 
 describe("嘉宾留言校验", () => {
   it("整理首尾和连续空白", () => {
@@ -20,6 +24,8 @@ describe("嘉宾留言校验", () => {
     expect(commentReviewSchema.safeParse({ id: "12", status: "approved" }).success).toBe(true);
     expect(commentReviewSchema.safeParse({ id: "12 OR 1=1", status: "approved" }).success).toBe(false);
     expect(commentReviewSchema.safeParse({ id: "12", status: "pending" }).success).toBe(false);
+    expect(moderationReviewSchema.safeParse({ id: "12", source: "note", status: "approved" }).success).toBe(true);
+    expect(moderationReviewSchema.safeParse({ id: "12", source: "unknown", status: "approved" }).success).toBe(false);
   });
 
   it("把已审核留言标注嘉宾后放到首页弹幕前面", () => {
@@ -27,6 +33,7 @@ describe("嘉宾留言校验", () => {
       id: "3",
       personId: "person-3",
       personName: "冷水鱼",
+      personSlug: "guest-c",
       content: "太神了",
       createdAt: "2026-08-23T00:00:00.000Z",
     };
@@ -34,6 +41,16 @@ describe("嘉宾留言校验", () => {
     expect(mergeDanmakuMessages(["原有弹幕"], [comment])).toEqual([
       "给冷水鱼：太神了",
       "原有弹幕",
+    ]);
+    expect(createDanmakuFeedItems(["原有弹幕"], [comment])).toEqual([
+      {
+        id: "comment-3",
+        kind: "comment",
+        text: "给冷水鱼：太神了",
+        personName: "冷水鱼",
+        personSlug: "guest-c",
+      },
+      { id: "static-0", kind: "static", text: "原有弹幕" },
     ]);
   });
 });

@@ -7,7 +7,8 @@ export function runtimeConfigurationErrors() {
   const ratingsEnabled = process.env.RATINGS_ENABLED === "true";
   const visitorsEnabled = process.env.VISITOR_COUNTER_ENABLED !== "false";
   const commentsEnabled = process.env.COMMENTS_ENABLED === "true";
-  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled;
+  const niurenNotesEnabled = process.env.NIUREN_NOTES_ENABLED === "true";
+  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled || niurenNotesEnabled;
   const databaseUrl = process.env.DATABASE_URL?.trim();
   const cookieSecret = process.env.RATING_COOKIE_SECRET?.trim();
 
@@ -29,7 +30,7 @@ export function runtimeConfigurationErrors() {
   ) {
     errors.push("启用评分、访客统计或留言时，RATING_COOKIE_SECRET 必须至少为 32 个字符。");
   }
-  if (commentsEnabled) {
+  if (commentsEnabled || niurenNotesEnabled) {
     const teamDomain = process.env.CF_ACCESS_TEAM_DOMAIN?.trim();
     const audience = process.env.CF_ACCESS_AUD?.trim();
     const adminEmails = (process.env.COMMENT_ADMIN_EMAILS ?? "")
@@ -53,7 +54,7 @@ export function runtimeConfigurationErrors() {
       || audience.includes("replace-with")
       || adminEmails.some((email) => email.endsWith("@example.com"))
     ) {
-      errors.push("启用留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。");
+      errors.push("启用公开留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。");
     }
   }
 

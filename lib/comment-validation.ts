@@ -29,3 +29,9 @@ export const commentReviewSchema = z.object({
   id: z.string().regex(/^\d+$/),
   status: z.enum(["approved", "rejected"]),
 }).strict();
+
+export const moderationReviewSchema = z.object({
+  id: z.string().regex(/^\d+$/),
+  source: z.enum(["person", "note"]),
+  status: z.enum(["approved", "rejected"]),
+}).strict();

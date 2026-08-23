@@ -1,6 +1,18 @@
 export const COMMENT_MAX_LENGTH = 50;
 
 export type CommentStatus = "pending" | "approved" | "rejected";
+export type ModerationSource = "person" | "note";
+
+export type AdminModerationItem = {
+  id: string;
+  source: ModerationSource;
+  title: string;
+  subtitle: string;
+  content: string;
+  status: CommentStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+};
 
 export type PersonComment = {
   id: string;
@@ -18,6 +30,7 @@ export type PublicCommentsResponse = {
 export type CommentFeedItem = PersonComment & {
   personId: string;
   personName: string;
+  personSlug: string;
 };
 
 export type PublicCommentFeedResponse = {

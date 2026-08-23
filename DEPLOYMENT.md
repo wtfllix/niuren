@@ -1,4 +1,4 @@
-# 牛人探花 V1 部署指南
+# 牛人探花 V1.1 部署指南
 
 本文档面向 Ubuntu VPS，目标架构为：
 
@@ -85,7 +85,7 @@ git status --short
 ```bash
 git init
 git add .
-git commit -m "release: v1.0.0"
+git commit -m "release: v1.1.0"
 git branch -M main
 git remote add origin git@github.com:YOUR_NAME/YOUR_REPOSITORY.git
 git push -u origin main
@@ -95,15 +95,15 @@ git push -u origin main
 
 ```bash
 git add .
-git commit -m "release: v1.0.0"
+git commit -m "release: v1.1.0"
 git push origin main
 ```
 
 建议为封板版本添加不可变标签：
 
 ```bash
-git tag -a v1.0.0 -m "牛人探花首个发行版"
-git push origin v1.0.0
+git tag -a v1.1.0 -m "牛人探花 v1.1.0 便利贴与统一留言审核"
+git push origin v1.1.0
 ```
 
 推送后等待 GitHub Actions 中的 `CI` 工作流全部通过。`verify` 成功后，`publish-image` 会自动构建 `linux/amd64` 镜像并发布：
@@ -185,6 +185,7 @@ WEB_PORT=3000
 RATINGS_ENABLED=true
 VISITOR_COUNTER_ENABLED=true
 COMMENTS_ENABLED=false
+NIUREN_NOTES_ENABLED=false
 POSTGRES_PASSWORD=这里填写第一条随机结果
 POSTGRES_PORT=5432
 DATABASE_URL=postgresql://niuren:这里填写同一个数据库密码@127.0.0.1:5432/niuren
@@ -206,6 +207,7 @@ COMMENT_ADMIN_EMAILS=
 - `WEB_PORT` 默认是 `3000`；如果宿主机已有其他服务占用该端口，可改为 `3100`，并同步修改 Nginx upstream 与本机健康检查地址。
 - `IMAGE_TAG=latest` 适合日常更新；需要锁定或回滚时改为 Actions 生成的 `sha-*` 标签。
 - 留言功能应先保持 `COMMENTS_ENABLED=false`；完成第 10 节的 Cloudflare Access 配置和 `003-comments.sql` 迁移后再启用。
+- 便利贴墙应先保持 `NIUREN_NOTES_ENABLED=false`；执行 `004-niuren-notes.sql` 并完成第 10 节的统一留言审核 Access 配置后再启用。
 - 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
 
 可以只检查 Compose 配置是否合法而不打印展开后的秘密：
@@ -278,10 +280,10 @@ Compose 的安全边界：
 - Web 镜像由 GHCR 拉取，VPS 不保存 Docker 构建缓存
 - `/opt/niuren/public/audio` 只读挂载到容器 `/app/public/audio`
 - Web 容器使用只读文件系统、丢弃 Linux capabilities，并限制资源
-- 评分、嘉宾留言和匿名访客数据保存在 Docker 命名卷 `rating-data`
+- 评分、嘉宾留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql` 和 `003-comments.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql` 和 `004-niuren-notes.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -356,7 +358,7 @@ sudo systemctl reload nginx
 当前模板已经包含：
 
 - 每 IP 请求与连接数限制
-- 评分、留言及访客统计接口的请求体限制和方法白名单
+- 评分、嘉宾留言、便利贴及访客统计接口的请求体限制和方法白名单
 - 静态图片、音频与 Next.js 构建文件的长期缓存
 - 普通页面仅允许 GET/HEAD
 - 反向代理真实协议和访客 IP
@@ -389,13 +391,13 @@ sudo systemctl reload nginx
 ### 安全
 
 - 开启 Cloudflare 托管 WAF 规则
-- 对评分 PUT 接口设置合理的边缘限频
+- 对评分 PUT、嘉宾留言 POST 和便利贴 POST 接口设置合理的边缘限频
 - 开启机器人与 DDoS 防护
 - 将源站 80/443 防火墙来源限制为 Cloudflare IP 段
 
 ### 留言审核 Access
 
-留言提交后默认进入 PostgreSQL 的 `pending` 状态，只有通过 `/manage/comments` 审核后才会公开。启用前在 Cloudflare 控制台完成：
+嘉宾留言和“想对牛人说”便利贴提交后都会进入 PostgreSQL 的 `pending` 状态，只有通过 `/manage/comments` 统一审核后才会公开。启用前在 Cloudflare 控制台完成：
 
 1. 进入 `Zero Trust → Access controls → Applications`，创建一个 Self-hosted 应用。
 2. 在同一个应用中添加两个受保护路径：`niu123.net/manage/comments*` 和 `niu123.net/api/manage/comments*`。
@@ -410,9 +412,10 @@ CF_ACCESS_TEAM_DOMAIN=你的团队名.cloudflareaccess.com
 CF_ACCESS_AUD=Access应用的Audience标签
 COMMENT_ADMIN_EMAILS=你的管理员邮箱
 COMMENTS_ENABLED=true
+NIUREN_NOTES_ENABLED=true
 ```
 
-应用会在源站验证 `Cf-Access-Jwt-Assertion` 的签名、签发方、Audience 和管理员邮箱。只检查请求头是否存在是不安全的。配置完成后重建 Web 容器，并分别确认未登录访问审核页会进入 Access 登录页、登录后可以读取待审核列表。
+两个功能开关可以独立启用，但只要启用其中任意一个，就必须保留完整的 Access 配置。应用会在源站验证 `Cf-Access-Jwt-Assertion` 的签名、签发方、Audience 和管理员邮箱。只检查请求头是否存在是不安全的。配置完成后重建 Web 容器，并分别确认未登录访问审核页会进入 Access 登录页、登录后可以读取待审核列表。
 
 ## 11. 上线验收
 
@@ -430,11 +433,16 @@ curl --fail https://niu123.net/health
 
 再用浏览器逐项检查：
 
-- 首页、嘉宾列表、夯拉榜和评分统计正常打开
+- 首页、嘉宾列表、夯拉榜、评分统计和“想对牛人说”正常打开
+- 主导航顺序为“主页 → 互动模块 → 展示模块 → 外链”，互动、静态展示和外链按钮有明确视觉区别
 - 时间轴节点弹窗能够打开与关闭
 - Bilibili 链接跳转正确
 - 五星评分能提交、刷新后仍保留
 - 评分统计中的嘉宾条目可打开留言弹窗，首页弹幕墙只展示审核通过的留言
+- 便利贴墙初始显示5张已通过内容，继续向下滚动时有贴上墙的进入动画
+- 便利贴昵称可以重复；提交后提示等待审核，内容不会立即出现在公开墙面
+- `/manage/comments` 可以按嘉宾留言、便利贴及审核状态筛选；5张待审核初始便利贴可分别通过或拒绝
+- 便利贴审核通过后出现在公开墙面，拒绝后不会公开；重复执行 `004-niuren-notes.sql` 不会重置人工审核结果
 - 首页显示匿名小牛崽累计人数，同一浏览器刷新不会重复增加
 - 手机端导航、弹窗和播放器没有遮挡
 - `/manage` 和 `/manage/music` 在正式域名返回 404
@@ -485,13 +493,15 @@ docker image prune -f
 
 如果本次发行修改了 `deploy/nginx/`，不要直接覆盖已经填写域名和证书路径的线上配置。使用 `sudo diff -u` 对照模板手动合并，随后运行 `sudo nginx -t`，成功后才能重载 Nginx。
 
+如果本次发行新增或修改了 `deploy/postgres/` 迁移，不能只拉取 Web 镜像。应先备份数据库、拉取包含迁移的 Git 代码，在启用对应功能开关和重建 Web 容器前手动执行迁移，并核对迁移结果。
+
 人物 JSON、图片、弹幕、文案和音乐配置都会进入 GHCR 镜像，所以这些内容变化必须等待 Actions 生成新镜像，不能只重启容器。实际 MP3 位于 VPS 挂载目录，文件变化无需重建镜像，但 `content/music.json` 变化仍需要新镜像。
 
 如果 Cloudflare 曾缓存 HTML，发布后清理对应页面缓存；带文件名版本的图片和音频通常无需全站清缓存。
 
 ## 13. PostgreSQL 备份
 
-代码、内容 JSON 与公开图片由 Git 保存；音乐文件、访客评分、嘉宾留言和匿名访客计数不在 Git 中，必须单独备份。
+代码、内容 JSON 与公开图片由 Git 保存；音乐文件、访客评分、嘉宾留言、便利贴和匿名访客计数不在 Git 中，必须单独备份。
 
 创建备份：
 
@@ -510,7 +520,7 @@ docker compose exec -T db pg_restore --list < "backups/niuren-${backup_stamp}.du
 
 ### 恢复数据库
 
-恢复会覆盖当前评分数据。先停止 Web、再次备份当前数据库，并确认恢复文件路径无误：
+恢复会覆盖当前全部 PostgreSQL 数据，包括评分、访客计数、嘉宾留言、便利贴及其审核记录。先停止 Web、再次备份当前数据库，并确认恢复文件路径无误：
 
 ```bash
 cd /opt/niuren
@@ -520,7 +530,7 @@ docker compose up -d web
 curl --fail http://127.0.0.1:3000/health
 ```
 
-不要运行 `docker compose down -v`，其中 `-v` 会删除包含评分数据的持久卷。
+不要运行 `docker compose down -v`，其中 `-v` 会删除包含全部 PostgreSQL 数据的持久卷。
 
 ## 14. 数据库迁移
 
@@ -531,9 +541,30 @@ cd /opt/niuren
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/001-ratings.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/002-visitors.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/003-comments.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/004-niuren-notes.sql
 ```
 
-以后增加 `003-*.sql` 时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
+`004-niuren-notes.sql` 仅在 `niuren_notes` 为空时写入 10 条初始便利贴，其中 5 条公开、5 条待审核；已有数据时不会再次插入。迁移会把尚未人工处理的对应5条初始内容转入待审核，管理员处理后再次执行不会重置审核结果。
+
+以后增加迁移文件时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
+
+### 从 v1.0.x 升级到 v1.1.0
+
+已有数据卷不会自动执行 `004-niuren-notes.sql`，按以下顺序升级：
+
+1. 按第13节创建并校验 PostgreSQL 备份。
+2. 拉取 v1.1.0 代码，但暂时保持 `NIUREN_NOTES_ENABLED=false`。
+3. 手动执行 `004-niuren-notes.sql`。
+4. 对照新版 Nginx 模板加入 `/api/v1/notes` 路由，并执行 `sudo nginx -t` 后重载。
+5. 确认 Cloudflare Access 同时保护 `/manage/comments*` 和 `/api/manage/comments*`，填写管理员环境变量。
+6. 设置 `NIUREN_NOTES_ENABLED=true`，拉取并重建 Web 容器。
+7. 按第11节验证便利贴提交、统一审核和公开展示的完整流程。
+
+迁移后可先确认状态分布：
+
+```bash
+docker compose exec -T db psql -U niuren -d niuren -c "SELECT status, COUNT(*) FROM niuren_notes GROUP BY status ORDER BY status;"
+```
 
 ## 15. 回滚
 
@@ -564,6 +595,7 @@ curl --fail http://127.0.0.1:3000/health
 | 评分显示不可用 | DB 是否健康、`RATINGS_ENABLED`、数据库密码、迁移是否执行 |
 | 首页不显示小牛崽人数 | DB 是否健康、`VISITOR_COUNTER_ENABLED`、`002-visitors.sql` 是否执行 |
 | 节点弹窗不显示留言区 | DB 是否健康、`COMMENTS_ENABLED`、`003-comments.sql` 和 Access 环境变量是否配置 |
+| 便利贴墙提示尚未开放 | DB 是否健康、`NIUREN_NOTES_ENABLED`、`004-niuren-notes.sql` 和 Access 环境变量是否配置 |
 | 留言审核页返回 404/401 | Cloudflare Access 是否覆盖页面和 API 两个路径、JWT Audience 与管理员邮箱是否一致 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
 | canonical 域名不正确 | Actions 工作流中的 `NEXT_PUBLIC_SITE_URL` 和 `publish-image` 构建记录 |
@@ -585,7 +617,7 @@ sudo journalctl -u nginx --since "30 minutes ago"
 
 日志或截图发给他人前先检查是否含 IP、路径、域名后台信息或其他敏感数据。
 
-## 17. V1 最终发布检查表
+## 17. V1.1 最终发布检查表
 
 - [ ] 人物资料、图片和公开文案已经核对
 - [ ] 所有 Bilibili、社交链接和日期已核验
@@ -603,12 +635,15 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] Docker 容器健康，Nginx 配置测试通过
 - [ ] Cloudflare DNS 已代理，SSL 为 Full (strict)
 - [ ] 源站防火墙仅保留必要端口
-- [ ] 正式域名首页、嘉宾、夯拉榜和评分统计已验收
+- [ ] 正式域名首页、嘉宾、夯拉榜、评分统计和“想对牛人说”已验收
+- [ ] 导航顺序及互动、静态展示、外链三类按钮样式已验收
 - [ ] 隐私说明页、纠错/删除渠道和页脚入口已验收
 - [ ] 同一浏览器刷新首页不会重复增加小牛崽人数
-- [ ] 正式环境人物和音乐管理页返回 404，留言审核页必须通过 Cloudflare Access 登录
+- [ ] 便利贴提交后进入待审核，审核通过后才公开，昵称重复不影响提交
+- [ ] 统一审核页能够筛选并处理嘉宾留言和便利贴
+- [ ] 正式环境人物和音乐管理页返回 404，统一留言审核页必须通过 Cloudflare Access 登录
 - [ ] 手机和桌面端均已检查
 - [ ] 发行提交完成且本地工作区干净
-- [ ] 已创建 `v1.0.0` Git 标签
+- [ ] 已创建 `v1.1.0` Git 标签
 
-完成以上项目后，V1 即具备正式发行条件。
+完成以上项目后，V1.1 即具备正式发行条件。

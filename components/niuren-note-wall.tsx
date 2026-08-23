@@ -1,0 +1,250 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  NIUREN_NOTE_MAX_LENGTH,
+  NIUREN_NOTE_NICKNAME_MAX_LENGTH,
+  type NiurenNote,
+  type NiurenNotesResponse,
+} from "@/lib/niuren-note-types";
+
+type SubmissionResponse = { pending?: boolean; message?: string; error?: string };
+
+function formatNoteDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.valueOf())) return "";
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenNote[] }) {
+  const [notes, setNotes] = useState<NiurenNote[]>([]);
+  const [count, setCount] = useState(0);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [content, setContent] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState("");
+  const [usingFallback, setUsingFallback] = useState(false);
+  const loadMoreAnchor = useRef<HTMLDivElement>(null);
+  const noteList = useRef<HTMLOListElement>(null);
+
+  const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const response = await fetch(`/api/v1/notes${query}`, { cache: "no-store", signal });
+    const result = await response.json() as NiurenNotesResponse;
+    if (!response.ok || !result.enabled) throw new Error(result.error ?? "便利贴暂时无法读取。");
+    return result;
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadPage(undefined, controller.signal).then((result) => {
+      setNotes(result.notes);
+      setCount(result.count);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+      setEnabled(true);
+      setUsingFallback(false);
+    }).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setEnabled(false);
+      if (fallbackNotes.length) {
+        setNotes(fallbackNotes);
+        setCount(fallbackNotes.length);
+        setUsingFallback(true);
+        setMessage("");
+      } else {
+        setMessage(error instanceof Error ? error.message : "便利贴暂时无法读取。");
+      }
+    }).finally(() => setLoading(false));
+    return () => controller.abort();
+  }, [fallbackNotes, loadPage]);
+
+  const loadMore = useCallback(async () => {
+    if (!enabled || !hasMore || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const result = await loadPage(nextCursor);
+      setNotes((current) => {
+        const known = new Set(current.map((note) => note.id));
+        return [...current, ...result.notes.filter((note) => !known.has(note.id))];
+      });
+      setCount(result.count);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "更多便利贴加载失败。");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [enabled, hasMore, loadPage, loadingMore, nextCursor]);
+
+  useEffect(() => {
+    const anchor = loadMoreAnchor.current;
+    if (!anchor || !hasMore || !enabled) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+    }, { rootMargin: "300px 0px" });
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [enabled, hasMore, loadMore]);
+
+  useEffect(() => {
+    const list = noteList.current;
+    if (!list) return;
+    const items = Array.from(list.querySelectorAll<HTMLLIElement>("li:not(.is-stuck)"));
+    list.classList.add("has-note-reveal");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      items.forEach((item) => item.classList.add("is-stuck"));
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("is-stuck");
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.16, rootMargin: "0px 0px -7% 0px" });
+    items.forEach((item) => observer.observe(item));
+    return () => observer.disconnect();
+  }, [notes.length]);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || nickname.trim().length < 1 || content.trim().length < 2) return;
+    if (usingFallback) {
+      const localNote: NiurenNote = {
+        id: `local-${Date.now()}`,
+        nickname: nickname.trim(),
+        content: content.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      setNotes((current) => [localNote, ...current]);
+      setCount((current) => current + 1);
+      setContent("");
+      setNickname("");
+      setMessage("已经贴上去了。");
+      return;
+    }
+    setSubmitting(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/v1/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname, content }),
+      });
+      const result = await response.json() as SubmissionResponse;
+      if (!response.ok || !result.pending) throw new Error(result.error ?? "便利贴提交失败。");
+      setContent("");
+      setNickname("");
+      setMessage(result.message ?? "便利贴已提交，审核通过后会显示在墙上。");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "便利贴提交失败，请稍后再试。");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="niuren-notes-layout" aria-busy={loading || submitting}>
+      <section className="niuren-note-composer" aria-label="写一张给牛人的便利贴">
+        <span className="niuren-note-tape" aria-hidden="true" />
+        <p>TO：牛人</p>
+        <form onSubmit={(event) => void submit(event)}>
+          <label className="niuren-note-nickname" htmlFor="niuren-note-nickname">
+            <span>你的昵称</span>
+            <input
+              id="niuren-note-nickname"
+              type="text"
+              maxLength={NIUREN_NOTE_NICKNAME_MAX_LENGTH}
+              value={nickname}
+              placeholder="例如：直播间昵称"
+              onChange={(event) => setNickname(event.target.value)}
+              disabled={submitting || (enabled === false && !usingFallback)}
+            />
+          </label>
+          <label className="sr-only" htmlFor="niuren-note-content">写给牛人的话</label>
+          <textarea
+            id="niuren-note-content"
+            rows={5}
+            maxLength={NIUREN_NOTE_MAX_LENGTH}
+            value={content}
+            placeholder="把没来得及发进弹幕的话，留在这里……"
+            onChange={(event) => setContent(event.target.value)}
+            disabled={submitting || (enabled === false && !usingFallback)}
+          />
+          <div>
+            <span>{content.length}/{NIUREN_NOTE_MAX_LENGTH}</span>
+            <button
+              type="submit"
+              disabled={submitting
+                || (enabled !== true && !usingFallback)
+                || nickname.trim().length < 1
+                || content.trim().length < 2}
+            >
+              {submitting ? "正在贴…" : "贴到墙上"}
+            </button>
+          </div>
+        </form>
+        {message ? <p className="niuren-note-message" role="status">{message}</p> : null}
+      </section>
+
+      <section className="niuren-note-stream" aria-labelledby="niuren-note-stream-title">
+        <header>
+          <div>
+            <p>NOTE WALL</p>
+            <h2 id="niuren-note-stream-title">大家留下的话</h2>
+          </div>
+          {enabled || usingFallback ? <span>{count} 张便利贴</span> : null}
+        </header>
+
+        {loading ? <p className="niuren-notes-state">正在翻开留言墙…</p> : null}
+        {!loading && enabled === false && !usingFallback ? (
+          <p className="niuren-notes-state">便利贴墙暂时没有开放，请稍后再来看看。</p>
+        ) : null}
+        {!loading && enabled && notes.length === 0 ? (
+          <p className="niuren-notes-state">墙上还是空的，来贴下第一句话吧。</p>
+        ) : null}
+
+        {notes.length ? (
+          <ol ref={noteList} className="niuren-note-list">
+            {notes.map((note, index) => (
+              <li
+                key={note.id}
+                style={{ "--reveal-delay": `${(index % 3) * 80}ms` } as CSSProperties}
+              >
+                <article>
+                  <span className="niuren-note-pin" aria-hidden="true" />
+                  <p>{note.content}</p>
+                  <footer>
+                    <span>{note.nickname}</span>
+                    <time dateTime={note.createdAt}>{formatNoteDate(note.createdAt)}</time>
+                  </footer>
+                </article>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+
+        <div ref={loadMoreAnchor} className="niuren-notes-more" aria-live="polite">
+          {loadingMore
+            ? "正在取来更多便利贴…"
+            : hasMore
+              ? "继续往下看"
+              : notes.length ? "— 已经看到最早的一张了 —" : ""}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -14,10 +14,13 @@ export async function GET() {
   }
 
   try {
-    const names = new Map(people.map((person) => [person.id, person.name]));
+    const profiles = new Map(people.map((person) => [person.id, {
+      personName: person.name,
+      personSlug: person.slug,
+    }]));
     const comments = (await getApprovedCommentFeed()).flatMap((comment) => {
-      const personName = names.get(comment.personId);
-      return personName ? [{ ...comment, personName }] : [];
+      const profile = profiles.get(comment.personId);
+      return profile ? [{ ...comment, ...profile }] : [];
     });
     const response = NextResponse.json({ enabled: true, comments });
     response.headers.set("Cache-Control", "private, no-store");

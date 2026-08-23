@@ -101,7 +101,23 @@ describe("生产运行配置", () => {
     vi.stubEnv("CF_ACCESS_AUD", "");
     vi.stubEnv("COMMENT_ADMIN_EMAILS", "");
     expect(runtimeConfigurationErrors()).toEqual([
-      "启用留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。",
+      "启用公开留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。",
+    ]);
+  });
+
+  it("启用便利贴时也要求统一审核配置", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RATINGS_ENABLED", "false");
+    vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
+    vi.stubEnv("COMMENTS_ENABLED", "false");
+    vi.stubEnv("NIUREN_NOTES_ENABLED", "true");
+    vi.stubEnv("DATABASE_URL", "postgresql://niuren:strong-password@db:5432/niuren");
+    vi.stubEnv("RATING_COOKIE_SECRET", "a-secure-cookie-secret-with-32-characters");
+    vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "");
+    vi.stubEnv("CF_ACCESS_AUD", "");
+    vi.stubEnv("COMMENT_ADMIN_EMAILS", "");
+    expect(runtimeConfigurationErrors()).toEqual([
+      "启用公开留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。",
     ]);
   });
 
