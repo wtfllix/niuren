@@ -180,6 +180,7 @@ NEXT_PUBLIC_CF_BEACON_TOKEN=
 NEXT_PUBLIC_CORRECTION_URL=
 WEB_IMAGE=ghcr.io/wtfllix/niuren
 IMAGE_TAG=latest
+WEB_PORT=3000
 
 RATINGS_ENABLED=true
 VISITOR_COUNTER_ENABLED=true
@@ -196,8 +197,8 @@ RATING_COOKIE_SECRET=这里填写第二条随机结果
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
 - `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
 - 生产构建会拒绝缺失、localhost 或非 HTTPS 的 `NEXT_PUBLIC_SITE_URL`；容器健康检查会在数据库功能缺少数据库地址或 Cookie 密钥时返回 503。
-- 在 GitHub 仓库 `Settings → Secrets and variables → Actions → Variables` 中必须配置 `NEXT_PUBLIC_SITE_URL`，可选配置 `NEXT_PUBLIC_CF_BEACON_TOKEN` 和 `NEXT_PUBLIC_CORRECTION_URL`。Actions 不再提供默认域名，缺失时镜像构建会失败。
-- GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 必须与 VPS `.env` 完全一致；canonical、sitemap 和分享信息以构建镜像时的值为准。
+- 当前 Actions 工作流将公开域名固定为 `https://niu123.net`。域名变更时必须同时修改工作流构建参数和 VPS `.env`；canonical、sitemap 和分享信息以构建镜像时的值为准。
+- `WEB_PORT` 默认是 `3000`；如果宿主机已有其他服务占用该端口，可改为 `3100`，并同步修改 Nginx upstream 与本机健康检查地址。
 - `IMAGE_TAG=latest` 适合日常更新；需要锁定或回滚时改为 Actions 生成的 `sha-*` 标签。
 - 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
 
@@ -534,7 +535,7 @@ curl --fail http://127.0.0.1:3000/health
 | 评分显示不可用 | DB 是否健康、`RATINGS_ENABLED`、数据库密码、迁移是否执行 |
 | 首页不显示小牛崽人数 | DB 是否健康、`VISITOR_COUNTER_ENABLED`、`002-visitors.sql` 是否执行 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
-| canonical 仍是示例域名 | GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 变量和 `publish-image` 构建记录 |
+| canonical 域名不正确 | Actions 工作流中的 `NEXT_PUBLIC_SITE_URL` 和 `publish-image` 构建记录 |
 | 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
 | `/health` 返回配置无效 | `.env` 中数据库地址、功能开关和 Cookie 密钥是否为正式值 |
 | `/manage` 返回 404 | 生产环境的预期安全行为 |
@@ -562,7 +563,7 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] GitHub 仓库可见性符合素材授权范围
 - [ ] `.env`、证书私钥和 Token 没有进入 Git
 - [ ] `npm run verify:content`、Lint、全部测试和正式域名生产构建全部通过
-- [ ] GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 与 VPS `.env` 完全一致
+- [ ] Actions 工作流中的 `NEXT_PUBLIC_SITE_URL` 与 VPS `.env` 完全一致
 - [ ] GitHub Actions 全部通过
 - [ ] GHCR 中存在 `latest` 和本次提交的 `sha-*` 镜像
 - [ ] VPS 能拉取 GHCR 镜像，音乐目录已只读挂载

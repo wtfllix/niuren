@@ -129,6 +129,7 @@ docker compose stop db
 | `NEXT_PUBLIC_CORRECTION_URL` | 否 | 纠错或删除申请地址；留空则隐藏入口 |
 | `WEB_IMAGE` | 否 | Web 镜像地址，默认 `ghcr.io/wtfllix/niuren` |
 | `IMAGE_TAG` | 否 | Web 镜像标签，默认 `latest`；回滚时可使用 `sha-*` 标签 |
+| `WEB_PORT` | 否 | Web 在宿主机回环地址监听的端口，默认 `3000`；端口占用时可改为 `3100` |
 | `RATINGS_ENABLED` | 否 | 是否启用公共五星评分，默认 `true` |
 | `VISITOR_COUNTER_ENABLED` | 否 | 是否启用首页匿名独立访客计数，默认 `true` |
 | `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
