@@ -1,4 +1,8 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { mergeDanmakuMessages } from "@/lib/comment-feed";
+import type { PublicCommentFeedResponse } from "@/lib/comment-types";
 
 type DanmakuWallProps = {
   title: string;
@@ -20,9 +24,27 @@ export function DanmakuWall({
   footerRight,
   messages,
 }: DanmakuWallProps) {
+  const [comments, setComments] = useState<PublicCommentFeedResponse["comments"]>([]);
+  const displayMessages = useMemo(
+    () => mergeDanmakuMessages(messages, comments),
+    [comments, messages],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/v1/comments", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json() as PublicCommentFeedResponse;
+        if (response.ok && result.enabled) setComments(result.comments);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      });
+    return () => controller.abort();
+  }, []);
+
   const activeMessages = Array.from(
     { length: danmakuPasses },
-    (_, pass) => messages.map((message, index) => ({ message, index, pass })),
+    (_, pass) => displayMessages.map((message, index) => ({ message, index, pass })),
   ).flat();
 
   return (
@@ -33,11 +55,11 @@ export function DanmakuWall({
         <small>{status}</small>
       </header>
       <div className="danmaku-screen">
-        {messages.length ? (
+        {displayMessages.length ? (
           <>
             <div className="danmaku-tracks" aria-hidden="true">
               {activeMessages.map(({ message, index, pass }) => {
-                const streamIndex = index + pass * messages.length;
+                const streamIndex = index + pass * displayMessages.length;
                 const style = {
                   "--top": `${5 + (streamIndex % 8) * 11.5}%`,
                   "--duration": `${7.2 + (streamIndex % 5) * 0.7}s`,
@@ -56,7 +78,7 @@ export function DanmakuWall({
               })}
             </div>
             <ul className="sr-only">
-              {messages.map((message, index) => <li key={`${message}-accessible-${index}`}>{message}</li>)}
+              {displayMessages.map((message, index) => <li key={`${message}-accessible-${index}`}>{message}</li>)}
             </ul>
           </>
         ) : <p className="danmaku-empty">{emptyText}</p>}

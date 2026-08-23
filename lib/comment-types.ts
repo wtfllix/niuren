@@ -15,6 +15,17 @@ export type PublicCommentsResponse = {
   error?: string;
 };
 
+export type CommentFeedItem = PersonComment & {
+  personId: string;
+  personName: string;
+};
+
+export type PublicCommentFeedResponse = {
+  enabled: boolean;
+  comments: CommentFeedItem[];
+  error?: string;
+};
+
 export type AdminComment = PersonComment & {
   personId: string;
   personName: string;

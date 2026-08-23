@@ -58,6 +58,23 @@ export async function getApprovedComments(personId: string) {
   };
 }
 
+export async function getApprovedCommentFeed() {
+  const pool = commentsEnabled() ? getDatabasePool() : null;
+  if (!pool) return [] as Array<PersonComment & { personId: string }>;
+  const result = await pool.query<CommentRow>(
+    `SELECT id, person_id, content, status, created_at, reviewed_at
+     FROM person_comments
+     WHERE status = 'approved'
+     ORDER BY reviewed_at DESC, id DESC
+     LIMIT $1`,
+    [PUBLIC_COMMENT_LIMIT],
+  );
+  return result.rows.map((row) => ({
+    ...toPublicComment(row),
+    personId: row.person_id,
+  }));
+}
+
 async function checkSubmissionLimits(
   client: PoolClient,
   personId: string,
