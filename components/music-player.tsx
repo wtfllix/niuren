@@ -13,6 +13,7 @@ type MusicPlayerProps = {
 
 const MOBILE_PLAYBACK_QUERY = "(max-width: 760px), (max-width: 900px) and (pointer: coarse)";
 const START_TIME_SECONDS = 10;
+const DEFAULT_VOLUME = 0.5;
 
 function mobilePlaybackBlocked() {
   return typeof window !== "undefined" && window.matchMedia(MOBILE_PLAYBACK_QUERY).matches;
@@ -77,7 +78,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   const [viewPreference, setViewPreference] = useState<{ pathname: string; expanded: boolean } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [playlistOpen, setPlaylistOpen] = useState(false);
-  const [volume, setVolume] = useState(0.2);
+  const [volume, setVolume] = useState(DEFAULT_VOLUME);
   const [error, setError] = useState("");
   const expanded = viewPreference?.pathname === pathname
     ? viewPreference.expanded
@@ -136,6 +137,11 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
     mobileQuery.addEventListener("change", stopMobilePlayback);
     return () => mobileQuery.removeEventListener("change", stopMobilePlayback);
   }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.volume = volume;
+  }, [enabled, volume]);
 
   if (!enabled) return null;
 
@@ -241,7 +247,6 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
               onChange={(event) => {
                 const nextVolume = Number(event.target.value);
                 setVolume(nextVolume);
-                if (audioRef.current) audioRef.current.volume = nextVolume;
               }}
             />
             <output>{Math.round(volume * 100)}%</output>
