@@ -13,7 +13,7 @@ export type Video = {
   id: string;
   title: string;
   date: string;
-  description: string;
+  description?: string;
   bilibiliUrl: string;
   sourceLabel?: string;
   coverImage?: string;
@@ -29,7 +29,6 @@ export type Person = {
   tags: string[];
   timelinePhoto: string;
   coverImage?: string;
-  isDemo: boolean;
   socialLinks: SocialLink[];
   sources: Source[];
   videos: Video[];
@@ -37,5 +36,5 @@ export type Person = {
 
 export type PersonSummary = Pick<
   Person,
-  "id" | "slug" | "name" | "aliases" | "summary" | "firstSeen" | "tags" | "timelinePhoto" | "coverImage" | "isDemo"
+  "id" | "slug" | "name" | "aliases" | "summary" | "firstSeen" | "tags" | "timelinePhoto" | "coverImage"
 >;

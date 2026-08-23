@@ -160,7 +160,7 @@ export async function POST(request: Request) {
       id: body.videoId,
       title: metadata.data.title.trim(),
       date: shanghaiDate(metadata.data.pubdate),
-      description: metadata.data.desc.trim() || "Bilibili 视频，简介待补充。",
+      description: metadata.data.desc.trim() || undefined,
       bilibiliUrl: `https://www.bilibili.com/video/${metadata.data.bvid}`,
       sourceLabel: "Bilibili",
       coverImage,

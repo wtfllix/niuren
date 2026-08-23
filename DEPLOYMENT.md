@@ -46,11 +46,14 @@ Cloudflare → Nginx → 127.0.0.1:3000
 
 ```bash
 npm ci
+npm run verify:content
 npm run lint
 npm run typecheck
 npm test
-npm run build
+NEXT_PUBLIC_SITE_URL=https://niu123.net npm run build
 ```
+
+这里必须使用准备上线的真实 HTTPS 域名。生产构建会拒绝空值、localhost 和 HTTP 地址。
 
 确认没有秘密文件被 Git 跟踪：
 
@@ -59,6 +62,23 @@ git ls-files '.env' '.env.local' '*.pem' '*-key.pem'
 ```
 
 上面的命令应没有输出。`.env.example` 是不含真实密钥的公开模板，可以正常提交。
+
+提交前检查变更范围和空白错误：
+
+```bash
+git status --short
+git diff --check
+git diff --stat
+```
+
+确认所有新增图片、删除的旧占位文件和代码修改都属于本次发行，再统一暂存并复查：
+
+```bash
+git add -A
+git diff --cached --check
+git diff --cached --stat
+git status --short
+```
 
 如果当前目录还不是 Git 仓库：
 
@@ -99,7 +119,7 @@ git push origin v1.0.0
 
 ```bash
 sudo apt update
-sudo apt install -y ca-certificates curl git nginx openssl ufw
+sudo apt install -y ca-certificates curl git nginx openssl rsync ufw
 ```
 
 按照 [Docker 官方 Ubuntu 安装文档](https://docs.docker.com/engine/install/ubuntu/) 安装 Docker Engine、Buildx 与 Compose 插件。安装后确认：
@@ -175,7 +195,9 @@ RATING_COOKIE_SECRET=这里填写第二条随机结果
 - 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
 - `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
-- 在 GitHub 仓库 `Settings → Secrets and variables → Actions → Variables` 中可配置 `NEXT_PUBLIC_SITE_URL`、`NEXT_PUBLIC_CF_BEACON_TOKEN` 和 `NEXT_PUBLIC_CORRECTION_URL`。站点地址未配置时工作流默认使用 `https://niu123.net`。
+- 生产构建会拒绝缺失、localhost 或非 HTTPS 的 `NEXT_PUBLIC_SITE_URL`；容器健康检查会在数据库功能缺少数据库地址或 Cookie 密钥时返回 503。
+- 在 GitHub 仓库 `Settings → Secrets and variables → Actions → Variables` 中必须配置 `NEXT_PUBLIC_SITE_URL`，可选配置 `NEXT_PUBLIC_CF_BEACON_TOKEN` 和 `NEXT_PUBLIC_CORRECTION_URL`。Actions 不再提供默认域名，缺失时镜像构建会失败。
+- GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 必须与 VPS `.env` 完全一致；canonical、sitemap 和分享信息以构建镜像时的值为准。
 - `IMAGE_TAG=latest` 适合日常更新；需要锁定或回滚时改为 Actions 生成的 `sha-*` 标签。
 - 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
 
@@ -189,18 +211,29 @@ docker compose config --quiet
 
 ### 6.1 单独同步音乐文件
 
-Git 仓库只保存 `content/music.json`，不保存 MP3。首次构建前，从本地电脑把音频单独同步到 VPS：
+Git 仓库只保存 `content/music.json`，不保存 MP3。先在本地确认内容完整，再预览同步差异：
 
 ```bash
+npm run verify:content
 ssh YOUR_VPS_USER@YOUR_VPS_HOST 'mkdir -p /opt/niuren/public/audio'
-rsync -av --progress public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+rsync -avhn --delete --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
 ```
 
-文件名必须与 `content/music.json` 中的 `src` 完全一致，包括空格和大小写。同步完成后在 VPS 检查：
+确认 dry-run 的目标路径只有 `/opt/niuren/public/audio/`，且待删除文件确实是不再使用的旧音乐，再执行同步：
+
+```bash
+rsync -avh --progress --delete --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+rsync -avhnc --delete --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+```
+
+最后一条校验命令不应列出文件差异。它会计算校验和，速度比普通 dry-run 慢，但可以发现传输不完整。文件名必须与 `content/music.json` 中的 `src` 完全一致，包括空格和大小写。
+
+VPS 不需要安装 Node.js 或运行 `npm ci`；内容校验在本地和 CI 完成。可以在 VPS 查看最终文件数量与体积：
 
 ```bash
 cd /opt/niuren
-find public/audio -maxdepth 1 -type f -print
+find public/audio -maxdepth 1 -type f -name '*.mp3' | wc -l
+du -sh public/audio
 ```
 
 如果暂时不发布音乐，应把 `content/music.json` 的 `enabled` 改为 `false` 并清空 `tracks`。GitHub 构建使用 `ALLOW_MISSING_AUDIO_FILES=true`，因为私有音频永远不进入构建上下文；正式运行时仍由 VPS 挂载目录提供文件。
@@ -228,6 +261,8 @@ curl --fail http://127.0.0.1:3000/health
 ```
 
 健康接口应返回包含 `"status":"ok"` 的 JSON。
+
+如果返回 503 且包含 `"configuration":"invalid"`，优先检查 `DATABASE_URL`、`RATING_COOKIE_SECRET`、`RATINGS_ENABLED` 和 `VISITOR_COUNTER_ENABLED`。示例密码及短于 32 字符的 Cookie 密钥会被拒绝。
 
 Compose 的安全边界：
 
@@ -318,6 +353,7 @@ sudo systemctl reload nginx
 - 静态图片、音频与 Next.js 构建文件的长期缓存
 - 普通页面仅允许 GET/HEAD
 - 反向代理真实协议和访客 IP
+- 清除客户端传入的 `CF-Connecting-IP`，应用只采用 Nginx 重写的 `X-Real-IP`
 
 不要把生产环境的 `/api/manage/*` 放行。项目自身也会在生产环境拒绝管理写入，但 Nginx 的方法限制是额外防线。
 
@@ -373,6 +409,8 @@ curl --fail https://niu123.net/health
 - 首页显示匿名小牛崽累计人数，同一浏览器刷新不会重复增加
 - 手机端导航、弹窗和播放器没有遮挡
 - `/manage` 和 `/manage/music` 在正式域名返回 404
+- `/privacy` 可以打开，页脚隐私入口和纠错/删除渠道正确
+- 首次进入页面不会自动请求音乐；主动播放后从歌曲第 10 秒开始
 - 页面源代码中的 canonical、Open Graph 与 sitemap 使用正式域名
 - HTTPS 证书有效，HTTP 会跳转到 HTTPS
 - `robots.txt` 与 `sitemap.xml` 正常访问
@@ -391,12 +429,19 @@ curl --head https://niu123.net/
 
 1. 本地运行 `npm run dev`
 2. 在 `/manage` 或 `/manage/music` 保存内容
-3. 执行测试和生产构建检查
+3. 执行 `npm run verify:content`、Lint、测试和带正式域名的生产构建
 4. 提交 `content/` 与 `public/images/` 的改动
 5. 推送 GitHub
 6. 等待 GitHub Actions 的 `verify` 与 `publish-image` 成功
-7. 如果音乐有变化，单独同步 `public/audio/` 到 VPS
-8. VPS 拉取新 Web 镜像
+7. 如果音乐有变化，先把新增文件同步到 VPS，但暂时不要删除旧文件
+8. VPS 拉取新 Web 镜像并通过健康检查
+9. 新版本稳定后，再按 6.1 节使用 `--delete` 清理 VPS 上不再引用的旧音乐
+
+第 7 步的增量同步不使用 `--delete`，避免旧版本页面在切换镜像前引用的歌曲短暂变成 404：
+
+```bash
+rsync -avh --progress --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+```
 
 VPS 更新：
 
@@ -408,6 +453,8 @@ docker compose up -d web
 curl --fail http://127.0.0.1:3000/health
 docker image prune -f
 ```
+
+如果本次发行修改了 `deploy/nginx/`，不要直接覆盖已经填写域名和证书路径的线上配置。使用 `sudo diff -u` 对照模板手动合并，随后运行 `sudo nginx -t`，成功后才能重载 Nginx。
 
 人物 JSON、图片、弹幕、文案和音乐配置都会进入 GHCR 镜像，所以这些内容变化必须等待 Actions 生成新镜像，不能只重启容器。实际 MP3 位于 VPS 挂载目录，文件变化无需重建镜像，但 `content/music.json` 变化仍需要新镜像。
 
@@ -489,6 +536,7 @@ curl --fail http://127.0.0.1:3000/health
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
 | canonical 仍是示例域名 | GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 变量和 `publish-image` 构建记录 |
 | 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
+| `/health` 返回配置无效 | `.env` 中数据库地址、功能开关和 Cookie 密钥是否为正式值 |
 | `/manage` 返回 404 | 生产环境的预期安全行为 |
 | 容器不断重启 | `docker compose logs --tail=200 web` 与容器健康状态 |
 
@@ -507,23 +555,28 @@ sudo journalctl -u nginx --since "30 minutes ago"
 
 ## 17. V1 最终发布检查表
 
-- [ ] 演示嘉宾和占位文案已删除或确认保留
+- [ ] 人物资料、图片和公开文案已经核对
 - [ ] 所有 Bilibili、社交链接和日期已核验
 - [ ] 图片、音乐与文字具有合适的使用权限
 - [ ] 纠错/删除申请渠道可用
 - [ ] GitHub 仓库可见性符合素材授权范围
 - [ ] `.env`、证书私钥和 Token 没有进入 Git
+- [ ] `npm run verify:content`、Lint、全部测试和正式域名生产构建全部通过
+- [ ] GitHub Actions 的 `NEXT_PUBLIC_SITE_URL` 与 VPS `.env` 完全一致
 - [ ] GitHub Actions 全部通过
 - [ ] GHCR 中存在 `latest` 和本次提交的 `sha-*` 镜像
 - [ ] VPS 能拉取 GHCR 镜像，音乐目录已只读挂载
+- [ ] 音乐 rsync 校验无差异，文件数量与本地播放列表一致
 - [ ] PostgreSQL 已备份且备份可读取
 - [ ] Docker 容器健康，Nginx 配置测试通过
 - [ ] Cloudflare DNS 已代理，SSL 为 Full (strict)
 - [ ] 源站防火墙仅保留必要端口
 - [ ] 正式域名首页、嘉宾、夯拉榜和评分统计已验收
+- [ ] 隐私说明页、纠错/删除渠道和页脚入口已验收
 - [ ] 同一浏览器刷新首页不会重复增加小牛崽人数
 - [ ] 正式环境管理页返回 404
 - [ ] 手机和桌面端均已检查
+- [ ] 发行提交完成且本地工作区干净
 - [ ] 已创建 `v1.0.0` Git 标签
 
 完成以上项目后，V1 即具备正式发行条件。

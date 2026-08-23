@@ -13,6 +13,7 @@ type AudioUploadResult = {
 };
 
 const MAX_TRACKS = 100;
+const DEFAULT_ARTIST = "苏的CD机";
 
 export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
   const uploadInputId = useId();
@@ -72,7 +73,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
           uploadedTracks.push({
             id: `track_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 6)}`,
             title: result.title || "新歌曲",
-            artist: "",
+            artist: DEFAULT_ARTIST,
             src: result.path,
           });
         } catch (error) {

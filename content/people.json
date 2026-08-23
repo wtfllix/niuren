@@ -13,7 +13,6 @@
     ],
     "timelinePhoto": "/images/people/guest1/timeline-1787391789183.png",
     "coverImage": "/images/people/guest-a/cover-1787311176420.jpg",
-    "isDemo": false,
     "socialLinks": [
       {
         "platform": "X",
@@ -35,17 +34,12 @@
         "url": "https://www.huya.com/video/u/1199558737722"
       }
     ],
-    "sources": [
-      {
-        "label": "演示资料，无真实来源"
-      }
-    ],
+    "sources": [],
     "videos": [
       {
         "id": "video_mt480yoz_53f6301f",
         "title": "【karsaj yamzzi】yamzzi她说海底捞不算饭！丫丫党的最后一舞！（匿名的好友）",
         "date": "2024-11-17",
-        "description": "https://www.bilibili.com/video/BV1rmUkYDEzT",
         "bilibiliUrl": "https://www.bilibili.com/video/BV1rmUkYDEzT",
         "sourceLabel": "Bilibili",
         "coverImage": "/images/people/guest1/video-video_mt480yoz_53f6301f-1787393644586.jpg"
@@ -54,7 +48,6 @@
         "id": "video_mt4831oo_168324a9",
         "title": "【双视角】苏弟yamzzi双排：丫丫被防城港口音逗笑 苏弟听眼鼻嘴轻哼：不听眼鼻嘴就滚！",
         "date": "2025-07-17",
-        "description": "Bilibili 视频，简介待补充。",
         "bilibiliUrl": "https://www.bilibili.com/video/BV1NxgAzbEHc",
         "sourceLabel": "Bilibili",
         "coverImage": "/images/people/guest1/video-video_mt4831oo_168324a9-1787393742280.jpg"
@@ -63,10 +56,26 @@
         "id": "video_mt483gig_24e0a0c9",
         "title": "【karsaj yamzzi】关于冰淇淋的含义",
         "date": "2024-09-07",
-        "description": "-",
         "bilibiliUrl": "https://www.bilibili.com/video/BV1NTHReVEBG",
         "sourceLabel": "Bilibili",
         "coverImage": "/images/people/guest1/video-video_mt483gig_24e0a0c9-1787393761151.jpg"
+      },
+      {
+        "id": "video_mt5e93jg_b02d8286",
+        "title": "【苏弟Karsa/YamZzi】少年的脸红胜过一切的情话",
+        "date": "2024-06-09",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1CS411K7tN",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest1/video-video_mt5e93jg_b02d8286-1787464568120.jpg"
+      },
+      {
+        "id": "video_mt5e9pyo_4984be69",
+        "title": "【高能♥无畏】hi Rank w.Karsa/FL YamZzi #2",
+        "date": "2023-12-06",
+        "description": "BGM-不将就-李荣浩",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1vb4y1L7CU",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest1/video-video_mt5e9pyo_4984be69-1787464597403.jpg"
       }
     ]
   },
@@ -81,26 +90,20 @@
       "2024",
       "甜妹"
     ],
-    "timelinePhoto": "/images/people/guest-b/timeline.svg",
+    "timelinePhoto": "/images/people/guest-b/timeline-1787466647437.png",
     "coverImage": "/images/people/guest-b/cover-1787416155113.png",
-    "isDemo": true,
     "socialLinks": [
       {
         "platform": "抖音",
         "handle": "Babykita"
       }
     ],
-    "sources": [
-      {
-        "label": "演示资料，无真实来源"
-      }
-    ],
+    "sources": [],
     "videos": [
       {
         "id": "video_mt4lfz50_8b29121d",
         "title": "苏弟，kita双排，我喜欢这个小孩音",
         "date": "2024-11-16",
-        "description": "-",
         "bilibiliUrl": "https://www.bilibili.com/video/BV1VKUeYmE9U",
         "sourceLabel": "Bilibili",
         "coverImage": "/images/people/guest-b/video-video_mt4lfz50_8b29121d-1787416180277.jpg"
@@ -109,114 +112,95 @@
         "id": "video_mt4lgl2l_37c16fe8",
         "title": "苏弟和Kita双排 雨落下的那个夜晚 我还傻傻呆在了原地",
         "date": "2024-11-17",
-        "description": "Bilibili 视频，简介待补充。",
         "bilibiliUrl": "https://www.bilibili.com/video/BV1VgUiYXEyj",
         "sourceLabel": "Bilibili",
         "coverImage": "/images/people/guest-b/video-video_mt4lgl2l_37c16fe8-1787416208957.jpg"
+      },
+      {
+        "id": "video_mt5e818w_706396d3",
+        "title": "苏弟kita双排遇地域黑辱女jett：这次牛人不再做桂男！俩人开麦混合双骂 全是享受！",
+        "date": "2025-06-30",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV13xgCzDEjz",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-b/video-video_mt5e818w_706396d3-1787464518646.jpg"
+      },
+      {
+        "id": "video_mt5e8d39_c5667d0c",
+        "title": "温柔的Kita 直男的卡萨勾",
+        "date": "2024-12-04",
+        "description": "爆爆爆！路人：苏弟你是不是喜欢kita kita 别问 我是他女.. kita我的问题 我说我的问题你就不能说不是我的问题吗 苏：确实是你的问题 直男苏！太甜了！！！",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1WUi1YeEGr",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-b/video-video_mt5e8d39_c5667d0c-1787464533916.jpg"
+      },
+      {
+        "id": "video_mt5e8oow_adcb68a1",
+        "title": "苏神大爆特爆！kita都拉不住！苏弟罕见暴怒和队友互喷！",
+        "date": "2025-06-30",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1oZgCzZEGz",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-b/video-video_mt5e8oow_adcb68a1-1787464549270.jpg"
       }
     ]
   },
   {
     "id": "person_demo_004",
     "slug": "guest-d",
-    "name": "嘉宾 D",
-    "aliases": [
-      "档案 D"
-    ],
-    "summary": "用于测试较长时间轴、标签展示和多视频列表的演示档案。",
-    "firstSeen": "2025-06-28",
+    "name": "不问深冬",
+    "aliases": [],
+    "summary": "B站CS直播解说主播",
+    "firstSeen": "2026-07-28",
     "tags": [
-      "2025",
-      "夏日篇"
+      "2026",
+      "CS"
     ],
-    "timelinePhoto": "/images/people/guest-d/timeline.svg",
-    "isDemo": true,
-    "socialLinks": [],
-    "sources": [
+    "timelinePhoto": "/images/people/guest-d/timeline-1787465341493.png",
+    "coverImage": "/images/people/guest-d/cover-1787465531421.png",
+    "socialLinks": [
       {
-        "label": "演示资料，无真实来源"
-      }
-    ],
-    "videos": [
-      {
-        "id": "video_demo_004",
-        "title": "演示节目条目：夏日篇（上）",
-        "date": "2025-06-28",
-        "description": "第一条演示视频记录。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
+        "platform": "Bilibili",
+        "handle": "不问深冬CS2",
+        "url": "https://space.bilibili.com/47201867?spm_id_from=0.0.0.0"
       },
       {
-        "id": "video_demo_005",
-        "title": "演示节目条目：夏日篇（下）",
-        "date": "2025-07-02",
-        "description": "第二条演示视频记录，用于验证节目列表排序。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
-      }
-    ]
-  },
-  {
-    "id": "person_demo_005",
-    "slug": "guest-e",
-    "name": "嘉宾 E",
-    "aliases": [
-      "档案 E"
-    ],
-    "summary": "展示 2026 年节点与大尺寸拍立得卡片效果的演示人物。",
-    "firstSeen": "2026-02-14",
-    "tags": [
-      "2026",
-      "重逢"
-    ],
-    "timelinePhoto": "/images/people/guest-e/timeline.svg",
-    "isDemo": true,
-    "socialLinks": [],
-    "sources": [
-      {
-        "label": "演示资料，无真实来源"
+        "platform": "抖音",
+        "handle": "yl0212yl"
       }
     ],
+    "sources": [],
     "videos": [
       {
-        "id": "video_demo_006",
-        "title": "演示节目条目：春日篇",
-        "date": "2026-02-14",
-        "description": "演示内容，等待真实资料替换。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
-      }
-    ]
-  },
-  {
-    "id": "person_demo_006",
-    "slug": "guest-f",
-    "name": "嘉宾 F",
-    "aliases": [
-      "档案 F"
-    ],
-    "summary": "代表时间线继续向后延伸的演示节点。",
-    "firstSeen": "2026-08-08",
-    "tags": [
-      "2026",
-      "最新档案"
-    ],
-    "timelinePhoto": "/images/people/guest-f/timeline.svg",
-    "isDemo": true,
-    "socialLinks": [],
-    "sources": [
+        "id": "video_mt5etxvt_03e968ca",
+        "title": "牛人主动搭讪不问深冬，冬姐眼神自带魅惑，牛人邀约冬姐二人顺势开启约饭🤩",
+        "date": "2026-07-29",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1BU3C6UEYY",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-d/video-video_mt5etxvt_03e968ca-1787465540531.jpg"
+      },
       {
-        "label": "演示资料，无真实来源"
-      }
-    ],
-    "videos": [
+        "id": "video_mt5eu78k_b6954c8a",
+        "title": "牛人结识不问深冬再迎女嘉宾，询问人家会打瓦吗？全程尬聊",
+        "date": "2026-07-28",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1Gr3v6HEmv",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-d/video-video_mt5eu78k_b6954c8a-1787465552966.jpg"
+      },
       {
-        "id": "video_demo_007",
-        "title": "演示节目条目：最新记录",
-        "date": "2026-08-08",
-        "description": "演示内容，等待真实资料替换。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
+        "id": "video_mt5eub9t_46a73da5",
+        "title": "苏弟约会不问深冬！聊了星座、爱好、特长、最后苏哥放人家回去了人家都说会唱歌了！约去k歌呀！",
+        "date": "2026-07-28",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1yk3i6zEHs",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-d/video-video_mt5eub9t_46a73da5-1787465557788.jpg"
+      },
+      {
+        "id": "video_mt5eufro_b5c4732e",
+        "title": "仿生人苏弟和不问深冬吃饭一句“挺好的”把天聊死两个人直接沉默，苏弟诗人我吃",
+        "date": "2026-07-28",
+        "description": "关注牛人谢谢哞@Karsamzing苏弟  \n关注深冬谢谢喵@不问深冬CS2 \n虎牙搜索116864苏弟直播间\n每天更新苏弟切片",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV18M3q6QEUJ",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-d/video-video_mt5eufro_b5c4732e-1787465563656.jpg"
       }
     ]
   },
@@ -224,17 +208,15 @@
     "id": "person_demo_003",
     "slug": "guest-c",
     "name": "冷水鱼",
-    "aliases": [
-      "冷水鱼"
-    ],
+    "aliases": [],
     "summary": "虎牙户外主播",
     "firstSeen": "2026-08-16",
     "tags": [
       "2026",
       "户外"
     ],
-    "timelinePhoto": "/images/people/guest-c/timeline.svg",
-    "isDemo": true,
+    "timelinePhoto": "/images/people/guest-c/timeline-1787464866450.png",
+    "coverImage": "/images/people/guest-c/cover-1787464931326.png",
     "socialLinks": [
       {
         "platform": "虎牙",
@@ -242,19 +224,94 @@
         "url": "https://www.huya.com/31252224"
       }
     ],
-    "sources": [
-      {
-        "label": "演示资料，无真实来源"
-      }
-    ],
+    "sources": [],
     "videos": [
       {
-        "id": "video_demo_003",
-        "title": "演示节目条目：新年篇",
-        "date": "2025-01-16",
-        "description": "演示视频说明，不代表任何真实事件。",
-        "bilibiliUrl": "https://www.bilibili.com/",
-        "sourceLabel": "演示入口"
+        "id": "video_mt5eblb7_1993d51c",
+        "title": "《我是一只鱼》一只冷水鱼~",
+        "date": "2026-08-19",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1SE8V6aEuk",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-c/video-video_mt5eblb7_1993d51c-1787464684701.jpg"
+      },
+      {
+        "id": "video_mt5ebx0t_92a78d1a",
+        "title": "【苏弟】冷水鱼穿黑天使和苏弟连麦，两人pk一起合唱歌曲！",
+        "date": "2026-08-18",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1Lw836iEeM",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-c/video-video_mt5ebx0t_92a78d1a-1787464699616.jpg"
+      },
+      {
+        "id": "video_mt5ecegp_ed4b7453",
+        "title": "【苏弟】和冷水鱼合唱，苏哥这个我真喜欢！",
+        "date": "2026-08-17",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1VNbq6iEV9",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-c/video-video_mt5ecegp_ed4b7453-1787464723222.jpg"
+      }
+    ]
+  },
+  {
+    "id": "person_demo_006",
+    "slug": "guest-f",
+    "name": "乔乔乔大王",
+    "aliases": [],
+    "summary": "抖音无畏契约coser，主播",
+    "firstSeen": "2026-08-20",
+    "tags": [
+      "2026"
+    ],
+    "timelinePhoto": "/images/people/guest-f/timeline-1787466063050.png",
+    "coverImage": "/images/people/guest-f/cover-1787466273631.png",
+    "socialLinks": [
+      {
+        "platform": "抖音",
+        "handle": "乔乔乔大王"
+      }
+    ],
+    "sources": [],
+    "videos": [
+      {
+        "id": "video_mt5fa1j1_a513ed7e",
+        "title": "没 有 猛 虎 王 我 就 要 闹（最好的都给你+我想我会+下雨天）",
+        "date": "2026-08-20",
+        "description": "仅以此视频留念，仅此而已，不要带节奏不要吵架",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1Yb8c6TE6W",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mt5fa1j1_a513ed7e-1787466291931.jpg"
+      },
+      {
+        "id": "video_mt5fa7kp_06df1d95",
+        "title": "苏弟约女嘉宾乔乔乔大王，黄金双排带妹苏来了！",
+        "date": "2026-08-13",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1HLgs6vEtD",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mt5fa7kp_06df1d95-1787466299898.jpg"
+      },
+      {
+        "id": "video_mt5fachv_30fe807d",
+        "title": "苏弟与乔乔乔大王七夕户外全程[带字幕弹幕版]：当现实碰上galgame，苏弟的选择是？？？",
+        "date": "2026-08-20",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1csbd6vEF8",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mt5fachv_30fe807d-1787466305991.jpg"
+      },
+      {
+        "id": "video_mt5fagtb_887efc42",
+        "title": "【苏弟 乔乔乔大王】猛虎王你亲的玫瑰，是牛人叼的那支吗？（下雨天丨开不了口丨七里香）",
+        "date": "2026-08-20",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1z9bf6GEDy",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mt5fagtb_887efc42-1787466311499.jpg"
+      },
+      {
+        "id": "video_mt5faqlz_ccf1b9a0",
+        "title": "【苏弟】牛人和乔乔乔大王对视挑战，这集封神了！",
+        "date": "2026-08-20",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1JG8H6zESF",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mt5faqlz_ccf1b9a0-1787466324324.jpg"
       }
     ]
   }

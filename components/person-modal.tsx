@@ -86,11 +86,10 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
             <div className="person-modal-photo">
               <Image
                 src={person.coverImage ?? person.timelinePhoto}
-                alt={`${person.name}${copy.accessibility.photoAltSuffix}${person.isDemo ? copy.accessibility.demoPhotoSuffix : ""}`}
+                alt={`${person.name}${copy.accessibility.photoAltSuffix}`}
                 fill
                 sizes="(max-width: 760px) 88vw, 430px"
               />
-              {person.isDemo ? <span className="demo-chip">{copy.demoNotice.imageBadge}</span> : null}
             </div>
 
             <p className="person-modal-kicker">{copy.person.factFirstSeen} · {formatDate(person.firstSeen)}</p>

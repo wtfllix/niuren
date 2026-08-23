@@ -60,16 +60,12 @@ export default async function PersonPage({ params }: PageProps) {
       />
       <Link href="/" className="back-link"><ArrowLeftIcon /> {copy.person.backButton}</Link>
 
-      {person.isDemo ? (
-        <div className="person-demo-banner"><strong>{copy.demoNotice.personBadge}</strong><span>{copy.demoNotice.personDescription}</span></div>
-      ) : null}
-
       <header className="person-hero">
         <div className="person-photo-wrap">
           <div className="person-photo">
             <Image
               src={person.coverImage ?? person.timelinePhoto}
-              alt={`${person.name}${copy.accessibility.photoAltSuffix}${person.isDemo ? copy.accessibility.demoPhotoSuffix : ""}`}
+              alt={`${person.name}${copy.accessibility.photoAltSuffix}`}
               fill
               priority
               sizes="(max-width: 800px) 90vw, 48vw"
@@ -86,27 +82,25 @@ export default async function PersonPage({ params }: PageProps) {
           <dl className="person-facts">
             <div><dt>{copy.person.factFirstSeen}</dt><dd>{formatDate(person.firstSeen)}</dd></div>
             <div><dt>{copy.person.factVideos}</dt><dd>{person.videos.length} {copy.person.factVideoSuffix}</dd></div>
-            <div><dt>{copy.person.factStatus}</dt><dd>{person.isDemo ? copy.person.statusDemo : copy.person.statusActive}</dd></div>
+            <div><dt>{copy.person.factStatus}</dt><dd>{copy.person.statusActive}</dd></div>
           </dl>
           <div className="card-tags large">{person.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
         </div>
       </header>
 
-      <div className="person-content-grid">
-        <section className="bio-section" aria-labelledby="bio-title">
+      <div className={`person-content-grid ${person.sources.length ? "" : "is-video-only"}`}>
+        {person.sources.length ? <section className="bio-section" aria-labelledby="bio-title">
           <h2 id="bio-title">{copy.person.sourcesTitle}</h2>
           <div className="source-box">
-            {person.sources.length ? (
-              <ul>
-                {person.sources.map((source) => (
-                  <li key={`${source.label}-${source.url ?? "none"}`}>
-                    {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label} <ArrowUpRightIcon /></a> : source.label}
-                  </li>
-                ))}
-              </ul>
-            ) : <p>{copy.person.sourcesPending}</p>}
+            <ul>
+              {person.sources.map((source) => (
+                <li key={`${source.label}-${source.url ?? "none"}`}>
+                  {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label} <ArrowUpRightIcon /></a> : source.label}
+                </li>
+              ))}
+            </ul>
           </div>
-        </section>
+        </section> : null}
 
         <section className="video-section" aria-labelledby="videos-title">
           <div className="video-heading">
@@ -125,7 +119,7 @@ export default async function PersonPage({ params }: PageProps) {
                   <div className="video-copy">
                     <p className="video-date">{formatDate(video.date)} {video.sourceLabel ? `· ${video.sourceLabel}` : ""}</p>
                     <h3>{video.title}</h3>
-                    <p>{video.description}</p>
+                    {video.description ? <p>{video.description}</p> : null}
                   </div>
                   <a className="bilibili-link" href={video.bilibiliUrl} target="_blank" rel="noopener noreferrer">
                     <PlayIcon /> <span>{copy.person.bilibiliButton}</span><ArrowUpRightIcon />

@@ -8,11 +8,12 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "npm run typecheck && next build --webpack",
+    "build": "npm run verify:content && npm run typecheck && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:content": "node scripts/verify-content.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

@@ -11,11 +11,10 @@ export function PersonCard({ person }: { person: PersonSummary }) {
       <div className="directory-photo">
         <Image
           src={person.timelinePhoto}
-          alt={`${person.name}${copy.accessibility.photoAltSuffix}${person.isDemo ? copy.accessibility.demoPhotoSuffix : ""}`}
+          alt={`${person.name}${copy.accessibility.photoAltSuffix}`}
           fill
           sizes="(max-width: 640px) 90vw, (max-width: 1100px) 45vw, 30vw"
         />
-        {person.isDemo ? <span className="demo-chip">{copy.demoNotice.imageBadge}</span> : null}
       </div>
       <div className="directory-card-body">
         <p className="archive-number">{copy.people.encounterPrefix} {person.id.replace(/\D/g, "").slice(-3) || "—"} {copy.people.encounterSuffix}</p>

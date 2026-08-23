@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
 
@@ -11,6 +12,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-note">
           <p>{copy.footer.copyright}</p>
+          <p><Link href="/privacy">{copy.footer.privacyLink}</Link></p>
           {siteConfig.correctionUrl ? <p><a href={siteConfig.correctionUrl}>{copy.footer.correctionLink}</a></p> : null}
         </div>
       </div>

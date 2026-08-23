@@ -12,7 +12,6 @@ const fixtures: PersonSummary[] = [
     firstSeen: "2024-08-01",
     tags: ["户外", "2024"],
     timelinePhoto: "/images/x.svg",
-    isDemo: false,
   },
 ];
 

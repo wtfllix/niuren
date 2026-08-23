@@ -13,16 +13,15 @@
     "ranking": "夯拉榜",
     "blindGame": "盲排挑战",
     "bracketGame": "二选一",
-    "stats": "评分统计"
+    "stats": "评分统计",
+    "community": "反馈建议"
   },
   "accessibility": {
     "homeLinkLabel": "牛人探花首页",
     "mainNavigationLabel": "主导航",
     "skipLink": "跳到主要内容",
-    "demoNoticeLabel": "演示内容说明",
     "directorySearchLabel": "搜索全部人物",
-    "photoAltSuffix": "与牛人的合照",
-    "demoPhotoSuffix": "占位图"
+    "photoAltSuffix": "与牛人的合照"
   },
   "home": {
     "eyebrow": "",
@@ -34,14 +33,6 @@
     "secondaryButton": "直接看嘉宾列表",
     "visitorPrefix": "已经有",
     "visitorSuffix": "位小牛崽来过"
-  },
-  "demoNotice": {
-    "badge": "施工中",
-    "title": "部分内容仍在整理 👀",
-    "description": "带有“演示”标记的档案仍是占位内容，之后会逐步替换为已核验资料。",
-    "personBadge": "演示档案",
-    "personDescription": "本页不对应真实人物，内容将在资料核验后替换。",
-    "imageBadge": "演示"
   },
   "timeline": {
     "title": "顺着这根线，看看都遇见了谁",
@@ -103,10 +94,8 @@
     "factVideos": "可以考古",
     "factStatus": "还会更新吗",
     "factVideoSuffix": "个节目",
-    "statusDemo": "等真实故事",
     "statusActive": "当然会",
     "sourcesTitle": "这些信息从哪儿来？",
-    "sourcesPending": "来源整理中。",
     "videosKicker": "快乐考古时间",
     "videosTitle": "一起出现的节目",
     "modalVideosTitle": "经典视频回顾",
@@ -118,7 +107,22 @@
   "footer": {
     "tagline": "顺着时间线，快乐考古每一次相遇。",
     "copyright": "非官方资料整理站。视频及相关素材版权归原作者与平台所有。",
+    "privacyLink": "隐私说明",
     "correctionLink": "纠错与删除申请"
+  },
+  "privacy": {
+    "eyebrow": "PRIVACY",
+    "title": "隐私说明",
+    "description": "本站只使用维持评分、匿名访客统计和基础访问分析所必需的数据。",
+    "updated": "更新日期：2026-08-23",
+    "deviceTitle": "匿名设备标识",
+    "deviceDescription": "评分和访客统计会分别设置一个经过签名的匿名 Cookie，有效期最长一年。服务器只保存其哈希值，不要求注册账号，也不收集姓名或联系方式。",
+    "ratingTitle": "评分与访客统计",
+    "ratingDescription": "评分数据库保存匿名设备哈希、所选星级和更新时间；访客统计保存匿名设备哈希和首次访问时间。IP 地址只用于短期限流，不写入评分或访客数据库。",
+    "analyticsTitle": "Cloudflare Analytics",
+    "analyticsDescription": "配置访问分析后，本站会加载 Cloudflare Web Analytics，用于了解页面访问和性能情况；未配置时不会加载该脚本。",
+    "controlTitle": "你的选择",
+    "controlDescription": "你可以通过浏览器清除本站 Cookie。清除后，本站会将后续访问视为新的匿名设备；如需纠错或申请删除公开资料，请使用页脚中的联系渠道。"
   },
   "notFound": {
     "eyebrow": "PAGE NOT FOUND · 404",

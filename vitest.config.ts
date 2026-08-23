@@ -6,7 +6,10 @@ const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   resolve: {
-    alias: { "@": currentDirectory },
+    alias: {
+      "@": currentDirectory,
+      "server-only": path.join(currentDirectory, "tests/server-only.ts"),
+    },
   },
   test: {
     environment: "node",

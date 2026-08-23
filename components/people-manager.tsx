@@ -93,12 +93,11 @@ function createPerson(): Person {
     slug: `guest-${token}`,
     name: "新嘉宾",
     aliases: [],
-    summary: "请填写人物简介。",
+    summary: "",
     firstSeen,
     tags: [firstSeen.slice(0, 4)],
-    timelinePhoto: "/images/people/guest-a/timeline.svg",
-    coverImage: "/images/people/guest-a/timeline.svg",
-    isDemo: false,
+    timelinePhoto: "",
+    coverImage: undefined,
     socialLinks: [],
     sources: [],
     videos: [],
@@ -110,7 +109,7 @@ function createVideo(person: Person): Video {
     id: `video_${Date.now().toString(36)}`,
     title: "新视频",
     date: person.firstSeen,
-    description: "请填写视频简介。",
+    description: undefined,
     bilibiliUrl: "https://www.bilibili.com/",
     sourceLabel: "Bilibili",
     coverImage: undefined,
@@ -194,7 +193,6 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [aliasDrafts, setAliasDrafts] = useState<Record<string, string>>({});
   const [tagDrafts, setTagDrafts] = useState<Record<string, string>>({});
 
   const selectedIndex = people.findIndex((person) => person.id === selectedId);
@@ -265,6 +263,7 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
         })),
         videos: person.videos.map((video) => ({
           ...video,
+          description: video.description?.trim() || undefined,
           sourceLabel: video.sourceLabel?.trim() || undefined,
           coverImage: video.coverImage?.trim() || undefined,
         })),
@@ -331,9 +330,8 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
               <header><span>01</span><div><h2>人物信息</h2><p>这些内容会出现在时间轴节点和弹窗左侧。</p></div></header>
               <div className="manager-form-grid">
                 <label><span>显示名称</span><input value={selected.name} onChange={(event) => updatePerson({ name: event.target.value })} /></label>
-                <label><span>首次出现日期</span><input type="date" value={selected.firstSeen} onChange={(event) => updatePerson({ firstSeen: event.target.value })} /></label>
+                <label><span>首次出现日期（大概）</span><input type="date" value={selected.firstSeen} onChange={(event) => updatePerson({ firstSeen: event.target.value })} /></label>
                 <label><span>页面短地址</span><input value={selected.slug} onChange={(event) => updatePerson({ slug: event.target.value.toLowerCase() })} /><small>只能用小写英文、数字和短横线</small></label>
-                <label><span>别名</span><input value={aliasDrafts[selected.id] ?? selected.aliases.join("、")} onChange={(event) => { const value = event.target.value; setAliasDrafts((current) => ({ ...current, [selected.id]: value })); updatePerson({ aliases: splitList(value) }); }} /><small>多个别名用逗号或顿号分隔</small></label>
                 <label className="manager-field-wide"><span>人物简介</span><textarea rows={4} value={selected.summary} onChange={(event) => updatePerson({ summary: event.target.value })} /><small>这段内容会用于节点弹窗、人物卡片、详情页和 SEO。</small></label>
                 <div className="manager-social-editor manager-field-wide">
                   <header>
@@ -356,7 +354,6 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
                 <label className="manager-field-wide"><span>标签</span><input value={tagDrafts[selected.id] ?? selected.tags.join("、")} onChange={(event) => { const value = event.target.value; setTagDrafts((current) => ({ ...current, [selected.id]: value })); updatePerson({ tags: splitList(value) }); }} /><small>多个标签用逗号或顿号分隔</small></label>
                 <ImageUploadField label="时间轴合照" slug={selected.slug} imageName="timeline" value={selected.timelinePhoto} onChange={(path) => updatePerson({ timelinePhoto: path })} />
                 <ImageUploadField label="女嘉宾照片（排行榜 / 弹窗）" slug={selected.slug} imageName="cover" value={selected.coverImage ?? ""} optional onChange={(path) => updatePerson({ coverImage: path || undefined })} />
-                <label className="manager-checkbox"><input type="checkbox" checked={selected.isDemo} onChange={(event) => updatePerson({ isDemo: event.target.checked })} /><span>标记为演示人物</span></label>
               </div>
             </section>
 
@@ -381,7 +378,7 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
                       <label><span>视频日期</span><input type="date" value={video.date} onChange={(event) => updateVideo(videoIndex, { date: event.target.value })} /></label>
                       <label><span>来源名称</span><input value={video.sourceLabel ?? ""} onChange={(event) => updateVideo(videoIndex, { sourceLabel: event.target.value })} /></label>
                       <label className="manager-field-wide"><span>Bilibili 链接</span><input type="url" value={video.bilibiliUrl} onChange={(event) => updateVideo(videoIndex, { bilibiliUrl: event.target.value })} /></label>
-                      <label className="manager-field-wide"><span>视频简介</span><textarea rows={3} value={video.description} onChange={(event) => updateVideo(videoIndex, { description: event.target.value })} /></label>
+                      <label className="manager-field-wide"><span>视频简介（可选）</span><textarea rows={3} value={video.description ?? ""} onChange={(event) => updateVideo(videoIndex, { description: event.target.value || undefined })} /></label>
                       <ImageUploadField label="视频封面（可选）" slug={selected.slug} imageName={`video-${video.id}`} value={video.coverImage ?? ""} optional onChange={(path) => updateVideo(videoIndex, { coverImage: path || undefined })} />
                       <button
                         className="manager-remove-video"

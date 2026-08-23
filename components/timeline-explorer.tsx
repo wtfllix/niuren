@@ -145,12 +145,11 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
                     <span className="polaroid-photo">
                       <Image
                         src={person.timelinePhoto}
-                        alt={`${person.name}${copy.accessibility.photoAltSuffix}${person.isDemo ? copy.accessibility.demoPhotoSuffix : ""}`}
+                        alt={`${person.name}${copy.accessibility.photoAltSuffix}`}
                         fill
                         priority={index < 2}
                         sizes="(max-width: 760px) 78vw, 310px"
                       />
-                      {person.isDemo ? <span className="demo-chip">{copy.demoNotice.imageBadge}</span> : null}
                     </span>
                     <span className="polaroid-caption">
                       <span>

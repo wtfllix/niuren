@@ -110,6 +110,12 @@ export async function saveRating(personId: string, deviceHash: string, score: nu
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Serialize writes for the same person so a slower aggregate refresh cannot
+    // overwrite a newer result from another concurrent transaction.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      [personId],
+    );
     await client.query(
       `INSERT INTO ratings (person_id, device_id_hash, score)
        VALUES ($1, $2, $3)

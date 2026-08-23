@@ -164,7 +164,6 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
           ) : (
             <span className="ranking-photo-placeholder" aria-hidden="true">暂无照片</span>
           )}
-          {person.isDemo ? <small>{copy.demoNotice.imageBadge}</small> : null}
         </span>
         <strong>{person.name}</strong>
       </button>

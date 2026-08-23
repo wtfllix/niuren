@@ -3,40 +3,52 @@ import type { NextRequest } from "next/server";
 import { siteConfig } from "@/lib/site";
 
 declare global {
-  var niurenRatingRateLimits: Map<string, { count: number; startedAt: number }> | undefined;
+  var niurenRatingRateLimits: Map<string, RateLimitBucket> | undefined;
+  var niurenRatingRateLimitLastSweep: number | undefined;
 }
 
-const limits = global.niurenRatingRateLimits ?? new Map<string, { count: number; startedAt: number }>();
+type RateLimitBucket = { count: number; startedAt: number; windowMs: number };
+
+const MAX_BUCKETS = 10_000;
+const SWEEP_INTERVAL_MS = 60_000;
+const limits = global.niurenRatingRateLimits ?? new Map<string, RateLimitBucket>();
 global.niurenRatingRateLimits = limits;
+global.niurenRatingRateLimitLastSweep ??= 0;
+
+function sweepExpiredBuckets(now: number, force = false) {
+  const lastSweep = global.niurenRatingRateLimitLastSweep ?? 0;
+  if (!force && now - lastSweep < SWEEP_INTERVAL_MS) return;
+  for (const [bucketKey, bucket] of limits) {
+    if (now - bucket.startedAt >= bucket.windowMs) limits.delete(bucketKey);
+  }
+  global.niurenRatingRateLimitLastSweep = now;
+}
 
 export function ratingRequestIp(request: NextRequest) {
   return (
-    request.headers.get("cf-connecting-ip")
-    ?? request.headers.get("x-real-ip")
+    request.headers.get("x-real-ip")
     ?? "unknown"
   ).slice(0, 80);
 }
 
 export function allowRatingWrite(key: string, limit = 20, windowMs = 60_000) {
   const now = Date.now();
+  sweepExpiredBuckets(now, limits.size >= MAX_BUCKETS);
   const current = limits.get(key);
   if (!current || now - current.startedAt >= windowMs) {
-    limits.set(key, { count: 1, startedAt: now });
+    if (!current && limits.size >= MAX_BUCKETS) return false;
+    limits.set(key, { count: 1, startedAt: now, windowMs });
     return true;
   }
   if (current.count >= limit) return false;
   current.count += 1;
-  if (limits.size > 5_000) {
-    for (const [bucketKey, bucket] of limits) {
-      if (now - bucket.startedAt >= windowMs) limits.delete(bucketKey);
-    }
-  }
   return true;
 }
 
 export function validRatingOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (!origin) return false;
-  const allowed = new Set([new URL(siteConfig.url).origin, request.nextUrl.origin]);
+  const allowed = new Set([new URL(siteConfig.url).origin]);
+  if (process.env.NODE_ENV !== "production") allowed.add(request.nextUrl.origin);
   return allowed.has(origin);
 }

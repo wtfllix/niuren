@@ -54,6 +54,7 @@ Next.js standalone 容器
 | `/people` | 全部嘉宾与搜索 |
 | `/ranking` | 浏览器本地夯拉榜 |
 | `/stats` | 公共五星评分统计 |
+| `/privacy` | 匿名 Cookie、评分、访客统计与访问分析说明 |
 | `/manage` | 本地人物维护，仅开发环境开放 |
 | `/manage/music` | 本地音乐维护，仅开发环境开放 |
 | `/health` | 容器与反向代理健康检查 |
@@ -148,13 +149,14 @@ openssl rand -hex 48
 ## 发布前验收
 
 ```bash
+npm run verify:content
 npm run lint
 npm run typecheck
 npm test
-npm run build
+NEXT_PUBLIC_SITE_URL=https://niu123.net npm run build
 ```
 
-构建会校验人物数据、重复 ID、日期、Bilibili 域名和本地素材路径。GitHub Actions 会在推送到 `main` 或创建 Pull Request 时执行同一套检查；`main` 校验成功后还会构建 `linux/amd64` 镜像并推送到 GHCR。
+构建会校验人物数据、重复 ID、日期、Bilibili 域名，以及图片和音乐是否缺失或未被引用。GitHub Actions 会在推送到 `main` 或创建 Pull Request 时执行同一套检查；`main` 校验成功后还会构建 `linux/amd64` 镜像并推送到 GHCR。
 
 ## 部署
 
