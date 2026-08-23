@@ -13,6 +13,7 @@ export function SiteHeader() {
             {copy.site.logoSubtitle ? <small>{copy.site.logoSubtitle}</small> : null}
           </span>
         </Link>
+        <VisitorBanner />
         <nav className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
           <Link href="/">{copy.navigation.home}</Link>
           <a href="https://www.huya.com/116864" target="_blank" rel="noopener noreferrer">{copy.navigation.liveRoom}</a>
@@ -22,7 +23,6 @@ export function SiteHeader() {
           <a href="https://kook.vip/2LFfNQ" target="_blank" rel="noopener noreferrer">{copy.navigation.community}</a>
         </nav>
       </div>
-      <VisitorBanner />
     </header>
   );
 }
