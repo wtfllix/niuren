@@ -26,11 +26,11 @@ function buildPath(points: TimelinePoint[]) {
   if (!points.length) return "";
   if (points.length === 1) {
     const point = points[0];
-    return `M ${point.x - 150} ${point.y} C ${point.x - 60} ${point.y - 35}, ${point.x + 60} ${point.y + 35}, ${point.x + 150} ${point.y}`;
+    return `M ${point.x} 0 C ${point.x} ${point.y * .42}, ${point.x} ${point.y * .72}, ${point.x} ${point.y} C ${point.x - 60} ${point.y + 35}, ${point.x + 60} ${point.y + 35}, ${point.x + 150} ${point.y}`;
   }
 
   return points.reduce((path, point, index) => {
-    if (index === 0) return `M ${point.x} ${point.y}`;
+    if (index === 0) return `M ${point.x} 0 C ${point.x} ${point.y * .42}, ${point.x} ${point.y * .72}, ${point.x} ${point.y}`;
     const previous = points[index - 1];
     const middleY = (previous.y + point.y) / 2;
     return `${path} C ${previous.x} ${middleY}, ${point.x} ${middleY}, ${point.x} ${point.y}`;
@@ -57,13 +57,15 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
     let frame = 0;
     const draw = () => {
       frame = 0;
+      const rect = stage.getBoundingClientRect();
+      const viewportMarker = window.innerHeight * 0.68;
+      const progress = Math.min(1, Math.max(0, (viewportMarker - rect.top) / Math.max(rect.height, 1)));
+
       if (reduceMotion) {
         line.style.strokeDashoffset = "0";
         return;
       }
-      const rect = stage.getBoundingClientRect();
-      const viewportMarker = window.innerHeight * 0.68;
-      const progress = Math.min(1, Math.max(0, (viewportMarker - rect.top) / Math.max(rect.height, 1)));
+
       line.style.strokeDashoffset = String(1 - progress);
     };
     const requestDraw = () => {
@@ -109,8 +111,8 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
       {people.length ? (
         <div ref={stageRef} className="timeline-stage" style={{ height: stageHeight }}>
           <svg className="timeline-line" viewBox={`0 0 1000 ${stageHeight}`} preserveAspectRatio="none" aria-hidden="true">
-            <path className="timeline-line-shadow" d={path} />
-            <path ref={pathRef} className="timeline-line-progress" d={path} pathLength="1" />
+            <path className="timeline-line-base" d={path} />
+            <path ref={pathRef} data-journey-segment data-journey-order="2" className="timeline-line-progress" d={path} pathLength="1" />
           </svg>
 
           {people.map((person, index) => {

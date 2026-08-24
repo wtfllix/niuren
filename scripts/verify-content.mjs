@@ -5,6 +5,7 @@ import process from "node:process";
 const root = process.cwd();
 const people = JSON.parse(fs.readFileSync(path.join(root, "content/people.json"), "utf8"));
 const music = JSON.parse(fs.readFileSync(path.join(root, "content/music.json"), "utf8"));
+const homeMoments = JSON.parse(fs.readFileSync(path.join(root, "content/home-moments.json"), "utf8"));
 const allowMissingAudio = process.env.ALLOW_MISSING_AUDIO_FILES === "true";
 const errors = [];
 
@@ -71,9 +72,38 @@ if (!allowMissingAudio) {
   }
 }
 
+const homeVideoReferences = new Set();
+const homePosterReferences = new Set();
+for (const moment of homeMoments.moments) {
+  const filePath = publicFile(moment.videoSrc, "/videos/home/");
+  if (filePath) {
+    homeVideoReferences.add(filePath);
+    if (!fs.existsSync(filePath)) errors.push(`首页视频不存在：${moment.videoSrc}`);
+  }
+  const posterPath = publicFile(moment.posterSrc, "/images/home-videos/");
+  if (posterPath) {
+    homePosterReferences.add(posterPath);
+    if (!fs.existsSync(posterPath)) errors.push(`首页视频首帧不存在：${moment.posterSrc}`);
+  }
+}
+
+const homeVideoDirectory = path.join(root, "public/videos/home");
+for (const filePath of filesUnder(homeVideoDirectory)) {
+  if (!homeVideoReferences.has(filePath)) {
+    errors.push(`首页视频未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
+  }
+}
+
+const homePosterDirectory = path.join(root, "public/images/home-videos");
+for (const filePath of filesUnder(homePosterDirectory)) {
+  if (!homePosterReferences.has(filePath)) {
+    errors.push(`首页视频首帧未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
+  }
+}
+
 if (errors.length) {
   console.error(["内容完整性校验失败：", ...errors.map((error) => `- ${error}`)].join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`内容完整性校验通过：${people.length} 位人物，${imageReferences.size} 张人物图片，${music.tracks.length} 首音乐。`);
+  console.log(`内容完整性校验通过：${people.length} 位人物，${imageReferences.size} 张人物图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐。`);
 }

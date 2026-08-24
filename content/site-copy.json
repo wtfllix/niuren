@@ -26,9 +26,8 @@
   },
   "home": {
     "eyebrow": "",
-    "titleLine1": "顺着这条线，",
-    "titleLine2Prefix": "看看牛人",
-    "titleHighlight": "都遇见了谁",
+    "title": "牛人牛大了！",
+    "subtitle": "Let's gooooo!",
     "description": "",
     "primaryButton": "开始顺藤摸瓜",
     "secondaryButton": "直接看嘉宾列表",

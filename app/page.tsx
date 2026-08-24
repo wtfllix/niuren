@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
+import { MomentReplay } from "@/components/moment-replay";
+import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
 import { TimelineExplorer } from "@/components/timeline-explorer";
-import { ArrowUpRightIcon } from "@/components/icons";
 import { people } from "@/lib/content";
-import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
-import { danmaku } from "@/lib/danmaku";
-import { DanmakuWall } from "@/components/danmaku-wall";
+import { siteConfig } from "@/lib/site";
+import { homeMoments } from "@/lib/home-moments";
 
 export default function HomePage() {
   return (
@@ -20,22 +19,30 @@ export default function HomePage() {
           description: siteConfig.description,
         }}
       />
-      <section className="hero shell">
-        <div>
-          {copy.home.eyebrow ? <p className="eyebrow">{copy.home.eyebrow}</p> : null}
-          <h1>
-            {copy.home.titleLine1}<br />
-            {copy.home.titleLine2Prefix}<span>{copy.home.titleHighlight}</span>
-          </h1>
-          {copy.home.description ? <p className="hero-lead">{copy.home.description}</p> : null}
-          <div className="hero-actions">
-            <a href="#timeline-title" className="primary-button">{copy.home.primaryButton} <span>↓</span></a>
-            <Link href="/people" className="text-button">{copy.home.secondaryButton} <ArrowUpRightIcon /></Link>
+      <div className="home-journey" data-timeline-journey>
+        <section className="moment-hero shell" aria-labelledby="home-title">
+          <div className="moment-hero-intro">
+            <h1 id="home-title">{copy.home.title}</h1>
+            <p className="moment-hero-subtitle">{copy.home.subtitle}</p>
+            <div className="moment-intro-route" aria-hidden="true">
+              <span className="moment-scroll-cue">
+                <svg viewBox="0 0 22 58">
+                  <polyline points="3,3 11,11 19,3" />
+                  <polyline points="3,22 11,30 19,22" />
+                  <polyline points="3,41 11,49 19,41" />
+                </svg>
+              </span>
+              <svg viewBox="0 0 420 210" preserveAspectRatio="none">
+                <path data-journey-segment data-journey-order="0" className="moment-intro-line-progress" pathLength="1" d="M18 30 C 118 8, 174 74, 115 111 C 58 147, 154 196, 286 151 C 342 132, 370 158, 392 190" />
+                <circle cx="18" cy="30" r="7" />
+              </svg>
+            </div>
           </div>
-        </div>
-        <DanmakuWall {...danmaku} />
-      </section>
-      <div className="shell"><TimelineExplorer people={people} /></div>
+          <MomentReplay {...homeMoments} />
+        </section>
+        <div className="shell"><TimelineExplorer people={people} /></div>
+        <TimelineJourneyTraveler />
+      </div>
     </>
   );
 }

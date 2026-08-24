@@ -6,7 +6,7 @@
 
 - 只修改冒号右侧双引号内的文字，不要删除字段名、逗号或括号。
 - 文案内需要使用英文双引号时写成 `\"`，普通中文引号可以直接使用。
-- `home.titleLine1`、`home.titleLine2Prefix`、`home.titleHighlight` 会拼成首页大标题，其中 `titleHighlight` 使用强调色。
+- `home.title` 是首页引导区的大标题，`home.subtitle` 是它下方的英文副标题。
 - `site.logoSubtitle`、`home.eyebrow` 和 `home.description` 可以留空字符串 `""`，对应元素会完全隐藏且不保留空白。
 - `resultSuffix`、`videoCountPrefix` 等字段会自动与数量拼接，不要把具体数字写进去。
 - `person.eyebrowPrefix` 会自动拼接人物初见日期。
@@ -29,8 +29,8 @@
 如果希望由开发者代改，可以一次发送字段路径：
 
 ```text
-home.titleLine1 → 这些年，
-home.titleHighlight → 牛人遇见的女孩
+home.title → 牛人牛大了！
+home.subtitle → Let's gooooo!
 timeline.title → 按时间慢慢看
 person.bilibiliButton → 去看看这个名场面
 ```

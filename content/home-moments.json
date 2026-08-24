@@ -1,0 +1,45 @@
+{
+  "intervalMs": 15000,
+  "moments": [
+    {
+      "videoId": "video_mt5e93jg_b02d8286",
+      "videoSrc": "/videos/home/yamzzi.mp4",
+      "posterSrc": "/images/home-videos/yamzzi-first-frame.jpg",
+      "shortTitle": "少年的脸红",
+      "order": 10,
+      "enabled": true,
+      "focus": { "desktop": "50% 50%", "mobile": "50% 50%" },
+      "messages": ["这眼神不对劲", "先别急着移开视线", "气氛突然安静了"]
+    },
+    {
+      "videoId": "video_mt5etxvt_03e968ca",
+      "videoSrc": "/videos/home/buwen-shendong.mp4",
+      "posterSrc": "/images/home-videos/buwen-shendong-first-frame.jpg",
+      "shortTitle": "主动搭讪，顺势约饭",
+      "order": 20,
+      "enabled": true,
+      "focus": { "desktop": "50% 50%", "mobile": "50% 50%" },
+      "messages": ["冬姐这个眼神", "搭讪居然接住了", "顺势开启约饭"]
+    },
+    {
+      "videoId": "video_mt5eblb7_1993d51c",
+      "videoSrc": "/videos/home/lengshuiyu.mp4",
+      "posterSrc": "/images/home-videos/lengshuiyu-first-frame.jpg",
+      "shortTitle": "我是一只冷水鱼～",
+      "order": 30,
+      "enabled": true,
+      "focus": { "desktop": "50% 50%", "mobile": "50% 50%" },
+      "messages": ["一只冷水鱼～", "这个 MV 有点东西", "歌名和人对上了"]
+    },
+    {
+      "videoId": "video_mt5fa1j1_a513ed7e",
+      "videoSrc": "/videos/home/menghuwang.mp4",
+      "posterSrc": "/images/home-videos/menghuwang-first-frame.jpg",
+      "shortTitle": "没有猛虎王我就要闹",
+      "order": 40,
+      "enabled": true,
+      "focus": { "desktop": "50% 50%", "mobile": "50% 50%" },
+      "messages": ["甜甜甜", "这距离合理吗", "猛虎王出事了"]
+    }
+  ]
+}
