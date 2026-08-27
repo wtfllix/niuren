@@ -151,7 +151,7 @@ function paintFooter(context: CanvasRenderingContext2D, width: number, y: number
   context.font = '800 18px "PingFang SC", "Microsoft YaHei", sans-serif';
   context.textAlign = "right";
   context.textBaseline = "middle";
-  context.fillText("来源：牛人探花  niu123.net", width - 50, y + 42);
+  context.fillText("来源：三千牛棚  niu123.net", width - 50, y + 42);
 }
 
 function canvasBlob(canvas: HTMLCanvasElement) {
@@ -176,7 +176,7 @@ export async function generateBlindGamePoster(
     qrImage(`https://niu123.net/games/blind?seed=${encodeURIComponent(seed)}`),
   ]);
   paintBackground(context, width, height);
-  paintHeader(context, width, "牛人探花 · 盲排挑战", "不知道下一位是谁，你会怎么排？", qr);
+  paintHeader(context, width, "三千牛棚 · 盲排挑战", "不知道下一位是谁，你会怎么排？", qr);
 
   rankedPeople.forEach((person, index) => {
     const y = 222 + index * 190;
@@ -224,7 +224,7 @@ export async function generateBracketGamePoster(
     qrImage(`https://niu123.net/games/bracket?seed=${encodeURIComponent(seed)}`),
   ]);
   paintBackground(context, width, height);
-  paintHeader(context, width, "牛人探花 · 冠军赛", "一路二选一，最后留下的是——", qr);
+  paintHeader(context, width, "三千牛棚 · 冠军赛", "一路二选一，最后留下的是——", qr);
 
   context.fillStyle = "#f5ad55";
   roundedRect(context, 70, 220, width - 140, 284, 22);

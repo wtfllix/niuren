@@ -1,6 +1,6 @@
 {
   "site": {
-    "name": "牛人探花",
+    "name": "三千牛棚",
     "streamer": "KarsaJ（牛人）",
     "logoMark": "牛",
     "logoSubtitle": "",
@@ -18,7 +18,7 @@
     "community": "反馈建议"
   },
   "accessibility": {
-    "homeLinkLabel": "牛人探花首页",
+    "homeLinkLabel": "三千牛棚首页",
     "mainNavigationLabel": "主导航",
     "skipLink": "跳到主要内容",
     "directorySearchLabel": "搜索全部人物",
@@ -55,10 +55,10 @@
   },
   "ranking": {
     "title": "从夯到拉排名",
-    "boardTitle": "牛人探花榜",
+    "boardTitle": "三千牛棚榜",
     "shareButton": "分享榜单",
     "shareGenerating": "正在生成…",
-    "shareDialogTitle": "分享牛人探花榜",
+    "shareDialogTitle": "分享三千牛棚榜",
     "shareCopied": "高清榜单已复制，可以直接粘贴分享。",
     "shareReady": "高清榜单已生成，点击“分享图片”发送到其他应用。",
     "shareReadyFallback": "高清榜单已生成；当前浏览器不能直接复制，可下载保存。",
@@ -135,16 +135,16 @@
     "button": "返回遇见路线"
   },
   "seo": {
-    "defaultTitle": "牛人探花｜KarsaJ 人物与视频时间线",
-    "titleTemplate": "%s｜牛人探花",
-    "homeOpenGraphTitle": "牛人探花｜沿时间看看都遇见了谁",
+    "defaultTitle": "三千牛棚｜KarsaJ 人物与视频时间线",
+    "titleTemplate": "%s｜三千牛棚",
+    "homeOpenGraphTitle": "三千牛棚｜沿时间看看都遇见了谁",
     "peopleTitle": "嘉宾列表",
-    "peopleDescription": "浏览牛人探花收录的全部人物，并按姓名、别名或标签查找。",
-    "peopleOpenGraphTitle": "嘉宾列表｜牛人探花",
+    "peopleDescription": "浏览三千牛棚收录的全部人物，并按姓名、别名或标签查找。",
+    "peopleOpenGraphTitle": "嘉宾列表｜三千牛棚",
     "rankingTitle": "女嘉宾从夯到拉排名",
-    "rankingDescription": "使用牛人探花收录的嘉宾数据，在浏览器中制作你的从夯到拉五档排名。",
+    "rankingDescription": "使用三千牛棚收录的嘉宾数据，在浏览器中制作你的从夯到拉五档排名。",
     "statsTitle": "五星评分统计",
-    "statsDescription": "查看牛人探花嘉宾五星评分的平均星级、参与人数与分布。",
+    "statsDescription": "查看三千牛棚嘉宾五星评分的平均星级、参与人数与分布。",
     "sayTitle": "想对牛人说",
     "sayDescription": "匿名写下一张给牛人的便利贴，并按时间浏览大家留下的话。",
     "blindGameTitle": "盲排挑战",
@@ -156,9 +156,9 @@
     "notFoundTitle": "这一页不存在"
   },
   "openGraphImage": {
-    "alt": "牛人探花 — KarsaJ 人物时间线",
+    "alt": "三千牛棚 — KarsaJ 人物时间线",
     "kicker": "KARSAJ · 2024 至今",
-    "title": "牛人探花",
+    "title": "三千牛棚",
     "subtitle": "沿着时间，看看牛人都遇见了谁",
     "stamp": "持续整理"
   }

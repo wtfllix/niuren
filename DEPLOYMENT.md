@@ -1,4 +1,4 @@
-# 牛人探花 V1.1 部署指南
+# 三千牛棚 V1.1 部署指南
 
 本文档面向 Ubuntu VPS，目标架构为：
 
@@ -145,7 +145,7 @@ git push origin main
 建议为封板版本添加不可变标签：
 
 ```bash
-git tag -a v1.1.0 -m "牛人探花 v1.1.0 便利贴与统一留言审核"
+git tag -a v1.1.0 -m "三千牛棚 v1.1.0 便利贴与统一留言审核"
 git push origin v1.1.0
 ```
 

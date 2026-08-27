@@ -111,7 +111,7 @@ function BlindSession({ people, seed, onRestart }: { people: PersonSummary[]; se
         </div>
       )}
 
-      {poster ? <GameShareDialog title="分享盲排结果" filename="牛人探花-盲排挑战" poster={poster} onClose={() => setPoster(null)} /> : null}
+      {poster ? <GameShareDialog title="分享盲排结果" filename="三千牛棚-盲排挑战" poster={poster} onClose={() => setPoster(null)} /> : null}
     </section>
   );
 }

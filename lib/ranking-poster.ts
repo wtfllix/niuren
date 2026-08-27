@@ -221,7 +221,7 @@ export async function generateRankingPoster(
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
   context.font = '900 52px "PingFang SC", "Microsoft YaHei", sans-serif';
-  context.fillText("牛人探花榜", PAGE_PADDING + 38, 112);
+  context.fillText("三千牛棚榜", PAGE_PADDING + 38, 112);
   context.fillStyle = "#9adfd4";
   context.font = '700 20px "PingFang SC", "Microsoft YaHei", sans-serif';
   context.fillText(`从夯到拉 · 嘉宾排名  /  ${posterDate()}`, PAGE_PADDING + 40, 151);
@@ -352,7 +352,7 @@ export async function generateRankingPoster(
   context.font = '850 28px "PingFang SC", "Microsoft YaHei", sans-serif';
   context.textAlign = "right";
   context.textBaseline = "middle";
-  context.fillText("来源：牛人探花  niu123.net", POSTER_WIDTH - PAGE_PADDING, rowY + 54);
+  context.fillText("来源：三千牛棚  niu123.net", POSTER_WIDTH - PAGE_PADDING, rowY + 54);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((result) => {

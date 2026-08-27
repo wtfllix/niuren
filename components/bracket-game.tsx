@@ -127,7 +127,7 @@ function BracketSession({ people, seed, onRestart }: { people: PersonSummary[]; 
         </div>
       ) : null}
 
-      {poster ? <GameShareDialog title="分享冠军赛结果" filename="牛人探花-二选一冠军赛" poster={poster} onClose={() => setPoster(null)} /> : null}
+      {poster ? <GameShareDialog title="分享冠军赛结果" filename="三千牛棚-二选一冠军赛" poster={poster} onClose={() => setPoster(null)} /> : null}
     </section>
   );
 }

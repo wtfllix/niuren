@@ -27,7 +27,7 @@ type SharePreview = {
 type ShareMode = "copy" | "share";
 
 function rankingPosterFilename() {
-  return `牛人探花榜-${new Date().toISOString().slice(0, 10)}.png`;
+  return `三千牛棚榜-${new Date().toISOString().slice(0, 10)}.png`;
 }
 
 function createPosterFile(blob: Blob) {
@@ -355,7 +355,7 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
             <div className="ranking-share-preview">
               <Image
                 src={sharePreview.url}
-                alt="牛人探花榜分享图片预览"
+                alt="三千牛棚榜分享图片预览"
                 width={sharePreview.width}
                 height={sharePreview.height}
                 unoptimized
