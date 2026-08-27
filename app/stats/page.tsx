@@ -18,7 +18,7 @@ export default function StatsPage() {
   return (
     <div className="stats-page shell">
       <header className="stats-heading">
-        <p className="eyebrow">FIVE STAR RATING</p>
+        <p className="eyebrow">INTERACTION CHEMISTRY ✨</p>
         <h1>{copy.stats.title}</h1>
         <p>{copy.stats.description}</p>
       </header>

@@ -106,7 +106,7 @@ async function refreshAggregate(client: PoolClient, personId: string) {
 
 export async function saveRating(personId: string, deviceHash: string, score: number) {
   const pool = ratingsEnabled() ? getDatabasePool() : null;
-  if (!pool) throw new Error("评分功能尚未启用。");
+  if (!pool) throw new Error("互动默契评分尚未启用。");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

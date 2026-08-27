@@ -27,7 +27,7 @@ type SharePreview = {
 type ShareMode = "copy" | "share";
 
 function rankingPosterFilename() {
-  return `三千牛棚榜-${new Date().toISOString().slice(0, 10)}.png`;
+  return `${copy.ranking.boardTitle}-${new Date().toISOString().slice(0, 10)}.png`;
 }
 
 function createPosterFile(blob: Blob) {
@@ -184,7 +184,10 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
     setShareStatus("");
     try {
       const visitorCount = await registerAndGetVisitorCount();
-      const poster = await generateRankingPoster(board, people, { visitorCount });
+      const poster = await generateRankingPoster(board, people, {
+        title: copy.ranking.boardTitle,
+        visitorCount,
+      });
       if (shareUrlRef.current) URL.revokeObjectURL(shareUrlRef.current);
       const url = URL.createObjectURL(poster.blob);
       shareUrlRef.current = url;
@@ -355,7 +358,7 @@ export function RankingBoard({ people }: { people: PersonSummary[] }) {
             <div className="ranking-share-preview">
               <Image
                 src={sharePreview.url}
-                alt="三千牛棚榜分享图片预览"
+                alt={`${copy.ranking.boardTitle}分享图片预览`}
                 width={sharePreview.width}
                 height={sharePreview.height}
                 unoptimized

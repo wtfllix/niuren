@@ -26,14 +26,14 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
       const result = await response.json() as RatingResponse;
       if (!response.ok || !result.enabled || !result.rating) {
         setEnabled(false);
-        setMessage(result.error ?? "评分暂未开放");
+        setMessage(result.error ?? "互动默契评分暂未开放");
         return;
       }
       setRating(result.rating);
     }).catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setEnabled(false);
-      setMessage("评分服务暂时不可用");
+      setMessage("互动默契评分暂时不可用");
     }).finally(() => setLoading(false));
     return () => controller.abort();
   }, [personId]);
@@ -49,11 +49,11 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
         body: JSON.stringify({ score }),
       });
       const result = await response.json() as RatingResponse;
-      if (!response.ok || !result.rating) throw new Error(result.error ?? "评分保存失败");
+      if (!response.ok || !result.rating) throw new Error(result.error ?? "默契评分保存失败");
       setRating(result.rating);
-      setMessage("评分已保存");
+      setMessage("默契评分已保存");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "评分保存失败");
+      setMessage(error instanceof Error ? error.message : "默契评分保存失败");
     } finally {
       setSaving(false);
     }
@@ -64,10 +64,11 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
   return (
     <section
       className="rating-widget"
-      aria-label={`为${personName}评分`}
+      aria-label={`为牛人与${personName}的互动默契评分`}
       aria-busy={loading || saving}
-      title={enabled ? "点击星星评分" : message}
+      title={enabled ? "为这组互动的默契感打分" : message}
     >
+      <p className="rating-widget-label">与牛人的互动默契</p>
       <div className="rating-stars" onMouseLeave={() => setHoveredScore(0)}>
         {[1, 2, 3, 4, 5].map((score) => (
           <button
@@ -87,7 +88,7 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
         ))}
       </div>
       <p className="sr-only" role="status">
-        {loading ? "正在读取评分…" : message || (rating.viewerScore ? `你评了 ${rating.viewerScore} 星，再次点击可以修改` : "点击星星即可评分")}
+        {loading ? "正在读取默契评分…" : message || (rating.viewerScore ? `你给这组互动评了 ${rating.viewerScore} 星，再次点击可以修改` : "点击星星为互动默契打分")}
       </p>
     </section>
   );

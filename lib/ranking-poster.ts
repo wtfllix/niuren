@@ -34,6 +34,7 @@ export type RankingPoster = {
 };
 
 type RankingPosterOptions = {
+  title?: string;
   visitorCount?: number | null;
 };
 
@@ -221,7 +222,7 @@ export async function generateRankingPoster(
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
   context.font = '900 52px "PingFang SC", "Microsoft YaHei", sans-serif';
-  context.fillText("三千牛棚榜", PAGE_PADDING + 38, 112);
+  context.fillText(options.title ?? "CP互动排行榜", PAGE_PADDING + 38, 112);
   context.fillStyle = "#9adfd4";
   context.font = '700 20px "PingFang SC", "Microsoft YaHei", sans-serif';
   context.fillText(`从夯到拉 · 嘉宾排名  /  ${posterDate()}`, PAGE_PADDING + 40, 151);

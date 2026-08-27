@@ -17,7 +17,7 @@ function hasPerson(personId: string) {
 }
 
 function unavailable() {
-  return NextResponse.json({ enabled: false, error: "评分功能尚未启用。" }, { status: 503 });
+  return NextResponse.json({ enabled: false, error: "互动默契评分尚未启用。" }, { status: 503 });
 }
 
 export async function GET(
@@ -34,7 +34,7 @@ export async function GET(
     response.headers.set("Cache-Control", "private, no-store");
     return attachRatingCookie(response, device);
   } catch {
-    return NextResponse.json({ enabled: false, error: "评分服务暂时不可用。" }, { status: 503 });
+    return NextResponse.json({ enabled: false, error: "互动默契评分暂时不可用。" }, { status: 503 });
   }
 }
 
@@ -75,11 +75,11 @@ export async function PUT(
     return attachRatingCookie(response, device);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: "评分必须是 1 到 5 颗星。" }, { status: 400 });
+      return NextResponse.json({ error: "互动默契评分必须是 1 到 5 颗星。" }, { status: 400 });
     }
     if (error instanceof SyntaxError) {
       return NextResponse.json({ error: "请求内容不是有效 JSON。" }, { status: 400 });
     }
-    return NextResponse.json({ error: "评分保存失败，请稍后重试。" }, { status: 503 });
+    return NextResponse.json({ error: "互动默契评分保存失败，请稍后重试。" }, { status: 503 });
   }
 }

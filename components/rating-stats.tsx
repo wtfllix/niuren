@@ -47,7 +47,7 @@ export function RatingStats({ people }: { people: PersonSummary[] }) {
   return (
     <>
       <div className="rating-stats-list" aria-busy={loading}>
-        {!enabled ? <p className="rating-stats-notice">评分统计尚未开放，配置数据库后会自动显示。</p> : null}
+        {!enabled ? <p className="rating-stats-notice">互动默契评分尚未开放，配置数据库后会自动显示。</p> : null}
         {entries.map(({ person, rating }, index) => (
           <article className="rating-stats-card" key={person.id}>
             <button
@@ -64,14 +64,14 @@ export function RatingStats({ people }: { people: PersonSummary[] }) {
             </div>
             <div className="rating-stats-person">
               <h2>{person.name}</h2>
-              <div className="rating-stats-stars" aria-label={`平均 ${rating.average.toFixed(1)} 星`}>
+              <div className="rating-stats-stars" aria-label={`平均默契 ${rating.average.toFixed(1)} 星`}>
                 {[1, 2, 3, 4, 5].map((star) => <span className={star <= Math.round(rating.average) ? "is-active" : ""} key={star}>★</span>)}
               </div>
-              <p>{rating.count ? `${rating.count} 人评分` : "暂无评分"} · 点击查看留言</p>
+              <p>{rating.count ? `${rating.count} 人参与` : "暂无评分"} · 点击查看留言</p>
             </div>
             <div className="rating-stats-score">
               <strong>{rating.count ? rating.average.toFixed(1) : "—"}</strong>
-              <span>平均星级</span>
+              <span>平均默契</span>
             </div>
             <div className="rating-distribution">
               {[5, 4, 3, 2, 1].map((star) => {
