@@ -1,8 +1,9 @@
 import { runtimeConfigurationErrors } from "@/lib/runtime-config";
+import { getDatabasePool } from "@/lib/database";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export async function GET() {
   const configurationErrors = runtimeConfigurationErrors();
   if (configurationErrors.length) {
     return Response.json(
@@ -10,6 +11,42 @@ export function GET() {
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
+
+  const pool = getDatabasePool();
+  if (pool) {
+    try {
+      const result = await pool.query<{ likes_ready: boolean }>(
+        `SELECT CASE
+          WHEN $1::boolean THEN (
+            to_regclass('public.niuren_note_likes') IS NOT NULL
+            AND to_regclass('public.niuren_notes_approved_likes_idx') IS NOT NULL
+            AND EXISTS (
+              SELECT 1
+              FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = 'niuren_notes'
+                AND column_name = 'like_count'
+            )
+          )
+          ELSE TRUE
+        END AS likes_ready`,
+        [process.env.NIUREN_NOTES_ENABLED === "true"],
+      );
+      if (!result.rows[0]?.likes_ready) {
+        return Response.json(
+          { status: "error", service: "niuren-tanhua", database: "migration-required" },
+          { status: 503, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+    } catch (error) {
+      console.error("[health] Database health check failed.", error);
+      return Response.json(
+        { status: "error", service: "niuren-tanhua", database: "unavailable" },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+  }
+
   return Response.json(
     { status: "ok", service: "niuren-tanhua", timestamp: new Date().toISOString() },
     { headers: { "Cache-Control": "no-store" } },

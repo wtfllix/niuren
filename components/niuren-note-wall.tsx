@@ -5,6 +5,7 @@ import {
   NIUREN_NOTE_MAX_LENGTH,
   NIUREN_NOTE_NICKNAME_MAX_LENGTH,
   type NiurenNote,
+  type NiurenNoteSort,
   type NiurenNotesResponse,
 } from "@/lib/niuren-note-types";
 
@@ -22,6 +23,15 @@ function formatNoteDate(value: string) {
   }).format(date);
 }
 
+function orderNotes(notes: NiurenNote[], sort: NiurenNoteSort) {
+  return [...notes].sort((left, right) => {
+    if (sort === "liked" && left.likeCount !== right.likeCount) {
+      return right.likeCount - left.likeCount;
+    }
+    return new Date(right.createdAt).valueOf() - new Date(left.createdAt).valueOf();
+  });
+}
+
 export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenNote[] }) {
   const [notes, setNotes] = useState<NiurenNote[]>([]);
   const [count, setCount] = useState(0);
@@ -34,17 +44,23 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   const [nickname, setNickname] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [sort, setSort] = useState<NiurenNoteSort>("recent");
+  const [likingIds, setLikingIds] = useState<Set<string>>(() => new Set());
+  const [poppingLikeIds, setPoppingLikeIds] = useState<Set<string>>(() => new Set());
   const [usingFallback, setUsingFallback] = useState(false);
   const loadMoreAnchor = useRef<HTMLDivElement>(null);
   const noteList = useRef<HTMLOListElement>(null);
+  const likingIdsRef = useRef(new Set<string>());
+  const sortRef = useRef<NiurenNoteSort>("recent");
 
   const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
-    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-    const response = await fetch(`/api/v1/notes${query}`, { cache: "no-store", signal });
+    const parameters = new URLSearchParams({ sort });
+    if (cursor) parameters.set("cursor", cursor);
+    const response = await fetch(`/api/v1/notes?${parameters}`, { cache: "no-store", signal });
     const result = await response.json() as NiurenNotesResponse;
     if (!response.ok || !result.enabled) throw new Error(result.error ?? "便利贴暂时无法读取。");
     return result;
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,22 +75,26 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
       if (error instanceof DOMException && error.name === "AbortError") return;
       setEnabled(false);
       if (fallbackNotes.length) {
-        setNotes(fallbackNotes);
+        setNotes(orderNotes(fallbackNotes, sort));
         setCount(fallbackNotes.length);
         setUsingFallback(true);
         setMessage("");
       } else {
         setMessage(error instanceof Error ? error.message : "便利贴暂时无法读取。");
       }
-    }).finally(() => setLoading(false));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
     return () => controller.abort();
-  }, [fallbackNotes, loadPage]);
+  }, [fallbackNotes, loadPage, sort]);
 
   const loadMore = useCallback(async () => {
     if (!enabled || !hasMore || !nextCursor || loadingMore) return;
+    const requestedSort = sort;
     setLoadingMore(true);
     try {
       const result = await loadPage(nextCursor);
+      if (sortRef.current !== requestedSort) return;
       setNotes((current) => {
         const known = new Set(current.map((note) => note.id));
         return [...current, ...result.notes.filter((note) => !known.has(note.id))];
@@ -83,11 +103,12 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
       setNextCursor(result.nextCursor);
       setHasMore(result.hasMore);
     } catch (error) {
+      if (sortRef.current !== requestedSort) return;
       setMessage(error instanceof Error ? error.message : "更多便利贴加载失败。");
     } finally {
-      setLoadingMore(false);
+      if (sortRef.current === requestedSort) setLoadingMore(false);
     }
-  }, [enabled, hasMore, loadPage, loadingMore, nextCursor]);
+  }, [enabled, hasMore, loadPage, loadingMore, nextCursor, sort]);
 
   useEffect(() => {
     const anchor = loadMoreAnchor.current;
@@ -128,6 +149,8 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
         nickname: nickname.trim(),
         content: content.trim(),
         createdAt: new Date().toISOString(),
+        likeCount: 0,
+        likedByViewer: false,
       };
       setNotes((current) => [localNote, ...current]);
       setCount((current) => current + 1);
@@ -154,6 +177,86 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const toggleLike = async (note: NiurenNote) => {
+    if (likingIdsRef.current.has(note.id)) return;
+    const nextLiked = !note.likedByViewer;
+    setPoppingLikeIds((current) => new Set(current).add(note.id));
+
+    if (usingFallback || enabled !== true) {
+      setNotes((current) => orderNotes(current.map((item) => (
+        item.id === note.id
+          ? {
+              ...item,
+              likedByViewer: nextLiked,
+              likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)),
+            }
+          : item
+      )), sortRef.current));
+      return;
+    }
+
+    likingIdsRef.current.add(note.id);
+    setLikingIds(new Set(likingIdsRef.current));
+    setMessage("");
+    setNotes((current) => orderNotes(current.map((item) => (
+      item.id === note.id
+        ? {
+            ...item,
+            likedByViewer: nextLiked,
+            likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)),
+          }
+        : item
+    )), sortRef.current));
+
+    try {
+      const response = await fetch(`/api/v1/notes/${encodeURIComponent(note.id)}/like`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ liked: nextLiked }),
+      });
+      const result = await response.json() as {
+        enabled?: boolean;
+        likeCount?: number;
+        liked?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !result.enabled) {
+        throw new Error(result.error ?? "点赞失败，请稍后再试。");
+      }
+      setNotes((current) => orderNotes(current.map((item) => (
+        item.id === note.id
+          ? {
+              ...item,
+              likeCount: result.likeCount ?? item.likeCount,
+              likedByViewer: result.liked ?? nextLiked,
+            }
+          : item
+      )), sortRef.current));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "点赞失败，请稍后再试。");
+      setNotes((current) => orderNotes(current.map((item) => (
+        item.id === note.id
+          ? { ...item, likeCount: note.likeCount, likedByViewer: note.likedByViewer }
+          : item
+      )), sortRef.current));
+    } finally {
+      likingIdsRef.current.delete(note.id);
+      setLikingIds(new Set(likingIdsRef.current));
+    }
+  };
+
+  const changeSort = (nextSort: NiurenNoteSort) => {
+    if (nextSort === sortRef.current) return;
+    sortRef.current = nextSort;
+    setSort(nextSort);
+    setNotes([]);
+    setNextCursor(null);
+    setHasMore(false);
+    setLoadingMore(false);
+    setLoading(true);
+    setMessage("");
   };
 
   return (
@@ -206,7 +309,27 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
             <p>NOTE WALL</p>
             <h2 id="niuren-note-stream-title">大家留下的话</h2>
           </div>
-          {enabled || usingFallback ? <span>{count} 张便利贴</span> : null}
+          {enabled || usingFallback ? (
+            <div className="niuren-note-stream-tools">
+              <span>{count} 张便利贴</span>
+              <div className="niuren-note-sort" role="group" aria-label="便利贴排序方式">
+                <button
+                  type="button"
+                  aria-pressed={sort === "recent"}
+                  onClick={() => changeSort("recent")}
+                >
+                  按时间
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sort === "liked"}
+                  onClick={() => changeSort("liked")}
+                >
+                  按点赞
+                </button>
+              </div>
+            </div>
+          ) : null}
         </header>
 
         {loading ? <p className="niuren-notes-state">正在翻开留言墙…</p> : null}
@@ -228,8 +351,29 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
                   <span className="niuren-note-pin" aria-hidden="true" />
                   <p>{note.content}</p>
                   <footer>
-                    <span>{note.nickname}</span>
-                    <time dateTime={note.createdAt}>{formatNoteDate(note.createdAt)}</time>
+                    <div className="niuren-note-meta">
+                      <span>{note.nickname}</span>
+                      <time dateTime={note.createdAt}>{formatNoteDate(note.createdAt)}</time>
+                    </div>
+                    <button
+                      type="button"
+                      className={`niuren-note-like${note.likedByViewer ? " is-liked" : ""}${poppingLikeIds.has(note.id) ? " is-popping" : ""}`}
+                      aria-label={`${note.likedByViewer ? "取消点赞" : "点赞"}，当前 ${note.likeCount} 个赞`}
+                      aria-pressed={note.likedByViewer}
+                      aria-busy={likingIds.has(note.id)}
+                      disabled={likingIds.has(note.id)}
+                      onClick={() => void toggleLike(note)}
+                      onAnimationEnd={() => setPoppingLikeIds((current) => {
+                        const next = new Set(current);
+                        next.delete(note.id);
+                        return next;
+                      })}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                      </svg>
+                      <span>{note.likeCount}</span>
+                    </button>
                   </footer>
                 </article>
               </li>

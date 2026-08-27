@@ -1,11 +1,16 @@
 export const NIUREN_NOTE_MAX_LENGTH = 300;
 export const NIUREN_NOTE_NICKNAME_MAX_LENGTH = 16;
+export const NIUREN_NOTE_SORTS = ["recent", "liked"] as const;
+
+export type NiurenNoteSort = typeof NIUREN_NOTE_SORTS[number];
 
 export type NiurenNote = {
   id: string;
   nickname: string;
   content: string;
   createdAt: string;
+  likeCount: number;
+  likedByViewer: boolean;
 };
 
 export type NiurenNotesResponse = {

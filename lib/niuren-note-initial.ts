@@ -61,4 +61,8 @@ export const initialNiurenNotes: NiurenNote[] = [
     content: "慢慢来，一直做自己喜欢的事就好。\n我们都在。",
     createdAt: "2026-08-15T07:12:00.000Z",
   },
-];
+].map((note) => ({
+  ...note,
+  likeCount: 0,
+  likedByViewer: false,
+}));

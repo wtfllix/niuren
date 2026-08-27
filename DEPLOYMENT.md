@@ -42,8 +42,8 @@ git commit -m "feat: describe this release"
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
 3. 推送 `main`，等待对应提交的 GitHub Actions `verify` 与 `publish-image` 全部成功。
 4. 用 `rsync` 增量同步 `public/audio/`；不会删除 VPS 上的旧音频。
-5. VPS 快进代码，把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx`，拉取镜像并重建 Web 容器。
-6. 检查 VPS 和公网 `/health`；容器更新失败时自动恢复上一镜像标签。
+5. VPS 快进代码；若缺少 `005-niuren-note-likes.sql` 对应结构，先生成可校验的数据库备份再执行迁移。
+6. 把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx`，拉取镜像并重建 Web 容器；检查 VPS 和公网 `/health`，失败时自动恢复上一镜像标签。
 
 可选环境变量：
 
@@ -55,7 +55,7 @@ git commit -m "feat: describe this release"
 | `NIUREN_SSH_KEY` | `~/.ssh/id_ed25519` | 发布使用的 SSH 私钥 |
 | `NIUREN_GITHUB_REPO` | `wtfllix/niuren` | 查询 Actions 状态的仓库 |
 
-脚本需要本机安装 `curl`、`jq`、`rsync`、`ssh`、Node.js/npm。它不会自动提交修改，也不会清理旧镜像。VPS 磁盘超过 90% 时，保留当前版本和上一个回滚版本，参考第 12 节清理更早镜像。
+脚本需要本机安装 `curl`、`jq`、`rsync`、`ssh`、Node.js/npm。它不会自动提交修改，也不会清理旧镜像。迁移前的数据库备份保存在 VPS 项目的 `backups/`，不会自动删除。VPS 磁盘超过 90% 时，保留当前版本和上一个回滚版本，参考第 12 节清理更早镜像。
 
 ## 1. 上线前准备
 
@@ -326,7 +326,7 @@ Compose 的安全边界：
 - 评分、嘉宾留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql` 和 `004-niuren-notes.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql`、`004-niuren-notes.sql` 和 `005-niuren-note-likes.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -486,6 +486,7 @@ curl --fail https://niu123.net/health
 - 便利贴昵称可以重复；提交后提示等待审核，内容不会立即出现在公开墙面
 - `/manage/comments` 可以按嘉宾留言、便利贴及审核状态筛选；5张待审核初始便利贴可分别通过或拒绝
 - 便利贴审核通过后出现在公开墙面，拒绝后不会公开；重复执行 `004-niuren-notes.sql` 不会重置人工审核结果
+- 便利贴墙可在“按时间”和“按点赞”之间切换，继续滚动时仍保持当前排序方式
 - 首页显示匿名小牛崽累计人数，同一浏览器刷新不会重复增加
 - 手机端导航、弹窗和播放器没有遮挡
 - `/manage` 和 `/manage/music` 在正式域名返回 404
@@ -585,9 +586,12 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/002-visitors.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/003-comments.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/004-niuren-notes.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/005-niuren-note-likes.sql
 ```
 
 `004-niuren-notes.sql` 仅在 `niuren_notes` 为空时写入 10 条初始便利贴，其中 5 条公开、5 条待审核；已有数据时不会再次插入。迁移会把尚未人工处理的对应5条初始内容转入待审核，管理员处理后再次执行不会重置审核结果。
+
+日常发布脚本会检测 `005` 的表和字段；缺失时自动生成完整备份、校验备份并在单个事务中执行该迁移。上面的手动命令仍用于首次部署、故障排查或补跑更早的迁移。
 
 以后增加迁移文件时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
 

@@ -14,6 +14,7 @@ services:
       - ./deploy/postgres/002-visitors.sql:/docker-entrypoint-initdb.d/002-visitors.sql:ro
       - ./deploy/postgres/003-comments.sql:/docker-entrypoint-initdb.d/003-comments.sql:ro
       - ./deploy/postgres/004-niuren-notes.sql:/docker-entrypoint-initdb.d/004-niuren-notes.sql:ro
+      - ./deploy/postgres/005-niuren-note-likes.sql:/docker-entrypoint-initdb.d/005-niuren-note-likes.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

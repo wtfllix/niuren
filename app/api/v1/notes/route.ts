@@ -6,7 +6,9 @@ import {
   niurenNotesEnabled,
   NiurenNoteRateLimitError,
   submitNiurenNote,
+  validNiurenNoteCursor,
 } from "@/lib/niuren-note-server";
+import { NIUREN_NOTE_SORTS, type NiurenNoteSort } from "@/lib/niuren-note-types";
 import { niurenNoteSubmissionSchema } from "@/lib/niuren-note-validation";
 import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
@@ -23,15 +25,21 @@ function unavailable() {
 
 export async function GET(request: NextRequest) {
   if (!niurenNotesEnabled()) return unavailable();
+  const requestedSort = request.nextUrl.searchParams.get("sort") ?? "recent";
+  if (!NIUREN_NOTE_SORTS.includes(requestedSort as NiurenNoteSort)) {
+    return NextResponse.json({ error: "排序方式无效。" }, { status: 400 });
+  }
+  const sort = requestedSort as NiurenNoteSort;
   const cursor = request.nextUrl.searchParams.get("cursor") ?? undefined;
-  if (cursor && !/^\d+$/.test(cursor)) {
+  if (cursor && !validNiurenNoteCursor(cursor, sort)) {
     return NextResponse.json({ error: "分页参数无效。" }, { status: 400 });
   }
   try {
-    const result = await getNiurenNotes(cursor);
+    const device = ratingDevice(request);
+    const result = await getNiurenNotes(cursor, device.deviceHash, sort);
     const response = NextResponse.json({ enabled: true, ...result });
     response.headers.set("Cache-Control", "private, no-store");
-    return response;
+    return attachRatingCookie(response, device);
   } catch {
     return NextResponse.json(
       { enabled: false, notes: [], count: 0, nextCursor: null, hasMore: false, error: "便利贴暂时无法读取。" },
