@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { people, personSchema } from "@/lib/content";
+import { homeMomentsConfig, homeMomentsSchema } from "@/lib/home-moments";
 import { music, musicSchema } from "@/lib/music";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
@@ -46,6 +47,23 @@ describe("音乐内容", () => {
     const result = musicSchema.safeParse({
       ...music,
       tracks: [{ id: "unsafe-track", title: "测试", artist: "", src: "/uploads/test.mp3" }],
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("首页轮播内容", () => {
+  it("轮播顺序和关联视频唯一", () => {
+    const orders = homeMomentsConfig.moments.map((moment) => moment.order);
+    const videoIds = homeMomentsConfig.moments.map((moment) => moment.videoId);
+    expect(new Set(orders).size).toBe(orders.length);
+    expect(new Set(videoIds).size).toBe(videoIds.length);
+  });
+
+  it("拒绝首页素材目录以外的视频", () => {
+    const result = homeMomentsSchema.safeParse({
+      ...homeMomentsConfig,
+      moments: homeMomentsConfig.moments.map((moment, index) => index === 0 ? { ...moment, videoSrc: "/uploads/test.mp4" } : moment),
     });
     expect(result.success).toBe(false);
   });

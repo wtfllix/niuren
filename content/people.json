@@ -268,6 +268,10 @@
       {
         "platform": "抖音",
         "handle": "乔乔乔大王"
+      },
+      {
+        "platform": "抖音",
+        "handle": "乔乔乔小王"
       }
     ],
     "sources": [],
@@ -312,6 +316,22 @@
         "bilibiliUrl": "https://www.bilibili.com/video/BV1JG8H6zESF",
         "sourceLabel": "Bilibili",
         "coverImage": "/images/people/guest-f/video-video_mt5faqlz_ccf1b9a0-1787466324324.jpg"
+      },
+      {
+        "id": "video_mtawicdb_d3fe1f40",
+        "title": "苏弟属性爆发：猛虎王打我！用力点！俩人调情呢？！乔乔乔大王：脏了我的手！",
+        "date": "2026-08-24",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1QY8v6aE18",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mtawicdb_d3fe1f40-1787797563776.jpg"
+      },
+      {
+        "id": "video_mtawj1d2_e6503a84",
+        "title": "“牵手成功！”苏弟和猛虎王户外蛋神灯牌要求牵手带头串飞了！蛋神:这是命令！弹幕:蛋神神了！",
+        "date": "2026-08-24",
+        "bilibiliUrl": "https://www.bilibili.com/video/BV1SuhP6rEuH",
+        "sourceLabel": "Bilibili",
+        "coverImage": "/images/people/guest-f/video-video_mtawj1d2_e6503a84-1787797595760.jpg"
       }
     ]
   }

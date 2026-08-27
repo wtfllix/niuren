@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import rawHomeMoments from "@/content/home-moments.json";
 import { people } from "@/lib/content";
@@ -44,9 +46,30 @@ export const homeMomentsSchema = z.object({
   }
 });
 
-type ParsedMoment = z.infer<typeof homeMomentSchema>;
+export type HomeMoment = z.infer<typeof homeMomentSchema>;
+export type HomeMomentsConfig = z.infer<typeof homeMomentsSchema>;
 
-export type ResolvedHomeMoment = ParsedMoment & {
+function verifyHomeMomentFiles(moments: HomeMoment[]) {
+  if (process.env.NODE_ENV === "test") return;
+
+  for (const moment of moments) {
+    for (const publicPath of [moment.videoSrc, moment.posterSrc]) {
+      const absolutePath = path.resolve(process.cwd(), "public", publicPath.slice(1));
+      const publicDirectory = path.resolve(process.cwd(), "public");
+      if (!absolutePath.startsWith(`${publicDirectory}${path.sep}`) || !fs.existsSync(absolutePath)) {
+        throw new Error(`首页轮播素材不存在：${publicPath}`);
+      }
+    }
+  }
+}
+
+export function parseHomeMoments(value: unknown) {
+  const parsed = homeMomentsSchema.parse(value);
+  verifyHomeMomentFiles(parsed.moments);
+  return parsed;
+}
+
+export type ResolvedHomeMoment = HomeMoment & {
   personId: string;
   personName: string;
   personSlug: string;
@@ -56,7 +79,7 @@ export type ResolvedHomeMoment = ParsedMoment & {
 };
 
 export function resolveHomeMoments(value: unknown) {
-  const parsed = homeMomentsSchema.parse(value);
+  const parsed = parseHomeMoments(value);
   const videoIndex = new Map(people.flatMap((person) => person.videos.map((video) => [
     video.id,
     { person, video },
@@ -83,4 +106,5 @@ export function resolveHomeMoments(value: unknown) {
   return { intervalMs: parsed.intervalMs, moments };
 }
 
-export const homeMoments = resolveHomeMoments(rawHomeMoments);
+export const homeMomentsConfig = parseHomeMoments(rawHomeMoments);
+export const homeMoments = resolveHomeMoments(homeMomentsConfig);

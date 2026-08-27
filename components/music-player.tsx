@@ -212,7 +212,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
           <button className="music-collapse" type="button" onClick={() => setExpanded(false)} aria-label="收起音乐播放器">×</button>
           <div className={`music-disc large ${playing ? "is-playing" : ""}`} aria-hidden="true">♫</div>
           <div className="music-now-playing">
-            <small>{currentTrack ? "NOW PLAYING" : "RANDOM PLAYER"}</small>
+            <small>{currentTrack ? "NOW PLAYING" : "牛人电台"}</small>
             <strong>{currentTrack?.title ?? (tracks.length ? "随机播放" : emptyText)}</strong>
             {currentTrack?.artist ? <span>{currentTrack.artist}</span> : tracks.length ? <span>点击播放键开始</span> : null}
           </div>

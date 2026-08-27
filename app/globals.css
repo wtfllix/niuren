@@ -854,9 +854,11 @@ body::before { opacity: .08; }
 .manager-form-grid label { display: grid; align-content: start; gap: 7px; min-width: 0; color: var(--ink-soft); font-size: 11px; }
 .manager-form-grid label > span { color: var(--ink); font-weight: 700; }
 .manager-form-grid input,
-.manager-form-grid textarea { width: 100%; min-width: 0; padding: 10px 11px; color: var(--ink); background: white; border: 1px solid rgba(39,51,74,.24); border-radius: 7px; outline: 0; font: inherit; line-height: 1.6; resize: vertical; }
+.manager-form-grid textarea,
+.manager-form-grid select { width: 100%; min-width: 0; padding: 10px 11px; color: var(--ink); background: white; border: 1px solid rgba(39,51,74,.24); border-radius: 7px; outline: 0; font: inherit; line-height: 1.6; resize: vertical; }
 .manager-form-grid input:focus,
-.manager-form-grid textarea:focus { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(63,116,108,.12); }
+.manager-form-grid textarea:focus,
+.manager-form-grid select:focus { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(63,116,108,.12); }
 .manager-form-grid small { color: #8a8b81; font-size: 9px; }
 .manager-field-wide { grid-column: 1 / -1; }
 .manager-form-grid .manager-checkbox { display: flex; grid-column: 1 / -1; align-items: center; flex-direction: row; }
@@ -939,9 +941,40 @@ body::before { opacity: .08; }
 .manager-track audio { width: 100%; height: 36px; }
 .manager-remove-track { padding: 8px 10px; color: #a34d4a; background: transparent; border: 1px solid rgba(163,77,74,.35); border-radius: 7px; font-size: 10px; cursor: pointer; }
 
+.home-moments-manager { min-height: 620px; padding: 28px 30px 50px; background: rgba(255,250,240,.72); border: 1.5px solid rgba(39,51,74,.5); border-radius: 20px; }
+.manager-moment-list { display: grid; gap: 16px; }
+.manager-moment { overflow: hidden; background: rgba(247,234,208,.34); border: 1px solid rgba(39,51,74,.18); border-radius: 13px; }
+.manager-moment > header { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto auto; align-items: center; gap: 13px; padding: 14px 16px; background: rgba(247,234,208,.72); border-bottom: 1px solid rgba(39,51,74,.12); }
+.manager-moment-number { display: grid; place-items: center; width: 38px; height: 38px; color: white; background: var(--stamp); border-radius: 50%; font-size: 10px; font-weight: 850; }
+.manager-moment > header > div:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.manager-moment > header strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.manager-moment > header span { overflow: hidden; color: var(--ink-soft); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.manager-moment-enabled { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 10px; font-weight: 750; }
+.manager-moment-enabled input { width: 15px; height: 15px; }
+.manager-moment-order { display: flex; gap: 5px; }
+.manager-moment-order button { width: 30px; height: 30px; padding: 0; color: var(--ink); background: white; border: 1px solid rgba(39,51,74,.22); border-radius: 7px; cursor: pointer; }
+.manager-moment-order button:disabled { cursor: default; opacity: .35; }
+.manager-moment-body { display: grid; grid-template-columns: minmax(260px, .72fr) minmax(340px, 1.28fr); gap: 20px; padding: 18px 16px; }
+.manager-moment-preview { display: grid; align-content: start; gap: 9px; min-width: 0; }
+.manager-moment-preview video,
+.manager-moment-preview > span { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #24343e; border-radius: 9px; }
+.manager-moment-preview > span { display: grid; place-items: center; color: #cbd7da; font-size: 11px; }
+.manager-moment-preview > input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.manager-moment-preview .manager-upload-button { justify-self: start; }
+.manager-upload-button.is-disabled { cursor: wait; opacity: .6; }
+.manager-moment-preview small { overflow-wrap: anywhere; color: #8a8b81; font-size: 8px; line-height: 1.5; }
+.manager-moment-fields { align-content: start; }
+.manager-moment > footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 16px; border-top: 1px solid rgba(39,51,74,.1); }
+.manager-moment > footer small { overflow-wrap: anywhere; color: #8a8b81; font-size: 8px; }
+.manager-moment > footer button { flex: none; padding: 7px 10px; color: #a34d4a; background: transparent; border: 1px solid rgba(163,77,74,.35); border-radius: 7px; font-size: 10px; cursor: pointer; }
+
 @media (max-width: 980px) {
   .manager-track { grid-template-columns: 42px minmax(0, 1fr) auto; }
   .manager-track audio { grid-column: 2 / -1; }
+  .manager-moment-body { grid-template-columns: 1fr; }
+  .manager-moment-preview { grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); }
+  .manager-moment-preview video,
+  .manager-moment-preview > span { grid-row: 1 / 4; }
 }
 
 @media (max-width: 800px) {
@@ -966,12 +999,22 @@ body::before { opacity: .08; }
   .manager-bilibili-import-row { grid-template-columns: 1fr; }
   .manager-bilibili-import-row button { min-height: 38px; }
   .music-manager { padding: 20px 13px 38px; }
+  .home-moments-manager { padding: 20px 13px 38px; }
   .manager-track { grid-template-columns: 34px minmax(0, 1fr); padding: 12px; }
   .manager-track-number { width: 32px; height: 32px; }
   .manager-track-fields { grid-template-columns: 1fr; }
   .manager-track-fields small { grid-column: auto; }
   .manager-track audio { grid-column: 1 / -1; }
   .manager-remove-track { grid-column: 2; justify-self: end; }
+  .manager-moment > header { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 12px; }
+  .manager-moment-number { width: 32px; height: 32px; }
+  .manager-moment-enabled { grid-column: 2; }
+  .manager-moment-order { grid-column: 3; grid-row: 1 / 3; }
+  .manager-moment-body { padding: 14px 12px; }
+  .manager-moment-preview { grid-template-columns: 1fr; }
+  .manager-moment-preview video,
+  .manager-moment-preview > span { grid-row: auto; }
+  .manager-moment > footer { align-items: flex-start; flex-direction: column; padding: 12px; }
   .comment-manager { padding: 18px 13px 30px; }
   .comment-manager-toolbar { align-items: stretch; flex-direction: column; }
   .comment-manager-filters { justify-items: stretch; }
