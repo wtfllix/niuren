@@ -33,6 +33,24 @@ function moderationItemKey(comment: AdminModerationItem) {
   return `${comment.source}:${comment.id}`;
 }
 
+async function readManageResponse<Result>(response: Response, fallbackMessage: string) {
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("application/json")) {
+    if (response.status === 413) {
+      throw new Error("一次选择的内容过多，请减少选择数量后重试。");
+    }
+    if ([401, 403].includes(response.status) || contentType.includes("text/html")) {
+      throw new Error("审核登录状态可能已失效，请刷新页面重新登录后重试。");
+    }
+    throw new Error(`${fallbackMessage}（HTTP ${response.status || "未知"}）`);
+  }
+  try {
+    return await response.json() as Result;
+  } catch {
+    throw new Error(`${fallbackMessage}：服务器返回内容异常。`);
+  }
+}
+
 export function CommentManager() {
   const [status, setStatus] = useState<CommentStatus>("pending");
   const [source, setSource] = useState<ModerationSource | "all">("all");
@@ -49,11 +67,11 @@ export function CommentManager() {
       cache: "no-store",
       signal: controller.signal,
     }).then(async (response) => {
-      const result = await response.json() as {
+      const result = await readManageResponse<{
         comments?: AdminModerationItem[];
         reviewer?: string;
         error?: string;
-      };
+      }>(response, "留言读取失败。");
       if (!response.ok || !result.comments) throw new Error(result.error ?? "留言读取失败。");
       setComments(result.comments);
       setSelectedKeys(new Set());
@@ -78,7 +96,10 @@ export function CommentManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: comment.id, source: comment.source, status: nextStatus }),
       });
-      const result = await response.json() as { ok?: boolean; error?: string };
+      const result = await readManageResponse<{ ok?: boolean; error?: string }>(
+        response,
+        "审核操作失败。",
+      );
       if (!response.ok || !result.ok) throw new Error(result.error ?? "审核操作失败。");
       setComments((current) => current.filter((item) => (
         item.id !== comment.id || item.source !== comment.source
@@ -113,11 +134,11 @@ export function CommentManager() {
           pinned: nextPinned,
         }),
       });
-      const result = await response.json() as {
+      const result = await readManageResponse<{
         ok?: boolean;
         pinnedAt?: string | null;
         error?: string;
-      };
+      }>(response, "置顶操作失败。");
       if (!response.ok || !result.ok) throw new Error(result.error ?? "置顶操作失败。");
       setComments((current) => current.map((item) => (
         item.id === comment.id && item.source === "note"
@@ -172,7 +193,11 @@ export function CommentManager() {
           status: nextStatus,
         }),
       });
-      const result = await response.json() as { ok?: boolean; updated?: number; error?: string };
+      const result = await readManageResponse<{
+        ok?: boolean;
+        updated?: number;
+        error?: string;
+      }>(response, "批量审核操作失败。");
       if (!response.ok || !result.ok) throw new Error(result.error ?? "批量审核操作失败。");
       const completedKeys = new Set(selectedComments.map(moderationItemKey));
       setComments((current) => current.filter((comment) => (
