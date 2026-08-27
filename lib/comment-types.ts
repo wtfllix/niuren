@@ -18,6 +18,7 @@ export type AdminModerationItem = {
   status: CommentStatus;
   createdAt: string;
   reviewedAt: string | null;
+  pinnedAt: string | null;
 };
 
 export type PersonComment = {

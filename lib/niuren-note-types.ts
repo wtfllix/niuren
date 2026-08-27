@@ -9,6 +9,7 @@ export type NiurenNote = {
   nickname: string;
   content: string;
   createdAt: string;
+  pinnedAt: string | null;
   likeCount: number;
   likedByViewer: boolean;
 };

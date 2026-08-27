@@ -63,6 +63,7 @@ export const initialNiurenNotes: NiurenNote[] = [
   },
 ].map((note) => ({
   ...note,
+  pinnedAt: null,
   likeCount: 0,
   likedByViewer: false,
 }));

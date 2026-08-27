@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 
 const moderation = vi.hoisted(() => ({
   reviewItems: vi.fn(),
+  setPinned: vi.fn(),
 }));
 
 vi.mock("@/lib/comment-admin", () => ({
@@ -19,6 +20,7 @@ vi.mock("@/lib/niuren-note-server", () => ({
   getNiurenNotesForReview: vi.fn(),
   niurenNotesEnabled: () => true,
   reviewNiurenNote: vi.fn(),
+  setNiurenNotePinned: moderation.setPinned,
 }));
 
 vi.mock("@/lib/rating-security", () => ({
@@ -47,6 +49,7 @@ describe("批量留言审核接口", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     moderation.reviewItems.mockResolvedValue(2);
+    moderation.setPinned.mockResolvedValue({ pinnedAt: "2026-08-28T10:00:00.000Z" });
   });
 
   it("把不同来源的选择交给原子批量事务", async () => {
@@ -77,5 +80,21 @@ describe("批量留言审核接口", () => {
 
     expect(response.status).toBe(400);
     expect(moderation.reviewItems).not.toHaveBeenCalled();
+  });
+
+  it("允许管理员置顶多张已通过便利贴", async () => {
+    const response = await PATCH(patchRequest({
+      action: "pin",
+      id: "21",
+      source: "note",
+      pinned: true,
+    }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      pinnedAt: "2026-08-28T10:00:00.000Z",
+    });
+    expect(moderation.setPinned).toHaveBeenCalledWith("21", true);
   });
 });

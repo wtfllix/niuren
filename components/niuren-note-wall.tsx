@@ -25,6 +25,12 @@ function formatNoteDate(value: string) {
 
 function orderNotes(notes: NiurenNote[], sort: NiurenNoteSort) {
   return [...notes].sort((left, right) => {
+    if (Boolean(left.pinnedAt) !== Boolean(right.pinnedAt)) {
+      return left.pinnedAt ? -1 : 1;
+    }
+    if (left.pinnedAt && right.pinnedAt && left.pinnedAt !== right.pinnedAt) {
+      return new Date(right.pinnedAt).valueOf() - new Date(left.pinnedAt).valueOf();
+    }
     if (sort === "liked" && left.likeCount !== right.likeCount) {
       return right.likeCount - left.likeCount;
     }
@@ -149,6 +155,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
         nickname: nickname.trim(),
         content: content.trim(),
         createdAt: new Date().toISOString(),
+        pinnedAt: null,
         likeCount: 0,
         likedByViewer: false,
       };
@@ -349,6 +356,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
               >
                 <article>
                   <span className="niuren-note-pin" aria-hidden="true" />
+                  {note.pinnedAt ? <span className="niuren-note-pinned-badge">置顶</span> : null}
                   <span className="niuren-note-recipient">TO：牛人</span>
                   <p>{note.content}</p>
                   <footer>

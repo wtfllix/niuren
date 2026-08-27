@@ -115,6 +115,21 @@ if [[ "$likes_schema_ready" != "true" && "$likes_schema_ready" != "t" ]]; then
   [[ "$likes_schema_ready" == "true" || "$likes_schema_ready" == "t" ]] || { echo "005 迁移校验失败。" >&2; exit 1; }
 fi
 
+pins_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'niuren_notes' AND column_name = 'pinned_at') AND to_regclass('public.niuren_notes_approved_pinned_recent_idx') IS NOT NULL AND to_regclass('public.niuren_notes_approved_pinned_likes_idx') IS NOT NULL)::text")"
+if [[ "$pins_schema_ready" != "true" && "$pins_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-006-niuren-note-pins-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 006，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/006-niuren-note-pins.sql
+  pins_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'niuren_notes' AND column_name = 'pinned_at') AND to_regclass('public.niuren_notes_approved_pinned_recent_idx') IS NOT NULL AND to_regclass('public.niuren_notes_approved_pinned_likes_idx') IS NOT NULL)::text")"
+  [[ "$pins_schema_ready" == "true" || "$pins_schema_ready" == "t" ]] || { echo "006 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 docker compose pull web
 docker compose up -d web

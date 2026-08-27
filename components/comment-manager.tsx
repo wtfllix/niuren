@@ -96,6 +96,42 @@ export function CommentManager() {
     }
   };
 
+  const togglePinned = async (comment: AdminModerationItem) => {
+    if (actingId || comment.source !== "note" || comment.status !== "approved") return;
+    const itemKey = moderationItemKey(comment);
+    const nextPinned = !comment.pinnedAt;
+    setActingId(`pin:${itemKey}`);
+    setMessage("");
+    try {
+      const response = await fetch("/api/manage/comments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "pin",
+          id: comment.id,
+          source: "note",
+          pinned: nextPinned,
+        }),
+      });
+      const result = await response.json() as {
+        ok?: boolean;
+        pinnedAt?: string | null;
+        error?: string;
+      };
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "置顶操作失败。");
+      setComments((current) => current.map((item) => (
+        item.id === comment.id && item.source === "note"
+          ? { ...item, pinnedAt: result.pinnedAt ?? null }
+          : item
+      )));
+      setMessage(nextPinned ? "便利贴已置顶。" : "已取消便利贴置顶。");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "置顶操作失败。");
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const selectedComments = comments.filter((comment) => (
     selectedKeys.has(moderationItemKey(comment))
   ));
@@ -254,6 +290,7 @@ export function CommentManager() {
                       {comment.source === "note" ? "便利贴" : "嘉宾留言"}
                     </span>
                     <strong>{comment.title}</strong>
+                    {comment.pinnedAt ? <span className="is-pinned">已置顶</span> : null}
                     <small>{comment.subtitle}</small>
                   </div>
                 </div>
@@ -261,6 +298,16 @@ export function CommentManager() {
               </header>
               <p>{comment.content}</p>
               <footer>
+                {comment.source === "note" && comment.status === "approved" ? (
+                  <button
+                    className="comment-pin"
+                    type="button"
+                    disabled={Boolean(actingId)}
+                    onClick={() => void togglePinned(comment)}
+                  >
+                    {comment.pinnedAt ? "取消置顶" : "置顶"}
+                  </button>
+                ) : null}
                 {comment.status !== "rejected" ? (
                   <button
                     className="comment-reject"

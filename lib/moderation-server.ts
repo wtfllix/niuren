@@ -42,7 +42,10 @@ export async function reviewModerationItems(
     if (noteIds.length) {
       const result = await client.query(
         `UPDATE niuren_notes
-         SET status = $2, reviewed_at = NOW(), reviewed_by = $3
+         SET status = $2,
+             reviewed_at = NOW(),
+             reviewed_by = $3,
+             pinned_at = CASE WHEN $2 = 'approved' THEN pinned_at ELSE NULL END
          WHERE id = ANY($1::bigint[])`,
         [noteIds, status, reviewedBy],
       );

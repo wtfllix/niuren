@@ -930,12 +930,14 @@ body::before { opacity: .08; }
 .comment-manager-item-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .comment-manager-item-title > span { padding: 3px 7px; color: white; background: var(--forest); border-radius: 999px; font-size: 8px; font-weight: 800; }
 .comment-manager-item-title > span.is-note { color: var(--ink); background: #f4d576; }
+.comment-manager-item-title > span.is-pinned { color: #784c12; background: #ffe7a4; border: 1px solid rgba(120,76,18,.24); }
 .comment-manager-item-title small { color: var(--ink-soft); font-size: 9px; }
 .comment-manager-list time { color: var(--ink-soft); font-size: 9px; }
 .comment-manager-list p { margin: 13px 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.75; }
 .comment-manager-list footer { display: flex; justify-content: flex-end; gap: 8px; }
 .comment-manager-list footer button { min-height: 34px; padding: 0 13px; border-radius: 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
 .comment-manager-list footer button:disabled { cursor: wait; opacity: .55; }
+.comment-manager-list footer .comment-pin { color: #784c12; background: #fff1c7; border: 1px solid rgba(120,76,18,.34); }
 .comment-reject { color: #a34d4a; background: transparent; border: 1px solid rgba(163,77,74,.4); }
 .comment-approve { color: white; background: var(--forest); border: 1px solid var(--forest); }
 
@@ -1502,6 +1504,7 @@ body::before { opacity: .17; }
 .niuren-note-list.has-note-reveal li::before { opacity: 0; transition: opacity .2s ease-out var(--reveal-delay); }
 .niuren-note-list.has-note-reveal li.is-stuck::before { opacity: 1; }
 .niuren-note-recipient { display: block; margin: 0 0 15px; color: #7d6331; font: 700 11px/1.2 "Courier New", monospace; letter-spacing: .12em; }
+.niuren-note-pinned-badge { position: absolute; top: 17px; right: 18px; padding: 3px 7px; color: #8b3f35; background: rgba(255,248,220,.58); border: 1px solid rgba(139,63,53,.32); border-radius: 999px; font-size: 8px; font-weight: 850; letter-spacing: .08em; }
 .niuren-note-list article > p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font: 700 17px/1.8 "KaiTi", "STKaiti", "Songti SC", serif; }
 .niuren-note-list article footer { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-top: 24px; padding-top: 10px; color: rgba(52,54,46,.66); border-top: 1px dashed rgba(54,55,45,.2); font-size: 8px; }
 .niuren-note-meta { display: grid; min-width: 0; gap: 4px; }

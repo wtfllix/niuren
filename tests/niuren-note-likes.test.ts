@@ -18,6 +18,7 @@ import {
   getNiurenNotes,
   NiurenNoteNotFoundError,
   setNiurenNoteLike,
+  setNiurenNotePinned,
   validNiurenNoteCursor,
 } from "@/lib/niuren-note-server";
 
@@ -112,6 +113,7 @@ describe("便利贴点赞排序", () => {
       status: "approved",
       created_at: createdAt,
       reviewed_at: null,
+      pinned_at: null,
       like_count: 7,
       liked_by_viewer: false,
     }));
@@ -125,10 +127,10 @@ describe("便利贴点赞排序", () => {
 
     expect(result.notes).toHaveLength(20);
     expect(result.hasMore).toBe(true);
-    expect(result.nextCursor).toBe(`7:${createdAt.getTime()}:20`);
+    expect(result.nextCursor).toBe(`u:7:${createdAt.getTime()}:20`);
     const notesQuery = database.query.mock.calls.find(([sql]) => sql.includes("ORDER BY"));
     expect(notesQuery?.[0]).toContain(
-      "ORDER BY note.like_count DESC, note.created_at DESC, note.id DESC",
+      "ORDER BY note.pinned_at DESC NULLS LAST, note.like_count DESC, note.created_at DESC, note.id DESC",
     );
   });
 
@@ -145,9 +147,11 @@ describe("便利贴点赞排序", () => {
 
     const notesQuery = database.query.mock.calls.find(([sql]) => sql.includes("ORDER BY"));
     expect(notesQuery?.[0]).toContain(
-      "(note.like_count, note.created_at, note.id) < ($1::integer, $2::timestamptz, $3::bigint)",
+      "AND note.pinned_at IS NULL",
     );
     expect(notesQuery?.[1]).toEqual([
+      false,
+      null,
       7,
       new Date(timestamp),
       "20",
@@ -155,7 +159,57 @@ describe("便利贴点赞排序", () => {
       21,
     ]);
     expect(validNiurenNoteCursor(cursor, "liked")).toBe(true);
+    expect(validNiurenNoteCursor(`u:${cursor}`, "liked")).toBe(true);
     expect(validNiurenNoteCursor("7:not-a-date:20", "liked")).toBe(false);
     expect(validNiurenNoteCursor("20", "recent")).toBe(true);
+  });
+
+  it("置顶游标先继续读取其余置顶内容，再读取普通便利贴", async () => {
+    const pinnedAt = new Date("2026-08-28T10:00:00.000Z");
+    const createdAt = new Date("2026-08-27T12:00:00.000Z");
+    const cursor = `p:${pinnedAt.getTime()}:7:${createdAt.getTime()}:20`;
+    database.query.mockImplementation(async (sql: string) => (
+      sql.includes("SELECT COUNT(*) AS count FROM niuren_notes")
+        ? { rows: [{ count: "21" }] }
+        : { rows: [] }
+    ));
+
+    await getNiurenNotes(cursor, undefined, "liked");
+
+    const notesQuery = database.query.mock.calls.find(([sql]) => sql.includes("ORDER BY"));
+    expect(notesQuery?.[0]).toContain("note.pinned_at IS NULL");
+    expect(notesQuery?.[0]).toContain("(note.pinned_at, note.like_count, note.created_at, note.id)");
+    expect(notesQuery?.[1]).toEqual([true, pinnedAt, 7, createdAt, "20", 21]);
+  });
+});
+
+describe("便利贴置顶", () => {
+  beforeEach(() => {
+    database.query.mockReset();
+    vi.stubEnv("NIUREN_NOTES_ENABLED", "true");
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("允许多张已通过便利贴分别记录置顶时间", async () => {
+    const pinnedAt = new Date("2026-08-28T10:00:00.000Z");
+    database.query.mockResolvedValue({ rowCount: 1, rows: [{ pinned_at: pinnedAt }] });
+
+    await expect(setNiurenNotePinned("42", true)).resolves.toEqual({
+      pinnedAt: pinnedAt.toISOString(),
+    });
+    await expect(setNiurenNotePinned("43", true)).resolves.toEqual({
+      pinnedAt: pinnedAt.toISOString(),
+    });
+
+    expect(database.query).toHaveBeenCalledTimes(2);
+    expect(database.query.mock.calls[0]?.[0]).toContain("WHERE id = $1 AND status = 'approved'");
+    expect(database.query.mock.calls[0]?.[1]).toEqual(["42", true]);
+    expect(database.query.mock.calls[1]?.[1]).toEqual(["43", true]);
+  });
+
+  it("取消置顶返回空置顶时间", async () => {
+    database.query.mockResolvedValue({ rowCount: 1, rows: [{ pinned_at: null }] });
+    await expect(setNiurenNotePinned("42", false)).resolves.toEqual({ pinnedAt: null });
   });
 });

@@ -13,6 +13,7 @@ import {
   getNiurenNotesForReview,
   niurenNotesEnabled,
   reviewNiurenNote,
+  setNiurenNotePinned,
 } from "@/lib/niuren-note-server";
 import { validRatingOrigin } from "@/lib/rating-security";
 
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
         status: comment.status,
         createdAt: comment.createdAt,
         reviewedAt: comment.reviewedAt,
+        pinnedAt: null,
       })),
       ...notes.map((note) => ({
         id: note.id,
@@ -76,8 +78,12 @@ export async function GET(request: NextRequest) {
         status: note.status,
         createdAt: note.createdAt,
         reviewedAt: note.reviewedAt,
+        pinnedAt: note.pinnedAt,
       })),
-    ].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+    ].sort((left, right) => {
+      if (Boolean(left.pinnedAt) !== Boolean(right.pinnedAt)) return left.pinnedAt ? -1 : 1;
+      return right.createdAt.localeCompare(left.createdAt);
+    });
     const response = NextResponse.json({ comments: items, reviewer: identity.email });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
@@ -112,6 +118,15 @@ export async function PATCH(request: NextRequest) {
       || (requestedSources.has("note") && !niurenNotesEnabled())
     ) {
       return NextResponse.json({ error: "对应的留言功能尚未启用。" }, { status: 503 });
+    }
+    if ("action" in body) {
+      const result = await setNiurenNotePinned(body.id, body.pinned);
+      if (!result) {
+        return NextResponse.json({ error: "没有找到这条已通过的便利贴。" }, { status: 404 });
+      }
+      const response = NextResponse.json({ ok: true, pinnedAt: result.pinnedAt });
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
     }
     if ("items" in body) {
       const updated = await reviewModerationItems(body.items, body.status, identity.email);

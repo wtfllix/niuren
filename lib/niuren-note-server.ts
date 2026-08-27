@@ -12,6 +12,7 @@ type NiurenNoteRow = QueryResultRow & {
   status: CommentStatus;
   created_at: Date;
   reviewed_at: Date | null;
+  pinned_at?: Date | null;
   like_count?: string | number;
   liked_by_viewer?: boolean;
 };
@@ -36,33 +37,58 @@ function toNiurenNote(row: NiurenNoteRow): NiurenNote {
     nickname: row.nickname,
     content: row.content,
     createdAt: row.created_at.toISOString(),
+    pinnedAt: row.pinned_at?.toISOString() ?? null,
     likeCount: Number(row.like_count ?? 0),
     likedByViewer: Boolean(row.liked_by_viewer),
   };
 }
 
-type LikedCursor = { likeCount: number; createdAt: Date; id: string };
+type RecentCursor = { pinnedAt: Date | null; createdAt: Date; id: string };
+type LikedCursor = RecentCursor & { likeCount: number };
+
+function validCursorDate(timestamp: number) {
+  const date = new Date(timestamp);
+  return Number.isSafeInteger(timestamp) && !Number.isNaN(date.valueOf()) ? date : null;
+}
+
+function parseRecentCursor(cursor: string): RecentCursor | null {
+  const match = /^([pu]):(?:(\d{1,16}):)?(\d{1,16}):(\d{1,19})$/.exec(cursor);
+  if (!match || (match[1] === "p" && !match[2]) || (match[1] === "u" && match[2])) return null;
+  const pinnedAt = match[2] ? validCursorDate(Number(match[2])) : null;
+  const createdAt = validCursorDate(Number(match[3]));
+  if ((match[2] && !pinnedAt) || !createdAt) return null;
+  return { pinnedAt, createdAt, id: match[4] };
+}
 
 function parseLikedCursor(cursor: string): LikedCursor | null {
-  const match = /^(\d{1,10}):(\d{1,16}):(\d{1,19})$/.exec(cursor);
-  if (!match) return null;
-  const likeCount = Number(match[1]);
-  const timestamp = Number(match[2]);
-  const createdAt = new Date(timestamp);
-  if (!Number.isSafeInteger(likeCount) || !Number.isSafeInteger(timestamp) || Number.isNaN(createdAt.valueOf())) {
-    return null;
+  const legacyMatch = /^(\d{1,10}):(\d{1,16}):(\d{1,19})$/.exec(cursor);
+  if (legacyMatch) {
+    const likeCount = Number(legacyMatch[1]);
+    const createdAt = validCursorDate(Number(legacyMatch[2]));
+    if (!Number.isSafeInteger(likeCount) || !createdAt) return null;
+    return { pinnedAt: null, likeCount, createdAt, id: legacyMatch[3] };
   }
-  return { likeCount, createdAt, id: match[3] };
+  const match = /^([pu]):(?:(\d{1,16}):)?(\d{1,10}):(\d{1,16}):(\d{1,19})$/.exec(cursor);
+  if (!match) return null;
+  if ((match[1] === "p" && !match[2]) || (match[1] === "u" && match[2])) return null;
+  const pinnedAt = match[2] ? validCursorDate(Number(match[2])) : null;
+  const likeCount = Number(match[3]);
+  const createdAt = validCursorDate(Number(match[4]));
+  if ((match[2] && !pinnedAt) || !Number.isSafeInteger(likeCount) || !createdAt) return null;
+  return { pinnedAt, likeCount, createdAt, id: match[5] };
 }
 
 export function validNiurenNoteCursor(cursor: string, sort: NiurenNoteSort) {
-  return sort === "recent" ? /^\d+$/.test(cursor) : Boolean(parseLikedCursor(cursor));
+  return sort === "recent"
+    ? /^\d+$/.test(cursor) || Boolean(parseRecentCursor(cursor))
+    : Boolean(parseLikedCursor(cursor));
 }
 
 function nextNiurenNoteCursor(row: NiurenNoteRow | undefined, sort: NiurenNoteSort) {
   if (!row) return null;
-  if (sort === "recent") return String(row.id);
-  return `${Number(row.like_count ?? 0)}:${row.created_at.getTime()}:${row.id}`;
+  const pinPrefix = row.pinned_at ? `p:${row.pinned_at.getTime()}:` : "u:";
+  if (sort === "recent") return `${pinPrefix}${row.created_at.getTime()}:${row.id}`;
+  return `${pinPrefix}${Number(row.like_count ?? 0)}:${row.created_at.getTime()}:${row.id}`;
 }
 
 export async function getNiurenNotes(
@@ -75,19 +101,62 @@ export async function getNiurenNotes(
     return { notes: [] as NiurenNote[], count: 0, nextCursor: null, hasMore: false };
   }
 
-  const values: Array<string | number | Date> = [];
+  const values: Array<string | number | boolean | Date | null> = [];
   const filters: string[] = [];
   if (cursor) {
     if (sort === "liked") {
       const parsedCursor = parseLikedCursor(cursor);
       if (!parsedCursor) throw new Error("便利贴分页参数无效。");
       filters.push(
-        "(note.like_count, note.created_at, note.id) < ($1::integer, $2::timestamptz, $3::bigint)",
+        `(
+          ($1::boolean AND (
+            note.pinned_at IS NULL
+            OR (note.pinned_at, note.like_count, note.created_at, note.id)
+              < ($2::timestamptz, $3::integer, $4::timestamptz, $5::bigint)
+          ))
+          OR (NOT $1::boolean
+            AND note.pinned_at IS NULL
+            AND (note.like_count, note.created_at, note.id)
+              < ($3::integer, $4::timestamptz, $5::bigint))
+        )`,
       );
-      values.push(parsedCursor.likeCount, parsedCursor.createdAt, parsedCursor.id);
+      values.push(
+        Boolean(parsedCursor.pinnedAt),
+        parsedCursor.pinnedAt,
+        parsedCursor.likeCount,
+        parsedCursor.createdAt,
+        parsedCursor.id,
+      );
     } else {
-      filters.push("(note.created_at, note.id) < (SELECT created_at, id FROM niuren_notes WHERE id = $1)");
-      values.push(cursor);
+      if (/^\d+$/.test(cursor)) {
+        filters.push(
+          `note.pinned_at IS NULL
+           AND (note.created_at, note.id)
+             < (SELECT created_at, id FROM niuren_notes WHERE id = $1)`,
+        );
+        values.push(cursor);
+      } else {
+        const parsedCursor = parseRecentCursor(cursor);
+        if (!parsedCursor) throw new Error("便利贴分页参数无效。");
+        filters.push(
+          `(
+            ($1::boolean AND (
+              note.pinned_at IS NULL
+              OR (note.pinned_at, note.created_at, note.id)
+                < ($2::timestamptz, $3::timestamptz, $4::bigint)
+            ))
+            OR (NOT $1::boolean
+              AND note.pinned_at IS NULL
+              AND (note.created_at, note.id) < ($3::timestamptz, $4::bigint))
+          )`,
+        );
+        values.push(
+          Boolean(parsedCursor.pinnedAt),
+          parsedCursor.pinnedAt,
+          parsedCursor.createdAt,
+          parsedCursor.id,
+        );
+      }
     }
   }
   filters.push("note.status = 'approved'");
@@ -107,8 +176,8 @@ export async function getNiurenNotes(
   const limitParameter = `$${values.length}`;
 
   const orderBy = sort === "liked"
-    ? "note.like_count DESC, note.created_at DESC, note.id DESC"
-    : "note.created_at DESC, note.id DESC";
+    ? "note.pinned_at DESC NULLS LAST, note.like_count DESC, note.created_at DESC, note.id DESC"
+    : "note.pinned_at DESC NULLS LAST, note.created_at DESC, note.id DESC";
 
   const [notesResult, countResult] = await Promise.all([
     pool.query<NiurenNoteRow>(
@@ -119,6 +188,7 @@ export async function getNiurenNotes(
          note.status,
          note.created_at,
          note.reviewed_at,
+         note.pinned_at,
          COALESCE(note.like_count, 0) AS like_count,
          ${viewerLikeClause} AS liked_by_viewer
        FROM niuren_notes AS note
@@ -226,7 +296,7 @@ export async function submitNiurenNote(deviceHash: string, nickname: string, con
     const result = await client.query<NiurenNoteRow>(
       `INSERT INTO niuren_notes (device_id_hash, nickname, content)
        VALUES ($1, $2, $3)
-       RETURNING id, nickname, content, status, created_at, reviewed_at`,
+       RETURNING id, nickname, content, status, created_at, reviewed_at, pinned_at`,
       [deviceHash, nickname, content],
     );
     await client.query("COMMIT");
@@ -243,7 +313,7 @@ export async function getNiurenNotesForReview(status: CommentStatus) {
   const pool = niurenNotesEnabled() ? getDatabasePool() : null;
   if (!pool) return [] as AdminNiurenNote[];
   const result = await pool.query<NiurenNoteRow>(
-    `SELECT id, nickname, content, status, created_at, reviewed_at
+    `SELECT id, nickname, content, status, created_at, reviewed_at, pinned_at
      FROM niuren_notes
      WHERE status = $1
      ORDER BY created_at DESC, id DESC
@@ -266,9 +336,26 @@ export async function reviewNiurenNote(
   if (!pool) throw new Error("便利贴功能尚未启用。");
   const result = await pool.query(
     `UPDATE niuren_notes
-     SET status = $2, reviewed_at = NOW(), reviewed_by = $3
+     SET status = $2,
+         reviewed_at = NOW(),
+         reviewed_by = $3,
+         pinned_at = CASE WHEN $2 = 'approved' THEN pinned_at ELSE NULL END
      WHERE id = $1`,
     [id, status, reviewedBy],
   );
   return Boolean(result.rowCount);
+}
+
+export async function setNiurenNotePinned(id: string, pinned: boolean) {
+  const pool = niurenNotesEnabled() ? getDatabasePool() : null;
+  if (!pool) throw new Error("便利贴功能尚未启用。");
+  const result = await pool.query<{ pinned_at: Date | null }>(
+    `UPDATE niuren_notes
+     SET pinned_at = CASE WHEN $2::boolean THEN NOW() ELSE NULL END
+     WHERE id = $1 AND status = 'approved'
+     RETURNING pinned_at`,
+    [id, pinned],
+  );
+  if (!result.rowCount) return null;
+  return { pinnedAt: result.rows[0]?.pinned_at?.toISOString() ?? null };
 }

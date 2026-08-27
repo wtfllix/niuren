@@ -59,7 +59,15 @@ export const moderationBatchReviewSchema = z.object({
   });
 });
 
+export const moderationPinSchema = z.object({
+  action: z.literal("pin"),
+  id: z.string().regex(/^\d+$/),
+  source: z.literal("note"),
+  pinned: z.boolean(),
+}).strict();
+
 export const moderationReviewRequestSchema = z.union([
   moderationReviewSchema,
   moderationBatchReviewSchema,
+  moderationPinSchema,
 ]);

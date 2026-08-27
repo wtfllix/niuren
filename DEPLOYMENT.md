@@ -42,7 +42,7 @@ git commit -m "feat: describe this release"
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
 3. 推送 `main`，等待对应提交的 GitHub Actions `verify` 与 `publish-image` 全部成功。
 4. 用 `rsync` 增量同步 `public/audio/`；不会删除 VPS 上的旧音频。
-5. VPS 快进代码；若缺少 `005-niuren-note-likes.sql` 对应结构，先生成可校验的数据库备份再执行迁移。
+5. VPS 快进代码；若缺少 `005-niuren-note-likes.sql` 或 `006-niuren-note-pins.sql` 对应结构，先生成可校验的数据库备份再执行迁移。
 6. 把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx`，拉取镜像并重建 Web 容器；检查 VPS 和公网 `/health`，失败时自动恢复上一镜像标签。
 
 可选环境变量：
@@ -326,7 +326,7 @@ Compose 的安全边界：
 - 评分、嘉宾留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql`、`004-niuren-notes.sql` 和 `005-niuren-note-likes.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql`、`004-niuren-notes.sql`、`005-niuren-note-likes.sql` 和 `006-niuren-note-pins.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -587,6 +587,7 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/003-comments.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/004-niuren-notes.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/005-niuren-note-likes.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/006-niuren-note-pins.sql
 ```
 
 `004-niuren-notes.sql` 仅在 `niuren_notes` 为空时写入 10 条初始便利贴，其中 5 条公开、5 条待审核；已有数据时不会再次插入。迁移会把尚未人工处理的对应5条初始内容转入待审核，管理员处理后再次执行不会重置审核结果。
