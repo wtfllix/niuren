@@ -97,7 +97,7 @@ rollback_on_exit() {
 }
 trap rollback_on_exit EXIT
 
-env GIT_SSH_COMMAND="ssh -F /dev/null" git pull --ff-only origin main
+env GIT_SSH_COMMAND="ssh -n -F /dev/null" git pull --ff-only origin main
 [[ "$(git rev-parse --short=7 HEAD)" == "$short_sha" ]] || { echo "VPS 代码提交与发布提交不一致。" >&2; exit 1; }
 
 likes_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.niuren_note_likes') IS NOT NULL AND to_regclass('public.niuren_notes_approved_likes_idx') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'niuren_notes' AND column_name = 'like_count'))::text")"
