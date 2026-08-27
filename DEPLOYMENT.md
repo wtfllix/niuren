@@ -14,6 +14,49 @@ Cloudflare → Nginx → 127.0.0.1:3000
 
 示例正式域名使用 `niu123.net`，代码目录使用 `/opt/niuren`。如果你的实际值不同，请统一替换。
 
+## 0. 日常快速发布
+
+首次在发布电脑上创建本机目标文件（该文件已被 Git 忽略，避免公开 Cloudflare 源站地址）：
+
+```bash
+printf '%s\n' 'root@YOUR_VPS_IP' > .deploy-target
+chmod 600 .deploy-target
+```
+
+日常发布只执行以下流程：
+
+```bash
+# 1. 确认并提交本次版本；public/audio 会被忽略，这是正常现象
+git status --short
+git add -A
+git diff --cached --check
+git commit -m "feat: describe this release"
+
+# 2. 一条命令完成检查、推送、镜像发布、音乐同步和 VPS 更新
+./scripts/deploy-remote.sh
+```
+
+脚本固定执行：
+
+1. 检查工作区必须位于 `main` 且没有未提交修改。
+2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
+3. 推送 `main`，等待对应提交的 GitHub Actions `verify` 与 `publish-image` 全部成功。
+4. 用 `rsync` 增量同步 `public/audio/`；不会删除 VPS 上的旧音频。
+5. VPS 快进代码，把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx`，拉取镜像并重建 Web 容器。
+6. 检查 VPS 和公网 `/health`；容器更新失败时自动恢复上一镜像标签。
+
+可选环境变量：
+
+| 变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `NIUREN_DEPLOY_TARGET` | 读取 `.deploy-target` | 临时覆盖 SSH 目标 |
+| `NIUREN_REMOTE_DIR` | `/opt/niuren` | VPS 项目目录 |
+| `NIUREN_SITE_URL` | `https://niu123.net` | 构建及公网健康检查地址 |
+| `NIUREN_SSH_KEY` | `~/.ssh/id_ed25519` | 发布使用的 SSH 私钥 |
+| `NIUREN_GITHUB_REPO` | `wtfllix/niuren` | 查询 Actions 状态的仓库 |
+
+脚本需要本机安装 `curl`、`jq`、`rsync`、`ssh`、Node.js/npm。它不会自动提交修改，也不会清理旧镜像。VPS 磁盘超过 90% 时，保留当前版本和上一个回滚版本，参考第 12 节清理更早镜像。
+
 ## 1. 上线前准备
 
 需要提前准备：
@@ -465,7 +508,7 @@ curl --head https://niu123.net/
 内容管理必须在本地完成：
 
 1. 本地运行 `npm run dev`
-2. 在 `/manage` 或 `/manage/music` 保存内容
+2. 在 `/manage`、`/manage/home` 或 `/manage/music` 保存内容
 3. 执行 `npm run verify:content`、Lint、测试和带正式域名的生产构建
 4. 提交 `content/` 与 `public/images/` 的改动
 5. 推送 GitHub

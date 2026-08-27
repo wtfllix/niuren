@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root_dir"
+
+if git rev-parse --show-toplevel >/dev/null 2>&1; then
+  git_command=(git)
+elif [[ -d "$root_dir/.repo-git" ]]; then
+  git_command=(git --git-dir="$root_dir/.repo-git" --work-tree="$root_dir")
+else
+  echo "未找到 Git 工作区。" >&2
+  exit 1
+fi
+
+deploy_target="${NIUREN_DEPLOY_TARGET:-}"
+if [[ -z "$deploy_target" && -r "$root_dir/.deploy-target" ]]; then
+  deploy_target="$(head -n 1 "$root_dir/.deploy-target" | tr -d '[:space:]')"
+fi
+if [[ -z "$deploy_target" ]]; then
+  echo "请设置 NIUREN_DEPLOY_TARGET，或在 .deploy-target 第一行填写 user@host。" >&2
+  exit 1
+fi
+
+remote_dir="${NIUREN_REMOTE_DIR:-/opt/niuren}"
+site_url="${NIUREN_SITE_URL:-https://niu123.net}"
+github_repo="${NIUREN_GITHUB_REPO:-wtfllix/niuren}"
+ssh_key="${NIUREN_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+ssh_options=(-F /dev/null -i "$ssh_key" -o IdentitiesOnly=yes)
+
+for command in curl jq rsync ssh npm; do
+  command -v "$command" >/dev/null || { echo "缺少命令：$command" >&2; exit 1; }
+done
+[[ -r "$ssh_key" ]] || { echo "SSH 私钥不可读：$ssh_key" >&2; exit 1; }
+
+branch="$("${git_command[@]}" branch --show-current)"
+[[ "$branch" == "main" ]] || { echo "当前分支是 $branch，请切换到 main 后发布。" >&2; exit 1; }
+if [[ -n "$("${git_command[@]}" status --porcelain)" ]]; then
+  echo "工作区还有未提交修改，请先检查并提交：" >&2
+  "${git_command[@]}" status --short >&2
+  exit 1
+fi
+
+echo "[1/6] 运行发行检查"
+npm run verify:content
+npm run lint
+npm run typecheck
+npm test
+env NEXT_PUBLIC_SITE_URL="$site_url" npm run build
+
+full_sha="$("${git_command[@]}" rev-parse HEAD)"
+short_sha="$("${git_command[@]}" rev-parse --short=7 HEAD)"
+[[ "$full_sha" =~ ^[0-9a-f]{40}$ && "$short_sha" =~ ^[0-9a-f]{7}$ ]] || { echo "提交 SHA 格式异常。" >&2; exit 1; }
+
+echo "[2/6] 推送 main：$short_sha"
+GIT_SSH_COMMAND="ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" "${git_command[@]}" push origin main
+
+echo "[3/6] 等待 GitHub Actions 校验并发布镜像"
+run_id=""
+for _ in {1..20}; do
+  run_data="$(curl --fail --silent --show-error "https://api.github.com/repos/${github_repo}/actions/runs?head_sha=${full_sha}&per_page=1")"
+  run_id="$(jq -r '.workflow_runs[0].id // empty' <<<"$run_data")"
+  status="$(jq -r '.workflow_runs[0].status // "waiting"' <<<"$run_data")"
+  conclusion="$(jq -r '.workflow_runs[0].conclusion // "-"' <<<"$run_data")"
+  echo "  Actions: $status / $conclusion"
+  if [[ "$status" == "completed" ]]; then
+    [[ "$conclusion" == "success" ]] || { echo "Actions 失败：https://github.com/${github_repo}/actions/runs/${run_id}" >&2; exit 1; }
+    break
+  fi
+  sleep 30
+done
+[[ "$status" == "completed" && "$conclusion" == "success" ]] || { echo "等待 Actions 超时，请检查后重试。" >&2; exit 1; }
+
+echo "[4/6] 增量同步音乐"
+rsync -avh --exclude='.gitkeep' -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
+  "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
+
+echo "[5/6] VPS 切换到 sha-$short_sha"
+ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" <<'REMOTE_SCRIPT'
+set -Eeuo pipefail
+remote_dir="$1"
+short_sha="$2"
+cd "$remote_dir"
+
+previous_tag="$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)"
+[[ -n "$previous_tag" ]] || { echo "VPS .env 缺少 IMAGE_TAG。" >&2; exit 1; }
+
+rollback() {
+  echo "部署失败，恢复镜像标签 $previous_tag" >&2
+  sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$previous_tag/" .env
+  docker compose up -d web >/dev/null 2>&1 || true
+}
+rollback_on_exit() {
+  status=$?
+  if (( status != 0 )); then rollback; fi
+}
+trap rollback_on_exit EXIT
+
+env GIT_SSH_COMMAND="ssh -F /dev/null" git pull --ff-only origin main
+[[ "$(git rev-parse --short=7 HEAD)" == "$short_sha" ]] || { echo "VPS 代码提交与发布提交不一致。" >&2; exit 1; }
+sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
+docker compose pull web
+docker compose up -d web
+
+web_port="$(sed -n 's/^WEB_PORT=//p' .env | head -n 1)"
+web_port="${web_port:-3000}"
+for _ in {1..12}; do
+  if curl --fail --silent --show-error "http://127.0.0.1:${web_port}/health"; then
+    echo
+    trap - EXIT
+    docker compose ps web
+    df -h "$remote_dir" | tail -n 1
+    exit 0
+  fi
+  sleep 5
+done
+echo "新容器未在一分钟内通过健康检查。" >&2
+exit 1
+REMOTE_SCRIPT
+
+echo "[6/6] 公网健康检查"
+curl --fail --silent --show-error "$site_url/health"
+echo
+echo "发布完成：$short_sha → $site_url"
+echo "Actions：https://github.com/${github_repo}/actions/runs/${run_id}"

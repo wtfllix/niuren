@@ -15,6 +15,7 @@
 /.agents/
 /.codex/
 /.repo-git/
+/.deploy-target
 /public/audio/*
 !/public/audio/.gitkeep
 *.pem
