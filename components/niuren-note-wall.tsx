@@ -349,6 +349,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
               >
                 <article>
                   <span className="niuren-note-pin" aria-hidden="true" />
+                  <span className="niuren-note-recipient">TO：牛人</span>
                   <p>{note.content}</p>
                   <footer>
                     <div className="niuren-note-meta">

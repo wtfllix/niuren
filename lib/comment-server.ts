@@ -13,7 +13,8 @@ type CommentRow = QueryResultRow & {
   reviewed_at: Date | null;
 };
 
-const PUBLIC_COMMENT_LIMIT = 50;
+export const PUBLIC_COMMENT_PAGE_SIZE = 10;
+const PUBLIC_COMMENT_FEED_LIMIT = 50;
 const ADMIN_COMMENT_LIMIT = 200;
 const DAILY_DEVICE_LIMIT = 5;
 const DAILY_PERSON_LIMIT = 2;
@@ -33,17 +34,39 @@ function toPublicComment(row: CommentRow): PersonComment {
   };
 }
 
-export async function getApprovedComments(personId: string) {
+export async function getApprovedComments(personId: string, cursor?: string) {
   const pool = commentsEnabled() ? getDatabasePool() : null;
-  if (!pool) return { comments: [] as PersonComment[], count: 0 };
+  if (!pool) {
+    return {
+      comments: [] as PersonComment[],
+      count: 0,
+      nextCursor: null,
+      hasMore: false,
+    };
+  }
+
+  const values: Array<string | number> = [personId];
+  let cursorFilter = "";
+  if (cursor) {
+    values.push(cursor);
+    cursorFilter = `AND (reviewed_at, id) < (
+      SELECT reviewed_at, id
+      FROM person_comments
+      WHERE id = $2 AND person_id = $1 AND status = 'approved'
+    )`;
+  }
+  values.push(PUBLIC_COMMENT_PAGE_SIZE + 1);
+  const limitParameter = `$${values.length}`;
+
   const [commentsResult, countResult] = await Promise.all([
     pool.query<CommentRow>(
       `SELECT id, person_id, content, status, created_at, reviewed_at
        FROM person_comments
        WHERE person_id = $1 AND status = 'approved'
+       ${cursorFilter}
        ORDER BY reviewed_at DESC, id DESC
-       LIMIT $2`,
-      [personId, PUBLIC_COMMENT_LIMIT],
+       LIMIT ${limitParameter}`,
+      values,
     ),
     pool.query<{ count: string | number }>(
       `SELECT COUNT(*) AS count
@@ -52,9 +75,13 @@ export async function getApprovedComments(personId: string) {
       [personId],
     ),
   ]);
+  const hasMore = commentsResult.rows.length > PUBLIC_COMMENT_PAGE_SIZE;
+  const visibleRows = commentsResult.rows.slice(0, PUBLIC_COMMENT_PAGE_SIZE);
   return {
-    comments: commentsResult.rows.map(toPublicComment),
+    comments: visibleRows.map(toPublicComment),
     count: Number(countResult.rows[0]?.count ?? 0),
+    nextCursor: hasMore ? String(visibleRows.at(-1)?.id ?? "") : null,
+    hasMore,
   };
 }
 
@@ -67,7 +94,7 @@ export async function getApprovedCommentFeed() {
      WHERE status = 'approved'
      ORDER BY reviewed_at DESC, id DESC
      LIMIT $1`,
-    [PUBLIC_COMMENT_LIMIT],
+    [PUBLIC_COMMENT_FEED_LIMIT],
   );
   return result.rows.map((row) => ({
     ...toPublicComment(row),

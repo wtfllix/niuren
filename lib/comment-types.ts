@@ -2,6 +2,12 @@ export const COMMENT_MAX_LENGTH = 50;
 
 export type CommentStatus = "pending" | "approved" | "rejected";
 export type ModerationSource = "person" | "note";
+export const MODERATION_BATCH_MAX_ITEMS = 400;
+
+export type ModerationReviewItem = {
+  id: string;
+  source: ModerationSource;
+};
 
 export type AdminModerationItem = {
   id: string;
@@ -24,6 +30,8 @@ export type PublicCommentsResponse = {
   enabled: boolean;
   comments: PersonComment[];
   count: number;
+  nextCursor: string | null;
+  hasMore: boolean;
   error?: string;
 };
 

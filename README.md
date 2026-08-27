@@ -59,7 +59,7 @@ Next.js standalone 容器
 | `/privacy` | 匿名 Cookie、评分、访客统计与访问分析说明 |
 | `/manage` | 本地人物维护，仅开发环境开放 |
 | `/manage/music` | 本地音乐维护，仅开发环境开放 |
-| `/manage/comments` | 受 Cloudflare Access 保护的统一留言审核后台 |
+| `/manage/comments` | 受 Cloudflare Access 保护的统一留言审核后台，待审核内容支持单条或批量处理 |
 | `/health` | 容器与反向代理健康检查 |
 
 生产环境中的 `/manage`、`/manage/music` 及其写入接口会返回 404，不能作为线上后台使用。

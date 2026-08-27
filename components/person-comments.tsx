@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { COMMENT_MAX_LENGTH, type PublicCommentsResponse } from "@/lib/comment-types";
 
 type SubmissionResponse = {
@@ -27,31 +27,71 @@ export function PersonComments({ personId, personName }: { personId: string; per
   const [count, setCount] = useState(0);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COMMENTS);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
 
+  const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const response = await fetch(`/api/v1/people/${encodeURIComponent(personId)}/comments${query}`, {
+      cache: "no-store",
+      signal,
+    });
+    const result = await response.json() as PublicCommentsResponse;
+    if (!response.ok || !result.enabled) throw new Error(result.error ?? "留言暂时无法读取。");
+    return result;
+  }, [personId]);
+
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/v1/people/${encodeURIComponent(personId)}/comments`, {
-      cache: "no-store",
-      signal: controller.signal,
-    }).then(async (response) => {
-      const result = await response.json() as PublicCommentsResponse;
-      if (!response.ok || !result.enabled) {
-        setEnabled(false);
-        return;
-      }
+    void loadPage(undefined, controller.signal).then((result) => {
       setComments(result.comments);
       setCount(result.count);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+      setVisibleCount(INITIAL_VISIBLE_COMMENTS);
       setEnabled(true);
     }).catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setEnabled(false);
-    }).finally(() => setLoading(false));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
     return () => controller.abort();
-  }, [personId]);
+  }, [loadPage]);
+
+  const showMore = async () => {
+    if (loadingMore) return;
+    const targetVisibleCount = visibleCount + 5;
+    if (targetVisibleCount <= comments.length || !hasMore || !nextCursor) {
+      setVisibleCount(Math.min(targetVisibleCount, comments.length));
+      return;
+    }
+
+    setLoadingMore(true);
+    setMessage("");
+    try {
+      const result = await loadPage(nextCursor);
+      const known = new Set(comments.map((comment) => comment.id));
+      const combined = [
+        ...comments,
+        ...result.comments.filter((comment) => !known.has(comment.id)),
+      ];
+      setComments(combined);
+      setCount(result.count);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+      setVisibleCount(Math.min(targetVisibleCount, combined.length));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "更多留言加载失败，请稍后重试。");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -100,13 +140,14 @@ export function PersonComments({ personId, personName }: { personId: string; per
             </ol>
           ) : <p className="person-comments-empty">还没有留言，来写下第一句吧。</p>}
 
-          {visibleCount < comments.length ? (
+          {visibleCount < comments.length || hasMore ? (
             <button
               className="person-comments-more"
               type="button"
-              onClick={() => setVisibleCount((current) => current + 5)}
+              disabled={loadingMore}
+              onClick={() => void showMore()}
             >
-              查看更多留言
+              {loadingMore ? "正在翻找更多留言…" : "查看更多留言"}
             </button>
           ) : null}
 

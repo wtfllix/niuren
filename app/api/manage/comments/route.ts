@@ -4,7 +4,11 @@ import { people } from "@/lib/content";
 import { getCommentAdminIdentity } from "@/lib/comment-admin";
 import { commentsEnabled, getCommentsForReview, reviewComment } from "@/lib/comment-server";
 import type { AdminModerationItem, CommentStatus, ModerationSource } from "@/lib/comment-types";
-import { moderationReviewSchema } from "@/lib/comment-validation";
+import { moderationReviewRequestSchema } from "@/lib/comment-validation";
+import {
+  ModerationItemsNotFoundError,
+  reviewModerationItems,
+} from "@/lib/moderation-server";
 import {
   getNiurenNotesForReview,
   niurenNotesEnabled,
@@ -18,6 +22,7 @@ export const dynamic = "force-dynamic";
 const validStatuses = new Set<CommentStatus>(["pending", "approved", "rejected"]);
 const validSources = new Set<ModerationSource | "all">(["all", "person", "note"]);
 const personNames = new Map(people.map((person) => [person.id, person.name]));
+const MAX_REVIEW_BODY_BYTES = 64 * 1_024;
 
 function unauthorized() {
   return NextResponse.json({ error: "没有审核权限。" }, { status: 401 });
@@ -90,20 +95,29 @@ export async function PATCH(request: NextRequest) {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return NextResponse.json({ error: "请求格式无效。" }, { status: 415 });
   }
-  if (Number(request.headers.get("content-length") ?? 0) > 1_024) {
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_REVIEW_BODY_BYTES) {
     return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
   }
   try {
     const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 1_024) {
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REVIEW_BODY_BYTES) {
       return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
     }
-    const body = moderationReviewSchema.parse(JSON.parse(rawBody));
+    const body = moderationReviewRequestSchema.parse(JSON.parse(rawBody));
+    const requestedSources = new Set(
+      "items" in body ? body.items.map((item) => item.source) : [body.source],
+    );
     if (
-      (body.source === "person" && !commentsEnabled())
-      || (body.source === "note" && !niurenNotesEnabled())
+      (requestedSources.has("person") && !commentsEnabled())
+      || (requestedSources.has("note") && !niurenNotesEnabled())
     ) {
       return NextResponse.json({ error: "对应的留言功能尚未启用。" }, { status: 503 });
+    }
+    if ("items" in body) {
+      const updated = await reviewModerationItems(body.items, body.status, identity.email);
+      const response = NextResponse.json({ ok: true, updated });
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
     }
     const updated = body.source === "person"
       ? await reviewComment(body.id, body.status, identity.email)
@@ -113,6 +127,9 @@ export async function PATCH(request: NextRequest) {
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch (error) {
+    if (error instanceof ModerationItemsNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
     if (error instanceof z.ZodError || error instanceof SyntaxError) {
       return NextResponse.json({ error: "审核请求无效。" }, { status: 400 });
     }

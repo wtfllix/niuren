@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { COMMENT_MAX_LENGTH } from "@/lib/comment-types";
+import { COMMENT_MAX_LENGTH, MODERATION_BATCH_MAX_ITEMS } from "@/lib/comment-types";
 import { createDanmakuFeedItems, formatCommentForDanmaku, mergeDanmakuMessages } from "@/lib/comment-feed";
 import {
   commentReviewSchema,
   commentSubmissionSchema,
+  moderationBatchReviewSchema,
   moderationReviewSchema,
 } from "@/lib/comment-validation";
 
@@ -26,6 +27,31 @@ describe("嘉宾留言校验", () => {
     expect(commentReviewSchema.safeParse({ id: "12", status: "pending" }).success).toBe(false);
     expect(moderationReviewSchema.safeParse({ id: "12", source: "note", status: "approved" }).success).toBe(true);
     expect(moderationReviewSchema.safeParse({ id: "12", source: "unknown", status: "approved" }).success).toBe(false);
+  });
+
+  it("批量审核接受不同来源并拒绝重复、空列表和超量请求", () => {
+    expect(moderationBatchReviewSchema.safeParse({
+      items: [
+        { id: "12", source: "person" },
+        { id: "12", source: "note" },
+      ],
+      status: "approved",
+    }).success).toBe(true);
+    expect(moderationBatchReviewSchema.safeParse({
+      items: [
+        { id: "12", source: "note" },
+        { id: "12", source: "note" },
+      ],
+      status: "rejected",
+    }).success).toBe(false);
+    expect(moderationBatchReviewSchema.safeParse({ items: [], status: "approved" }).success).toBe(false);
+    expect(moderationBatchReviewSchema.safeParse({
+      items: Array.from({ length: MODERATION_BATCH_MAX_ITEMS + 1 }, (_, index) => ({
+        id: String(index + 1),
+        source: "note",
+      })),
+      status: "approved",
+    }).success).toBe(false);
   });
 
   it("把已审核留言标注嘉宾后放到首页弹幕前面", () => {

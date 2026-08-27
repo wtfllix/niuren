@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COMMENT_MAX_LENGTH } from "@/lib/comment-types";
+import { COMMENT_MAX_LENGTH, MODERATION_BATCH_MAX_ITEMS } from "@/lib/comment-types";
 
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u;
 const WEB_ADDRESS = /(?:https?:\/\/|www\.|[A-Za-z0-9-]+\.(?:com|cn|net|org|tv)\b)/iu;
@@ -35,3 +35,31 @@ export const moderationReviewSchema = z.object({
   source: z.enum(["person", "note"]),
   status: z.enum(["approved", "rejected"]),
 }).strict();
+
+const moderationReviewItemSchema = z.object({
+  id: z.string().regex(/^\d+$/),
+  source: z.enum(["person", "note"]),
+}).strict();
+
+export const moderationBatchReviewSchema = z.object({
+  items: z.array(moderationReviewItemSchema).min(1).max(MODERATION_BATCH_MAX_ITEMS),
+  status: z.enum(["approved", "rejected"]),
+}).strict().superRefine((value, context) => {
+  const known = new Set<string>();
+  value.items.forEach((item, index) => {
+    const key = `${item.source}:${item.id}`;
+    if (known.has(key)) {
+      context.addIssue({
+        code: "custom",
+        path: ["items", index],
+        message: "批量审核中包含重复留言。",
+      });
+    }
+    known.add(key);
+  });
+});
+
+export const moderationReviewRequestSchema = z.union([
+  moderationReviewSchema,
+  moderationBatchReviewSchema,
+]);

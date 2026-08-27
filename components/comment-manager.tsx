@@ -29,6 +29,10 @@ function formatReviewDate(value: string) {
   }).format(new Date(value));
 }
 
+function moderationItemKey(comment: AdminModerationItem) {
+  return `${comment.source}:${comment.id}`;
+}
+
 export function CommentManager() {
   const [status, setStatus] = useState<CommentStatus>("pending");
   const [source, setSource] = useState<ModerationSource | "all">("all");
@@ -36,6 +40,7 @@ export function CommentManager() {
   const [reviewer, setReviewer] = useState("");
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -51,17 +56,20 @@ export function CommentManager() {
       };
       if (!response.ok || !result.comments) throw new Error(result.error ?? "留言读取失败。");
       setComments(result.comments);
+      setSelectedKeys(new Set());
       setReviewer(result.reviewer ?? "");
     }).catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setMessage(error instanceof Error ? error.message : "留言读取失败。");
-    }).finally(() => setLoading(false));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
     return () => controller.abort();
   }, [source, status]);
 
   const review = async (comment: AdminModerationItem, nextStatus: "approved" | "rejected") => {
     if (actingId) return;
-    const itemKey = `${comment.source}:${comment.id}`;
+    const itemKey = moderationItemKey(comment);
     setActingId(itemKey);
     setMessage("");
     try {
@@ -75,9 +83,72 @@ export function CommentManager() {
       setComments((current) => current.filter((item) => (
         item.id !== comment.id || item.source !== comment.source
       )));
+      setSelectedKeys((current) => {
+        const next = new Set(current);
+        next.delete(itemKey);
+        return next;
+      });
       setMessage(nextStatus === "approved" ? "内容已通过并公开展示。" : "内容已拒绝。");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "审核操作失败。");
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const selectedComments = comments.filter((comment) => (
+    selectedKeys.has(moderationItemKey(comment))
+  ));
+  const allSelected = comments.length > 0 && selectedComments.length === comments.length;
+
+  const toggleSelection = (comment: AdminModerationItem) => {
+    if (actingId) return;
+    const itemKey = moderationItemKey(comment);
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      if (next.has(itemKey)) next.delete(itemKey);
+      else next.add(itemKey);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (actingId) return;
+    setSelectedKeys(allSelected
+      ? new Set()
+      : new Set(comments.map(moderationItemKey)));
+  };
+
+  const batchReview = async (nextStatus: "approved" | "rejected") => {
+    if (actingId || !selectedComments.length) return;
+    if (
+      nextStatus === "approved"
+      && !window.confirm(`确认公开这 ${selectedComments.length} 条内容吗？`)
+    ) return;
+    setActingId("batch");
+    setMessage("");
+    try {
+      const response = await fetch("/api/manage/comments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: selectedComments.map(({ id, source: itemSource }) => ({ id, source: itemSource })),
+          status: nextStatus,
+        }),
+      });
+      const result = await response.json() as { ok?: boolean; updated?: number; error?: string };
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "批量审核操作失败。");
+      const completedKeys = new Set(selectedComments.map(moderationItemKey));
+      setComments((current) => current.filter((comment) => (
+        !completedKeys.has(moderationItemKey(comment))
+      )));
+      setSelectedKeys(new Set());
+      const count = result.updated ?? selectedComments.length;
+      setMessage(nextStatus === "approved"
+        ? `已批量通过 ${count} 条内容并公开展示。`
+        : `已批量拒绝 ${count} 条内容。`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "批量审核操作失败。");
     } finally {
       setActingId(null);
     }
@@ -101,6 +172,7 @@ export function CommentManager() {
                   if (filter.source === source) return;
                   setLoading(true);
                   setMessage("");
+                  setSelectedKeys(new Set());
                   setSource(filter.source);
                 }}
               >
@@ -118,6 +190,7 @@ export function CommentManager() {
                   if (filter.status === status) return;
                   setLoading(true);
                   setMessage("");
+                  setSelectedKeys(new Set());
                   setStatus(filter.status);
                 }}
               >
@@ -128,18 +201,61 @@ export function CommentManager() {
         </div>
       </header>
 
+      {!loading && status === "pending" && comments.length ? (
+        <div className="comment-manager-batch" aria-label="批量审核工具">
+          <div>
+            <button type="button" onClick={toggleAll} disabled={Boolean(actingId)}>
+              {allSelected ? "取消全选" : "全选当前列表"}
+            </button>
+            <span>已选择 {selectedComments.length} 条</span>
+          </div>
+          <div>
+            <button
+              className="comment-reject"
+              type="button"
+              disabled={Boolean(actingId) || !selectedComments.length}
+              onClick={() => void batchReview("rejected")}
+            >
+              批量拒绝
+            </button>
+            <button
+              className="comment-approve"
+              type="button"
+              disabled={Boolean(actingId) || !selectedComments.length}
+              onClick={() => void batchReview("approved")}
+            >
+              批量通过
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {message ? <p className="manager-message is-warning" role="status">{message}</p> : null}
       {loading ? <div className="manager-empty">正在读取留言…</div> : comments.length ? (
         <ol className="comment-manager-list">
           {comments.map((comment) => (
-            <li key={`${comment.source}:${comment.id}`}>
+            <li
+              key={moderationItemKey(comment)}
+              className={selectedKeys.has(moderationItemKey(comment)) ? "is-selected" : undefined}
+            >
               <header>
-                <div className="comment-manager-item-title">
-                  <span className={`is-${comment.source}`}>
-                    {comment.source === "note" ? "便利贴" : "嘉宾留言"}
-                  </span>
-                  <strong>{comment.title}</strong>
-                  <small>{comment.subtitle}</small>
+                <div className="comment-manager-item-heading">
+                  {status === "pending" ? (
+                    <input
+                      type="checkbox"
+                      checked={selectedKeys.has(moderationItemKey(comment))}
+                      disabled={Boolean(actingId)}
+                      aria-label={`选择：${comment.content}`}
+                      onChange={() => toggleSelection(comment)}
+                    />
+                  ) : null}
+                  <div className="comment-manager-item-title">
+                    <span className={`is-${comment.source}`}>
+                      {comment.source === "note" ? "便利贴" : "嘉宾留言"}
+                    </span>
+                    <strong>{comment.title}</strong>
+                    <small>{comment.subtitle}</small>
+                  </div>
                 </div>
                 <time dateTime={comment.createdAt}>{formatReviewDate(comment.createdAt)}</time>
               </header>
@@ -149,7 +265,7 @@ export function CommentManager() {
                   <button
                     className="comment-reject"
                     type="button"
-                    disabled={actingId === `${comment.source}:${comment.id}`}
+                    disabled={Boolean(actingId)}
                     onClick={() => void review(comment, "rejected")}
                   >
                     拒绝
@@ -159,7 +275,7 @@ export function CommentManager() {
                   <button
                     className="comment-approve"
                     type="button"
-                    disabled={actingId === `${comment.source}:${comment.id}`}
+                    disabled={Boolean(actingId)}
                     onClick={() => void review(comment, "approved")}
                   >
                     通过并上墙

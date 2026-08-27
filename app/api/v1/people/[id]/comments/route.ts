@@ -21,26 +21,44 @@ function hasPerson(personId: string) {
 
 function unavailable() {
   return NextResponse.json(
-    { enabled: false, comments: [], count: 0, error: "留言功能尚未启用。" },
+    {
+      enabled: false,
+      comments: [],
+      count: 0,
+      nextCursor: null,
+      hasMore: false,
+      error: "留言功能尚未启用。",
+    },
     { status: 503 },
   );
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
   if (!hasPerson(id)) return NextResponse.json({ error: "没有找到这位嘉宾。" }, { status: 404 });
   if (!commentsEnabled()) return unavailable();
+  const cursor = request.nextUrl.searchParams.get("cursor") ?? undefined;
+  if (cursor && !/^\d+$/.test(cursor)) {
+    return NextResponse.json({ error: "分页参数无效。" }, { status: 400 });
+  }
   try {
-    const result = await getApprovedComments(id);
+    const result = await getApprovedComments(id, cursor);
     const response = NextResponse.json({ enabled: true, ...result });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch {
     return NextResponse.json(
-      { enabled: false, comments: [], count: 0, error: "留言暂时无法读取。" },
+      {
+        enabled: false,
+        comments: [],
+        count: 0,
+        nextCursor: null,
+        hasMore: false,
+        error: "留言暂时无法读取。",
+      },
       { status: 503 },
     );
   }
