@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { FormEvent, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
   NIUREN_NOTE_MAX_LENGTH,
   NIUREN_NOTE_NICKNAME_MAX_LENGTH,
@@ -38,6 +38,12 @@ function orderNotes(notes: NiurenNote[], sort: NiurenNoteSort) {
   });
 }
 
+function filterNotesByNickname(notes: NiurenNote[], nickname: string) {
+  const query = nickname.trim().toLocaleLowerCase();
+  if (!query) return notes;
+  return notes.filter((note) => note.nickname.toLocaleLowerCase().includes(query));
+}
+
 export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenNote[] }) {
   const [notes, setNotes] = useState<NiurenNote[]>([]);
   const [count, setCount] = useState(0);
@@ -51,6 +57,8 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [sort, setSort] = useState<NiurenNoteSort>("recent");
+  const [nicknameSearch, setNicknameSearch] = useState("");
+  const [nicknameFilter, setNicknameFilter] = useState("");
   const [likingIds, setLikingIds] = useState<Set<string>>(() => new Set());
   const [poppingLikeIds, setPoppingLikeIds] = useState<Set<string>>(() => new Set());
   const [usingFallback, setUsingFallback] = useState(false);
@@ -58,15 +66,19 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   const noteList = useRef<HTMLOListElement>(null);
   const likingIdsRef = useRef(new Set<string>());
   const sortRef = useRef<NiurenNoteSort>("recent");
+  const nicknameFilterRef = useRef("");
+  const nicknameSearchId = useId();
+  const displayedNotes = filterNotesByNickname(notes, nicknameFilter);
 
   const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
     const parameters = new URLSearchParams({ sort });
+    if (nicknameFilter) parameters.set("nickname", nicknameFilter);
     if (cursor) parameters.set("cursor", cursor);
     const response = await fetch(`/api/v1/notes?${parameters}`, { cache: "no-store", signal });
     const result = await response.json() as NiurenNotesResponse;
     if (!response.ok || !result.enabled) throw new Error(result.error ?? "便利贴暂时无法读取。");
     return result;
-  }, [sort]);
+  }, [nicknameFilter, sort]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,8 +93,9 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
       if (error instanceof DOMException && error.name === "AbortError") return;
       setEnabled(false);
       if (fallbackNotes.length) {
-        setNotes(orderNotes(fallbackNotes, sort));
-        setCount(fallbackNotes.length);
+        const fallback = orderNotes(filterNotesByNickname(fallbackNotes, nicknameFilter), sort);
+        setNotes(fallback);
+        setCount(fallback.length);
         setUsingFallback(true);
         setMessage("");
       } else {
@@ -92,15 +105,16 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [fallbackNotes, loadPage, sort]);
+  }, [fallbackNotes, loadPage, nicknameFilter, sort]);
 
   const loadMore = useCallback(async () => {
     if (!enabled || !hasMore || !nextCursor || loadingMore) return;
     const requestedSort = sort;
+    const requestedNickname = nicknameFilter;
     setLoadingMore(true);
     try {
       const result = await loadPage(nextCursor);
-      if (sortRef.current !== requestedSort) return;
+      if (sortRef.current !== requestedSort || nicknameFilterRef.current !== requestedNickname) return;
       setNotes((current) => {
         const known = new Set(current.map((note) => note.id));
         return [...current, ...result.notes.filter((note) => !known.has(note.id))];
@@ -109,12 +123,14 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
       setNextCursor(result.nextCursor);
       setHasMore(result.hasMore);
     } catch (error) {
-      if (sortRef.current !== requestedSort) return;
+      if (sortRef.current !== requestedSort || nicknameFilterRef.current !== requestedNickname) return;
       setMessage(error instanceof Error ? error.message : "更多便利贴加载失败。");
     } finally {
-      if (sortRef.current === requestedSort) setLoadingMore(false);
+      if (sortRef.current === requestedSort && nicknameFilterRef.current === requestedNickname) {
+        setLoadingMore(false);
+      }
     }
-  }, [enabled, hasMore, loadPage, loadingMore, nextCursor, sort]);
+  }, [enabled, hasMore, loadPage, loadingMore, nextCursor, nicknameFilter, sort]);
 
   useEffect(() => {
     const anchor = loadMoreAnchor.current;
@@ -144,7 +160,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     }, { threshold: 0.16, rootMargin: "0px 0px -7% 0px" });
     items.forEach((item) => observer.observe(item));
     return () => observer.disconnect();
-  }, [notes.length]);
+  }, [displayedNotes.length]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -159,8 +175,9 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
         likeCount: 0,
         likedByViewer: false,
       };
+      const matchesNickname = filterNotesByNickname([localNote], nicknameFilter).length > 0;
       setNotes((current) => [localNote, ...current]);
-      setCount((current) => current + 1);
+      setCount((current) => current + (matchesNickname ? 1 : 0));
       setContent("");
       setNickname("");
       setMessage("已经贴上去了。");
@@ -266,6 +283,20 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     setMessage("");
   };
 
+  const applyNicknameFilter = (value: string) => {
+    const nextNicknameFilter = value.trim();
+    setNicknameSearch(nextNicknameFilter);
+    if (nextNicknameFilter === nicknameFilter) return;
+    nicknameFilterRef.current = nextNicknameFilter;
+    setNicknameFilter(nextNicknameFilter);
+    setNotes([]);
+    setNextCursor(null);
+    setHasMore(false);
+    setLoadingMore(false);
+    setLoading(true);
+    setMessage("");
+  };
+
   return (
     <div className="niuren-notes-layout" aria-busy={loading || submitting}>
       <section className="niuren-note-composer" aria-label="写一张给牛人的便利贴">
@@ -318,22 +349,58 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
           </div>
           {enabled || usingFallback ? (
             <div className="niuren-note-stream-tools">
+              <svg
+                className="niuren-note-stream-illustration"
+                viewBox="0 0 1448 1086"
+                aria-hidden="true"
+              >
+                <image href="/images/say-note-cow.png?v=20260828-111259" width="1448" height="1086" />
+              </svg>
               <span>{count} 张便利贴</span>
-              <div className="niuren-note-sort" role="group" aria-label="便利贴排序方式">
-                <button
-                  type="button"
-                  aria-pressed={sort === "recent"}
-                  onClick={() => changeSort("recent")}
+              <div className="niuren-note-stream-controls">
+                <form
+                  className="niuren-note-search"
+                  role="search"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    applyNicknameFilter(nicknameSearch);
+                  }}
                 >
-                  按时间
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={sort === "liked"}
-                  onClick={() => changeSort("liked")}
-                >
-                  按点赞
-                </button>
+                  <label className="sr-only" htmlFor={nicknameSearchId}>按昵称搜索留言</label>
+                  <input
+                    id={nicknameSearchId}
+                    type="search"
+                    maxLength={NIUREN_NOTE_NICKNAME_MAX_LENGTH}
+                    value={nicknameSearch}
+                    placeholder="按昵称搜索"
+                    onChange={(event) => setNicknameSearch(event.target.value)}
+                  />
+                  {nicknameSearch ? (
+                    <button type="button" className="niuren-note-search-clear" aria-label="清除昵称搜索" onClick={() => applyNicknameFilter("")}>×</button>
+                  ) : null}
+                  <button type="submit" className="niuren-note-search-submit" aria-label="搜索昵称">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.5" cy="10.5" r="5.5" />
+                      <path d="m15 15 4 4" />
+                    </svg>
+                  </button>
+                </form>
+                <div className="niuren-note-sort" role="group" aria-label="便利贴排序方式">
+                  <button
+                    type="button"
+                    aria-pressed={sort === "recent"}
+                    onClick={() => changeSort("recent")}
+                  >
+                    按时间
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={sort === "liked"}
+                    onClick={() => changeSort("liked")}
+                  >
+                    按点赞
+                  </button>
+                </div>
               </div>
             </div>
           ) : null}
@@ -343,13 +410,15 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
         {!loading && enabled === false && !usingFallback ? (
           <p className="niuren-notes-state">便利贴墙暂时没有开放，请稍后再来看看。</p>
         ) : null}
-        {!loading && enabled && notes.length === 0 ? (
-          <p className="niuren-notes-state">墙上还是空的，来贴下第一句话吧。</p>
+        {!loading && (enabled || usingFallback) && displayedNotes.length === 0 ? (
+          <p className="niuren-notes-state">
+            {nicknameFilter ? `没有找到昵称包含“${nicknameFilter}”的留言。` : "墙上还是空的，来贴下第一句话吧。"}
+          </p>
         ) : null}
 
-        {notes.length ? (
+        {displayedNotes.length ? (
           <ol ref={noteList} className="niuren-note-list">
-            {notes.map((note, index) => (
+            {displayedNotes.map((note, index) => (
               <li
                 key={note.id}
                 style={{ "--reveal-delay": `${(index % 3) * 80}ms` } as CSSProperties}
@@ -395,7 +464,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
             ? "正在取来更多便利贴…"
             : hasMore
               ? "继续往下看"
-              : notes.length ? "— 已经看到最早的一张了 —" : ""}
+              : displayedNotes.length ? "— 已经看到最早的一张了 —" : ""}
         </div>
       </section>
     </div>

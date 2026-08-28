@@ -59,6 +59,27 @@ describe("便利贴列表排序接口", () => {
     expect(noteServer.getNotes).toHaveBeenCalledWith(cursor, "d".repeat(64), "liked");
   });
 
+  it("把昵称搜索条件传给列表查询", async () => {
+    const request = new NextRequest(
+      "https://niu123.net/api/v1/notes?sort=recent&nickname=%E5%B0%8F%E7%89%9B",
+    );
+
+    const response = await GET(request);
+
+    expect(response.status).toBe(200);
+    expect(noteServer.getNotes).toHaveBeenCalledWith(undefined, "d".repeat(64), "recent", "小牛");
+  });
+
+  it("拒绝过长的昵称搜索条件", async () => {
+    const nickname = encodeURIComponent("牛".repeat(17));
+    const response = await GET(new NextRequest(
+      `https://niu123.net/api/v1/notes?nickname=${nickname}`,
+    ));
+
+    expect(response.status).toBe(400);
+    expect(noteServer.getNotes).not.toHaveBeenCalled();
+  });
+
   it("拒绝未知排序方式和不匹配的游标", async () => {
     const invalidSort = await GET(new NextRequest(
       "https://niu123.net/api/v1/notes?sort=popular",

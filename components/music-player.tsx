@@ -14,6 +14,7 @@ type MusicPlayerProps = {
 const MOBILE_PLAYBACK_QUERY = "(max-width: 760px), (max-width: 900px) and (pointer: coarse)";
 const START_TIME_SECONDS = 10;
 const DEFAULT_VOLUME = 0.5;
+const CONTINUE_WHEN_LEAVING_STORAGE_KEY = "niuren-music-continue-when-leaving";
 
 function mobilePlaybackBlocked() {
   return typeof window !== "undefined" && window.matchMedia(MOBILE_PLAYBACK_QUERY).matches;
@@ -31,6 +32,14 @@ function seekToTrackStart(audio: HTMLAudioElement) {
   audio.currentTime = audio.duration > START_TIME_SECONDS ? START_TIME_SECONDS : 0;
 }
 
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const totalSeconds = Math.floor(seconds);
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = totalSeconds % 60;
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
 function PlayPauseIcon({ playing }: { playing: boolean }) {
   return playing ? (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -44,14 +53,11 @@ function PlayPauseIcon({ playing }: { playing: boolean }) {
   );
 }
 
-function ShuffleIcon() {
+function NextTrackIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 7h2.8c4.7 0 5.8 10 10.4 10H20" />
-      <path d="m17 14 3 3-3 3" />
-      <path d="M4 17h2.8c1.7 0 2.9-1.4 4-3.2" />
-      <path d="M14.2 8.9C15 7.8 16 7 17.2 7H20" />
-      <path d="m17 4 3 3-3 3" />
+      <path d="M5.5 5.8v12.4c0 .9 1 1.4 1.7.9l8.4-6.2a1.1 1.1 0 0 0 0-1.8L7.2 4.9a1.1 1.1 0 0 0-1.7.9Z" />
+      <path d="M19 5v14" />
     </svg>
   );
 }
@@ -69,6 +75,16 @@ function PlaylistIcon() {
   );
 }
 
+function VolumeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+      <path d="M16 9.5c1.3 1.3 1.3 3.7 0 5" />
+      <path d="M18.5 7c2.7 2.7 2.7 6.3 0 9" />
+    </svg>
+  );
+}
+
 export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPlayerProps) {
   const pathname = usePathname();
   const playlistId = useId();
@@ -79,6 +95,9 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   const [playing, setPlaying] = useState(false);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [volume, setVolume] = useState(DEFAULT_VOLUME);
+  const [continueWhenLeaving, setContinueWhenLeaving] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
   const [error, setError] = useState("");
   const expanded = viewPreference?.pathname === pathname
     ? viewPreference.expanded
@@ -88,7 +107,25 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   };
 
   useEffect(() => {
+    let timeoutId: number | undefined;
+    try {
+      const savedPreference = window.localStorage.getItem(CONTINUE_WHEN_LEAVING_STORAGE_KEY);
+      if (savedPreference === "true" || savedPreference === "false") {
+        const nextContinueWhenLeaving = savedPreference === "true";
+        timeoutId = window.setTimeout(() => setContinueWhenLeaving(nextContinueWhenLeaving), 0);
+      }
+    } catch {
+      // localStorage may be unavailable in private browsing or restricted contexts.
+    }
+    return () => {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (continueWhenLeaving) resumeAfterLeavingRef.current = false;
     const pauseWhenLeaving = () => {
+      if (continueWhenLeaving) return;
       const audio = audioRef.current;
       if (audio && !audio.paused) {
         resumeAfterLeavingRef.current = true;
@@ -122,7 +159,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
       window.removeEventListener("pagehide", pauseWhenLeaving);
       window.removeEventListener("pageshow", resumeWhenReturning);
     };
-  }, []);
+  }, [continueWhenLeaving]);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia(MOBILE_PLAYBACK_QUERY);
@@ -154,6 +191,8 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
     setCurrentIndex(trackIndex);
     setExpanded(true);
     setError("");
+    setCurrentTime(0);
+    setDuration(0);
     audio.src = track.src;
     audio.load();
     void audio.play().catch(() => {
@@ -182,14 +221,43 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
     }
   };
 
+  const setContinueWhenLeavingPreference = (nextContinueWhenLeaving: boolean) => {
+    setContinueWhenLeaving(nextContinueWhenLeaving);
+    if (nextContinueWhenLeaving) resumeAfterLeavingRef.current = false;
+    try {
+      window.localStorage.setItem(CONTINUE_WHEN_LEAVING_STORAGE_KEY, String(nextContinueWhenLeaving));
+    } catch {
+      // localStorage may be unavailable in private browsing or restricted contexts.
+    }
+  };
+
   const currentTrack = currentIndex === null ? null : tracks[currentIndex];
+  const progressValue = duration > 0 ? Math.min(currentTime, duration) : 0;
+
+  const seekTo = (value: string) => {
+    const audio = audioRef.current;
+    const nextTime = Number(value);
+    if (!audio || !Number.isFinite(nextTime) || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.min(Math.max(nextTime, 0), audio.duration);
+    setCurrentTime(audio.currentTime);
+  };
 
   return (
     <aside className="music-player" aria-label="音乐播放器">
       <audio
         ref={audioRef}
         preload="metadata"
-        onLoadedMetadata={(event) => seekToTrackStart(event.currentTarget)}
+        onLoadedMetadata={(event) => {
+          const audio = event.currentTarget;
+          setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+          seekToTrackStart(audio);
+          setCurrentTime(audio.currentTime);
+        }}
+        onDurationChange={(event) => {
+          const nextDuration = event.currentTarget.duration;
+          setDuration(Number.isFinite(nextDuration) ? nextDuration : 0);
+        }}
+        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={playRandom}
@@ -220,8 +288,8 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
             <button className="music-play-button" type="button" onClick={togglePlayback} aria-label={playing ? "暂停" : "播放"}>
               <PlayPauseIcon playing={playing} />
             </button>
-            <button className="music-shuffle-button" type="button" onClick={playRandom} aria-label="随机切换下一首">
-              <ShuffleIcon />
+            <button className="music-next-button" type="button" onClick={playRandom} aria-label="随机切换下一首">
+              <NextTrackIcon />
             </button>
             <button
               className={`music-playlist-button ${playlistOpen ? "is-active" : ""}`}
@@ -235,8 +303,22 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
               <PlaylistIcon />
             </button>
           </div>
+          <label className="music-progress">
+            <output>{formatTime(progressValue)}</output>
+            <input
+              type="range"
+              min="0"
+              max={duration > 0 ? duration : 1}
+              step="0.1"
+              value={progressValue}
+              disabled={!currentTrack || duration <= 0}
+              aria-label={`播放进度 ${formatTime(progressValue)} / ${formatTime(duration)}`}
+              onChange={(event) => seekTo(event.target.value)}
+            />
+            <output>{formatTime(duration)}</output>
+          </label>
           <label className="music-volume">
-            <span aria-hidden="true">♪</span>
+            <span aria-hidden="true"><VolumeIcon /></span>
             <input
               type="range"
               min="0"
@@ -251,6 +333,17 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
             />
             <output>{Math.round(volume * 100)}%</output>
           </label>
+          <button
+            className={`music-continue-when-leaving ${continueWhenLeaving ? "is-enabled" : ""}`}
+            type="button"
+            role="switch"
+            aria-checked={continueWhenLeaving}
+            aria-label={`离开页面后继续播放：${continueWhenLeaving ? "开" : "关"}`}
+            onClick={() => setContinueWhenLeavingPreference(!continueWhenLeaving)}
+          >
+            <span>离开页面后继续播放</span>
+            <span className="music-switch" aria-hidden="true"><span /></span>
+          </button>
           {playlistOpen && tracks.length ? (
             <section id={playlistId} className="music-playlist" aria-label="播放列表">
               <header>

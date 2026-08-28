@@ -164,6 +164,23 @@ describe("便利贴点赞排序", () => {
     expect(validNiurenNoteCursor("20", "recent")).toBe(true);
   });
 
+  it("按昵称模糊搜索并转义 LIKE 通配符", async () => {
+    database.query.mockImplementation(async (sql: string) => (
+      sql.includes("SELECT COUNT(*) AS count FROM niuren_notes")
+        ? { rows: [{ count: "1" }] }
+        : { rows: [] }
+    ));
+
+    await getNiurenNotes(undefined, undefined, "recent", "访_%");
+
+    const notesQuery = database.query.mock.calls.find(([sql]) => sql.includes("ORDER BY"));
+    const countQuery = database.query.mock.calls.find(([sql]) => sql.includes("SELECT COUNT(*) AS count FROM niuren_notes"));
+    expect(notesQuery?.[0]).toContain("note.nickname ILIKE $1 ESCAPE '\\'");
+    expect(notesQuery?.[1]).toEqual(["%访\\_\\%%", 21]);
+    expect(countQuery?.[0]).toContain("nickname ILIKE $1 ESCAPE '\\'");
+    expect(countQuery?.[1]).toEqual(["%访\\_\\%%"]);
+  });
+
   it("置顶游标先继续读取其余置顶内容，再读取普通便利贴", async () => {
     const pinnedAt = new Date("2026-08-28T10:00:00.000Z");
     const createdAt = new Date("2026-08-27T12:00:00.000Z");

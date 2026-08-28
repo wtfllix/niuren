@@ -3,7 +3,12 @@ import type { PoolClient, QueryResultRow } from "pg";
 import { commentAdminConfigured } from "@/lib/comment-admin";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import type { CommentStatus } from "@/lib/comment-types";
-import type { AdminNiurenNote, NiurenNote, NiurenNoteSort } from "@/lib/niuren-note-types";
+import {
+  NIUREN_NOTE_NICKNAME_MAX_LENGTH,
+  type AdminNiurenNote,
+  type NiurenNote,
+  type NiurenNoteSort,
+} from "@/lib/niuren-note-types";
 
 type NiurenNoteRow = QueryResultRow & {
   id: string | number;
@@ -91,14 +96,25 @@ function nextNiurenNoteCursor(row: NiurenNoteRow | undefined, sort: NiurenNoteSo
   return `${pinPrefix}${Number(row.like_count ?? 0)}:${row.created_at.getTime()}:${row.id}`;
 }
 
+function nicknameSearchPattern(nickname: string) {
+  const escapedNickname = nickname.replace(/[\\%_]/g, (character) => `\\${character}`);
+  return `%${escapedNickname}%`;
+}
+
 export async function getNiurenNotes(
   cursor?: string,
   deviceHash?: string,
   sort: NiurenNoteSort = "recent",
+  nickname?: string,
 ) {
   const pool = niurenNotesEnabled() ? getDatabasePool() : null;
   if (!pool) {
     return { notes: [] as NiurenNote[], count: 0, nextCursor: null, hasMore: false };
+  }
+
+  const nicknameFilter = nickname?.trim() ?? "";
+  if (nicknameFilter.length > NIUREN_NOTE_NICKNAME_MAX_LENGTH) {
+    throw new Error("昵称搜索条件过长。");
   }
 
   const values: Array<string | number | boolean | Date | null> = [];
@@ -160,6 +176,10 @@ export async function getNiurenNotes(
     }
   }
   filters.push("note.status = 'approved'");
+  if (nicknameFilter) {
+    values.push(nicknameSearchPattern(nicknameFilter));
+    filters.push(`note.nickname ILIKE $${values.length} ESCAPE '\\'`);
+  }
 
   let viewerLikeClause = "FALSE";
   if (deviceHash) {
@@ -178,6 +198,12 @@ export async function getNiurenNotes(
   const orderBy = sort === "liked"
     ? "note.pinned_at DESC NULLS LAST, note.like_count DESC, note.created_at DESC, note.id DESC"
     : "note.pinned_at DESC NULLS LAST, note.created_at DESC, note.id DESC";
+  const countValues: string[] = [];
+  let countFilter = "status = 'approved'";
+  if (nicknameFilter) {
+    countValues.push(nicknameSearchPattern(nicknameFilter));
+    countFilter += " AND nickname ILIKE $1 ESCAPE '\\'";
+  }
 
   const [notesResult, countResult] = await Promise.all([
     pool.query<NiurenNoteRow>(
@@ -198,7 +224,8 @@ export async function getNiurenNotes(
       values,
     ),
     pool.query<{ count: string | number }>(
-      "SELECT COUNT(*) AS count FROM niuren_notes WHERE status = 'approved'",
+      `SELECT COUNT(*) AS count FROM niuren_notes WHERE ${countFilter}`,
+      countValues,
     ),
   ]);
   const hasMore = notesResult.rows.length > NIUREN_NOTE_PAGE_SIZE;

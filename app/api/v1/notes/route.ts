@@ -8,7 +8,11 @@ import {
   submitNiurenNote,
   validNiurenNoteCursor,
 } from "@/lib/niuren-note-server";
-import { NIUREN_NOTE_SORTS, type NiurenNoteSort } from "@/lib/niuren-note-types";
+import {
+  NIUREN_NOTE_NICKNAME_MAX_LENGTH,
+  NIUREN_NOTE_SORTS,
+  type NiurenNoteSort,
+} from "@/lib/niuren-note-types";
 import { niurenNoteSubmissionSchema } from "@/lib/niuren-note-validation";
 import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
@@ -30,13 +34,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "排序方式无效。" }, { status: 400 });
   }
   const sort = requestedSort as NiurenNoteSort;
+  const nickname = request.nextUrl.searchParams.get("nickname")?.trim() ?? "";
+  if (nickname.length > NIUREN_NOTE_NICKNAME_MAX_LENGTH) {
+    return NextResponse.json({ error: "昵称搜索条件过长。" }, { status: 400 });
+  }
   const cursor = request.nextUrl.searchParams.get("cursor") ?? undefined;
   if (cursor && !validNiurenNoteCursor(cursor, sort)) {
     return NextResponse.json({ error: "分页参数无效。" }, { status: 400 });
   }
   try {
     const device = ratingDevice(request);
-    const result = await getNiurenNotes(cursor, device.deviceHash, sort);
+    const result = nickname
+      ? await getNiurenNotes(cursor, device.deviceHash, sort, nickname)
+      : await getNiurenNotes(cursor, device.deviceHash, sort);
     const response = NextResponse.json({ enabled: true, ...result });
     response.headers.set("Cache-Control", "private, no-store");
     return attachRatingCookie(response, device);
