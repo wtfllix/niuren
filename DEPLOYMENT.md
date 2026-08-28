@@ -40,10 +40,10 @@ git commit -m "feat: describe this release"
 
 1. 检查工作区必须位于 `main` 且没有未提交修改。
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
-3. 推送 `main`，等待对应提交的 GitHub Actions `verify` 与 `publish-image` 全部成功。
-4. 用 `rsync` 增量同步 `public/audio/`；不会删除 VPS 上的旧音频。
-5. VPS 快进代码；若缺少 `005-niuren-note-likes.sql` 或 `006-niuren-note-pins.sql` 对应结构，先生成可校验的数据库备份再执行迁移。
-6. 把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx`，拉取镜像并重建 Web 容器；检查 VPS 和公网 `/health`，失败时自动恢复上一镜像标签。
+3. 推送 `main` 后，从本机 SSH 到 VPS，循环拉取对应提交的 `sha-xxxxxxx` 镜像；精确 SHA 镜像可拉取即表示 GitHub Actions 的 `verify` 与 `publish-image` 已成功完成，不依赖 GitHub API。
+4. 用 `rsync` 同步 Compose、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
+5. 若缺少 `005-niuren-note-likes.sql` 或 `006-niuren-note-pins.sql` 对应结构，先生成可校验的数据库备份再执行迁移。
+6. 把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx` 并重建 Web 容器；检查 VPS 和公网 `/health`，失败时自动恢复上一镜像标签。
 
 可选环境变量：
 
@@ -53,9 +53,10 @@ git commit -m "feat: describe this release"
 | `NIUREN_REMOTE_DIR` | `/opt/niuren` | VPS 项目目录 |
 | `NIUREN_SITE_URL` | `https://niu123.net` | 构建及公网健康检查地址 |
 | `NIUREN_SSH_KEY` | `~/.ssh/id_ed25519` | 发布使用的 SSH 私钥 |
-| `NIUREN_GITHUB_REPO` | `wtfllix/niuren` | 查询 Actions 状态的仓库 |
+| `NIUREN_GITHUB_REPO` | `wtfllix/niuren` | 发布结果中显示的 Actions 仓库 |
+| `NIUREN_WEB_IMAGE` | `ghcr.io/wtfllix/niuren` | VPS 等待并拉取的 Web 镜像 |
 
-脚本需要本机安装 `curl`、`jq`、`rsync`、`ssh`、Node.js/npm。它不会自动提交修改，也不会清理旧镜像。迁移前的数据库备份保存在 VPS 项目的 `backups/`，不会自动删除。VPS 磁盘超过 90% 时，保留当前版本和上一个回滚版本，参考第 12 节清理更早镜像。
+脚本需要本机安装 `curl`、`rsync`、`ssh`、Node.js/npm。它不会自动提交修改，也不会清理旧镜像。迁移前的数据库备份保存在 VPS 项目的 `backups/`，不会自动删除。VPS 磁盘超过 90% 时，保留当前版本和上一个回滚版本，参考第 12 节清理更早镜像。
 
 ## 1. 上线前准备
 

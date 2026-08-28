@@ -26,10 +26,11 @@ fi
 remote_dir="${NIUREN_REMOTE_DIR:-/opt/niuren}"
 site_url="${NIUREN_SITE_URL:-https://niu123.net}"
 github_repo="${NIUREN_GITHUB_REPO:-wtfllix/niuren}"
+web_image="${NIUREN_WEB_IMAGE:-ghcr.io/wtfllix/niuren}"
 ssh_key="${NIUREN_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
 ssh_options=(-F /dev/null -i "$ssh_key" -o IdentitiesOnly=yes)
 
-for command in curl jq rsync ssh npm; do
+for command in curl rsync ssh npm; do
   command -v "$command" >/dev/null || { echo "缺少命令：$command" >&2; exit 1; }
 done
 [[ -r "$ssh_key" ]] || { echo "SSH 私钥不可读：$ssh_key" >&2; exit 1; }
@@ -56,23 +57,27 @@ short_sha="$("${git_command[@]}" rev-parse --short=7 HEAD)"
 echo "[2/6] 推送 main：$short_sha"
 GIT_SSH_COMMAND="ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" "${git_command[@]}" push origin main
 
-echo "[3/6] 等待 GitHub Actions 校验并发布镜像"
-run_id=""
+echo "[3/6] 通过 VPS 等待并拉取精确 SHA 镜像"
+image_ref="${web_image}:sha-${short_sha}"
+image_ready="false"
 for _ in {1..20}; do
-  run_data="$(curl --fail --silent --show-error "https://api.github.com/repos/${github_repo}/actions/runs?head_sha=${full_sha}&per_page=1")"
-  run_id="$(jq -r '.workflow_runs[0].id // empty' <<<"$run_data")"
-  status="$(jq -r '.workflow_runs[0].status // "waiting"' <<<"$run_data")"
-  conclusion="$(jq -r '.workflow_runs[0].conclusion // "-"' <<<"$run_data")"
-  echo "  Actions: $status / $conclusion"
-  if [[ "$status" == "completed" ]]; then
-    [[ "$conclusion" == "success" ]] || { echo "Actions 失败：https://github.com/${github_repo}/actions/runs/${run_id}" >&2; exit 1; }
+  if ssh "${ssh_options[@]}" "$deploy_target" docker pull "$image_ref"; then
+    image_ready="true"
     break
   fi
+  echo "  镜像尚未就绪，30 秒后重试：$image_ref"
   sleep 30
 done
-[[ "$status" == "completed" && "$conclusion" == "success" ]] || { echo "等待 Actions 超时，请检查后重试。" >&2; exit 1; }
+[[ "$image_ready" == "true" ]] || {
+  echo "等待镜像超时，请检查：https://github.com/${github_repo}/actions" >&2
+  exit 1
+}
 
-echo "[4/6] 增量同步音乐"
+echo "[4/6] 同步部署文件并增量同步音乐"
+rsync -avh -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
+  "$root_dir/compose.yaml" "$deploy_target:$remote_dir/compose.yaml"
+rsync -avh -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
+  "$root_dir/deploy/postgres/" "$deploy_target:$remote_dir/deploy/postgres/"
 rsync -avh --exclude='.gitkeep' -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
 
@@ -96,9 +101,6 @@ rollback_on_exit() {
   if (( status != 0 )); then rollback; fi
 }
 trap rollback_on_exit EXIT
-
-env GIT_SSH_COMMAND="ssh -n -F /dev/null" git pull --ff-only origin main
-[[ "$(git rev-parse --short=7 HEAD)" == "$short_sha" ]] || { echo "VPS 代码提交与发布提交不一致。" >&2; exit 1; }
 
 likes_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.niuren_note_likes') IS NOT NULL AND to_regclass('public.niuren_notes_approved_likes_idx') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'niuren_notes' AND column_name = 'like_count'))::text")"
 if [[ "$likes_schema_ready" != "true" && "$likes_schema_ready" != "t" ]]; then
@@ -131,7 +133,6 @@ if [[ "$pins_schema_ready" != "true" && "$pins_schema_ready" != "t" ]]; then
 fi
 
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
-docker compose pull web
 docker compose up -d web
 
 web_port="$(sed -n 's/^WEB_PORT=//p' .env | head -n 1)"
@@ -154,4 +155,4 @@ echo "[6/6] 公网健康检查"
 curl --fail --silent --show-error "$site_url/health"
 echo
 echo "发布完成：$short_sha → $site_url"
-echo "Actions：https://github.com/${github_repo}/actions/runs/${run_id}"
+echo "Actions：https://github.com/${github_repo}/actions"
