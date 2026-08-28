@@ -241,7 +241,7 @@ nav a:hover::after { left: 0; width: 100%; }
   .brand small { display: none; }
   nav { gap: 18px; font-size: 12px; }
   .hero { display: block; min-height: 0; padding-block: 44px 68px; }
-  .visitor-banner { min-height: 29px; padding-inline: 10px; font-size: 10px; }
+  .visitor-banner { min-height: 29px; padding-inline: 12px 17px; font-size: 10px; }
   .visitor-banner strong { font-size: 13px; }
   .hero::before { top: 35px; font-size: 75px; }
   .hero h1 { font-size: clamp(42px, 12vw, 60px); }
