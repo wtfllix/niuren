@@ -82,10 +82,11 @@ rsync -avh --exclude='.gitkeep' -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOn
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
 
 echo "[5/6] VPS 切换到 sha-$short_sha"
-ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" <<'REMOTE_SCRIPT'
+ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" "$image_ref" <<'REMOTE_SCRIPT'
 set -Eeuo pipefail
 remote_dir="$1"
 short_sha="$2"
+expected_image_ref="$3"
 cd "$remote_dir"
 
 previous_tag="$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)"
@@ -133,7 +134,19 @@ if [[ "$pins_schema_ready" != "true" && "$pins_schema_ready" != "t" ]]; then
 fi
 
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
+[[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
+  echo "VPS 镜像标签写入失败。" >&2
+  exit 1
+}
 docker compose up -d web
+
+container_id="$(docker compose ps -q web)"
+[[ -n "$container_id" ]] || { echo "未找到 Web 容器。" >&2; exit 1; }
+running_image_ref="$(docker inspect "$container_id" --format '{{.Config.Image}}')"
+[[ "$running_image_ref" == "$expected_image_ref" ]] || {
+  echo "运行镜像不一致：期望 $expected_image_ref，实际 $running_image_ref" >&2
+  exit 1
+}
 
 web_port="$(sed -n 's/^WEB_PORT=//p' .env | head -n 1)"
 web_port="${web_port:-3000}"
@@ -150,6 +163,19 @@ done
 echo "新容器未在一分钟内通过健康检查。" >&2
 exit 1
 REMOTE_SCRIPT
+
+running_image_ref="$(ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" <<'VERIFY_REMOTE_IMAGE'
+set -Eeuo pipefail
+cd "$1"
+container_id="$(docker compose ps -q web)"
+[[ -n "$container_id" ]]
+docker inspect "$container_id" --format '{{.Config.Image}}'
+VERIFY_REMOTE_IMAGE
+)"
+[[ "$running_image_ref" == "$image_ref" ]] || {
+  echo "发布后镜像校验失败：期望 $image_ref，实际 ${running_image_ref:-<空>}" >&2
+  exit 1
+}
 
 echo "[6/6] 公网健康检查"
 curl --fail --silent --show-error "$site_url/health"
