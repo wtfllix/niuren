@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 
+const INTRO_REVEAL_DURATION = 1800;
+
 export function TimelineJourneyTraveler() {
   const travelerRef = useRef<HTMLSpanElement>(null);
   const connectorRef = useRef<SVGSVGElement>(null);
@@ -16,10 +18,12 @@ export function TimelineJourneyTraveler() {
     if (!traveler || !journey || !connector || !connectorPath) return;
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
+    let scrollFrame = 0;
+    let introFrame = 0;
+    let introStartedAt: number | null = null;
+    let introReveal = reduceMotion ? 1 : 0;
 
     const draw = () => {
-      frame = 0;
       const journeyRect = journey.getBoundingClientRect();
       const introPath = journey.querySelector<SVGPathElement>("[data-journey-order='0']");
       const timelinePath = journey.querySelector<SVGPathElement>("[data-journey-order='2']");
@@ -46,10 +50,8 @@ export function TimelineJourneyTraveler() {
       const finalHandle = Math.min(120, gap * .35);
 
       connector.setAttribute("viewBox", `0 0 ${journeyRect.width} ${journeyRect.height}`);
-      connectorPath.setAttribute(
-        "d",
-        `M ${startX} ${startY} C ${startX + tangentX / tangentLength * firstHandle} ${startY + tangentY / tangentLength * firstHandle}, ${endX} ${endY - finalHandle}, ${endX} ${endY}`,
-      );
+      const connectorData = `M ${startX} ${startY} C ${startX + tangentX / tangentLength * firstHandle} ${startY + tangentY / tangentLength * firstHandle}, ${endX} ${endY - finalHandle}, ${endX} ${endY}`;
+      connectorPath.setAttribute("d", connectorData);
 
       const paths = Array.from(journey.querySelectorAll<SVGPathElement>("[data-journey-segment]"))
         .filter((path) => path.getScreenCTM())
@@ -61,10 +63,19 @@ export function TimelineJourneyTraveler() {
       const journeyTop = window.scrollY + journeyRect.top;
       const startScroll = Math.max(0, journeyTop - 110);
       const endScroll = Math.max(startScroll + 1, journeyTop + journeyRect.height - window.innerHeight * .68);
-      const progress = reduceMotion
-        ? 0
-        : Math.min(1, Math.max(0, (window.scrollY - startScroll) / (endScroll - startScroll)));
-      let remaining = progress * totalLength;
+      const progress = Math.min(1, Math.max(0, (window.scrollY - startScroll) / (endScroll - startScroll)));
+      const introSegmentLength = lengths[0] ?? 0;
+      const revealedIntroDistance = introReveal * introSegmentLength;
+      const routeDistance = revealedIntroDistance + progress * (totalLength - revealedIntroDistance);
+      let completedLength = 0;
+      paths.forEach((path, index) => {
+        const segmentProgress = Math.min(1, Math.max(0, (routeDistance - completedLength) / lengths[index]));
+        path.style.strokeDashoffset = String(1 - segmentProgress);
+        path.style.opacity = segmentProgress > 0 ? "1" : "0";
+        completedLength += lengths[index];
+      });
+
+      let remaining = routeDistance;
       let activePath = paths[paths.length - 1];
       let activeDistance = lengths[lengths.length - 1];
 
@@ -87,13 +98,29 @@ export function TimelineJourneyTraveler() {
     };
 
     const requestDraw = () => {
-      if (!frame) frame = window.requestAnimationFrame(draw);
+      if (!scrollFrame) {
+        scrollFrame = window.requestAnimationFrame(() => {
+          scrollFrame = 0;
+          draw();
+        });
+      }
     };
+
+    const revealIntro = (timestamp: number) => {
+      if (introStartedAt === null) introStartedAt = timestamp;
+      const elapsed = Math.min(1, (timestamp - introStartedAt) / INTRO_REVEAL_DURATION);
+      introReveal = 1 - Math.pow(1 - elapsed, 3);
+      draw();
+      if (elapsed < 1) introFrame = window.requestAnimationFrame(revealIntro);
+    };
+
     draw();
+    if (!reduceMotion) introFrame = window.requestAnimationFrame(revealIntro);
     window.addEventListener("scroll", requestDraw, { passive: true });
     window.addEventListener("resize", requestDraw);
     return () => {
-      if (frame) window.cancelAnimationFrame(frame);
+      if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
+      if (introFrame) window.cancelAnimationFrame(introFrame);
       window.removeEventListener("scroll", requestDraw);
       window.removeEventListener("resize", requestDraw);
     };

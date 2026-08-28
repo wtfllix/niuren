@@ -14,6 +14,7 @@ type TimelinePoint = {
 
 const TOP_PADDING = 190;
 const ROW_GAP = 390;
+const TIMELINE_JOIN_OVERLAP = 8;
 
 function buildPoints(count: number): TimelinePoint[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -26,11 +27,11 @@ function buildPath(points: TimelinePoint[]) {
   if (!points.length) return "";
   if (points.length === 1) {
     const point = points[0];
-    return `M ${point.x} 0 C ${point.x} ${point.y * .42}, ${point.x} ${point.y * .72}, ${point.x} ${point.y} C ${point.x - 60} ${point.y + 35}, ${point.x + 60} ${point.y + 35}, ${point.x + 150} ${point.y}`;
+    return `M ${point.x} ${TIMELINE_JOIN_OVERLAP} C ${point.x} ${point.y * .42}, ${point.x} ${point.y * .72}, ${point.x} ${point.y} C ${point.x - 60} ${point.y + 35}, ${point.x + 60} ${point.y + 35}, ${point.x + 150} ${point.y}`;
   }
 
   return points.reduce((path, point, index) => {
-    if (index === 0) return `M ${point.x} 0 C ${point.x} ${point.y * .42}, ${point.x} ${point.y * .72}, ${point.x} ${point.y}`;
+    if (index === 0) return `M ${point.x} ${TIMELINE_JOIN_OVERLAP} C ${point.x} ${point.y * .42}, ${point.x} ${point.y * .72}, ${point.x} ${point.y}`;
     const previous = points[index - 1];
     const middleY = (previous.y + point.y) / 2;
     return `${path} C ${previous.x} ${middleY}, ${point.x} ${middleY}, ${point.x} ${point.y}`;
@@ -42,45 +43,10 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const closePersonModal = useCallback(() => setSelectedPerson(null), []);
   const stageRef = useRef<HTMLDivElement>(null);
-  const pathRef = useRef<SVGPathElement>(null);
 
   const points = useMemo(() => buildPoints(people.length), [people.length]);
   const path = useMemo(() => buildPath(points), [points]);
   const stageHeight = people.length ? TOP_PADDING * 2 + (people.length - 1) * ROW_GAP : 400;
-
-  useEffect(() => {
-    const stage = stageRef.current;
-    const line = pathRef.current;
-    if (!stage || !line) return;
-
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
-    const draw = () => {
-      frame = 0;
-      const rect = stage.getBoundingClientRect();
-      const viewportMarker = window.innerHeight * 0.68;
-      const progress = Math.min(1, Math.max(0, (viewportMarker - rect.top) / Math.max(rect.height, 1)));
-
-      if (reduceMotion) {
-        line.style.strokeDashoffset = "0";
-        return;
-      }
-
-      line.style.strokeDashoffset = String(1 - progress);
-    };
-    const requestDraw = () => {
-      if (!frame) frame = window.requestAnimationFrame(draw);
-    };
-
-    draw();
-    window.addEventListener("scroll", requestDraw, { passive: true });
-    window.addEventListener("resize", requestDraw);
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", requestDraw);
-      window.removeEventListener("resize", requestDraw);
-    };
-  }, [path]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -111,8 +77,7 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
       {people.length ? (
         <div ref={stageRef} className="timeline-stage" style={{ height: stageHeight }}>
           <svg className="timeline-line" viewBox={`0 0 1000 ${stageHeight}`} preserveAspectRatio="none" aria-hidden="true">
-            <path className="timeline-line-base" d={path} />
-            <path ref={pathRef} data-journey-segment data-journey-order="2" className="timeline-line-progress" d={path} pathLength="1" />
+            <path data-journey-segment data-journey-order="2" className="timeline-line-progress" d={path} pathLength="1" />
           </svg>
 
           {people.map((person, index) => {

@@ -711,6 +711,12 @@ body::before { opacity: .08; }
 .person-comment-list time { display: block; margin-top: 4px; color: #8a8b81; font-size: 8px; }
 .person-comments-more { width: 100%; margin-top: 7px; padding: 7px; color: var(--ink-soft); background: transparent; border: 1px dashed rgba(39,51,74,.23); border-radius: 7px; font-size: 9px; cursor: pointer; }
 .person-comments-more:disabled { cursor: wait; opacity: .55; }
+.person-comments-pagination { display: grid; grid-template-columns: minmax(70px, 1fr) auto minmax(70px, 1fr); align-items: center; gap: 9px; margin-top: 10px; }
+.person-comments-pagination span { color: var(--ink-soft); font-size: 9px; font-variant-numeric: tabular-nums; text-align: center; }
+.person-comments-pagination button { min-height: 31px; padding: 0 10px; color: var(--ink); background: rgba(255,250,240,.72); border: 1px solid rgba(39,51,74,.2); border-radius: 8px; font-size: 9px; font-weight: 750; cursor: pointer; }
+.person-comments-pagination button:hover:not(:disabled) { color: white; background: var(--forest); border-color: var(--forest); }
+.person-comments-pagination button:focus-visible { outline: 3px solid rgba(63,116,108,.18); outline-offset: 2px; }
+.person-comments-pagination button:disabled { cursor: default; opacity: .42; }
 .person-comment-form { display: grid; gap: 7px; margin-top: 12px; }
 .person-comment-form label { font-size: 10px; font-weight: 750; }
 .person-comment-form textarea { width: 100%; min-height: 58px; padding: 9px 10px; resize: vertical; color: var(--ink); background: white; border: 1px solid rgba(39,51,74,.25); border-radius: 8px; outline: 0; font: inherit; font-size: 10px; line-height: 1.6; }
@@ -1624,9 +1630,46 @@ body::before { opacity: .17; }
 }
 
 /* Homepage moment replay: the timeline leads into a compact player. */
-.home-journey { position: relative; }
+.home-journey {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse 46rem 30rem at 96% 1%, rgba(236,101,93,.16), transparent 70%),
+    radial-gradient(ellipse 42rem 38rem at -8% 56%, rgba(63,116,108,.14), transparent 72%),
+    linear-gradient(180deg, rgba(255,255,255,.18), transparent 24%, transparent 76%, rgba(244,173,67,.075));
+}
+.home-journey > .shell { position: relative; z-index: 1; }
+.home-doodles { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.home-koboyo {
+  position: absolute;
+  display: block;
+  background: currentColor;
+  pointer-events: none;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+.home-koboyo-stars { top: 28px; right: max(18px, calc((100vw - 1180px) / 2 - 50px)); width: 96px; aspect-ratio: 150 / 135; color: rgba(236,101,93,.32); transform: rotate(7deg); -webkit-mask-image: url("/images/decor/koboyo/star-cluster.svg"); mask-image: url("/images/decor/koboyo/star-cluster.svg"); }
+.home-koboyo-shooting-star { top: 210px; left: max(275px, calc((100vw - 1180px) / 2 + 326px)); width: 118px; aspect-ratio: 219 / 147; color: rgba(244,173,67,.34); transform: rotate(8deg); -webkit-mask-image: url("/images/decor/koboyo/shooting-star.svg"); mask-image: url("/images/decor/koboyo/shooting-star.svg"); }
+.home-koboyo-heart { top: 365px; left: max(210px, calc((100vw - 1180px) / 2 + 245px)); width: 90px; aspect-ratio: 173 / 161; color: rgba(236,101,93,.38); transform: rotate(8deg); -webkit-mask-image: url("/images/decor/koboyo/bubble-heart-slight-angle.svg"); mask-image: url("/images/decor/koboyo/bubble-heart-slight-angle.svg"); }
+.home-koboyo-play { top: 31%; right: max(14px, calc((100vw - 1180px) / 2 - 55px)); width: 84px; aspect-ratio: 159 / 156; color: rgba(63,116,108,.22); transform: rotate(5deg); -webkit-mask-image: url("/images/decor/koboyo/play-circle.svg"); mask-image: url("/images/decor/koboyo/play-circle.svg"); }
+.home-koboyo-microphone { top: 43%; left: max(14px, calc((100vw - 1180px) / 2 - 44px)); width: 48px; aspect-ratio: 103 / 201; color: rgba(244,173,67,.3); transform: rotate(-8deg); -webkit-mask-image: url("/images/decor/koboyo/microphone-open.svg"); mask-image: url("/images/decor/koboyo/microphone-open.svg"); }
+.home-koboyo-gift { top: 65%; right: max(14px, calc((100vw - 1180px) / 2 - 62px)); width: 86px; aspect-ratio: 158 / 169; color: rgba(236,101,93,.25); transform: rotate(6deg); -webkit-mask-image: url("/images/decor/koboyo/gift.svg"); mask-image: url("/images/decor/koboyo/gift.svg"); }
+.home-doodle {
+  position: absolute;
+  color: currentColor;
+  pointer-events: none;
+}
+.home-doodle { overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.home-doodle path { vector-effect: non-scaling-stroke; }
+.home-doodle-waves { right: 0; bottom: 22px; left: 0; width: 100%; height: 76px; color: rgba(63,116,108,.14); stroke-width: 2; }
 .moment-hero {
   position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(280px, .78fr) minmax(540px, 1.22fr);
   align-items: center;
@@ -1686,8 +1729,7 @@ body::before { opacity: .17; }
   stroke: #447d72;
   stroke-width: 4;
   stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: moment-intro-draw 1.25s cubic-bezier(.2,.75,.3,1) both;
+  stroke-dashoffset: 1;
 }
 .moment-intro-route circle { fill: #ed756d; stroke: #fff1d7; stroke-width: 4; vector-effect: non-scaling-stroke; }
 .journey-connector {
@@ -1699,7 +1741,8 @@ body::before { opacity: .17; }
   overflow: visible;
   pointer-events: none;
 }
-.journey-connector-line { fill: none; stroke: #447d72; stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.journey-connector-line { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.journey-connector-line { stroke: #447d72; stroke-width: 4; stroke-dasharray: 1; stroke-dashoffset: 1; }
 .moment-hero + .shell > .timeline-section { padding-top: 8px; }
 .moment-replay {
   position: relative;
@@ -1912,10 +1955,6 @@ body::before { opacity: .17; }
   from { transform: translateX(0); }
   to { transform: translateX(-1150px); }
 }
-@keyframes moment-intro-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
 @keyframes moment-scroll-cue {
   0%, 100% { opacity: .28; transform: translateY(-2px); }
   45% { opacity: 1; transform: translateY(3px); }
@@ -1924,6 +1963,12 @@ body::before { opacity: .17; }
   .moment-scroll-cue polyline { opacity: .78; animation: none; }
 }
 @media (max-width: 900px) {
+  .home-koboyo-stars { right: 8px; width: 86px; }
+  .home-koboyo-shooting-star { left: 248px; width: 104px; opacity: .82; }
+  .home-koboyo-heart { left: 210px; width: 78px; opacity: .85; }
+  .home-koboyo-play { right: -12px; opacity: .72; }
+  .home-koboyo-microphone { left: -4px; opacity: .72; }
+  .home-koboyo-gift { right: -8px; opacity: .7; }
   .moment-hero { grid-template-columns: minmax(240px, .72fr) minmax(480px, 1.28fr); gap: 28px; }
   .moment-hero-intro { min-height: 430px; }
   .moment-hero-intro h1 { font-size: clamp(45px, 6vw, 58px); }
@@ -1936,6 +1981,18 @@ body::before { opacity: .17; }
 }
 
 @media (max-width: 820px) {
+  .home-journey {
+    background:
+      radial-gradient(ellipse 25rem 20rem at 110% 5%, rgba(236,101,93,.12), transparent 72%),
+      radial-gradient(ellipse 24rem 30rem at -15% 58%, rgba(63,116,108,.1), transparent 74%);
+  }
+  .home-koboyo-stars { top: 18px; right: -12px; width: 76px; opacity: .72; }
+  .home-koboyo-heart { top: 345px; right: -8px; left: auto; width: 68px; opacity: .72; }
+  .home-koboyo-shooting-star,
+  .home-koboyo-play,
+  .home-koboyo-microphone,
+  .home-koboyo-gift { display: none; }
+  .home-doodle-waves { bottom: 12px; height: 54px; opacity: .8; }
   .moment-hero { grid-template-columns: 1fr; gap: 22px; padding-block: 26px 52px; }
   .moment-hero-intro { min-height: 0; padding: 8px 4px 0; }
   .moment-hero-intro h1 { font-size: clamp(45px, 13vw, 62px); }
@@ -1969,7 +2026,9 @@ body::before { opacity: .17; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .moment-intro-line-progress { animation: none; stroke-dashoffset: 0; }
+  .moment-intro-line-progress,
+  .journey-connector-line,
+  .timeline-line-progress { stroke-dashoffset: 0; }
   .moment-replay-image,
   .moment-danmaku-item { animation: none; }
   .moment-replay-image { opacity: 1; transform: none; }

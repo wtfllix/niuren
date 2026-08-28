@@ -10,6 +10,7 @@ type SubmissionResponse = {
 };
 
 const INITIAL_VISIBLE_COMMENTS = 3;
+const COMMENTS_PER_PAGE = 6;
 
 function formatCommentDate(value: string) {
   const date = new Date(value);
@@ -29,6 +30,7 @@ export function PersonComments({ personId, personName }: { personId: string; per
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COMMENTS);
+  const [currentPage, setCurrentPage] = useState(0);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [content, setContent] = useState("");
@@ -54,6 +56,7 @@ export function PersonComments({ personId, personName }: { personId: string; per
       setNextCursor(result.nextCursor);
       setHasMore(result.hasMore);
       setVisibleCount(INITIAL_VISIBLE_COMMENTS);
+      setCurrentPage(0);
       setEnabled(true);
     }).catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -64,14 +67,19 @@ export function PersonComments({ personId, personName }: { personId: string; per
     return () => controller.abort();
   }, [loadPage]);
 
-  const showMore = async () => {
-    if (loadingMore) return;
-    const targetVisibleCount = visibleCount + 5;
-    if (targetVisibleCount <= comments.length || !hasMore || !nextCursor) {
-      setVisibleCount(Math.min(targetVisibleCount, comments.length));
+  const showMore = () => {
+    setVisibleCount((current) => Math.min(current + 5, COMMENTS_PER_PAGE, comments.length));
+  };
+
+  const goToNextPage = async () => {
+    if (loadingMore || currentPage + 1 >= Math.ceil(count / COMMENTS_PER_PAGE)) return;
+    const nextPage = currentPage + 1;
+    const requiredCommentCount = Math.min((nextPage + 1) * COMMENTS_PER_PAGE, count);
+    if (comments.length >= requiredCommentCount) {
+      setCurrentPage(nextPage);
       return;
     }
-
+    if (!hasMore || !nextCursor) return;
     setLoadingMore(true);
     setMessage("");
     try {
@@ -85,13 +93,22 @@ export function PersonComments({ personId, personName }: { personId: string; per
       setCount(result.count);
       setNextCursor(result.nextCursor);
       setHasMore(result.hasMore);
-      setVisibleCount(Math.min(targetVisibleCount, combined.length));
+      setCurrentPage(nextPage);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "更多留言加载失败，请稍后重试。");
+      setMessage(error instanceof Error ? error.message : "下一页留言加载失败，请稍后重试。");
     } finally {
       setLoadingMore(false);
     }
   };
+
+  const pageCount = Math.max(1, Math.ceil(count / COMMENTS_PER_PAGE));
+  const pageStart = currentPage * COMMENTS_PER_PAGE;
+  const currentComments = comments.slice(pageStart, pageStart + COMMENTS_PER_PAGE);
+  const displayedComments = currentPage === 0
+    ? currentComments.slice(0, visibleCount)
+    : currentComments;
+  const canRevealMore = currentPage === 0 && visibleCount < currentComments.length;
+  const showPagination = pageCount > 1 && (currentPage > 0 || !canRevealMore);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -131,7 +148,7 @@ export function PersonComments({ personId, personName }: { personId: string; per
         <>
           {comments.length ? (
             <ol className="person-comment-list">
-              {comments.slice(0, visibleCount).map((comment) => (
+              {displayedComments.map((comment) => (
                 <li key={comment.id}>
                   <p>{comment.content}</p>
                   <time dateTime={comment.createdAt}>{formatCommentDate(comment.createdAt)}</time>
@@ -140,15 +157,34 @@ export function PersonComments({ personId, personName }: { personId: string; per
             </ol>
           ) : <p className="person-comments-empty">还没有留言，来写下第一句吧。</p>}
 
-          {visibleCount < comments.length || hasMore ? (
+          {canRevealMore ? (
             <button
               className="person-comments-more"
               type="button"
-              disabled={loadingMore}
-              onClick={() => void showMore()}
+              onClick={showMore}
             >
-              {loadingMore ? "正在翻找更多留言…" : "查看更多留言"}
+              查看更多留言
             </button>
+          ) : null}
+
+          {showPagination ? (
+            <nav className="person-comments-pagination" aria-label={`${personName}的留言分页`}>
+              <button
+                type="button"
+                disabled={currentPage === 0 || loadingMore}
+                onClick={() => setCurrentPage((page) => Math.max(0, page - 1))}
+              >
+                上一页
+              </button>
+              <span aria-live="polite">第 {currentPage + 1} / {pageCount} 页</span>
+              <button
+                type="button"
+                disabled={currentPage + 1 >= pageCount || loadingMore}
+                onClick={() => void goToNextPage()}
+              >
+                {loadingMore ? "加载中…" : "下一页"}
+              </button>
+            </nav>
           ) : null}
 
           <form className="person-comment-form" onSubmit={(event) => void submit(event)}>

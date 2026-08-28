@@ -1,4 +1,5 @@
 import { JsonLd } from "@/components/json-ld";
+import { HomeDoodles } from "@/components/home-doodles";
 import { MomentReplay } from "@/components/moment-replay";
 import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
 import { TimelineExplorer } from "@/components/timeline-explorer";
@@ -20,6 +21,7 @@ export default function HomePage() {
         }}
       />
       <div className="home-journey" data-timeline-journey>
+        <HomeDoodles />
         <section className="moment-hero shell" aria-labelledby="home-title">
           <div className="moment-hero-intro">
             <h1 id="home-title">{copy.home.title}</h1>
