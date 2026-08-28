@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUpRightIcon, PlayIcon } from "@/components/icons";
 import { PersonComments } from "@/components/person-comments";
 import { RatingWidget } from "@/components/rating-widget";
@@ -63,7 +64,9 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
     };
   }, [onClose]);
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       className="person-modal-backdrop"
       onMouseDown={(event) => {
@@ -140,6 +143,7 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
