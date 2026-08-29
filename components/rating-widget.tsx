@@ -9,8 +9,15 @@ type RatingResponse = {
   rating?: RatingSummary;
 };
 
-export function RatingWidget({ personId, personName }: { personId: string; personName: string }) {
-  const [rating, setRating] = useState(() => emptyRatingSummary(personId));
+type RatingControlProps = {
+  targetId: string;
+  endpoint: string;
+  label: string;
+  ariaLabel: string;
+};
+
+function RatingControl({ targetId, endpoint, label, ariaLabel }: RatingControlProps) {
+  const [rating, setRating] = useState(() => emptyRatingSummary(targetId));
   const [hoveredScore, setHoveredScore] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -19,7 +26,7 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/v1/people/${encodeURIComponent(personId)}/rating`, {
+    void fetch(endpoint, {
       cache: "no-store",
       signal: controller.signal,
     }).then(async (response) => {
@@ -36,14 +43,14 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
       setMessage("互动默契评分暂时不可用");
     }).finally(() => setLoading(false));
     return () => controller.abort();
-  }, [personId]);
+  }, [endpoint]);
 
   const submitRating = async (score: number) => {
     if (!enabled || saving) return;
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/v1/people/${encodeURIComponent(personId)}/rating`, {
+      const response = await fetch(endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ score }),
@@ -64,11 +71,11 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
   return (
     <section
       className="rating-widget"
-      aria-label={`为牛人与${personName}的互动默契评分`}
+      aria-label={ariaLabel}
       aria-busy={loading || saving}
       title={enabled ? "为这组互动的默契感打分" : message}
     >
-      <p className="rating-widget-label">与牛人的互动默契</p>
+      <p className="rating-widget-label">{label}</p>
       <div className="rating-stars" onMouseLeave={() => setHoveredScore(0)}>
         {[1, 2, 3, 4, 5].map((score) => (
           <button
@@ -92,4 +99,22 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
       </p>
     </section>
   );
+}
+
+export function RatingWidget({ personId, personName }: { personId: string; personName: string }) {
+  return <RatingControl
+    targetId={personId}
+    endpoint={`/api/v1/people/${encodeURIComponent(personId)}/rating`}
+    label="与牛人的互动默契"
+    ariaLabel={`为牛人与${personName}的互动默契评分`}
+  />;
+}
+
+export function EventRatingWidget({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+  return <RatingControl
+    targetId={eventId}
+    endpoint={`/api/v1/events/${encodeURIComponent(eventId)}/rating`}
+    label="给这次行程打分"
+    ariaLabel={`为行程“${eventTitle}”评分`}
+  />;
 }

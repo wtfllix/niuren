@@ -33,8 +33,20 @@ export async function GET() {
         AND CASE
           WHEN $2::boolean THEN to_regclass('public.event_comments') IS NOT NULL
           ELSE TRUE
+        END
+        AND CASE
+          WHEN $3::boolean THEN (
+            to_regclass('public.event_ratings') IS NOT NULL
+            AND to_regclass('public.event_rating_aggregates') IS NOT NULL
+            AND to_regclass('public.event_ratings_event_updated_idx') IS NOT NULL
+          )
+          ELSE TRUE
         END AS schema_ready`,
-        [process.env.NIUREN_NOTES_ENABLED === "true", process.env.COMMENTS_ENABLED === "true"],
+        [
+          process.env.NIUREN_NOTES_ENABLED === "true",
+          process.env.COMMENTS_ENABLED === "true",
+          process.env.RATINGS_ENABLED === "true",
+        ],
       );
       if (!result.rows[0]?.schema_ready) {
         return Response.json(

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { EventComments } from "@/components/person-comments";
+import { EventRatingWidget } from "@/components/rating-widget";
 import { ArrowUpRightIcon, PlayIcon } from "@/components/icons";
 import { formatDate } from "@/lib/format";
 import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
@@ -71,6 +72,7 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
               <h2 id={`event-title-${event.id}`}>{event.title}</h2>
               {event.location ? <p className="event-modal-location">地点 · {event.location}</p> : null}
               {event.participants.length ? <p className="event-modal-participants">同行 · {event.participants.join("、")}</p> : null}
+              <EventRatingWidget key={`rating-${event.id}`} eventId={event.id} eventTitle={event.title} />
               <p className="person-modal-summary">{event.summary}</p>
               <div className="card-tags large">{event.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
               {event.sources.length ? (

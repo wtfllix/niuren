@@ -17,6 +17,7 @@ services:
       - ./deploy/postgres/005-niuren-note-likes.sql:/docker-entrypoint-initdb.d/005-niuren-note-likes.sql:ro
       - ./deploy/postgres/006-niuren-note-pins.sql:/docker-entrypoint-initdb.d/006-niuren-note-pins.sql:ro
       - ./deploy/postgres/007-event-comments.sql:/docker-entrypoint-initdb.d/007-event-comments.sql:ro
+      - ./deploy/postgres/008-event-ratings.sql:/docker-entrypoint-initdb.d/008-event-ratings.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

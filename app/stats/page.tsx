@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RatingStats } from "@/components/rating-stats";
-import { people } from "@/lib/content";
 import { copy } from "@/lib/copy";
+import { timelineEvents } from "@/lib/timeline-events";
 
 export const metadata: Metadata = {
   title: copy.seo.statsTitle,
@@ -18,11 +18,11 @@ export default function StatsPage() {
   return (
     <div className="stats-page shell">
       <header className="stats-heading">
-        <p className="eyebrow">INTERACTION CHEMISTRY ✨</p>
+        <p className="eyebrow">JOURNEY RATINGS ✨</p>
         <h1>{copy.stats.title}</h1>
         <p>{copy.stats.description}</p>
       </header>
-      <RatingStats people={people} />
+      <RatingStats events={timelineEvents} />
     </div>
   );
 }
