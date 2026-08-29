@@ -23,6 +23,9 @@ function createClient({ missingNote = false }: { missingNote?: boolean } = {}) {
         rowCount: missingNote ? 0 : Array.isArray(parameters?.[0]) ? parameters[0].length : 0,
       };
     }
+    if (sql.includes("UPDATE event_comments")) {
+      return { rowCount: Array.isArray(parameters?.[0]) ? parameters[0].length : 0 };
+    }
     return { rowCount: null };
   });
   return { query, release: vi.fn() };
@@ -31,20 +34,25 @@ function createClient({ missingNote = false }: { missingNote?: boolean } = {}) {
 describe("批量留言审核事务", () => {
   beforeEach(() => database.connect.mockReset());
 
-  it("在同一事务中更新嘉宾留言和便利贴", async () => {
+  it("在同一事务中更新嘉宾、行程留言和便利贴", async () => {
     const client = createClient();
     database.connect.mockResolvedValue(client);
 
     await expect(reviewModerationItems([
       { id: "11", source: "person" },
+      { id: "31", source: "event" },
       { id: "21", source: "note" },
       { id: "22", source: "note" },
-    ], "approved", "owner@niu123.net")).resolves.toBe(3);
+    ], "approved", "owner@niu123.net")).resolves.toBe(4);
 
     expect(client.query).toHaveBeenCalledWith("BEGIN");
     expect(client.query).toHaveBeenCalledWith(
       expect.stringContaining("UPDATE person_comments"),
       [["11"], "approved", "owner@niu123.net"],
+    );
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE event_comments"),
+      [["31"], "approved", "owner@niu123.net"],
     );
     expect(client.query).toHaveBeenCalledWith(
       expect.stringContaining("UPDATE niuren_notes"),

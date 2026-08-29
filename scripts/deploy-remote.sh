@@ -133,6 +133,21 @@ if [[ "$pins_schema_ready" != "true" && "$pins_schema_ready" != "t" ]]; then
   [[ "$pins_schema_ready" == "true" || "$pins_schema_ready" == "t" ]] || { echo "006 迁移校验失败。" >&2; exit 1; }
 fi
 
+event_comments_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.event_comments') IS NOT NULL AND to_regclass('public.event_comments_public_idx') IS NOT NULL)::text")"
+if [[ "$event_comments_schema_ready" != "true" && "$event_comments_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-007-event-comments-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 007，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/007-event-comments.sql
+  event_comments_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.event_comments') IS NOT NULL AND to_regclass('public.event_comments_public_idx') IS NOT NULL)::text")"
+  [[ "$event_comments_schema_ready" == "true" || "$event_comments_schema_ready" == "t" ]] || { echo "007 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

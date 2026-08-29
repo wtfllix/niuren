@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRightIcon } from "@/components/icons";
-import { PersonModal } from "@/components/person-modal";
-import type { Person } from "@/lib/types";
+import { TimelineEventModal } from "@/components/timeline-event-modal";
+import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
 import { copy } from "@/lib/copy";
 
 type TimelinePoint = {
@@ -38,15 +38,15 @@ function buildPath(points: TimelinePoint[]) {
   }, "");
 }
 
-export function TimelineExplorer({ people }: { people: Person[] }) {
+export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }) {
   const [visibleCards, setVisibleCards] = useState<Set<string>>(new Set());
-  const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
-  const closePersonModal = useCallback(() => setSelectedPerson(null), []);
+  const [selectedEvent, setSelectedEvent] = useState<ResolvedTimelineEvent | null>(null);
+  const closeEventModal = useCallback(() => setSelectedEvent(null), []);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const points = useMemo(() => buildPoints(people.length), [people.length]);
+  const points = useMemo(() => buildPoints(events.length), [events.length]);
   const path = useMemo(() => buildPath(points), [points]);
-  const stageHeight = people.length ? TOP_PADDING * 2 + (people.length - 1) * ROW_GAP : 400;
+  const stageHeight = events.length ? TOP_PADDING * 2 + (events.length - 1) * ROW_GAP : 400;
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -70,24 +70,24 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
     );
     cards.forEach((card) => observer.observe(card));
     return () => observer.disconnect();
-  }, [people]);
+  }, [events]);
 
   return (
     <section id="timeline-title" className="timeline-section" aria-label={copy.timeline.title}>
-      {people.length ? (
+      {events.length ? (
         <div ref={stageRef} className="timeline-stage" style={{ height: stageHeight }}>
           <svg className="timeline-line" viewBox={`0 0 1000 ${stageHeight}`} preserveAspectRatio="none" aria-hidden="true">
             <path data-journey-segment data-journey-order="2" className="timeline-line-progress" d={path} pathLength="1" />
           </svg>
 
-          {people.map((person, index) => {
+          {events.map((event, index) => {
             const point = points[index];
-            const year = person.firstSeen.slice(0, 4);
-            const showYear = index === 0 || people[index - 1].firstSeen.slice(0, 4) !== year;
-            const visible = visibleCards.has(person.id);
+            const year = event.date.slice(0, 4);
+            const showYear = index === 0 || events[index - 1].date.slice(0, 4) !== year;
+            const visible = visibleCards.has(event.id);
 
             return (
-              <div key={person.id}>
+              <div key={event.id}>
                 {showYear ? (
                   <span
                     className="timeline-year"
@@ -97,22 +97,22 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
                   </span>
                 ) : null}
                 <article
-                  data-timeline-card={person.id}
+                  data-timeline-card={event.id}
                   className={`timeline-node ${visible ? "is-visible" : ""}`}
                   style={{ left: `${point.x / 10}%`, top: point.y }}
                 >
                   <button
                     type="button"
                     className="polaroid"
-                    onClick={() => setSelectedPerson(person)}
+                    onClick={() => setSelectedEvent(event)}
                     aria-haspopup="dialog"
                     style={{ "--card-tilt": `${index % 2 ? 1.8 : -1.8}deg` } as React.CSSProperties}
                   >
                     <span className="pin" aria-hidden="true" />
                     <span className="polaroid-photo">
                       <Image
-                        src={person.timelinePhoto}
-                        alt={`${person.name}${copy.accessibility.photoAltSuffix}`}
+                        src={event.timelinePhoto}
+                        alt={`${event.title}${copy.accessibility.photoAltSuffix}`}
                         fill
                         priority={index < 2}
                         sizes="(max-width: 760px) 78vw, 310px"
@@ -120,8 +120,8 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
                     </span>
                     <span className="polaroid-caption">
                       <span>
-                        <strong>{person.name}</strong>
-                        <small>{person.firstSeen.replaceAll("-", ".")}</small>
+                        <strong>{event.title}</strong>
+                        <small>{event.date.replaceAll("-", ".")}</small>
                       </span>
                       <ArrowUpRightIcon />
                     </span>
@@ -137,7 +137,7 @@ export function TimelineExplorer({ people }: { people: Person[] }) {
           <p>{copy.timeline.emptyDescription}</p>
         </div>
       )}
-      {selectedPerson ? <PersonModal person={selectedPerson} onClose={closePersonModal} /> : null}
+      {selectedEvent ? <TimelineEventModal event={selectedEvent} onClose={closeEventModal} /> : null}
     </section>
   );
 }

@@ -26,6 +26,7 @@ describe("嘉宾留言校验", () => {
     expect(commentReviewSchema.safeParse({ id: "12 OR 1=1", status: "approved" }).success).toBe(false);
     expect(commentReviewSchema.safeParse({ id: "12", status: "pending" }).success).toBe(false);
     expect(moderationReviewSchema.safeParse({ id: "12", source: "note", status: "approved" }).success).toBe(true);
+    expect(moderationReviewSchema.safeParse({ id: "12", source: "event", status: "approved" }).success).toBe(true);
     expect(moderationReviewSchema.safeParse({ id: "12", source: "unknown", status: "approved" }).success).toBe(false);
   });
 

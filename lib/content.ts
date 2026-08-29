@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import rawPeople from "@/content/people.json";
 import type { Person } from "@/lib/types";
+import { videoById } from "@/lib/videos";
 export { formatDate } from "@/lib/format";
 
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,24 +32,6 @@ const socialLinkSchema = z.object({
   url: socialUrlSchema.optional(),
 });
 
-const bilibiliUrlSchema = z.url().refine((value) => {
-  const url = new URL(value);
-  return (
-    url.protocol === "https:" &&
-    (url.hostname === "bilibili.com" || url.hostname.endsWith(".bilibili.com"))
-  );
-}, "视频地址必须使用 Bilibili HTTPS 域名");
-
-const videoSchema = z.object({
-  id: z.string().min(6),
-  title: z.string().min(1),
-  date: dateSchema,
-  description: z.string().min(1).optional(),
-  bilibiliUrl: bilibiliUrlSchema,
-  sourceLabel: z.string().min(1).optional(),
-  coverImage: imageSchema.optional(),
-});
-
 export const personSchema = z.object({
   id: z.string().min(6),
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -61,13 +44,12 @@ export const personSchema = z.object({
   coverImage: imageSchema.optional(),
   socialLinks: z.array(socialLinkSchema).max(12).default([]),
   sources: z.array(sourceSchema).default([]),
-  videos: z.array(videoSchema).default([]),
+  videoIds: z.array(z.string().min(6)).default([]),
 });
 
 const peopleSchema = z.array(personSchema).superRefine((people, ctx) => {
   const ids = new Set<string>();
   const slugs = new Set<string>();
-  const videoIds = new Set<string>();
 
   people.forEach((person, index) => {
     if (ids.has(person.id)) {
@@ -79,16 +61,9 @@ const peopleSchema = z.array(personSchema).superRefine((people, ctx) => {
     ids.add(person.id);
     slugs.add(person.slug);
 
-    person.videos.forEach((video, videoIndex) => {
-      if (videoIds.has(video.id)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `视频 ID 重复：${video.id}`,
-          path: [index, "videos", videoIndex, "id"],
-        });
-      }
-      videoIds.add(video.id);
-    });
+    if (new Set(person.videoIds).size !== person.videoIds.length) {
+      ctx.addIssue({ code: "custom", message: "同一人物不能重复关联视频", path: [index, "videoIds"] });
+    }
   });
 });
 
@@ -99,7 +74,6 @@ function verifyImages(people: Person[]) {
     const images = [
       person.timelinePhoto,
       person.coverImage,
-      ...person.videos.map((video) => video.coverImage),
     ].filter(Boolean) as string[];
     for (const image of images) {
       const absolutePath = path.join(process.cwd(), "public", image.slice(1));
@@ -112,13 +86,20 @@ function verifyImages(people: Person[]) {
 
 export function parsePeople(value: unknown) {
   const parsed = peopleSchema.parse(value);
+  for (const person of parsed) {
+    for (const videoId of person.videoIds) {
+      if (!videoById.has(videoId)) throw new Error(`人物 ${person.name} 引用了不存在的视频：${videoId}`);
+    }
+  }
   verifyImages(parsed);
   return parsed;
 }
 
 const parsedPeople = parsePeople(rawPeople);
 
-export const people = [...parsedPeople].sort((a, b) => a.firstSeen.localeCompare(b.firstSeen));
+export const people = [...parsedPeople]
+  .sort((a, b) => a.firstSeen.localeCompare(b.firstSeen))
+  .map((person) => ({ ...person, videos: person.videoIds.map((id) => videoById.get(id)!).filter(Boolean) }));
 
 export function getPerson(slug: string) {
   return people.find((person) => person.slug === slug);

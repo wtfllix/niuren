@@ -2,13 +2,13 @@
 
 围绕虎牙主播 KarsaJ（牛人）整理的女性嘉宾人物档案与 Bilibili 视频导览站。
 
-网站不托管或播放视频，核心路径是：**时间轴 → 嘉宾资料弹窗 → Bilibili 原视频**。
+核心路径是：**行程时间轴 → 事件记录弹窗 → Bilibili 原视频**，嘉宾档案作为独立内容继续保留。
 
 当前版本：`v1.1.0`（新增“想对牛人说”便利贴墙）
 
 ## 功能
 
-- S 形相遇时间轴，节点展示嘉宾照片并在本页打开资料弹窗
+- S 形行程时间轴，事件节点展示日期、合照并在本页打开行程弹窗
 - 嘉宾简介、标签、社交链接与经典视频列表
 - 嘉宾目录与姓名、别名、标签搜索
 - 浏览器本地“夯拉榜”及带站点访客数的高清分享图
@@ -51,18 +51,20 @@ Next.js standalone 容器
 
 | 地址 | 用途 |
 | --- | --- |
-| `/` | 首页与相遇时间轴 |
+| `/` | 首页与行程时间轴 |
 | `/people` | 全部嘉宾与搜索 |
 | `/ranking` | 浏览器本地夯拉榜 |
 | `/stats` | 牛人与嘉宾的互动默契评分统计 |
 | `/say` | “想对牛人说”匿名便利贴墙 |
 | `/privacy` | 匿名 Cookie、评分、访客统计与访问分析说明 |
 | `/manage` | 本地人物维护，仅开发环境开放 |
+| `/manage/events` | 本地行程节点维护，仅开发环境开放 |
+| `/manage/videos` | 本地全局视频资料库维护，仅开发环境开放 |
 | `/manage/music` | 本地音乐维护，仅开发环境开放 |
 | `/manage/comments` | 受 Cloudflare Access 保护的统一留言审核后台，待审核内容支持单条或批量处理 |
 | `/health` | 容器与反向代理健康检查 |
 
-生产环境中的 `/manage`、`/manage/music` 及其写入接口会返回 404，不能作为线上后台使用。
+生产环境中的 `/manage`、`/manage/events`、`/manage/videos`、`/manage/music` 及其写入接口会返回 404，不能作为线上后台使用。
 
 ## 便利贴接口
 
@@ -112,25 +114,31 @@ docker compose stop db
 推荐在本地开发服务中维护内容：
 
 - <http://localhost:3000/manage>：人物、合照、简介、社交账号和 Bilibili 视频
+- <http://localhost:3000/manage/events>：行程节点、日期范围、地点、同行人物、合照和关联视频
+- <http://localhost:3000/manage/videos>：全局 Bilibili 视频解析、编辑和删除
 - <http://localhost:3000/manage/music>：歌曲批量上传、逐首自动转码、歌名和歌手
 
 保存后的文件位置：
 
 - 人物资料：[content/people.json](content/people.json)
+- 行程节点：[content/timeline-events.json](content/timeline-events.json)
+- 视频资料库：[content/videos.json](content/videos.json)
 - 页面文案：[content/site-copy.json](content/site-copy.json)
 - 弹幕内容：[content/danmaku.json](content/danmaku.json)
 - 播放列表：[content/music.json](content/music.json)
 - 人物图片：`public/images/people/<slug>/`
+- 行程图片：`public/images/events/<event-id>/`
+- 全局视频封面：`public/images/videos/<video-id>/`
 - 网页音乐：`public/audio/`（二进制音频不进入 Git）
 
 保存只会修改本地文件。正式网站需要将内容和图片提交到 Git 并推送到 GitHub，由 Actions 自动构建 GHCR Web 镜像；VPS 随后拉取新镜像。音乐配置会提交，实际音频文件需要单独同步到 VPS，并以只读目录挂载进容器。
 
 内容维护约定：
 
-1. 人物和视频 `id` 发布后不要修改或复用。
+1. 人物、行程和视频 `id` 发布后不要修改或复用；BVID 在视频库中保持唯一。
 2. `slug` 只使用小写英文、数字和连字符。
 3. 视频地址必须是 Bilibili HTTPS 链接。
-4. 时间轴合照建议使用 4:3，优先采用压缩后的 WebP、AVIF 或 JPG。
+4. 行程节点合照建议使用 4:3，优先采用压缩后的 WebP、AVIF 或 JPG。
 5. 页面通用文案的字段说明见 [content/COPY_GUIDE.md](content/COPY_GUIDE.md)。
 
 ## 环境变量
@@ -147,7 +155,7 @@ docker compose stop db
 | `WEB_PORT` | 否 | Web 在宿主机回环地址监听的端口，默认 `3000`；端口占用时可改为 `3100` |
 | `RATINGS_ENABLED` | 否 | 是否启用互动默契五星评分，默认 `true` |
 | `VISITOR_COUNTER_ENABLED` | 否 | 是否启用首页匿名独立访客计数，默认 `true` |
-| `COMMENTS_ENABLED` | 否 | 是否启用审核后展示的嘉宾留言，默认 `false` |
+| `COMMENTS_ENABLED` | 否 | 是否启用审核后展示的嘉宾与行程留言，默认 `false` |
 | `NIUREN_NOTES_ENABLED` | 否 | 是否启用“想对牛人说”便利贴墙；需完成数据库迁移和留言审核 Access 配置 |
 | `POSTGRES_PASSWORD` | Docker 必填 | PostgreSQL 用户密码 |
 | `POSTGRES_PORT` | 否 | PostgreSQL 本机回环端口，默认 `5432` |

@@ -324,10 +324,10 @@ Compose 的安全边界：
 - Web 镜像由 GHCR 拉取，VPS 不保存 Docker 构建缓存
 - `/opt/niuren/public/audio` 只读挂载到容器 `/app/public/audio`
 - Web 容器使用只读文件系统、丢弃 Linux capabilities，并限制资源
-- 评分、嘉宾留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
+- 评分、嘉宾留言、行程留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql`、`004-niuren-notes.sql`、`005-niuren-note-likes.sql` 和 `006-niuren-note-pins.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql`、`002-visitors.sql`、`003-comments.sql`、`004-niuren-notes.sql`、`005-niuren-note-likes.sql`、`006-niuren-note-pins.sql` 和 `007-event-comments.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -589,11 +589,12 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/004-niuren-notes.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/005-niuren-note-likes.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/006-niuren-note-pins.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/007-event-comments.sql
 ```
 
 `004-niuren-notes.sql` 仅在 `niuren_notes` 为空时写入 10 条初始便利贴，其中 5 条公开、5 条待审核；已有数据时不会再次插入。迁移会把尚未人工处理的对应5条初始内容转入待审核，管理员处理后再次执行不会重置审核结果。
 
-日常发布脚本会检测 `005` 的表和字段；缺失时自动生成完整备份、校验备份并在单个事务中执行该迁移。上面的手动命令仍用于首次部署、故障排查或补跑更早的迁移。
+日常发布脚本会检测 `005`、`006` 和 `007` 的表、字段及索引；缺失时自动生成完整备份、校验备份并在单个事务中执行对应迁移。上面的手动命令仍用于首次部署、故障排查或补跑更早的迁移。
 
 以后增加迁移文件时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
 

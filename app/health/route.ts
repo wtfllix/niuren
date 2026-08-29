@@ -15,7 +15,7 @@ export async function GET() {
   const pool = getDatabasePool();
   if (pool) {
     try {
-      const result = await pool.query<{ likes_ready: boolean }>(
+      const result = await pool.query<{ schema_ready: boolean }>(
         `SELECT CASE
           WHEN $1::boolean THEN (
             to_regclass('public.niuren_note_likes') IS NOT NULL
@@ -29,10 +29,14 @@ export async function GET() {
             )
           )
           ELSE TRUE
-        END AS likes_ready`,
-        [process.env.NIUREN_NOTES_ENABLED === "true"],
+        END
+        AND CASE
+          WHEN $2::boolean THEN to_regclass('public.event_comments') IS NOT NULL
+          ELSE TRUE
+        END AS schema_ready`,
+        [process.env.NIUREN_NOTES_ENABLED === "true", process.env.COMMENTS_ENABLED === "true"],
       );
-      if (!result.rows[0]?.likes_ready) {
+      if (!result.rows[0]?.schema_ready) {
         return Response.json(
           { status: "error", service: "niuren-tanhua", database: "migration-required" },
           { status: 503, headers: { "Cache-Control": "no-store" } },

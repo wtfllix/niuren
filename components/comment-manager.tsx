@@ -16,6 +16,7 @@ const filters: Array<{ status: CommentStatus; label: string }> = [
 const sourceFilters: Array<{ source: ModerationSource | "all"; label: string }> = [
   { source: "all", label: "全部留言" },
   { source: "person", label: "嘉宾留言" },
+  { source: "event", label: "行程留言" },
   { source: "note", label: "给牛人的便利贴" },
 ];
 
@@ -312,7 +313,7 @@ export function CommentManager() {
                   ) : null}
                   <div className="comment-manager-item-title">
                     <span className={`is-${comment.source}`}>
-                      {comment.source === "note" ? "便利贴" : "嘉宾留言"}
+                      {comment.source === "note" ? "便利贴" : comment.source === "event" ? "行程留言" : "嘉宾留言"}
                     </span>
                     <strong>{comment.title}</strong>
                     {comment.pinnedAt ? <span className="is-pinned">已置顶</span> : null}

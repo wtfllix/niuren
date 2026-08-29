@@ -9,10 +9,10 @@ import { RatingWidget } from "@/components/rating-widget";
 import { SocialLinks } from "@/components/social-links";
 import { copy } from "@/lib/copy";
 import { formatDate } from "@/lib/format";
-import type { Person } from "@/lib/types";
+import type { ResolvedPerson } from "@/lib/types";
 
 type PersonModalProps = {
-  person: Person;
+  person: ResolvedPerson;
   onClose: () => void;
 };
 

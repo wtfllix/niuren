@@ -32,13 +32,13 @@ export const commentReviewSchema = z.object({
 
 export const moderationReviewSchema = z.object({
   id: z.string().regex(/^\d+$/),
-  source: z.enum(["person", "note"]),
+  source: z.enum(["person", "event", "note"]),
   status: z.enum(["approved", "rejected"]),
 }).strict();
 
 const moderationReviewItemSchema = z.object({
   id: z.string().regex(/^\d+$/),
-  source: z.enum(["person", "note"]),
+  source: z.enum(["person", "event", "note"]),
 }).strict();
 
 export const moderationBatchReviewSchema = z.object({

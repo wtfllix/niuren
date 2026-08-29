@@ -1,16 +1,17 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { isSupportedImageType, MAX_IMAGE_SIZE, storePersonImage } from "@/lib/local-image-storage";
+import { isSupportedImageType, MAX_IMAGE_SIZE, storeVideoImage } from "@/lib/local-image-storage";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
+import { parseVideos, videoByBvid, videos } from "@/lib/videos";
 import type { Video } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({
   input: z.string().trim().min(1).max(500),
-  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   videoId: z.string().regex(/^[a-z0-9_-]{6,80}$/i),
-  existingBvids: z.array(z.string().regex(/^BV[0-9A-Za-z]{10}$/)).max(100).default([]),
 });
 
 const bilibiliResponseSchema = z.object({
@@ -122,9 +123,8 @@ export async function POST(request: Request) {
     }
     const body = requestSchema.parse(await request.json());
     const bvid = await resolveBvid(body.input);
-    if (body.existingBvids.includes(bvid)) {
-      return NextResponse.json({ error: "这个视频已经在当前人物的视频列表中。" }, { status: 409 });
-    }
+    const existingVideo = videoByBvid.get(bvid);
+    if (existingVideo) return NextResponse.json({ ok: true, reused: true, bvid, video: existingVideo });
 
     const metadataResponse = await fetch(
       `https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`,
@@ -149,15 +149,16 @@ export async function POST(request: Request) {
     const mimeType = coverResponse.headers.get("content-type")?.split(";", 1)[0] ?? "";
     if (!isSupportedImageType(mimeType)) throw new Error("B站返回的封面不是支持的图片格式。");
     const bytes = await readImage(coverResponse);
-    const coverImage = await storePersonImage({
+    const coverImage = await storeVideoImage({
       bytes,
       mimeType,
-      slug: body.slug,
-      imageName: `video-${body.videoId}`,
+      slug: body.videoId.toLowerCase().replaceAll("_", "-"),
+      imageName: "cover",
     });
 
     const video: Video = {
       id: body.videoId,
+      bvid: metadata.data.bvid,
       title: metadata.data.title.trim(),
       date: shanghaiDate(metadata.data.pubdate),
       description: metadata.data.desc.trim() || undefined,
@@ -166,7 +167,17 @@ export async function POST(request: Request) {
       coverImage,
     };
 
-    return NextResponse.json({ ok: true, bvid: metadata.data.bvid, video });
+    const nextVideos = parseVideos([...videos, video]);
+    const contentDirectory = path.resolve(process.cwd(), "content");
+    const targetPath = path.resolve(contentDirectory, "videos.json");
+    const temporaryPath = path.resolve(contentDirectory, ".videos.json.tmp");
+    if (path.dirname(targetPath) !== contentDirectory || path.dirname(temporaryPath) !== contentDirectory) throw new Error("视频库路径校验失败。操作已停止。");
+    await fs.writeFile(temporaryPath, `${JSON.stringify(nextVideos, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
+    await fs.rename(temporaryPath, targetPath);
+    videos.push(video);
+    videoByBvid.set(video.bvid, video);
+
+    return NextResponse.json({ ok: true, reused: false, bvid: metadata.data.bvid, video });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues[0]?.message ?? "输入格式不正确。" }, { status: 400 });

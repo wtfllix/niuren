@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { HomeDoodles } from "@/components/home-doodles";
 import { MomentReplay } from "@/components/moment-replay";
 import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
 import { TimelineExplorer } from "@/components/timeline-explorer";
-import { people } from "@/lib/content";
+import { timelineEvents } from "@/lib/timeline-events";
 import { copy } from "@/lib/copy";
 import { siteConfig } from "@/lib/site";
 import { homeMoments } from "@/lib/home-moments";
@@ -39,10 +40,15 @@ export default function HomePage() {
                 <circle cx="18" cy="30" r="7" />
               </svg>
             </div>
+            <Link className="calf-note-link" href="/calf-note">
+              <span aria-hidden="true">🐮</span>
+              <span>{copy.home.calfNoteLink}</span>
+              <span className="calf-note-link-arrow" aria-hidden="true">→</span>
+            </Link>
           </div>
           <MomentReplay {...homeMoments} />
         </section>
-        <div className="shell"><TimelineExplorer people={people} /></div>
+        <div className="shell"><TimelineExplorer events={timelineEvents} /></div>
         <TimelineJourneyTraveler />
       </div>
     </>

@@ -1,7 +1,7 @@
 export const COMMENT_MAX_LENGTH = 50;
 
 export type CommentStatus = "pending" | "approved" | "rejected";
-export type ModerationSource = "person" | "note";
+export type ModerationSource = "person" | "event" | "note";
 export const MODERATION_BATCH_MAX_ITEMS = 400;
 
 export type ModerationReviewItem = {
@@ -51,6 +51,12 @@ export type PublicCommentFeedResponse = {
 export type AdminComment = PersonComment & {
   personId: string;
   personName: string;
+  status: CommentStatus;
+  reviewedAt: string | null;
+};
+
+export type AdminEventComment = PersonComment & {
+  eventId: string;
   status: CommentStatus;
   reviewedAt: string | null;
 };

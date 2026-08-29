@@ -23,7 +23,15 @@ function formatCommentDate(value: string) {
   }).format(date);
 }
 
-export function PersonComments({ personId, personName }: { personId: string; personName: string }) {
+type CommentsBoardProps = {
+  entityId: string;
+  endpoint: string;
+  heading: string;
+  formLabel: string;
+  ariaLabel: string;
+};
+
+function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel }: CommentsBoardProps) {
   const [comments, setComments] = useState<PublicCommentsResponse["comments"]>([]);
   const [count, setCount] = useState(0);
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -39,14 +47,14 @@ export function PersonComments({ personId, personName }: { personId: string; per
 
   const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-    const response = await fetch(`/api/v1/people/${encodeURIComponent(personId)}/comments${query}`, {
+    const response = await fetch(`${endpoint}${query}`, {
       cache: "no-store",
       signal,
     });
     const result = await response.json() as PublicCommentsResponse;
     if (!response.ok || !result.enabled) throw new Error(result.error ?? "留言暂时无法读取。");
     return result;
-  }, [personId]);
+  }, [endpoint]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,7 +124,7 @@ export function PersonComments({ personId, personName }: { personId: string; per
     setSubmitting(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/v1/people/${encodeURIComponent(personId)}/comments`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content }),
@@ -135,10 +143,10 @@ export function PersonComments({ personId, personName }: { personId: string; per
   if (!loading && enabled === false) return null;
 
   return (
-    <section className="person-comments" aria-label={`${personName}的留言`} aria-busy={loading || submitting}>
+    <section className="person-comments" aria-label={ariaLabel} aria-busy={loading || submitting}>
       <header>
         <div>
-          <strong>大家怎么说</strong>
+          <strong>{heading}</strong>
           {enabled ? <span>{count} 条已上墙</span> : null}
         </div>
         <small>审核后展示</small>
@@ -168,7 +176,7 @@ export function PersonComments({ personId, personName }: { personId: string; per
           ) : null}
 
           {showPagination ? (
-            <nav className="person-comments-pagination" aria-label={`${personName}的留言分页`}>
+            <nav className="person-comments-pagination" aria-label={`${ariaLabel}分页`}>
               <button
                 type="button"
                 disabled={currentPage === 0 || loadingMore}
@@ -188,9 +196,9 @@ export function PersonComments({ personId, personName }: { personId: string; per
           ) : null}
 
           <form className="person-comment-form" onSubmit={(event) => void submit(event)}>
-            <label htmlFor={`person-comment-${personId}`}>给 {personName} 留句话</label>
+            <label htmlFor={`comment-${entityId}`}>{formLabel}</label>
             <textarea
-              id={`person-comment-${personId}`}
+              id={`comment-${entityId}`}
               rows={2}
               maxLength={COMMENT_MAX_LENGTH}
               value={content}
@@ -210,4 +218,24 @@ export function PersonComments({ personId, personName }: { personId: string; per
       )}
     </section>
   );
+}
+
+export function PersonComments({ personId, personName }: { personId: string; personName: string }) {
+  return <CommentsBoard
+    entityId={personId}
+    endpoint={`/api/v1/people/${encodeURIComponent(personId)}/comments`}
+    heading="大家怎么说"
+    formLabel={`给 ${personName} 留句话`}
+    ariaLabel={`${personName}的留言`}
+  />;
+}
+
+export function EventComments({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+  return <CommentsBoard
+    entityId={eventId}
+    endpoint={`/api/v1/events/${encodeURIComponent(eventId)}/comments`}
+    heading="行程留言板"
+    formLabel="聊聊这个行程节点"
+    ariaLabel={`${eventTitle}的行程留言`}
+  />;
 }

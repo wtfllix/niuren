@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import type { HomeMoment, HomeMomentsConfig } from "@/lib/home-moments";
-import type { Person } from "@/lib/types";
+import type { Person, Video } from "@/lib/types";
 
 type SaveState = "idle" | "saving" | "saved" | "warning" | "error";
 
@@ -23,9 +23,11 @@ function withNormalizedOrder(moments: HomeMoment[]) {
 export function HomeMomentsManager({
   initialConfig,
   people,
+  videos,
 }: {
   initialConfig: HomeMomentsConfig;
   people: Person[];
+  videos: Video[];
 }) {
   const inputPrefix = useId();
   const [config, setConfig] = useState<HomeMomentsConfig>(() => ({
@@ -37,10 +39,10 @@ export function HomeMomentsManager({
   const [message, setMessage] = useState("");
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
 
-  const availableVideos = useMemo(
-    () => people.flatMap((person) => person.videos.map((video) => ({ person, video }))),
-    [people],
-  );
+  const availableVideos = useMemo(() => videos.map((video) => ({
+    video,
+    person: people.find((person) => person.videoIds.includes(video.id)),
+  })), [people, videos]);
 
   const markChanged = () => {
     setDirty(true);
@@ -197,9 +199,9 @@ export function HomeMomentsManager({
             const inputId = `${inputPrefix}-video-${index}`;
             return (
               <article className="manager-moment" key={`${moment.order}-${index}`}>
-                <header>
+        <header>
                   <div className="manager-moment-number">{String(index + 1).padStart(2, "0")}</div>
-                  <div><strong>{moment.shortTitle || "未命名片段"}</strong><span>{selected ? `${selected.person.name} · ${selected.video.title}` : "尚未关联人物视频"}</span></div>
+                  <div><strong>{moment.shortTitle || "未命名片段"}</strong><span>{selected ? <a className="manager-video-title-link" href={selected.video.bilibiliUrl} target="_blank" rel="noopener noreferrer">{selected.person?.name ?? "未关联嘉宾"} · {selected.video.title} ↗</a> : "尚未关联视频库"}</span></div>
                   <label className="manager-moment-enabled"><input type="checkbox" checked={moment.enabled} onChange={(event) => updateMoment(index, { enabled: event.target.checked })} />启用</label>
                   <div className="manager-moment-order">
                     <button type="button" onClick={() => moveMoment(index, -1)} disabled={index === 0 || uploadingIndex !== null} aria-label="向前移动">↑</button>
@@ -227,13 +229,9 @@ export function HomeMomentsManager({
                   </div>
 
                   <div className="manager-form-grid manager-moment-fields">
-                    <label className="manager-field-wide"><span>关联人物视频</span><select value={moment.videoId} onChange={(event) => updateMoment(index, { videoId: event.target.value })}>
-                      {people.map((person) => (
-                        <optgroup label={person.name} key={person.id}>
-                          {person.videos.map((video) => <option key={video.id} value={video.id} disabled={!video.coverImage || selectedElsewhere.has(video.id)}>{video.title}{video.coverImage ? "" : "（缺少封面）"}</option>)}
-                        </optgroup>
-                      ))}
-                    </select><small>用于显示人物、日期和“观看原片”链接。</small></label>
+                    <label className="manager-field-wide"><span>关联视频库</span><select value={moment.videoId} onChange={(event) => updateMoment(index, { videoId: event.target.value })}>
+                      {availableVideos.map(({ video, person }) => <option key={video.id} value={video.id} disabled={!video.coverImage || selectedElsewhere.has(video.id)}>{person ? `${person.name} · ` : ""}{video.title}{video.coverImage ? "" : "（缺少封面）"}</option>)}
+                    </select><small>用于显示日期和“观看原片”链接；未关联嘉宾的视频也可使用。</small></label>
                     <label className="manager-field-wide"><span>轮播标题</span><input value={moment.shortTitle} maxLength={24} onChange={(event) => updateMoment(index, { shortTitle: event.target.value })} /></label>
                     <label><span>桌面端画面焦点</span><input value={moment.focus.desktop} placeholder="50% 50%" onChange={(event) => updateMoment(index, { focus: { ...moment.focus, desktop: event.target.value } })} /></label>
                     <label><span>手机端画面焦点</span><input value={moment.focus.mobile} placeholder="50% 50%" onChange={(event) => updateMoment(index, { focus: { ...moment.focus, mobile: event.target.value } })} /></label>

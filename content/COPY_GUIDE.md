@@ -14,7 +14,11 @@
 
 ## 人物和视频内容
 
-人物姓名、简介、标签、来源和节目文案仍在 [`people.json`](./people.json)。录入人物时，请同时上传对应的人物图片。
+人物姓名、简介、标签和来源保存在 [`people.json`](./people.json)。视频原始资料统一保存在 [`videos.json`](./videos.json)，人物只记录视频 ID 引用。
+
+## 行程时间轴
+
+首页事件节点保存在 [`timeline-events.json`](./timeline-events.json)。事件的参与者是自由文本，不要求绑定人物档案；相关视频通过永久视频 ID 可选关联。推荐打开 `http://localhost:3000/manage/events` 维护。嘉宾页和事件页都可以调用同一个 Bilibili 解析接口，新视频会进入全局资料库。
 
 ## 直播间弹幕墙
 

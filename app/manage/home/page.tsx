@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { HomeMomentsManager } from "@/components/home-moments-manager";
 import { ManageNav } from "@/components/manage-nav";
 import { people } from "@/lib/content";
+import { videos } from "@/lib/videos";
 import { homeMomentsConfig } from "@/lib/home-moments";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default function HomeManagePage() {
         <span>上传片段会自动转换为 MP4 并生成首帧封面，保存设置后刷新首页即可生效。</span>
         <ManageNav active="home" />
       </header>
-      <HomeMomentsManager initialConfig={homeMomentsConfig} people={people} />
+      <HomeMomentsManager initialConfig={homeMomentsConfig} people={people} videos={videos} />
     </div>
   );
 }

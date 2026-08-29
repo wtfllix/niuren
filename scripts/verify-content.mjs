@@ -4,6 +4,8 @@ import process from "node:process";
 
 const root = process.cwd();
 const people = JSON.parse(fs.readFileSync(path.join(root, "content/people.json"), "utf8"));
+const videos = JSON.parse(fs.readFileSync(path.join(root, "content/videos.json"), "utf8"));
+const timelineEvents = JSON.parse(fs.readFileSync(path.join(root, "content/timeline-events.json"), "utf8"));
 const music = JSON.parse(fs.readFileSync(path.join(root, "content/music.json"), "utf8"));
 const homeMoments = JSON.parse(fs.readFileSync(path.join(root, "content/home-moments.json"), "utf8"));
 const allowMissingAudio = process.env.ALLOW_MISSING_AUDIO_FILES === "true";
@@ -37,7 +39,6 @@ for (const person of people) {
   const paths = [
     person.timelinePhoto,
     person.coverImage,
-    ...person.videos.map((video) => video.coverImage),
   ].filter(Boolean);
   for (const imagePath of paths) {
     const filePath = publicFile(imagePath, "/images/");
@@ -47,11 +48,54 @@ for (const person of people) {
   }
 }
 
+const knownVideoIds = new Set();
+const knownBvids = new Set();
+for (const video of videos) {
+  if (knownVideoIds.has(video.id)) errors.push(`视频 ID 重复：${video.id}`);
+  if (knownBvids.has(video.bvid)) errors.push(`BVID 重复：${video.bvid}`);
+  knownVideoIds.add(video.id);
+  knownBvids.add(video.bvid);
+  if (video.coverImage) {
+    const filePath = publicFile(video.coverImage, "/images/");
+    if (filePath) {
+      imageReferences.add(filePath);
+      if (!fs.existsSync(filePath)) errors.push(`视频封面不存在：${video.coverImage}`);
+    }
+  }
+}
+for (const person of people) {
+  for (const videoId of person.videoIds) {
+    if (!knownVideoIds.has(videoId)) errors.push(`人物“${person.name}”引用了不存在的视频：${videoId}`);
+  }
+}
+const eventIds = new Set();
+for (const event of timelineEvents) {
+  if (eventIds.has(event.id)) errors.push(`行程 ID 重复：${event.id}`);
+  eventIds.add(event.id);
+  const imagePath = publicFile(event.timelinePhoto, "/images/");
+  if (imagePath) {
+    imageReferences.add(imagePath);
+    if (!fs.existsSync(imagePath)) errors.push(`行程图片不存在：${event.timelinePhoto}`);
+  }
+  for (const videoId of event.videoIds) {
+    if (!knownVideoIds.has(videoId)) errors.push(`行程“${event.title}”引用了不存在的视频：${videoId}`);
+  }
+}
+
 const peopleImageDirectory = path.join(root, "public/images/people");
 for (const filePath of filesUnder(peopleImageDirectory)) {
   if (!imageReferences.has(filePath)) {
     errors.push(`人物图片未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
   }
+}
+
+const eventImageDirectory = path.join(root, "public/images/events");
+for (const filePath of filesUnder(eventImageDirectory)) {
+  if (!imageReferences.has(filePath)) errors.push(`行程图片未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
+}
+const videoImageDirectory = path.join(root, "public/images/videos");
+for (const filePath of filesUnder(videoImageDirectory)) {
+  if (!imageReferences.has(filePath)) errors.push(`视频封面未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
 }
 
 const audioReferences = new Set();
@@ -75,6 +119,7 @@ if (!allowMissingAudio) {
 const homeVideoReferences = new Set();
 const homePosterReferences = new Set();
 for (const moment of homeMoments.moments) {
+  if (!knownVideoIds.has(moment.videoId)) errors.push(`首页精选“${moment.shortTitle}”引用了不存在的视频：${moment.videoId}`);
   const filePath = publicFile(moment.videoSrc, "/videos/home/");
   if (filePath) {
     homeVideoReferences.add(filePath);
@@ -105,5 +150,5 @@ if (errors.length) {
   console.error(["内容完整性校验失败：", ...errors.map((error) => `- ${error}`)].join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`内容完整性校验通过：${people.length} 位人物，${imageReferences.size} 张人物图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐。`);
+  console.log(`内容完整性校验通过：${people.length} 位人物，${timelineEvents.length} 个行程节点，${videos.length} 条视频资料，${imageReferences.size} 张内容图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐。`);
 }

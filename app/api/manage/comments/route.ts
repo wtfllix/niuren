@@ -5,6 +5,7 @@ import { getCommentAdminIdentity } from "@/lib/comment-admin";
 import { commentsEnabled, getCommentsForReview, reviewComment } from "@/lib/comment-server";
 import type { AdminModerationItem, CommentStatus, ModerationSource } from "@/lib/comment-types";
 import { moderationReviewRequestSchema } from "@/lib/comment-validation";
+import { getEventCommentsForReview, reviewEventComment } from "@/lib/event-comment-server";
 import {
   ModerationItemsNotFoundError,
   reviewModerationItems,
@@ -16,13 +17,15 @@ import {
   setNiurenNotePinned,
 } from "@/lib/niuren-note-server";
 import { validRatingOrigin } from "@/lib/rating-security";
+import { timelineEvents } from "@/lib/timeline-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const validStatuses = new Set<CommentStatus>(["pending", "approved", "rejected"]);
-const validSources = new Set<ModerationSource | "all">(["all", "person", "note"]);
+const validSources = new Set<ModerationSource | "all">(["all", "person", "event", "note"]);
 const personNames = new Map(people.map((person) => [person.id, person.name]));
+const eventTitles = new Map(timelineEvents.map((event) => [event.id, event.title]));
 const MAX_REVIEW_BODY_BYTES = 64 * 1_024;
 
 function unauthorized() {
@@ -45,6 +48,7 @@ export async function GET(request: NextRequest) {
   if (
     (!personEnabled && !noteEnabled)
     || (requestedSource === "person" && !personEnabled)
+    || (requestedSource === "event" && !personEnabled)
     || (requestedSource === "note" && !noteEnabled)
   ) {
     return NextResponse.json({ error: "对应的留言功能尚未启用。" }, { status: 503 });
@@ -52,9 +56,11 @@ export async function GET(request: NextRequest) {
   try {
     const status = requestedStatus as CommentStatus;
     const includePerson = personEnabled && ["all", "person"].includes(requestedSource);
+    const includeEvents = personEnabled && ["all", "event"].includes(requestedSource);
     const includeNotes = noteEnabled && ["all", "note"].includes(requestedSource);
-    const [personComments, notes] = await Promise.all([
+    const [personComments, eventComments, notes] = await Promise.all([
       includePerson ? getCommentsForReview(status) : Promise.resolve([]),
+      includeEvents ? getEventCommentsForReview(status) : Promise.resolve([]),
       includeNotes ? getNiurenNotesForReview(status) : Promise.resolve([]),
     ]);
     const items: AdminModerationItem[] = [
@@ -79,6 +85,17 @@ export async function GET(request: NextRequest) {
         createdAt: note.createdAt,
         reviewedAt: note.reviewedAt,
         pinnedAt: note.pinnedAt,
+      })),
+      ...eventComments.map((comment) => ({
+        id: comment.id,
+        source: "event" as const,
+        title: eventTitles.get(comment.eventId) ?? "已移除的行程节点",
+        subtitle: "行程节点留言",
+        content: comment.content,
+        status: comment.status,
+        createdAt: comment.createdAt,
+        reviewedAt: comment.reviewedAt,
+        pinnedAt: null,
       })),
     ].sort((left, right) => {
       if (Boolean(left.pinnedAt) !== Boolean(right.pinnedAt)) return left.pinnedAt ? -1 : 1;
@@ -115,6 +132,7 @@ export async function PATCH(request: NextRequest) {
     );
     if (
       (requestedSources.has("person") && !commentsEnabled())
+      || (requestedSources.has("event") && !commentsEnabled())
       || (requestedSources.has("note") && !niurenNotesEnabled())
     ) {
       return NextResponse.json({ error: "对应的留言功能尚未启用。" }, { status: 503 });
@@ -136,7 +154,9 @@ export async function PATCH(request: NextRequest) {
     }
     const updated = body.source === "person"
       ? await reviewComment(body.id, body.status, identity.email)
-      : await reviewNiurenNote(body.id, body.status, identity.email);
+      : body.source === "event"
+        ? await reviewEventComment(body.id, body.status, identity.email)
+        : await reviewNiurenNote(body.id, body.status, identity.email);
     if (!updated) return NextResponse.json({ error: "没有找到这条留言。" }, { status: 404 });
     const response = NextResponse.json({ ok: true });
     response.headers.set("Cache-Control", "private, no-store");

@@ -2,11 +2,24 @@
   "intervalMs": 15000,
   "moments": [
     {
+      "videoId": "video_mtenjvpg_00c88f6a",
+      "videoSrc": "/videos/home/8-24-1-mteolti3-d7d565.mp4",
+      "posterSrc": "/images/home-videos/8-24-1-mteolti3-d7d565-first-frame.jpg",
+      "shortTitle": "三小只合照，可爱捏~",
+      "order": 10,
+      "enabled": true,
+      "focus": {
+        "desktop": "50% 50%",
+        "mobile": "50% 50%"
+      },
+      "messages": []
+    },
+    {
       "videoId": "video_mtawj1d2_e6503a84",
       "videoSrc": "/videos/home/8-24-mtaxoqdl-46f528.mp4",
       "posterSrc": "/images/home-videos/8-24-mtaxoqdl-46f528-first-frame.jpg",
       "shortTitle": "扳手腕算牵手吗？",
-      "order": 10,
+      "order": 20,
       "enabled": true,
       "focus": {
         "desktop": "50% 50%",
@@ -23,7 +36,7 @@
       "videoSrc": "/videos/home/yamzzi.mp4",
       "posterSrc": "/images/home-videos/yamzzi-first-frame.jpg",
       "shortTitle": "少年的脸红",
-      "order": 20,
+      "order": 30,
       "enabled": true,
       "focus": {
         "desktop": "50% 50%",
@@ -40,7 +53,7 @@
       "videoSrc": "/videos/home/buwen-shendong.mp4",
       "posterSrc": "/images/home-videos/buwen-shendong-first-frame.jpg",
       "shortTitle": "主动搭讪，顺势约饭",
-      "order": 30,
+      "order": 40,
       "enabled": true,
       "focus": {
         "desktop": "50% 50%",
@@ -57,7 +70,7 @@
       "videoSrc": "/videos/home/lengshuiyu.mp4",
       "posterSrc": "/images/home-videos/lengshuiyu-first-frame.jpg",
       "shortTitle": "我是一只冷水鱼～",
-      "order": 40,
+      "order": 50,
       "enabled": true,
       "focus": {
         "desktop": "50% 50%",
@@ -74,7 +87,7 @@
       "videoSrc": "/videos/home/menghuwang.mp4",
       "posterSrc": "/images/home-videos/menghuwang-first-frame.jpg",
       "shortTitle": "没有猛虎王我就要闹",
-      "order": 50,
+      "order": 60,
       "enabled": true,
       "focus": {
         "desktop": "50% 50%",

@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import rawHomeMoments from "@/content/home-moments.json";
 import { people } from "@/lib/content";
+import { videoById } from "@/lib/videos";
 
 const focusValueSchema = z.string().regex(
   /^(?:0|[1-9]\d?|100)% (?:0|[1-9]\d?|100)%$/,
@@ -70,9 +71,9 @@ export function parseHomeMoments(value: unknown) {
 }
 
 export type ResolvedHomeMoment = HomeMoment & {
-  personId: string;
+  personId?: string;
   personName: string;
-  personSlug: string;
+  personSlug?: string;
   date: string;
   coverImage: string;
   bilibiliUrl: string;
@@ -80,26 +81,22 @@ export type ResolvedHomeMoment = HomeMoment & {
 
 export function resolveHomeMoments(value: unknown) {
   const parsed = parseHomeMoments(value);
-  const videoIndex = new Map(people.flatMap((person) => person.videos.map((video) => [
-    video.id,
-    { person, video },
-  ] as const)));
-
   const moments = parsed.moments
     .filter((moment) => moment.enabled)
     .sort((a, b) => a.order - b.order)
     .map((moment): ResolvedHomeMoment => {
-      const match = videoIndex.get(moment.videoId);
-      if (!match) throw new Error(`首页精选引用了不存在的视频：${moment.videoId}`);
-      if (!match.video.coverImage) throw new Error(`首页精选视频缺少封面：${moment.videoId}`);
+      const video = videoById.get(moment.videoId);
+      if (!video) throw new Error(`首页精选引用了不存在的视频：${moment.videoId}`);
+      if (!video.coverImage) throw new Error(`首页精选视频缺少封面：${moment.videoId}`);
+      const person = people.find((item) => item.videoIds.includes(video.id));
       return {
         ...moment,
-        personId: match.person.id,
-        personName: match.person.name,
-        personSlug: match.person.slug,
-        date: match.video.date,
-        coverImage: match.video.coverImage,
-        bilibiliUrl: match.video.bilibiliUrl,
+        personId: person?.id,
+        personName: person?.name ?? "行程影像",
+        personSlug: person?.slug,
+        date: video.date,
+        coverImage: video.coverImage,
+        bilibiliUrl: video.bilibiliUrl,
       };
     });
 

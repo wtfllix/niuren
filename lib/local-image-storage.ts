@@ -30,16 +30,18 @@ function hasValidSignature(bytes: Uint8Array, type: SupportedImageType) {
   return new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp" && ["avif", "avis"].includes(brand);
 }
 
-export async function storePersonImage({
+async function storeImage({
   bytes,
   mimeType,
   slug,
   imageName,
+  collection,
 }: {
   bytes: Uint8Array;
   mimeType: SupportedImageType;
   slug: string;
   imageName: string;
+  collection: "people" | "events" | "videos";
 }) {
   if (!slugPattern.test(slug) || !namePattern.test(imageName)) {
     throw new Error("请先填写有效的页面短地址。");
@@ -47,18 +49,32 @@ export async function storePersonImage({
   if (!bytes.length || bytes.length > MAX_IMAGE_SIZE) throw new Error("图片不能超过 5MB。");
   if (!hasValidSignature(bytes, mimeType)) throw new Error("图片内容与文件格式不匹配。");
 
-  const publicDirectory = path.resolve(process.cwd(), "public", "images", "people");
-  const personDirectory = path.resolve(publicDirectory, slug);
-  if (path.dirname(personDirectory) !== publicDirectory) {
+  const publicDirectory = path.resolve(process.cwd(), "public", "images", collection);
+  const itemDirectory = path.resolve(publicDirectory, slug);
+  if (path.dirname(itemDirectory) !== publicDirectory) {
     throw new Error("图片目录校验失败。操作已停止。");
   }
 
-  await fs.mkdir(personDirectory, { recursive: true, mode: 0o700 });
+  await fs.mkdir(itemDirectory, { recursive: true, mode: 0o700 });
   const filename = `${imageName}-${Date.now()}.${imageTypes[mimeType]}`;
-  const targetPath = path.resolve(personDirectory, filename);
-  if (path.dirname(targetPath) !== personDirectory) {
+  const targetPath = path.resolve(itemDirectory, filename);
+  if (path.dirname(targetPath) !== itemDirectory) {
     throw new Error("图片路径校验失败。操作已停止。");
   }
   await fs.writeFile(targetPath, bytes, { flag: "wx", mode: 0o600 });
-  return `/images/people/${slug}/${filename}`;
+  return `/images/${collection}/${slug}/${filename}`;
+}
+
+type StoreImageInput = Omit<Parameters<typeof storeImage>[0], "collection">;
+
+export function storePersonImage(input: StoreImageInput) {
+  return storeImage({ ...input, collection: "people" });
+}
+
+export function storeTimelineEventImage(input: StoreImageInput) {
+  return storeImage({ ...input, collection: "events" });
+}
+
+export function storeVideoImage(input: StoreImageInput) {
+  return storeImage({ ...input, collection: "videos" });
 }

@@ -18,6 +18,7 @@ export async function reviewModerationItems(
 
   const grouped = new Map<ModerationSource, string[]>([
     ["person", []],
+    ["event", []],
     ["note", []],
   ]);
   items.forEach((item) => grouped.get(item.source)?.push(item.id));
@@ -34,6 +35,17 @@ export async function reviewModerationItems(
          SET status = $2, reviewed_at = NOW(), reviewed_by = $3
          WHERE id = ANY($1::bigint[])`,
         [personIds, status, reviewedBy],
+      );
+      updated += result.rowCount ?? 0;
+    }
+
+    const eventIds = grouped.get("event") ?? [];
+    if (eventIds.length) {
+      const result = await client.query(
+        `UPDATE event_comments
+         SET status = $2, reviewed_at = NOW(), reviewed_by = $3
+         WHERE id = ANY($1::bigint[])`,
+        [eventIds, status, reviewedBy],
       );
       updated += result.rowCount ?? 0;
     }

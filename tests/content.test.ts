@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { people, personSchema } from "@/lib/content";
 import { homeMomentsConfig, homeMomentsSchema } from "@/lib/home-moments";
 import { music, musicSchema } from "@/lib/music";
+import { timelineEventSchema, timelineEvents } from "@/lib/timeline-events";
+import { videoSchema, videos } from "@/lib/videos";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 
@@ -13,18 +15,32 @@ describe("人物内容", () => {
 
   it("人物和视频永久 ID 全局唯一", () => {
     const personIds = people.map((person) => person.id);
-    const videoIds = people.flatMap((person) => person.videos.map((video) => video.id));
+    const videoIds = videos.map((video) => video.id);
     expect(new Set(personIds).size).toBe(personIds.length);
     expect(new Set(videoIds).size).toBe(videoIds.length);
   });
 
   it("拒绝非 Bilibili 视频地址", () => {
-    const valid = people[0];
-    const result = personSchema.safeParse({
+    const valid = videos[0];
+    const result = videoSchema.safeParse({
       ...valid,
-      videos: [{ ...valid.videos[0], bilibiliUrl: "https://example.com/video/1" }],
+      bilibiliUrl: "https://example.com/video/1",
     });
     expect(result.success).toBe(false);
+  });
+
+  it("人物只保存视频库引用", () => {
+    const valid = people[0];
+    const parsed = personSchema.parse(valid);
+    expect(parsed.videoIds).toEqual(valid.videoIds);
+    expect("videos" in parsed).toBe(false);
+  });
+
+  it("人物、行程和首页精选引用的视频都存在于全局库", () => {
+    const ids = new Set(videos.map((video) => video.id));
+    expect(people.every((person) => person.videoIds.every((id) => ids.has(id)))).toBe(true);
+    expect(timelineEvents.every((event) => event.videoIds.every((id) => ids.has(id)))).toBe(true);
+    expect(homeMomentsConfig.moments.every((moment) => ids.has(moment.videoId))).toBe(true);
   });
 
   it("拒绝不安全的社交链接协议", () => {
@@ -33,6 +49,27 @@ describe("人物内容", () => {
       ...valid,
       socialLinks: [{ platform: "测试", handle: "账号", url: "http://example.com/profile" }],
     });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("行程时间轴内容", () => {
+  it("按行程日期排序且事件 ID 唯一", () => {
+    const dates = timelineEvents.map((event) => event.date);
+    const ids = timelineEvents.map((event) => event.id);
+    expect(dates).toEqual([...dates].sort());
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("允许不关联嘉宾和视频的独立事件", () => {
+    const valid = timelineEvents[0];
+    const result = timelineEventSchema.safeParse({ ...valid, participants: [], videoIds: [] });
+    expect(result.success).toBe(true);
+  });
+
+  it("拒绝结束日期早于开始日期", () => {
+    const valid = timelineEvents[0];
+    const result = timelineEventSchema.safeParse({ ...valid, date: "2026-08-20", endDate: "2026-08-19" });
     expect(result.success).toBe(false);
   });
 });

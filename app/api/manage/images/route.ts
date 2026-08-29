@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isSupportedImageType, MAX_IMAGE_SIZE, storePersonImage } from "@/lib/local-image-storage";
+import { isSupportedImageType, MAX_IMAGE_SIZE, storePersonImage, storeTimelineEventImage, storeVideoImage } from "@/lib/local-image-storage";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     const file = formData.get("file");
     const slug = String(formData.get("slug") ?? "");
     const imageName = String(formData.get("name") ?? "");
+    const collection = String(formData.get("collection") ?? "people");
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "请选择图片文件。" }, { status: 400 });
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const storedPath = await storePersonImage({ bytes, mimeType: file.type, slug, imageName });
+    const storeImage = collection === "events" ? storeTimelineEventImage : collection === "videos" ? storeVideoImage : storePersonImage;
+    const storedPath = await storeImage({ bytes, mimeType: file.type, slug, imageName });
     return NextResponse.json({ ok: true, path: storedPath });
   } catch (error) {
     const message = error instanceof Error ? error.message : "图片上传失败。";

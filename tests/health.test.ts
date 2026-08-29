@@ -18,12 +18,13 @@ describe("健康检查", () => {
   beforeEach(() => {
     database.query.mockReset();
     vi.stubEnv("NIUREN_NOTES_ENABLED", "true");
+    vi.stubEnv("COMMENTS_ENABLED", "true");
   });
 
   afterEach(() => vi.unstubAllEnvs());
 
   it("数据库和点赞迁移就绪时返回成功", async () => {
-    database.query.mockResolvedValue({ rows: [{ likes_ready: true }] });
+    database.query.mockResolvedValue({ rows: [{ schema_ready: true }] });
 
     const response = await GET();
 
@@ -31,12 +32,12 @@ describe("健康检查", () => {
     expect(await response.json()).toMatchObject({ status: "ok" });
     expect(database.query).toHaveBeenCalledWith(
       expect.stringContaining("niuren_note_likes"),
-      [true],
+      [true, true],
     );
   });
 
   it("便利贴开启但点赞迁移缺失时阻止上线", async () => {
-    database.query.mockResolvedValue({ rows: [{ likes_ready: false }] });
+    database.query.mockResolvedValue({ rows: [{ schema_ready: false }] });
 
     const response = await GET();
 

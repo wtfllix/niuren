@@ -11,6 +11,7 @@ export type SocialLink = {
 
 export type Video = {
   id: string;
+  bvid: string;
   title: string;
   date: string;
   description?: string;
@@ -31,10 +32,26 @@ export type Person = {
   coverImage?: string;
   socialLinks: SocialLink[];
   sources: Source[];
-  videos: Video[];
+  videoIds: string[];
 };
+
+export type ResolvedPerson = Person & { videos: Video[] };
 
 export type PersonSummary = Pick<
   Person,
   "id" | "slug" | "name" | "aliases" | "summary" | "firstSeen" | "tags" | "timelinePhoto" | "coverImage"
 >;
+
+export type TimelineEvent = {
+  id: string;
+  title: string;
+  date: string;
+  endDate?: string;
+  location?: string;
+  participants: string[];
+  summary: string;
+  tags: string[];
+  timelinePhoto: string;
+  videoIds: string[];
+  sources: Source[];
+};

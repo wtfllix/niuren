@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import { useId, useMemo, useState } from "react";
-import type { Person, SocialLink, Video } from "@/lib/types";
+import { BilibiliImporter } from "@/components/bilibili-importer";
+import type { Person, ResolvedPerson, SocialLink, Video } from "@/lib/types";
 
 type PeopleManagerProps = {
-  initialPeople: Person[];
+  initialPeople: ResolvedPerson[];
+  initialVideos: Video[];
 };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -100,19 +102,7 @@ function createPerson(): Person {
     coverImage: undefined,
     socialLinks: [],
     sources: [],
-    videos: [],
-  };
-}
-
-function createVideo(person: Person): Video {
-  return {
-    id: `video_${Date.now().toString(36)}`,
-    title: "新视频",
-    date: person.firstSeen,
-    description: undefined,
-    bilibiliUrl: "https://www.bilibili.com/",
-    sourceLabel: "Bilibili",
-    coverImage: undefined,
+    videoIds: [],
   };
 }
 
@@ -120,75 +110,16 @@ function createSocialLink(): SocialLink {
   return { platform: "", handle: "账号名称", url: undefined };
 }
 
-function BilibiliImporter({
-  person,
-  onImported,
-}: {
-  person: Person;
-  onImported: (video: Video) => void;
-}) {
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  const importVideo = async () => {
-    if (!input.trim()) {
-      setStatus({ type: "error", text: "请先粘贴 B站链接或 BV 号。" });
-      return;
-    }
-
-    setLoading(true);
-    setStatus(null);
-    try {
-      const videoId = `video_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
-      const existingBvids = person.videos
-        .map((video) => video.bilibiliUrl.match(/BV[0-9A-Za-z]{10}/)?.[0])
-        .filter((value): value is string => Boolean(value));
-      const response = await fetch("/api/manage/bilibili", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input, slug: person.slug, videoId, existingBvids }),
-      });
-      const result = await response.json() as { ok?: boolean; video?: Video; error?: string };
-      if (!response.ok || !result.ok || !result.video) throw new Error(result.error ?? "自动读取失败。");
-      onImported(result.video);
-      setInput("");
-      setStatus({ type: "success", text: `已读取“${result.video.title}”，日期采用 B站发布日期，可继续修改。` });
-    } catch (error) {
-      setStatus({ type: "error", text: error instanceof Error ? error.message : "自动读取失败。" });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="manager-bilibili-importer">
-      <div>
-        <strong>从 B站链接自动添加</strong>
-        <span>支持完整视频地址、BV 号和 b23.tv 分享短链</span>
-      </div>
-      <div className="manager-bilibili-import-row">
-        <input
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !loading) void importVideo();
-          }}
-          placeholder="粘贴 https://www.bilibili.com/video/BV..."
-          maxLength={500}
-        />
-        <button type="button" onClick={() => void importVideo()} disabled={loading}>
-          {loading ? "正在读取…" : "读取并添加"}
-        </button>
-      </div>
-      {status ? <p className={`is-${status.type}`} role="status">{status.text}</p> : null}
-    </div>
-  );
+function editablePerson(person: ResolvedPerson): Person {
+  const record = structuredClone(person) as Partial<ResolvedPerson>;
+  delete record.videos;
+  return record as Person;
 }
 
-export function PeopleManager({ initialPeople }: PeopleManagerProps) {
+export function PeopleManager({ initialPeople, initialVideos }: PeopleManagerProps) {
   const socialPlatformListId = useId();
-  const [people, setPeople] = useState<Person[]>(() => structuredClone(initialPeople));
+  const [people, setPeople] = useState<Person[]>(() => initialPeople.map(editablePerson));
+  const [availableVideos, setAvailableVideos] = useState<Video[]>(() => structuredClone(initialVideos));
   const [selectedId, setSelectedId] = useState(initialPeople[0]?.id ?? "");
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
@@ -214,12 +145,6 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
     markChanged();
   };
 
-  const updateVideo = (videoIndex: number, update: Partial<Video>) => {
-    if (!selected) return;
-    const videos = selected.videos.map((video, index) => index === videoIndex ? { ...video, ...update } : video);
-    updatePerson({ videos });
-  };
-
   const updateSocialLink = (linkIndex: number, update: Partial<SocialLink>) => {
     if (!selected) return;
     const socialLinks = selected.socialLinks.map((link, index) => index === linkIndex ? { ...link, ...update } : link);
@@ -234,10 +159,13 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
   };
 
   const appendImportedVideo = (video: Video) => {
-    setPeople((current) => current.map((person) => (
-      person.id === selectedId ? { ...person, videos: [...person.videos, video] } : person
-    )));
-    markChanged();
+    setAvailableVideos((current) => current.some((item) => item.id === video.id) ? current : [...current, video]);
+    if (!selected?.videoIds.includes(video.id)) updatePerson({ videoIds: [...(selected?.videoIds ?? []), video.id] });
+  };
+
+  const toggleVideo = (videoId: string) => {
+    if (!selected) return;
+    updatePerson({ videoIds: selected.videoIds.includes(videoId) ? selected.videoIds.filter((id) => id !== videoId) : [...selected.videoIds, videoId] });
   };
 
   const removePerson = () => {
@@ -261,12 +189,6 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
           handle: link.handle.trim(),
           url: link.url?.trim() || undefined,
         })),
-        videos: person.videos.map((video) => ({
-          ...video,
-          description: video.description?.trim() || undefined,
-          sourceLabel: video.sourceLabel?.trim() || undefined,
-          coverImage: video.coverImage?.trim() || undefined,
-        })),
       }));
       const response = await fetch("/api/manage/people", {
         method: "POST",
@@ -289,7 +211,7 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
     <div className="people-manager">
       <aside className="manager-sidebar">
         <div className="manager-sidebar-heading">
-          <strong>时间轴节点</strong>
+          <strong>嘉宾档案</strong>
           <span>{people.length} 位</span>
         </div>
         <button className="manager-add-person" type="button" onClick={addPerson}>＋ 新增嘉宾</button>
@@ -317,7 +239,7 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
                 <span>{dirty ? "有尚未保存的修改" : "内容已同步"}</span>
               </div>
               <div className="manager-toolbar-actions">
-                <button className="manager-delete" type="button" onClick={removePerson}>删除节点</button>
+                <button className="manager-delete" type="button" onClick={removePerson}>删除嘉宾</button>
                 <button className="manager-save" type="button" onClick={save} disabled={saveState === "saving"}>
                   {saveState === "saving" ? "保存中…" : "保存全部修改"}
                 </button>
@@ -327,12 +249,12 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
             {message ? <p className={`manager-message is-${saveState}`} role="status">{message}</p> : null}
 
             <section className="manager-form-section">
-              <header><span>01</span><div><h2>人物信息</h2><p>这些内容会出现在时间轴节点和弹窗左侧。</p></div></header>
+              <header><span>01</span><div><h2>人物信息</h2><p>这些内容会用于嘉宾列表、人物详情、评分和小游戏。</p></div></header>
               <div className="manager-form-grid">
                 <label><span>显示名称</span><input value={selected.name} onChange={(event) => updatePerson({ name: event.target.value })} /></label>
                 <label><span>首次出现日期（大概）</span><input type="date" value={selected.firstSeen} onChange={(event) => updatePerson({ firstSeen: event.target.value })} /></label>
                 <label><span>页面短地址</span><input value={selected.slug} onChange={(event) => updatePerson({ slug: event.target.value.toLowerCase() })} /><small>只能用小写英文、数字和短横线</small></label>
-                <label className="manager-field-wide"><span>人物简介</span><textarea rows={4} value={selected.summary} onChange={(event) => updatePerson({ summary: event.target.value })} /><small>这段内容会用于节点弹窗、人物卡片、详情页和 SEO。</small></label>
+                <label className="manager-field-wide"><span>人物简介</span><textarea rows={4} value={selected.summary} onChange={(event) => updatePerson({ summary: event.target.value })} /><small>这段内容会用于人物卡片、详情页和 SEO。</small></label>
                 <div className="manager-social-editor manager-field-wide">
                   <header>
                     <div><strong>社交账号</strong><small>主页链接可以留空，账号名称仍会正常显示。</small></div>
@@ -352,7 +274,7 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
                   {!selected.socialLinks.length ? <p>还没有社交账号。</p> : null}
                 </div>
                 <label className="manager-field-wide"><span>标签</span><input value={tagDrafts[selected.id] ?? selected.tags.join("、")} onChange={(event) => { const value = event.target.value; setTagDrafts((current) => ({ ...current, [selected.id]: value })); updatePerson({ tags: splitList(value) }); }} /><small>多个标签用逗号或顿号分隔</small></label>
-                <ImageUploadField label="时间轴合照" slug={selected.slug} imageName="timeline" value={selected.timelinePhoto} onChange={(path) => updatePerson({ timelinePhoto: path })} />
+                <ImageUploadField label="嘉宾列表照片" slug={selected.slug} imageName="timeline" value={selected.timelinePhoto} onChange={(path) => updatePerson({ timelinePhoto: path })} />
                 <ImageUploadField label="女嘉宾照片（排行榜 / 弹窗）" slug={selected.slug} imageName="cover" value={selected.coverImage ?? ""} optional onChange={(path) => updatePerson({ coverImage: path || undefined })} />
               </div>
             </section>
@@ -360,43 +282,28 @@ export function PeopleManager({ initialPeople }: PeopleManagerProps) {
             <section className="manager-form-section">
               <header>
                 <span>02</span>
-                <div><h2>Bilibili 视频</h2><p>这些内容会出现在弹窗右侧。</p></div>
-                <button type="button" onClick={() => updatePerson({ videos: [...selected.videos, createVideo(selected)] })}>＋ 手动添加</button>
+                <div><h2>关联视频</h2><p>视频资料来自全局视频库，可由多个嘉宾和行程共同使用。</p></div>
               </header>
 
               <BilibiliImporter
                 key={selected.id}
-                person={selected}
                 onImported={appendImportedVideo}
               />
-              <div className="manager-video-editor-list">
-                {selected.videos.map((video, videoIndex) => (
-                  <details key={video.id} open={selected.videos.length < 3}>
-                    <summary><strong>{video.title || "未命名视频"}</strong><span>{video.date}</span></summary>
-                    <div className="manager-form-grid">
-                      <label className="manager-field-wide"><span>视频标题</span><input value={video.title} onChange={(event) => updateVideo(videoIndex, { title: event.target.value })} /></label>
-                      <label><span>视频日期</span><input type="date" value={video.date} onChange={(event) => updateVideo(videoIndex, { date: event.target.value })} /></label>
-                      <label><span>来源名称</span><input value={video.sourceLabel ?? ""} onChange={(event) => updateVideo(videoIndex, { sourceLabel: event.target.value })} /></label>
-                      <label className="manager-field-wide"><span>Bilibili 链接</span><input type="url" value={video.bilibiliUrl} onChange={(event) => updateVideo(videoIndex, { bilibiliUrl: event.target.value })} /></label>
-                      <label className="manager-field-wide"><span>视频简介（可选）</span><textarea rows={3} value={video.description ?? ""} onChange={(event) => updateVideo(videoIndex, { description: event.target.value || undefined })} /></label>
-                      <ImageUploadField label="视频封面（可选）" slug={selected.slug} imageName={`video-${video.id}`} value={video.coverImage ?? ""} optional onChange={(path) => updateVideo(videoIndex, { coverImage: path || undefined })} />
-                      <button
-                        className="manager-remove-video"
-                        type="button"
-                        onClick={() => updatePerson({ videos: selected.videos.filter((_, index) => index !== videoIndex) })}
-                      >
-                        删除这条视频
-                      </button>
-                    </div>
-                  </details>
+              <div className="event-video-picker">
+                {availableVideos.map((video) => (
+                  <div key={video.id} className={selected.videoIds.includes(video.id) ? "is-selected" : ""}>
+                    <label>
+                      <input type="checkbox" checked={selected.videoIds.includes(video.id)} onChange={() => toggleVideo(video.id)} />
+                      <span><a className="manager-video-title-link" href={video.bilibiliUrl} target="_blank" rel="noopener noreferrer">{video.title} ↗</a><small>{video.bvid} · {video.date}</small></span>
+                    </label>
+                  </div>
                 ))}
-                {!selected.videos.length ? <p className="manager-no-videos">暂时没有视频，点击上方“添加视频”即可。</p> : null}
               </div>
             </section>
           </>
         ) : (
           <div className="manager-empty">
-            <p>目前没有人物节点。</p>
+            <p>目前没有嘉宾档案。</p>
             <button type="button" onClick={addPerson}>新增第一个嘉宾</button>
           </div>
         )}
