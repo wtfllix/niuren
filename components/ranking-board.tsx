@@ -163,7 +163,7 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
       >
         <span className="ranking-card-photo">
           {item.image ? (
-            <Image src={item.image} alt={`${item.name}的图片`} fill sizes="110px" draggable={false} />
+            <Image src={item.image} alt={`${item.name}的图片`} fill sizes="(max-width: 760px) 86px, 106px" draggable={false} />
           ) : (
             <span className="ranking-photo-placeholder" aria-hidden="true">暂无照片</span>
           )}
@@ -254,21 +254,21 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
   };
 
   return (
-    <section className="ranking-board" aria-label={copy.ranking.title}>
-      <header className="ranking-toolbar">
-        <div>
-          <h2>{boardDefinition.title}</h2>
-          {boardDefinition.description ? <p>{boardDefinition.description}</p> : null}
-        </div>
-        <div className="ranking-actions">
-          <button type="button" onClick={() => void createSharePoster()} disabled={sharing}>
-            {sharing ? copy.ranking.shareGenerating : copy.ranking.shareButton}
-          </button>
-          <button type="button" onClick={reset}>{copy.ranking.resetButton}</button>
-        </div>
-      </header>
+    <div className="ranking-session">
+      <section className="ranking-board" aria-label={copy.ranking.title}>
+        <header className="ranking-toolbar">
+          <div>
+            <h2>{boardDefinition.title}</h2>
+            {boardDefinition.description ? <p>{boardDefinition.description}</p> : null}
+          </div>
+          <div className="ranking-actions">
+            <button type="button" onClick={() => void createSharePoster()} disabled={sharing}>
+              {sharing ? copy.ranking.shareGenerating : copy.ranking.shareButton}
+            </button>
+            <button type="button" onClick={reset}>{copy.ranking.resetButton}</button>
+          </div>
+        </header>
 
-      <div className="ranking-workspace">
         <div className="ranking-tier-list">
           {rankingTiers.map((tier) => (
             <section className={`ranking-tier tier-${tier.id}`} key={tier.id}>
@@ -290,24 +290,24 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
             </section>
           ))}
         </div>
+      </section>
 
-        <section className="ranking-pool">
-          <header>
-            <div><h2>{copy.ranking.poolTitle}</h2><p>{copy.ranking.poolHint}</p></div>
-            {selectedId ? <button type="button" onClick={() => moveItem(selectedId, "unranked")}>{copy.ranking.poolAction}</button> : null}
-          </header>
-          <div
-            className={`ranking-pool-cards ${board.unranked.length ? "" : "is-empty"}`}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => handleZoneDrop(event, "unranked")}
-          >
-            {renderCards(board.unranked, "unranked")}
-            {!board.unranked.length ? (
-              <span>{items.length ? copy.ranking.emptyPool : "尚未导入夯拉榜候选数据。"}</span>
-            ) : null}
-          </div>
-        </section>
-      </div>
+      <section className="ranking-pool">
+        <header>
+          <div><h2>{copy.ranking.poolTitle}</h2><p>{copy.ranking.poolHint}</p></div>
+          {selectedId ? <button type="button" onClick={() => moveItem(selectedId, "unranked")}>{copy.ranking.poolAction}</button> : null}
+        </header>
+        <div
+          className={`ranking-pool-cards ${board.unranked.length ? "" : "is-empty"}`}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => handleZoneDrop(event, "unranked")}
+        >
+          {renderCards(board.unranked, "unranked")}
+          {!board.unranked.length ? (
+            <span>{items.length ? copy.ranking.emptyPool : "尚未导入夯拉榜候选数据。"}</span>
+          ) : null}
+        </div>
+      </section>
 
       {pickerItem ? (
         <div className="ranking-picker-backdrop" role="presentation" onMouseDown={(event) => {
@@ -383,7 +383,7 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
           </section>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -394,7 +394,7 @@ export function RankingBoard({ boards }: { boards: RankingBoardDefinition[] }) {
   if (!selectedBoard) return <p className="ranking-empty-catalog">目前还没有可用榜单。</p>;
 
   return (
-    <>
+    <div className="ranking-layout">
       <nav className="ranking-board-switcher" aria-label="切换夯拉榜">
         {boards.map((board) => (
           <button
@@ -410,6 +410,6 @@ export function RankingBoard({ boards }: { boards: RankingBoardDefinition[] }) {
         ))}
       </nav>
       <RankingSession key={selectedBoard.id} boardDefinition={selectedBoard} />
-    </>
+    </div>
   );
 }
