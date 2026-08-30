@@ -41,9 +41,9 @@ git commit -m "feat: describe this release"
 1. 检查工作区必须位于 `main` 且没有未提交修改。
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
 3. 推送 `main` 后，从本机 SSH 到 VPS，循环拉取对应提交的 `sha-xxxxxxx` 镜像；精确 SHA 镜像可拉取即表示 GitHub Actions 的 `verify` 与 `publish-image` 已成功完成，不依赖 GitHub API。
-4. 用 `rsync` 同步 Compose、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
+4. 用 `rsync` 同步 Compose、部署模板、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
 5. 若缺少 `005` 至 `008` 对应结构，先生成可校验的数据库备份再执行迁移。
-6. 把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx` 并重建 Web 容器；严格校验运行中的容器确实使用本次精确 SHA 镜像，再检查 VPS 和公网 `/health`，任一步失败都会自动恢复上一镜像标签。
+6. 从当前与待发布镜像合并 Next.js 静态资源，把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx` 并重建 Web 容器；严格校验运行中的容器确实使用本次精确 SHA 镜像，再检查 VPS 和公网 `/health`，切换失败会自动恢复上一镜像标签。
 
 可选环境变量：
 
@@ -403,8 +403,9 @@ sudo systemctl reload nginx
 
 - 每 IP 请求与连接数限制
 - 评分、嘉宾留言、便利贴及访客统计接口的请求体限制和方法白名单
-- 静态图片、音频与 Next.js 构建文件的长期缓存
-- 普通页面仅允许 GET/HEAD
+- 静态图片、音频与 Next.js 构建文件的长期缓存；静态资源 404 不会被长期缓存
+- 普通页面仅允许 GET/HEAD，且 HTML/RSC 必须重新验证，避免跨版本缓存旧构建引用
+- 从 `/opt/niuren/runtime/next-static/current` 提供当前与上一版本的 Next.js 构建资源
 - 反向代理真实协议和访客 IP
 - 清除客户端传入的 `CF-Connecting-IP`，应用只采用 Nginx 重写的 `X-Real-IP`
 
@@ -428,6 +429,7 @@ sudo systemctl reload nginx
 
 - `/api/*` 和 `/health`：绕过缓存
 - `/_next/static/*`、`/images/*`、`/audio/*`：允许长期缓存
+- 不要为 `/_next/static/*` 的 404 响应设置长期缓存
 - 第一版不建议额外启用全站 `Cache Everything`，避免内容发布后仍显示旧 HTML
 
 如果设置了 GitHub Actions 变量 `NEXT_PUBLIC_CF_BEACON_TOKEN`，下一次推送 `main` 并生成新镜像后 Cloudflare Web Analytics 才会加载。
@@ -537,6 +539,8 @@ docker image prune -f
 ```
 
 如果本次发行修改了 `deploy/nginx/`，不要直接覆盖已经填写域名和证书路径的线上配置。使用 `sudo diff -u` 对照模板手动合并，随后运行 `sudo nginx -t`，成功后才能重载 Nginx。
+
+发布脚本会在 VPS 的 `runtime/next-static/releases/` 下创建静态资源集合，每个集合同时包含待发布镜像和发布前镜像的 `/.next/static`，再原子切换 `runtime/next-static/current`。Nginx 的 `/_next/static/` 必须按模板从该目录提供文件，才能让发布前已经打开的标签页继续加载上一版本资源。首次启用时应先运行一次新版发布脚本生成目录，再手动合并 Nginx 配置并重载；不要在发布前删除当前或上一 Web 镜像。
 
 如果本次发行新增或修改了 `deploy/postgres/` 迁移，不能只拉取 Web 镜像。应先备份数据库、拉取包含迁移的 Git 代码，在启用对应功能开关和重建 Web 容器前手动执行迁移，并核对迁移结果。
 
@@ -649,6 +653,7 @@ curl --fail http://127.0.0.1:3000/health
 | 便利贴墙提示尚未开放 | DB 是否健康、`NIUREN_NOTES_ENABLED`、`004-niuren-notes.sql` 和 Access 环境变量是否配置 |
 | 留言审核页返回 404/401 | Cloudflare Access 是否覆盖页面和 API 两个路径、JWT Audience 与管理员邮箱是否一致 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
+| 发布后旧标签页提示页面无法加载 | `runtime/next-static/current` 是否包含当前与上一构建、Nginx 是否仍把 `/_next/static/` 代理到单一 Web 容器 |
 | canonical 域名不正确 | Actions 工作流中的 `NEXT_PUBLIC_SITE_URL` 和 `publish-image` 构建记录 |
 | 图片或音乐 404 | `content/` 路径与 `public/` 文件是否同时提交 |
 | `/health` 返回配置无效 | `.env` 中数据库地址、功能开关和 Cookie 密钥是否为正式值 |

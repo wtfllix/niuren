@@ -35,10 +35,12 @@ server {
     }
 
     location /_next/static/ {
-        proxy_pass http://niuren_nextjs;
-        proxy_set_header Host $host;
-        proxy_hide_header Cache-Control;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        # 发布脚本把当前和上一镜像的构建资源合并到这里，避免已打开的
+        # 旧页面在发布后请求上一版本 hash 时得到 404。
+        root /opt/niuren/runtime/next-static/current;
+        try_files $uri =404;
+        # 不使用 always，避免把不存在资源的 404 缓存一年。
+        add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
     location /images/ {
@@ -64,6 +66,19 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header CF-Connecting-IP "";
         proxy_set_header X-Forwarded-Proto https;
+    }
+
+    location = /api/v1/event-ratings {
+        limit_except GET { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
     }
 
     location = /api/v1/comments {
@@ -149,6 +164,34 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
+    location ~ ^/api/v1/events/[A-Za-z0-9_-]+/rating$ {
+        client_max_body_size 2k;
+        limit_except GET PUT { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location ~ ^/api/v1/events/[A-Za-z0-9_-]+/comments$ {
+        client_max_body_size 2k;
+        limit_except GET POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
     # 同时在 Cloudflare Access 中保护 /manage/comments* 和 /api/manage/comments*。
     location = /manage/comments {
         limit_except GET HEAD { deny all; }
@@ -185,7 +228,8 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
         proxy_hide_header Cache-Control;
-        add_header Cache-Control "public, s-maxage=600, stale-while-revalidate=86400" always;
+        # HTML/RSC 必须重新验证，不能跨版本保留旧构建的 CSS/JS 引用。
+        add_header Cache-Control "private, no-cache, must-revalidate" always;
     }
 }
 

@@ -77,7 +77,7 @@ echo "[4/6] 同步部署文件并增量同步音乐"
 rsync -avh -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
   "$root_dir/compose.yaml" "$deploy_target:$remote_dir/compose.yaml"
 rsync -avh -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
-  "$root_dir/deploy/postgres/" "$deploy_target:$remote_dir/deploy/postgres/"
+  "$root_dir/deploy/" "$deploy_target:$remote_dir/deploy/"
 rsync -avh --exclude='.gitkeep' -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
 
@@ -92,8 +92,51 @@ cd "$remote_dir"
 previous_tag="$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)"
 [[ -n "$previous_tag" ]] || { echo "VPS .env 缺少 IMAGE_TAG。" >&2; exit 1; }
 
+previous_container_id="$(docker compose ps -q web)"
+[[ -n "$previous_container_id" ]] || { echo "未找到发布前的 Web 容器。" >&2; exit 1; }
+previous_image_ref="$(docker inspect "$previous_container_id" --format '{{.Config.Image}}')"
+[[ -n "$previous_image_ref" ]] || { echo "无法确定发布前的 Web 镜像。" >&2; exit 1; }
+
+static_copy_container=""
+
+cleanup_static_copy_on_exit() {
+  if [[ -n "$static_copy_container" ]]; then
+    docker rm -f "$static_copy_container" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_static_copy_on_exit EXIT
+
+copy_next_static() {
+  local image_ref="$1"
+  local destination="$2"
+  static_copy_container="$(docker create "$image_ref")"
+  [[ -n "$static_copy_container" ]] || { echo "无法为 $image_ref 创建静态资源提取容器。" >&2; exit 1; }
+  docker cp "$static_copy_container:/app/.next/static/." - | tar -xf - -C "$destination"
+  docker rm "$static_copy_container" >/dev/null
+  static_copy_container=""
+}
+
+# 新集合先放上一版本资源，再用当前版本覆盖同名文件。Next 构建资源带 hash，
+# 两个版本可以安全共存；原子切换 current 避免 Nginx 看到半成品目录。
+static_root="$remote_dir/runtime/next-static"
+static_release="sha-${short_sha}-$(date -u +%Y%m%dT%H%M%SZ)"
+static_staging="$static_root/releases/.${static_release}.tmp"
+static_destination="$static_staging/_next/static"
+install -d -m 755 "$static_destination"
+if [[ "$previous_image_ref" != "$expected_image_ref" ]] && docker image inspect "$previous_image_ref" >/dev/null 2>&1; then
+  copy_next_static "$previous_image_ref" "$static_destination"
+fi
+copy_next_static "$expected_image_ref" "$static_destination"
+[[ -n "$(find "$static_destination" -type f -print -quit)" ]] || { echo "提取的 Next.js 静态资源为空。" >&2; exit 1; }
+mv "$static_staging" "$static_root/releases/$static_release"
+ln -s "releases/$static_release" "$static_root/.current-$short_sha"
+mv -Tf "$static_root/.current-$short_sha" "$static_root/current"
+
 rollback() {
   echo "部署失败，恢复镜像标签 $previous_tag" >&2
+  if [[ -n "$static_copy_container" ]]; then
+    docker rm -f "$static_copy_container" >/dev/null 2>&1 || true
+  fi
   sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$previous_tag/" .env
   docker compose up -d web >/dev/null 2>&1 || true
 }
@@ -184,6 +227,8 @@ for _ in {1..12}; do
   if curl --fail --silent --show-error "http://127.0.0.1:${web_port}/health"; then
     echo
     trap - EXIT
+    find "$static_root/releases" -mindepth 1 -maxdepth 1 -type d ! -name "$static_release" -exec rm -rf -- {} + || \
+      echo "警告：旧静态资源集合清理失败，请稍后手动检查 $static_root/releases。" >&2
     docker compose ps web
     df -h "$remote_dir" | tail -n 1
     exit 0

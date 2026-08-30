@@ -1,0 +1,55 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const config = readFileSync("deploy/nginx/niuren.conf.example", "utf8");
+const deploymentScript = readFileSync("scripts/deploy-remote.sh", "utf8");
+
+function locationBlock(marker: string): string {
+  const start = config.indexOf(marker);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const nextLocation = config.indexOf("\n    location ", start + marker.length);
+  return config.slice(start, nextLocation === -1 ? config.length : nextLocation);
+}
+
+describe("production Nginx cache boundaries", () => {
+  it("serves retained Next.js assets without caching missing files", () => {
+    const block = locationBlock("location /_next/static/");
+
+    expect(block).toContain("root /opt/niuren/runtime/next-static/current;");
+    expect(block).toContain("try_files $uri =404;");
+    expect(block).toContain('add_header Cache-Control "public, max-age=31536000, immutable";');
+    expect(block).not.toContain("immutable\" always");
+    expect(block).not.toContain("proxy_pass");
+  });
+
+  it("requires page documents to revalidate across deployments", () => {
+    const block = locationBlock("location / {");
+
+    expect(block).toContain('Cache-Control "private, no-cache, must-revalidate" always');
+    expect(block).not.toContain("stale-while-revalidate");
+  });
+
+  it("keeps the event ratings collection API private and uncached", () => {
+    const block = locationBlock("location = /api/v1/event-ratings");
+
+    expect(block).toContain("limit_except GET");
+    expect(block).toContain("proxy_no_cache 1;");
+    expect(block).toContain('Cache-Control "private, no-store" always');
+  });
+
+  it("retains the existing event detail API protections", () => {
+    const ratingBlock = locationBlock("location ~ ^/api/v1/events/[A-Za-z0-9_-]+/rating$");
+    const commentsBlock = locationBlock("location ~ ^/api/v1/events/[A-Za-z0-9_-]+/comments$");
+
+    expect(ratingBlock).toContain("limit_except GET PUT");
+    expect(ratingBlock).toContain('Cache-Control "private, no-store" always');
+    expect(commentsBlock).toContain("limit_except GET POST");
+    expect(commentsBlock).toContain('Cache-Control "private, no-store" always');
+  });
+
+  it("builds the static directory from both adjacent releases", () => {
+    expect(deploymentScript).toContain('copy_next_static "$previous_image_ref"');
+    expect(deploymentScript).toContain('copy_next_static "$expected_image_ref"');
+    expect(deploymentScript).toContain('mv -Tf "$static_root/.current-$short_sha" "$static_root/current"');
+  });
+});
