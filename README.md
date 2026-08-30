@@ -121,17 +121,42 @@ docker compose stop db
 保存后的文件位置：
 
 - 人物资料：[content/people.json](content/people.json)
+- 夯拉榜候选项：[content/ranking-items.json](content/ranking-items.json)
 - 行程节点：[content/timeline-events.json](content/timeline-events.json)
 - 视频资料库：[content/videos.json](content/videos.json)
 - 页面文案：[content/site-copy.json](content/site-copy.json)
 - 弹幕内容：[content/danmaku.json](content/danmaku.json)
 - 播放列表：[content/music.json](content/music.json)
 - 人物图片：`public/images/people/<slug>/`
+- 夯拉榜图片：`public/images/ranking/`
 - 行程图片：`public/images/events/<event-id>/`
 - 全局视频封面：`public/images/videos/<video-id>/`
 - 网页音乐：`public/audio/`（二进制音频不进入 Git）
 
 保存只会修改本地文件。正式网站需要将内容和图片提交到 Git 并推送到 GitHub，由 Actions 自动构建 GHCR Web 镜像；VPS 随后拉取新镜像。音乐配置会提交，实际音频文件需要单独同步到 VPS，并以只读目录挂载进容器。
+
+夯拉榜使用独立的多榜单数据，不再自动引用人物档案。推荐通过 <http://localhost:3000/manage/ranking> 维护，也可以把图片放进 `public/images/ranking/` 后按以下格式编辑 `content/ranking-items.json`；`description` 和 `image` 可以省略：
+
+```json
+{
+  "boards": [
+    {
+      "id": "example-board",
+      "title": "示例榜单",
+      "description": "这是榜单切换时显示的说明。",
+      "items": [
+        {
+          "id": "candidate-001",
+          "name": "候选名称",
+          "image": "/images/ranking/example-board/candidate-001.webp"
+        }
+      ]
+    }
+  ]
+}
+```
+
+榜单和候选项 `id` 发布后应保持不变；修改榜单 ID 会使该榜单在访客浏览器里的旧排名失效。
 
 内容维护约定：
 

@@ -1,0 +1,61 @@
+{
+  "boards": [
+    {
+      "id": "1",
+      "title": "牛人cos榜",
+      "description": "",
+      "items": [
+        {
+          "id": "item-mtg1qduh-fwyxx",
+          "name": "詹姆苏",
+          "image": "/images/ranking/1-item-mtg1qduh-fwyxx/cover-1788108776573.png"
+        },
+        {
+          "id": "item-mtg1sv74-armta",
+          "name": "无极苏",
+          "image": "/images/ranking/1-item-mtg1sv74-armta/cover-1788108957027.png"
+        },
+        {
+          "id": "item-mtg1wnqw-xpxfz",
+          "name": "苏永仁",
+          "image": "/images/ranking/1-item-mtg1wnqw-xpxfz/cover-1788109130557.png"
+        },
+        {
+          "id": "item-mtg1xo8v-21fz1",
+          "name": "赌神苏",
+          "image": "/images/ranking/1-item-mtg1xo8v-21fz1/cover-1788109138318.png"
+        },
+        {
+          "id": "item-mtg20pmc-v28f7",
+          "name": "花泽苏",
+          "image": "/images/ranking/1-item-mtg20pmc-v28f7/cover-1788109182234.png"
+        },
+        {
+          "id": "item-mtg21ian-5dlhm",
+          "name": "苏浩南",
+          "image": "/images/ranking/1-item-mtg21ian-5dlhm/cover-1788109365621.png"
+        },
+        {
+          "id": "item-mtg27ibq-jwoxi",
+          "name": "苏三国",
+          "image": "/images/ranking/1-item-mtg27ibq-jwoxi/cover-1788109478494.png"
+        },
+        {
+          "id": "item-mtg296jl-al8cp",
+          "name": "火男苏",
+          "image": "/images/ranking/1-item-mtg296jl-al8cp/cover-1788109552200.png"
+        },
+        {
+          "id": "item-mtg29xy4-8778o",
+          "name": "女装苏",
+          "image": "/images/ranking/1-item-mtg29xy4-8778o/cover-1788109587004.png"
+        },
+        {
+          "id": "item-mtg2br47-7dslg",
+          "name": "保安苏",
+          "image": "/images/ranking/1-item-mtg2br47-7dslg/cover-1788109676494.png"
+        }
+      ]
+    }
+  ]
+}

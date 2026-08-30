@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { rankingTiers, type RankingState } from "@/lib/ranking";
-import type { PersonSummary } from "@/lib/types";
+import type { RankingItem } from "@/lib/ranking-items";
 
 const POSTER_WIDTH = 1400;
 const PAGE_PADDING = 64;
@@ -164,10 +164,10 @@ function posterDate() {
 
 export async function generateRankingPoster(
   board: RankingState,
-  people: PersonSummary[],
+  items: RankingItem[],
   options: RankingPosterOptions = {},
 ): Promise<RankingPoster> {
-  const peopleById = new Map(people.map((person) => [person.id, person]));
+  const itemsById = new Map(items.map((item) => [item.id, item]));
   const rows: PosterRow[] = rankingTiers.map((tier) => ({
     id: tier.id,
     label: tier.label,
@@ -225,7 +225,7 @@ export async function generateRankingPoster(
   context.fillText(options.title ?? "CP互动排行榜", PAGE_PADDING + 38, 112);
   context.fillStyle = "#9adfd4";
   context.font = '700 20px "PingFang SC", "Microsoft YaHei", sans-serif';
-  context.fillText(`从夯到拉 · 嘉宾排名  /  ${posterDate()}`, PAGE_PADDING + 40, 151);
+  context.fillText(`从夯到拉 · 自定义排名  /  ${posterDate()}`, PAGE_PADDING + 40, 151);
 
   const qrBoxSize = 108;
   const qrBoxX = POSTER_WIDTH - PAGE_PADDING - qrBoxSize - 14;
@@ -244,10 +244,10 @@ export async function generateRankingPoster(
   context.fillText("niu123.net/ranking", qrBoxX - 18, 139);
 
   const loadedImages = new Map<string, HTMLImageElement>();
-  await Promise.all(people.map(async (person) => {
-    if (!person.coverImage) return;
+  await Promise.all(items.map(async (item) => {
+    if (!item.image) return;
     try {
-      loadedImages.set(person.id, await loadImage(person.coverImage));
+      loadedImages.set(item.id, await loadImage(item.image));
     } catch {
       // A missing photo should not prevent the rest of the poster from being shared.
     }
@@ -293,8 +293,8 @@ export async function generateRankingPoster(
     context.stroke();
 
     row.personIds.forEach((personId, index) => {
-      const person = peopleById.get(personId);
-      if (!person) return;
+      const item = itemsById.get(personId);
+      if (!item) return;
       const column = index % cardsPerLine;
       const line = Math.floor(index / cardsPerLine);
       const cellX = PAGE_PADDING + LABEL_WIDTH + column * cellWidth;
@@ -315,7 +315,7 @@ export async function generateRankingPoster(
       context.font = '750 24px "PingFang SC", "Microsoft YaHei", sans-serif';
       context.textAlign = "center";
       context.textBaseline = "alphabetic";
-      const visibleName = person.name.length > 8 ? `${person.name.slice(0, 8)}…` : person.name;
+      const visibleName = item.name.length > 8 ? `${item.name.slice(0, 8)}…` : item.name;
       context.fillText(visibleName, cellX + cellWidth / 2, cellY + 184, cellWidth - 18);
     });
 

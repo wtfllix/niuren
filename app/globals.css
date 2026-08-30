@@ -946,6 +946,14 @@ body::before { opacity: .08; }
 .manager-no-videos,
 .manager-empty { margin: 0; padding: 55px 20px; color: var(--ink-soft); text-align: center; border: 1px dashed rgba(39,51,74,.22); }
 .manager-empty button { color: white; background: var(--forest); border: 0; }
+.ranking-manager-items { display: grid; gap: 13px; }
+.ranking-manager-item { overflow: hidden; border: 1px solid rgba(39,51,74,.17); border-radius: 10px; }
+.ranking-manager-item > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 14px; background: rgba(247,234,208,.55); }
+.ranking-manager-item > header strong { min-width: 0; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-manager-item > header div { display: flex; flex: none; gap: 6px; }
+.ranking-manager-item > header button { min-width: 30px; height: 28px; color: var(--ink); background: white; border: 1px solid rgba(39,51,74,.22); border-radius: 6px; cursor: pointer; }
+.ranking-manager-item > header button.is-remove { padding-inline: 9px; color: #a34d4a; }
+.ranking-manager-item-body { padding: 15px; }
 
 .comment-manager { min-height: 520px; padding: 26px 30px 40px; background: rgba(255,250,240,.72); border: 1.5px solid rgba(39,51,74,.5); border-radius: 20px; }
 .comment-manager-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid rgba(39,51,74,.15); }
@@ -1284,9 +1292,16 @@ body::before { opacity: .17; }
 
 /* Personal "从夯到拉" ranking board */
 .ranking-page { padding-block: 30px 70px; }
+.ranking-board-switcher { display: flex; width: min(100%, 980px); gap: 8px; margin: 0 auto 12px; padding-bottom: 3px; overflow-x: auto; }
+.ranking-board-switcher button { display: grid; min-width: 130px; gap: 2px; padding: 10px 14px; color: var(--ink-soft); background: rgba(255,250,240,.7); border: 1px solid rgba(39,51,74,.22); border-radius: 10px; text-align: left; cursor: pointer; }
+.ranking-board-switcher button strong { font-size: 11px; }
+.ranking-board-switcher button small { font-size: 8px; }
+.ranking-board-switcher button.is-active { color: white; background: var(--forest-dark); border-color: var(--forest-dark); }
+.ranking-empty-catalog { padding: 50px 20px; color: var(--ink-soft); text-align: center; }
 .ranking-board { width: min(100%, 980px); margin: 0 auto; overflow: hidden; background: rgba(255,250,240,.67); border: 1.5px solid rgba(39,51,74,.55); border-radius: 18px; box-shadow: 0 20px 50px rgba(66,48,27,.13), inset 0 1px rgba(255,255,255,.82); }
 .ranking-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 8px 12px 8px 18px; color: #eef3f4; background: linear-gradient(145deg, #2c4654, #243842); border-bottom: 1px solid rgba(255,255,255,.1); }
 .ranking-toolbar h2 { margin: 0; font-size: 17px; letter-spacing: .05em; }
+.ranking-toolbar > div:first-child p { margin: 2px 0 0; color: #9adfd4; font-size: 8px; }
 .ranking-actions { display: flex; gap: 9px; }
 .ranking-actions button,
 .ranking-pool header > button { min-height: 32px; padding: 0 11px; color: #eaf2f3; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.2); border-radius: 7px; font-size: 9px; font-weight: 750; cursor: pointer; }

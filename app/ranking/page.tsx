@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { RankingBoard } from "@/components/ranking-board";
-import { people } from "@/lib/content";
 import { copy } from "@/lib/copy";
+import { rankingCatalog } from "@/lib/ranking-items";
 
 export const metadata: Metadata = {
   title: copy.seo.rankingTitle,
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function RankingPage() {
   return (
     <div className="ranking-page shell">
-      <RankingBoard people={people} />
+      <RankingBoard boards={rankingCatalog.boards} />
     </div>
   );
 }

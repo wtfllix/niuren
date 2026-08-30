@@ -8,6 +8,7 @@ const videos = JSON.parse(fs.readFileSync(path.join(root, "content/videos.json")
 const timelineEvents = JSON.parse(fs.readFileSync(path.join(root, "content/timeline-events.json"), "utf8"));
 const music = JSON.parse(fs.readFileSync(path.join(root, "content/music.json"), "utf8"));
 const homeMoments = JSON.parse(fs.readFileSync(path.join(root, "content/home-moments.json"), "utf8"));
+const rankingCatalog = JSON.parse(fs.readFileSync(path.join(root, "content/ranking-items.json"), "utf8"));
 const allowMissingAudio = process.env.ALLOW_MISSING_AUDIO_FILES === "true";
 const errors = [];
 
@@ -35,6 +36,32 @@ function filesUnder(directory) {
 }
 
 const imageReferences = new Set();
+const rankingImageReferences = new Set();
+const rankingBoardIds = new Set();
+let rankingItemCount = 0;
+for (const board of rankingCatalog.boards ?? []) {
+  if (rankingBoardIds.has(board.id)) errors.push(`榜单 ID 重复：${board.id}`);
+  rankingBoardIds.add(board.id);
+  const rankingItemIds = new Set();
+  for (const item of board.items ?? []) {
+    rankingItemCount += 1;
+    if (rankingItemIds.has(item.id)) errors.push(`榜单“${board.title}”的候选项 ID 重复：${item.id}`);
+    rankingItemIds.add(item.id);
+    if (!item.image) continue;
+    const filePath = publicFile(item.image, "/images/ranking/");
+    if (!filePath) continue;
+    rankingImageReferences.add(filePath);
+    if (!fs.existsSync(filePath)) errors.push(`夯拉榜图片不存在：${item.image}`);
+  }
+}
+
+const rankingImageDirectory = path.join(root, "public/images/ranking");
+for (const filePath of filesUnder(rankingImageDirectory)) {
+  if (!rankingImageReferences.has(filePath)) {
+    errors.push(`夯拉榜图片未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
+  }
+}
+
 for (const person of people) {
   const paths = [
     person.timelinePhoto,
@@ -150,5 +177,5 @@ if (errors.length) {
   console.error(["内容完整性校验失败：", ...errors.map((error) => `- ${error}`)].join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`内容完整性校验通过：${people.length} 位人物，${timelineEvents.length} 个行程节点，${videos.length} 条视频资料，${imageReferences.size} 张内容图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐。`);
+  console.log(`内容完整性校验通过：${people.length} 位人物，${rankingCatalog.boards.length} 个榜单及 ${rankingItemCount} 个候选项，${timelineEvents.length} 个行程节点，${videos.length} 条视频资料，${imageReferences.size} 张内容图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐。`);
 }

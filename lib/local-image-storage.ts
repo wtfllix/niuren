@@ -41,7 +41,7 @@ async function storeImage({
   mimeType: SupportedImageType;
   slug: string;
   imageName: string;
-  collection: "people" | "events" | "videos";
+  collection: "people" | "events" | "videos" | "ranking";
 }) {
   if (!slugPattern.test(slug) || !namePattern.test(imageName)) {
     throw new Error("请先填写有效的页面短地址。");
@@ -77,4 +77,8 @@ export function storeTimelineEventImage(input: StoreImageInput) {
 
 export function storeVideoImage(input: StoreImageInput) {
   return storeImage({ ...input, collection: "videos" });
+}
+
+export function storeRankingImage(input: StoreImageInput) {
+  return storeImage({ ...input, collection: "ranking" });
 }
