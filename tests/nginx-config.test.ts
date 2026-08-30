@@ -52,4 +52,18 @@ describe("production Nginx cache boundaries", () => {
     expect(deploymentScript).toContain('copy_next_static "$expected_image_ref"');
     expect(deploymentScript).toContain('mv -Tf "$static_root/.current-$short_sha" "$static_root/current"');
   });
+
+  it("does not let Docker database checks consume the SSH deployment script", () => {
+    const databaseChecks = deploymentScript
+      .split("\n")
+      .filter(
+        (line) =>
+          line.includes("docker compose exec -T db") &&
+          (line.includes(" -c \"") || line.includes(" pg_dump ")),
+      );
+
+    expect(databaseChecks.length).toBeGreaterThan(0);
+    expect(databaseChecks.every((line) => line.includes("</dev/null"))).toBe(true);
+    expect(deploymentScript).toContain("trap - EXIT\n  if (( status != 0 )); then rollback; fi\n  exit \"$status\"");
+  });
 });
