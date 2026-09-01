@@ -78,20 +78,26 @@ export function DanmuDashboard() {
     fetchJson<DanmuLiveResponse>("/api/v1/danmu/live", signal)
   ), []);
 
-  const fetchLatestStats = useCallback(async (signal?: AbortSignal) => Promise.all([
+  const fetchStableStats = useCallback(async (signal?: AbortSignal) => Promise.all([
     fetchJson<DanmuCountsResponse>("/api/v1/danmu/message-counts?scope=session", signal),
     fetchJson<DanmuTopMessagesResponse>("/api/v1/danmu/top-messages", signal),
-    fetchJson<DanmuRealtimeTopMessagesResponse>("/api/v1/danmu/realtime-top-messages", signal),
   ]), []);
+
+  const fetchRealtimeTopMessages = useCallback(async (signal?: AbortSignal) => (
+    fetchJson<DanmuRealtimeTopMessagesResponse>("/api/v1/danmu/realtime-top-messages", signal)
+  ), []);
 
   useEffect(() => {
     const controller = new AbortController();
     void fetchLive(controller.signal)
       .then((nextLive) => {
         setLive(nextLive);
-        return fetchLatestStats(controller.signal);
+        return Promise.all([
+          fetchStableStats(controller.signal),
+          fetchRealtimeTopMessages(controller.signal),
+        ]);
       })
-      .then(([nextCounts, nextTopMessages, nextRealtimeTopMessages]) => { setCounts(nextCounts); setTopMessages(nextTopMessages); setRealtimeTopMessages(nextRealtimeTopMessages); })
+      .then(([[nextCounts, nextTopMessages], nextRealtimeTopMessages]) => { setCounts(nextCounts); setTopMessages(nextTopMessages); setRealtimeTopMessages(nextRealtimeTopMessages); })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === "AbortError") return;
         setError(caught instanceof Error ? caught.message : "弹幕数据暂时不可用");
@@ -117,12 +123,23 @@ export function DanmuDashboard() {
     if (!live) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      void fetchLatestStats()
-        .then(([nextCounts, nextTopMessages, nextRealtimeTopMessages]) => { setCounts(nextCounts); setTopMessages(nextTopMessages); setRealtimeTopMessages(nextRealtimeTopMessages); })
+      void fetchStableStats()
+        .then(([nextCounts, nextTopMessages]) => { setCounts(nextCounts); setTopMessages(nextTopMessages); })
         .catch(() => setRefreshWarning("最新直播统计更新慢了一拍，正在保留上一份数据"));
     }, 30_000);
     return () => window.clearInterval(timer);
-  }, [live, fetchLatestStats]);
+  }, [live, fetchStableStats]);
+
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void fetchRealtimeTopMessages()
+        .then((nextRealtimeTopMessages) => { setRealtimeTopMessages(nextRealtimeTopMessages); setRefreshWarning(null); })
+        .catch(() => setRefreshWarning("实时 Top 榜更新慢了一拍，正在保留上一份数据"));
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [live, fetchRealtimeTopMessages]);
 
   const peak = counts?.summary.peak ?? null;
 
@@ -146,7 +163,7 @@ export function DanmuDashboard() {
       {refreshWarning ? <p className="echo-refresh-warning">{refreshWarning}</p> : null}
 
       <section className="echo-section echo-realtime-ranking" aria-labelledby="echo-realtime-ranking-title">
-        <header className="echo-section-heading"><div><p>WHAT&apos;S TRENDING</p><h2 id="echo-realtime-ranking-title">刚刚大家在刷什么？</h2></div><span>已隐藏纯符号与纯笑声 · 每 30 秒更新</span></header>
+        <header className="echo-section-heading"><div><p>WHAT&apos;S TRENDING</p><h2 id="echo-realtime-ranking-title">刚刚大家在刷什么？</h2></div><span>已隐藏纯符号与纯笑声 · 每 10 秒更新</span></header>
         <div className="echo-window-grid">{(["1m", "5m", "10m"] as const).map((windowName) => {
           const windowData = realtimeTopMessages?.windows.find((item) => item.window === windowName);
           const label = windowName === "1m" ? "最近 1 分钟" : windowName === "5m" ? "最近 5 分钟" : "最近 10 分钟";
