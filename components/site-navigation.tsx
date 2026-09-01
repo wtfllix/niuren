@@ -15,6 +15,7 @@ const navigationItems: readonly NavigationItem[] = [
   { label: copy.navigation.say, href: "/say", kind: "interactive" },
   { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
   { label: copy.navigation.stats, href: "/stats", kind: "static" },
+  { label: copy.navigation.danmu, href: "/danmu", kind: "static" },
   { label: copy.navigation.liveRoom, href: "https://www.huya.com/116864", kind: "external" },
   { label: copy.navigation.community, href: "https://kook.vip/2LFfNQ", kind: "external" },
 ] as const;

@@ -55,6 +55,7 @@ Next.js standalone 容器
 | `/people` | 全部嘉宾与搜索 |
 | `/ranking` | 浏览器本地夯拉榜 |
 | `/stats` | 行程节点五星评分榜与分布统计 |
+| `/danmu` | 最新直播弹幕：1/5/10 分钟 Top 10、今日 Top 50 与最新一场热度轨迹 |
 | `/say` | “想对牛人说”匿名便利贴墙 |
 | `/privacy` | 匿名 Cookie、评分、访客统计与访问分析说明 |
 | `/manage` | 本地人物维护，仅开发环境开放 |
@@ -190,6 +191,10 @@ docker compose stop db
 | `CF_ACCESS_TEAM_DOMAIN` | 启用任一公开留言时必填 | Cloudflare Access 团队域名，例如 `team.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | 启用任一公开留言时必填 | 统一留言审核 Access 应用的 Audience 标签 |
 | `COMMENT_ADMIN_EMAILS` | 启用任一公开留言时必填 | 可审核留言和便利贴的邮箱，多个邮箱用英文逗号分隔 |
+| `DANMU_API_BASE_URL` | 启用弹幕数据时必填 | 监听器 HTTPS API 基址，仅供 Next.js 服务端访问 |
+| `DANMU_API_TOKEN` | 启用弹幕数据时必填 | 监听器独立只读令牌，不得使用管理员令牌或 `NEXT_PUBLIC_` 前缀 |
+| `DANMU_EXTERNAL_ROOM_ID` | 启用弹幕数据时必填 | 当前环境读取的虎牙公开房间号 |
+| `DANMU_TEST_MODE` | 否 | 替身直播间联调时设为 `true`，页面会显示测试数据提示 |
 
 `NEXT_PUBLIC_*` 会进入浏览器构建产物，不能存放密码、API Token 或私钥。`.env` 与 `.env.local` 已被 Git 忽略，不要强制提交。
 

@@ -222,6 +222,10 @@ openssl rand -hex 48
 NEXT_PUBLIC_SITE_URL=https://niu123.net
 NEXT_PUBLIC_CF_BEACON_TOKEN=
 NEXT_PUBLIC_CORRECTION_URL=
+DANMU_API_BASE_URL=https://api.niu123.net
+DANMU_API_TOKEN=这里填写网站专用的只读弹幕令牌
+DANMU_EXTERNAL_ROOM_ID=这里填写当前监听的虎牙房间号
+DANMU_TEST_MODE=false
 WEB_IMAGE=ghcr.io/wtfllix/niuren
 IMAGE_TAG=latest
 WEB_PORT=3000
@@ -244,6 +248,7 @@ COMMENT_ADMIN_EMAILS=
 注意：
 
 - 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
+- `DANMU_EXTERNAL_ROOM_ID` 使用虎牙公开房间号（例如 `998`），不是监听器数据库内部 UUID。切换监听房间后需同步修改 VPS `.env` 并重建 Web 容器；`DANMU_API_TOKEN` 只放在 VPS，禁止提交到仓库。
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
 - `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
 - 生产构建会拒绝缺失、localhost 或非 HTTPS 的 `NEXT_PUBLIC_SITE_URL`；容器健康检查会在数据库功能缺少数据库地址或 Cookie 密钥时返回 503。

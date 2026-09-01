@@ -1,0 +1,84 @@
+import { z } from "zod";
+
+const nullableIsoTime = z.string().datetime({ offset: true }).nullable();
+const decimalString = z.string().regex(/^\d+$/);
+
+export const upstreamRoomSchema = z.object({
+  id: z.uuid(),
+  external_room_id: z.string().min(1),
+  anchor_name: z.string().min(1),
+  runtime_status: z.string().min(1),
+  last_checked_at: nullableIsoTime,
+  last_message_at: nullableIsoTime,
+  metadata: z.object({
+    title: z.string().nullable().optional(),
+    category: z.string().nullable().optional(),
+    liveStatus: z.number().nullable().optional(),
+  }).nullable().optional(),
+});
+
+export const upstreamRoomsSchema = z.array(upstreamRoomSchema);
+
+export const upstreamCountItemSchema = z.object({
+  bucket_at: z.string().datetime({ offset: true }),
+  message_count: decimalString,
+});
+
+export const upstreamCountsSchema = z.array(upstreamCountItemSchema);
+
+export const upstreamTopMessageSchema = z.object({
+  rank: decimalString,
+  content: z.string(),
+  message_count: decimalString,
+  share: z.number().min(0),
+});
+
+export const upstreamTopMessagesSchema = z.array(upstreamTopMessageSchema);
+
+export const upstreamRealtimeTopMessagesSchema = z.object({
+  room_id: z.uuid(),
+  as_of: z.string().datetime({ offset: true }),
+  generated_at: z.string().datetime({ offset: true }),
+  windows: z.array(z.object({
+    window: z.enum(["1m", "5m", "10m"]),
+    from: z.string().datetime({ offset: true }),
+    to: z.string().datetime({ offset: true }),
+    total_messages: decimalString,
+    data_complete: z.boolean().nullable(),
+    items: z.array(upstreamTopMessageSchema),
+  })),
+});
+
+export const upstreamSessionSchema = z.object({
+  id: z.uuid(),
+  detected_started_at: z.string().datetime({ offset: true }),
+  detected_ended_at: nullableIsoTime,
+  platform_started_at: nullableIsoTime,
+  platform_ended_at: nullableIsoTime,
+  status: z.string().min(1),
+  metadata: z.object({
+    title: z.string().nullable().optional(),
+    category: z.string().nullable().optional(),
+    liveStatus: z.number().nullable().optional(),
+  }).nullable().optional(),
+});
+
+export const upstreamSessionsSchema = z.array(upstreamSessionSchema);
+
+export const upstreamMessageSchema = z.object({
+  occurred_at: z.string().datetime({ offset: true }),
+  content: z.string().max(1_000),
+});
+
+export const upstreamMessagesSchema = z.array(upstreamMessageSchema);
+
+export type UpstreamRoom = z.infer<typeof upstreamRoomSchema>;
+export type UpstreamCountItem = z.infer<typeof upstreamCountItemSchema>;
+export type UpstreamTopMessage = z.infer<typeof upstreamTopMessageSchema>;
+export type UpstreamSession = z.infer<typeof upstreamSessionSchema>;
+
+export function safeDecimalNumber(value: string, field: string) {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) throw new Error(`${field} 超出 JavaScript 安全整数范围`);
+  return parsed;
+}

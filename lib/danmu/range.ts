@@ -1,0 +1,45 @@
+import type { DanmuInterval, DanmuScope } from "@/lib/danmu/types";
+
+const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+function shanghaiDayStart(now: Date) {
+  const shifted = new Date(now.getTime() + SHANGHAI_OFFSET_MS);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - SHANGHAI_OFFSET_MS);
+}
+
+export function shanghaiDate(now: Date) {
+  const shifted = new Date(now.getTime() + SHANGHAI_OFFSET_MS);
+  return [
+    shifted.getUTCFullYear(),
+    String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+    String(shifted.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+export function parseDanmuScope(value: string | null): DanmuScope {
+  if (value === "session" || value === "7d" || value === "30d") return value;
+  return "day";
+}
+
+export function createDanmuRange(scope: Exclude<DanmuScope, "session">, now = new Date()) {
+  const today = shanghaiDayStart(now);
+  const days = scope === "30d" ? 30 : scope === "7d" ? 7 : 1;
+  const from = new Date(today.getTime() - (days - 1) * DAY_MS);
+  return {
+    from,
+    to: now,
+    interval: (scope === "day" ? "5m" : "1h") as DanmuInterval,
+  };
+}
+
+export function createSessionRange(startedAt: string, endedAt: string | null, now = new Date()) {
+  const rawFrom = new Date(startedAt);
+  const to = endedAt ? new Date(endedAt) : now;
+  if (!Number.isFinite(rawFrom.getTime()) || !Number.isFinite(to.getTime()) || rawFrom >= to) {
+    throw new Error("直播场次时间范围无效");
+  }
+  const from = new Date(Math.floor(rawFrom.getTime() / FIVE_MINUTES_MS) * FIVE_MINUTES_MS);
+  return { from, to, interval: "5m" as const };
+}

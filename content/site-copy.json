@@ -14,6 +14,7 @@
     "blindGame": "盲排挑战",
     "bracketGame": "二选一",
     "stats": "行程评分",
+    "danmu": "直播弹幕",
     "say": "想对牛人说",
     "community": "反馈建议"
   },
@@ -107,6 +108,10 @@
     "title": "行程评分榜",
     "description": "为每段同行与直播旅程留下五星印象，按平均评分和参与人数查看大家最喜欢的行程节点。"
   },
+  "danmu": {
+    "title": "最新直播弹幕",
+    "description": "看看今天最常出现的 50 条弹幕，以及最新一场直播的热度轨迹。"
+  },
   "person": {
     "backButton": "回去接着顺藤摸瓜",
     "eyebrowPrefix": "她的这一页",
@@ -167,6 +172,8 @@
     "rankingDescription": "使用夯拉榜独立候选数据，在浏览器中制作你的从夯到拉五档排名。",
     "statsTitle": "行程评分榜",
     "statsDescription": "查看各个行程节点的平均星级、参与人数与五星分布。",
+    "danmuTitle": "最新直播弹幕",
+    "danmuDescription": "查看今日弹幕 Top 50 和最新一场直播的热度轨迹。",
     "sayTitle": "想对牛人说",
     "sayDescription": "匿名写下一张给牛人的便利贴，并按时间浏览大家留下的话。",
     "blindGameTitle": "盲排挑战",
