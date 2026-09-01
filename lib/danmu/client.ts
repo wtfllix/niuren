@@ -188,7 +188,7 @@ export async function getDanmuCounts(scope: DanmuScope): Promise<DanmuCountsResp
 export async function getDanmuTopMessages(now = new Date()): Promise<DanmuTopMessagesResponse> {
   const room = await getRoom();
   const date = shanghaiDate(now);
-  const parameters = new URLSearchParams({ room_id: room.id, date });
+  const parameters = new URLSearchParams({ room_id: room.id, date, limit: "100" });
   const upstream = await requestUpstream(`/api/v1/analytics/top-messages?${parameters}`, upstreamTopMessagesSchema);
   return {
     scope: "day",
