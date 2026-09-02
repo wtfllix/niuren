@@ -24,6 +24,11 @@ const VIDEO_ROUTE_STORAGE_KEY = "niuren-home-video-route";
 const VIDEO_LOAD_TIMEOUT_MS = 8_000;
 const VIDEO_STALL_TIMEOUT_MS = 6_000;
 const MIN_VIDEO_BUFFER_SECONDS = 1.5;
+const MOBILE_VIDEO_QUERY = "(max-width: 760px), (max-width: 900px) and (pointer: coarse)";
+
+type NavigatorWithConnection = Navigator & {
+  connection?: EventTarget & { saveData?: boolean };
+};
 
 function getBufferedSeconds(video: HTMLVideoElement) {
   for (let index = 0; index < video.buffered.length; index += 1) {
@@ -38,10 +43,15 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [comments, setComments] = useState<PublicCommentFeedResponse["comments"]>([]);
   const [isPageVisible, setIsPageVisible] = useState(true);
+  const [isInViewport, setIsInViewport] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
+  const [automaticPlaybackAllowed, setAutomaticPlaybackAllowed] = useState(false);
+  const [playbackRequested, setPlaybackRequested] = useState(false);
   const [videoRouteIndex, setVideoRouteIndex] = useState(DEFAULT_MEDIA_ROUTE_INDEX);
   const [videoUnavailable, setVideoUnavailable] = useState(false);
+  const replayRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const hasAutoPlayedRef = useRef(false);
   const preferredRouteRef = useRef(DEFAULT_MEDIA_ROUTE_INDEX);
   const routeOrderRef = useRef(getMediaRouteOrder(DEFAULT_MEDIA_ROUTE_INDEX));
   const routePositionRef = useRef(0);
@@ -75,7 +85,7 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
   const switchToNextVideoRoute = () => {
     const video = videoRef.current;
-    if (!video || !current) return;
+    if (!video || !current || !playbackRequested) return;
     clearLoadTimeout();
     clearStallTimeout();
 
@@ -84,6 +94,7 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
       clearLoadTimeout();
       clearStallTimeout();
       setVideoUnavailable(true);
+      setPlaybackRequested(false);
       return;
     }
 
@@ -94,7 +105,7 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
   const startLoadTimeout = () => {
     const video = videoRef.current;
-    if (!video || videoUnavailable) return;
+    if (!video || videoUnavailable || !playbackRequested) return;
     clearLoadTimeout();
     loadTimeoutRef.current = window.setTimeout(() => {
       loadTimeoutRef.current = null;
@@ -104,7 +115,14 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
   const monitorPlaybackStall = () => {
     const video = videoRef.current;
-    if (!video || paused || video.ended || videoUnavailable || stallTimeoutRef.current !== null) return;
+    if (
+      !video
+      || paused
+      || !playbackRequested
+      || video.ended
+      || videoUnavailable
+      || stallTimeoutRef.current !== null
+    ) return;
     stallTimeoutRef.current = window.setTimeout(() => {
       stallTimeoutRef.current = null;
       if (
@@ -127,6 +145,37 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
   }, []);
 
   useEffect(() => {
+    const mobile = window.matchMedia(MOBILE_VIDEO_QUERY);
+    const connection = (navigator as NavigatorWithConnection).connection;
+    const updateAutomaticPlayback = () => {
+      setAutomaticPlaybackAllowed(!mobile.matches && connection?.saveData !== true);
+    };
+
+    updateAutomaticPlayback();
+    mobile.addEventListener("change", updateAutomaticPlayback);
+    connection?.addEventListener("change", updateAutomaticPlayback);
+    return () => {
+      mobile.removeEventListener("change", updateAutomaticPlayback);
+      connection?.removeEventListener("change", updateAutomaticPlayback);
+    };
+  }, []);
+
+  useEffect(() => {
+    const section = replayRef.current;
+    if (!section || typeof IntersectionObserver === "undefined") {
+      setIsInViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInViewport(entry.isIntersecting),
+      { rootMargin: "120px 0px", threshold: 0.15 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     try {
       const savedRoute = Number(window.sessionStorage.getItem(VIDEO_ROUTE_STORAGE_KEY));
       if (Number.isInteger(savedRoute)) preferredRouteRef.current = getMediaRouteOrder(savedRoute)[0];
@@ -134,6 +183,17 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
       // sessionStorage may be unavailable in private browsing or restricted contexts.
     }
   }, []);
+
+  useEffect(() => {
+    if (
+      hasAutoPlayedRef.current
+      || !automaticPlaybackAllowed
+      || reduceMotion
+      || !isInViewport
+    ) return;
+    hasAutoPlayedRef.current = true;
+    setPlaybackRequested(true);
+  }, [automaticPlaybackAllowed, isInViewport, reduceMotion]);
 
   useEffect(() => {
     if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
@@ -172,26 +232,26 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
     return () => controller.abort();
   }, []);
 
-  const paused = reduceMotion || !isPageVisible;
+  const paused = reduceMotion || !isPageVisible || !isInViewport || !playbackRequested;
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (paused || videoUnavailable) {
+    if (paused || videoUnavailable || !playbackRequested) {
       video.pause();
       return;
     }
     void video.play().catch(() => undefined);
-  }, [activeIndex, paused, videoRouteIndex, videoUnavailable]);
+  }, [activeIndex, paused, playbackRequested, videoRouteIndex, videoUnavailable]);
 
   useEffect(() => {
-    if (paused || moments.length < 2) return;
+    if (playbackRequested || reduceMotion || !isPageVisible || !isInViewport || moments.length < 2) return;
     const timer = window.setTimeout(
       () => setActiveIndex((current) => (current + 1) % moments.length),
       intervalMs,
     );
     return () => window.clearTimeout(timer);
-  }, [activeIndex, intervalMs, moments.length, paused]);
+  }, [activeIndex, intervalMs, isInViewport, isPageVisible, moments.length, playbackRequested, reduceMotion]);
 
   const currentComments = useMemo(
     () => comments.filter((comment) => comment.personId === current?.personId).slice(0, 2),
@@ -204,17 +264,28 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
   if (!current) return null;
 
-  const goTo = (index: number) => setActiveIndex((index + moments.length) % moments.length);
+  const playMoment = (index: number) => {
+    const nextIndex = (index + moments.length) % moments.length;
+    if (nextIndex === activeIndex && videoRef.current?.ended) videoRef.current.currentTime = 0;
+    setActiveIndex(nextIndex);
+    setPlaybackRequested(true);
+  };
+
+  const showNextPoster = () => {
+    setPlaybackRequested(false);
+    setActiveIndex((index) => (index + 1) % moments.length);
+  };
 
   return (
     <section
+      ref={replayRef}
       className="moment-replay"
       aria-label="暧昧瞬间回放"
       onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") goTo(activeIndex - 1);
-        if (event.key === "ArrowRight") goTo(activeIndex + 1);
-        if (event.key === "Home") goTo(0);
-        if (event.key === "End") goTo(moments.length - 1);
+        if (event.key === "ArrowLeft") playMoment(activeIndex - 1);
+        if (event.key === "ArrowRight") playMoment(activeIndex + 1);
+        if (event.key === "Home") playMoment(0);
+        if (event.key === "End") playMoment(moments.length - 1);
       }}
     >
       <header className="moment-replay-header">
@@ -235,12 +306,12 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
           ref={videoRef}
           key={current.videoId}
           className="moment-replay-image"
-          src={getMediaSource(current.videoSrc, videoRouteIndex)}
+          src={playbackRequested ? getMediaSource(current.videoSrc, videoRouteIndex) : undefined}
           poster={current.posterSrc}
           muted
-          autoPlay={!reduceMotion}
+          autoPlay={playbackRequested && !reduceMotion}
           playsInline
-          preload="metadata"
+          preload={playbackRequested ? "metadata" : "none"}
           onLoadStart={startLoadTimeout}
           onLoadedMetadata={(event) => {
             const resumeTime = pendingResumeTimeRef.current;
@@ -263,9 +334,20 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
           onWaiting={monitorPlaybackStall}
           onStalled={monitorPlaybackStall}
           onError={switchToNextVideoRoute}
-          onEnded={() => goTo(activeIndex + 1)}
+          onEnded={showNextPoster}
         />
         <div className="moment-replay-shade" aria-hidden="true" />
+        {!playbackRequested ? (
+          <button
+            className="moment-video-play"
+            type="button"
+            onClick={() => playMoment(activeIndex)}
+            aria-label={`播放当前片段：${current.shortTitle}`}
+          >
+            <PlayIcon />
+            <span>播放片段</span>
+          </button>
+        ) : null}
 
         <div key={`${current.videoId}-danmaku`} className="moment-replay-danmaku">
           {displayItems.map((item, index) => {
@@ -296,7 +378,7 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
       <footer className="moment-replay-footer">
         <div className="moment-replay-controls">
-          <button type="button" onClick={() => goTo(activeIndex - 1)} aria-label="上一段">
+          <button type="button" onClick={() => playMoment(activeIndex - 1)} aria-label="播放上一段">
             <ArrowLeftIcon />
           </button>
           <div className="moment-replay-dots" aria-label="选择回放片段">
@@ -305,13 +387,13 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
                 key={moment.videoId}
                 type="button"
                 className={index === activeIndex ? "is-active" : ""}
-                onClick={() => goTo(index)}
-                aria-label={`第 ${index + 1} 段：${moment.personName}`}
+                onClick={() => playMoment(index)}
+                aria-label={`播放第 ${index + 1} 段：${moment.personName}`}
                 aria-current={index === activeIndex ? "true" : undefined}
               />
             ))}
           </div>
-          <button type="button" onClick={() => goTo(activeIndex + 1)} aria-label="下一段">
+          <button type="button" onClick={() => playMoment(activeIndex + 1)} aria-label="播放下一段">
             <ArrowLeftIcon className="is-next" />
           </button>
         </div>

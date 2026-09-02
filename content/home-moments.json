@@ -3,8 +3,8 @@
   "moments": [
     {
       "videoId": "video_mtenjvpg_00c88f6a",
-      "videoSrc": "/videos/home/8-24-1-mteolti3-d7d565.mp4",
-      "posterSrc": "/images/home-videos/8-24-1-mteolti3-d7d565-first-frame.jpg",
+      "videoSrc": "/videos/home/8-24-1-mteolti3-d7d565-540p-v2.mp4",
+      "posterSrc": "/images/home-videos/8-24-1-mteolti3-d7d565-poster-v2.jpg",
       "shortTitle": "三小只合照，可爱捏~",
       "order": 10,
       "enabled": true,
@@ -16,8 +16,8 @@
     },
     {
       "videoId": "video_mtawj1d2_e6503a84",
-      "videoSrc": "/videos/home/8-24-mtaxoqdl-46f528.mp4",
-      "posterSrc": "/images/home-videos/8-24-mtaxoqdl-46f528-first-frame.jpg",
+      "videoSrc": "/videos/home/8-24-mtaxoqdl-46f528-540p-v2.mp4",
+      "posterSrc": "/images/home-videos/8-24-mtaxoqdl-46f528-poster-v2.jpg",
       "shortTitle": "扳手腕算牵手吗？",
       "order": 20,
       "enabled": true,
@@ -33,8 +33,8 @@
     },
     {
       "videoId": "video_mt5e93jg_b02d8286",
-      "videoSrc": "/videos/home/yamzzi.mp4",
-      "posterSrc": "/images/home-videos/yamzzi-first-frame.jpg",
+      "videoSrc": "/videos/home/yamzzi-540p-v2.mp4",
+      "posterSrc": "/images/home-videos/yamzzi-poster-v2.jpg",
       "shortTitle": "少年的脸红",
       "order": 30,
       "enabled": true,
@@ -50,8 +50,8 @@
     },
     {
       "videoId": "video_mt5etxvt_03e968ca",
-      "videoSrc": "/videos/home/buwen-shendong.mp4",
-      "posterSrc": "/images/home-videos/buwen-shendong-first-frame.jpg",
+      "videoSrc": "/videos/home/buwen-shendong-540p-v2.mp4",
+      "posterSrc": "/images/home-videos/buwen-shendong-poster-v2.jpg",
       "shortTitle": "主动搭讪，顺势约饭",
       "order": 40,
       "enabled": true,
@@ -67,8 +67,8 @@
     },
     {
       "videoId": "video_mt5eblb7_1993d51c",
-      "videoSrc": "/videos/home/lengshuiyu.mp4",
-      "posterSrc": "/images/home-videos/lengshuiyu-first-frame.jpg",
+      "videoSrc": "/videos/home/lengshuiyu-540p-v2.mp4",
+      "posterSrc": "/images/home-videos/lengshuiyu-poster-v2.jpg",
       "shortTitle": "我是一只冷水鱼～",
       "order": 50,
       "enabled": true,
@@ -84,8 +84,8 @@
     },
     {
       "videoId": "video_mt5fa1j1_a513ed7e",
-      "videoSrc": "/videos/home/menghuwang.mp4",
-      "posterSrc": "/images/home-videos/menghuwang-first-frame.jpg",
+      "videoSrc": "/videos/home/menghuwang-540p-v2.mp4",
+      "posterSrc": "/images/home-videos/menghuwang-poster-v2.jpg",
       "shortTitle": "没有猛虎王我就要闹",
       "order": 60,
       "enabled": true,
