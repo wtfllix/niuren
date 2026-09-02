@@ -8,7 +8,8 @@ export function runtimeConfigurationErrors() {
   const visitorsEnabled = process.env.VISITOR_COUNTER_ENABLED !== "false";
   const commentsEnabled = process.env.COMMENTS_ENABLED === "true";
   const niurenNotesEnabled = process.env.NIUREN_NOTES_ENABLED === "true";
-  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled || niurenNotesEnabled;
+  const danmuHotEnabled = process.env.DANMU_HOT_RANKING_ENABLED === "true";
+  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled || niurenNotesEnabled || danmuHotEnabled;
   const databaseUrl = process.env.DATABASE_URL?.trim();
   const cookieSecret = process.env.RATING_COOKIE_SECRET?.trim();
 

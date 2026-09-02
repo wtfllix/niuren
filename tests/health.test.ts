@@ -20,6 +20,7 @@ describe("健康检查", () => {
     vi.stubEnv("NIUREN_NOTES_ENABLED", "true");
     vi.stubEnv("COMMENTS_ENABLED", "true");
     vi.stubEnv("RATINGS_ENABLED", "true");
+    vi.stubEnv("DANMU_HOT_RANKING_ENABLED", "true");
   });
 
   afterEach(() => vi.unstubAllEnvs());
@@ -33,7 +34,7 @@ describe("健康检查", () => {
     expect(await response.json()).toMatchObject({ status: "ok" });
     expect(database.query).toHaveBeenCalledWith(
       expect.stringContaining("niuren_note_likes"),
-      [true, true, true],
+      [true, true, true, true],
     );
   });
 

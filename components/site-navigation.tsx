@@ -16,7 +16,7 @@ const primaryItems: readonly NavigationItem[] = [
   { label: copy.navigation.home, href: "/", kind: "static" },
   { label: copy.navigation.say, shortLabel: "想说", href: "/say", kind: "interactive" },
   { label: copy.navigation.ranking, shortLabel: "榜单", href: "/ranking", kind: "interactive" },
-  { label: copy.navigation.danmu, shortLabel: "弹幕", href: "/danmu", kind: "static" },
+  { label: copy.navigation.danmu, shortLabel: "热榜", href: "/danmu/hot", kind: "interactive" },
 ] as const;
 
 const statsItem: NavigationItem = { label: copy.navigation.stats, href: "/stats", kind: "static" };

@@ -1,0 +1,252 @@
+import "server-only";
+import type { PoolClient, QueryResultRow } from "pg";
+import { databaseConfigured, getDatabasePool } from "@/lib/database";
+import { danmuHotContentId, normalizeDanmuHotContent } from "@/lib/danmu-hot-content";
+import type { AdminDanmuHotItem, DanmuHotItem, DanmuHotSort, DanmuHotStatus } from "@/lib/danmu-hot-types";
+
+type ImportedMessage = { content: string; messageCount: number; rank: number };
+type HotRow = QueryResultRow & {
+  id: string;
+  display_content: string;
+  status?: DanmuHotStatus;
+  first_seen_date: string | Date;
+  last_seen_date: string | Date;
+  total_message_count: string | number;
+  active_day_count: string | number;
+  like_count: string | number;
+  favorite_count: string | number;
+  liked_by_viewer?: boolean;
+  favorited_by_viewer?: boolean;
+  variants?: unknown;
+};
+
+export class DanmuHotItemNotFoundError extends Error {}
+export class DanmuHotMergeError extends Error {}
+
+export function danmuHotEnabled() {
+  return process.env.DANMU_HOT_RANKING_ENABLED === "true" && databaseConfigured();
+}
+
+function isoDate(value: string | Date) {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+}
+
+function toHotItem(row: HotRow): DanmuHotItem {
+  return {
+    id: row.id,
+    content: row.display_content,
+    firstSeenDate: isoDate(row.first_seen_date),
+    lastSeenDate: isoDate(row.last_seen_date),
+    totalMessageCount: Number(row.total_message_count),
+    activeDayCount: Number(row.active_day_count),
+    likeCount: Number(row.like_count),
+    favoriteCount: Number(row.favorite_count),
+    likedByViewer: Boolean(row.liked_by_viewer),
+    favoritedByViewer: Boolean(row.favorited_by_viewer),
+  };
+}
+
+function validDate(date: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(new Date(`${date}T00:00:00Z`).valueOf());
+}
+
+export async function importDanmuTopMessages(date: string, messages: ImportedMessage[]) {
+  if (!danmuHotEnabled()) throw new Error("弹幕热榜尚未启用。");
+  if (!validDate(date)) throw new Error("弹幕日期无效。");
+  const normalized = messages.flatMap((message) => {
+    const content = normalizeDanmuHotContent(message.content);
+    if (!content || content.length > 1_000) return [];
+    if (!Number.isSafeInteger(message.messageCount) || message.messageCount < 0) return [];
+    if (!Number.isSafeInteger(message.rank) || message.rank < 1 || message.rank > 100) return [];
+    return [{ ...message, content, id: danmuHotContentId(content) }];
+  });
+  const pool = getDatabasePool();
+  if (!pool) throw new Error("数据库尚未配置。");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const message of normalized) {
+      const existingVariant = await client.query<{ item_id: string; id: string }>(
+        "SELECT item_id, id FROM danmu_hot_variants WHERE normalized_content = $1",
+        [message.content],
+      );
+      const itemId = existingVariant.rows[0]?.item_id ?? message.id;
+      const variantId = existingVariant.rows[0]?.id ?? message.id;
+      await client.query(
+        `INSERT INTO danmu_hot_items (id, display_content, first_seen_date, last_seen_date)
+         VALUES ($1, $2, $3, $3)
+         ON CONFLICT (id) DO UPDATE SET
+           first_seen_date = LEAST(danmu_hot_items.first_seen_date, EXCLUDED.first_seen_date),
+           last_seen_date = GREATEST(danmu_hot_items.last_seen_date, EXCLUDED.last_seen_date),
+           updated_at = NOW()`,
+        [itemId, message.content, date],
+      );
+      if (!existingVariant.rows[0]) {
+        await client.query(
+          `INSERT INTO danmu_hot_variants (id, item_id, content, normalized_content)
+           VALUES ($1, $1, $2, $2)
+           ON CONFLICT (normalized_content) DO NOTHING`,
+          [variantId, message.content],
+        );
+      }
+      await client.query(
+        `INSERT INTO danmu_hot_daily_counts (variant_id, observed_date, message_count, source_rank)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (variant_id, observed_date) DO UPDATE SET
+           message_count = EXCLUDED.message_count,
+           source_rank = EXCLUDED.source_rank,
+           updated_at = NOW()`,
+        [variantId, date, message.messageCount, message.rank],
+      );
+    }
+    await client.query("COMMIT");
+    return { imported: normalized.length, date };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+const aggregateSql = `SELECT item.id, item.display_content, item.status,
+  item.first_seen_date, item.last_seen_date,
+  COALESCE(SUM(daily.message_count), 0) AS total_message_count,
+  COUNT(DISTINCT daily.observed_date) AS active_day_count,
+  item.like_count, item.favorite_count`;
+const aggregateJoins = `FROM danmu_hot_items AS item
+  JOIN danmu_hot_variants AS variant ON variant.item_id = item.id
+  LEFT JOIN danmu_hot_daily_counts AS daily ON daily.variant_id = variant.id`;
+
+export async function getPublishedDanmuHotItems(deviceHash: string, sort: DanmuHotSort) {
+  const pool = danmuHotEnabled() ? getDatabasePool() : null;
+  if (!pool) return [];
+  const favoritesOnly = sort === "favorites";
+  const orderBy = sort === "likes"
+    ? "item.like_count DESC, total_message_count DESC, item.id"
+    : sort === "favorites"
+      ? "favorite.created_at DESC, item.id"
+      : "total_message_count DESC, item.like_count DESC, item.id";
+  const result = await pool.query<HotRow>(
+    `${aggregateSql},
+       EXISTS (SELECT 1 FROM danmu_hot_likes viewer_like WHERE viewer_like.item_id = item.id AND viewer_like.device_id_hash = $1) AS liked_by_viewer,
+       EXISTS (SELECT 1 FROM danmu_hot_favorites viewer_favorite WHERE viewer_favorite.item_id = item.id AND viewer_favorite.device_id_hash = $1) AS favorited_by_viewer
+     ${aggregateJoins}
+     ${favoritesOnly ? "JOIN danmu_hot_favorites AS favorite ON favorite.item_id = item.id AND favorite.device_id_hash = $1" : ""}
+     WHERE item.status = 'published'
+     GROUP BY item.id${favoritesOnly ? ", favorite.created_at" : ""}
+     ORDER BY ${orderBy}
+     LIMIT 100`,
+    [deviceHash],
+  );
+  return result.rows.map(toHotItem);
+}
+
+export async function getAdminDanmuHotItems(status: DanmuHotStatus, query = "") {
+  const pool = danmuHotEnabled() ? getDatabasePool() : null;
+  if (!pool) return [];
+  const result = await pool.query<HotRow>(
+    `${aggregateSql},
+       COALESCE(jsonb_agg(DISTINCT jsonb_build_object('id', variant.id, 'content', variant.content)), '[]'::jsonb) AS variants
+     ${aggregateJoins}
+     WHERE item.status = $1 AND ($2 = '' OR item.display_content ILIKE '%' || $2 || '%')
+     GROUP BY item.id
+     ORDER BY total_message_count DESC, item.last_seen_date DESC, item.id
+     LIMIT 200`,
+    [status, query.trim()],
+  );
+  return result.rows.map((row) => {
+    const item = toHotItem(row);
+    const rawVariants = Array.isArray(row.variants) ? row.variants : [];
+    return {
+      ...item,
+      status: row.status ?? status,
+      variants: rawVariants.map((variant) => ({
+        id: String((variant as { id?: unknown }).id ?? ""),
+        content: String((variant as { content?: unknown }).content ?? ""),
+      })),
+    } satisfies AdminDanmuHotItem;
+  });
+}
+
+export async function reviewDanmuHotItem(id: string, status: DanmuHotStatus, displayContent: string, reviewer: string) {
+  const content = normalizeDanmuHotContent(displayContent);
+  if (!content || content.length > 1_000) throw new Error("展示文案无效。");
+  const pool = danmuHotEnabled() ? getDatabasePool() : null;
+  if (!pool) throw new Error("弹幕热榜尚未启用。");
+  const result = await pool.query(
+    `UPDATE danmu_hot_items SET status = $2, display_content = $3,
+       reviewed_at = NOW(), reviewed_by = $4, updated_at = NOW() WHERE id = $1`,
+    [id, status, content, reviewer],
+  );
+  if (!result.rowCount) throw new DanmuHotItemNotFoundError("没有找到这条弹幕。");
+}
+
+async function refreshReactionCount(client: PoolClient, id: string, reaction: "like" | "favorite") {
+  const table = reaction === "like" ? "danmu_hot_likes" : "danmu_hot_favorites";
+  const column = reaction === "like" ? "like_count" : "favorite_count";
+  const result = await client.query<{ count: string | number }>(`SELECT COUNT(*) AS count FROM ${table} WHERE item_id = $1`, [id]);
+  const count = Number(result.rows[0]?.count ?? 0);
+  await client.query(`UPDATE danmu_hot_items SET ${column} = $2, updated_at = NOW() WHERE id = $1`, [id, count]);
+  return count;
+}
+
+export async function setDanmuHotReaction(id: string, deviceHash: string, reaction: "like" | "favorite", active: boolean) {
+  const pool = danmuHotEnabled() ? getDatabasePool() : null;
+  if (!pool) throw new Error("弹幕热榜尚未启用。");
+  const table = reaction === "like" ? "danmu_hot_likes" : "danmu_hot_favorites";
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${reaction}:${id}`]);
+    const item = await client.query<{ exists: boolean }>(
+      "SELECT EXISTS (SELECT 1 FROM danmu_hot_items WHERE id = $1 AND status = 'published') AS exists", [id],
+    );
+    if (!item.rows[0]?.exists) throw new DanmuHotItemNotFoundError("没有找到这条已收录弹幕。");
+    if (active) {
+      await client.query(`INSERT INTO ${table} (item_id, device_id_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [id, deviceHash]);
+    } else {
+      await client.query(`DELETE FROM ${table} WHERE item_id = $1 AND device_id_hash = $2`, [id, deviceHash]);
+    }
+    const count = await refreshReactionCount(client, id, reaction);
+    await client.query("COMMIT");
+    return { reaction, active, count };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function mergeDanmuHotItems(sourceId: string, targetId: string, reviewer: string) {
+  if (sourceId === targetId) throw new DanmuHotMergeError("不能合并同一条弹幕。");
+  const pool = danmuHotEnabled() ? getDatabasePool() : null;
+  if (!pool) throw new Error("弹幕热榜尚未启用。");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const items = await client.query<{ id: string }>("SELECT id FROM danmu_hot_items WHERE id = ANY($1::text[]) FOR UPDATE", [[sourceId, targetId]]);
+    if (items.rows.length !== 2) throw new DanmuHotItemNotFoundError("待合并的弹幕不存在。");
+    await client.query("UPDATE danmu_hot_variants SET item_id = $2 WHERE item_id = $1", [sourceId, targetId]);
+    await client.query(`INSERT INTO danmu_hot_likes (item_id, device_id_hash) SELECT $2, device_id_hash FROM danmu_hot_likes WHERE item_id = $1 ON CONFLICT DO NOTHING`, [sourceId, targetId]);
+    await client.query(`INSERT INTO danmu_hot_favorites (item_id, device_id_hash) SELECT $2, device_id_hash FROM danmu_hot_favorites WHERE item_id = $1 ON CONFLICT DO NOTHING`, [sourceId, targetId]);
+    await client.query("DELETE FROM danmu_hot_items WHERE id = $1", [sourceId]);
+    await refreshReactionCount(client, targetId, "like");
+    await refreshReactionCount(client, targetId, "favorite");
+    await client.query(
+      `UPDATE danmu_hot_items AS item SET first_seen_date = summary.first_seen,
+         last_seen_date = summary.last_seen, reviewed_at = NOW(), reviewed_by = $2, updated_at = NOW()
+       FROM (SELECT MIN(daily.observed_date) AS first_seen, MAX(daily.observed_date) AS last_seen
+         FROM danmu_hot_variants variant JOIN danmu_hot_daily_counts daily ON daily.variant_id = variant.id
+         WHERE variant.item_id = $1) summary WHERE item.id = $1`,
+      [targetId, reviewer],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}

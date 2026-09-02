@@ -121,6 +121,18 @@ describe("生产运行配置", () => {
     ]);
   });
 
+  it("启用弹幕热榜互动时要求数据库和匿名设备密钥", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RATINGS_ENABLED", "false");
+    vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
+    vi.stubEnv("COMMENTS_ENABLED", "false");
+    vi.stubEnv("NIUREN_NOTES_ENABLED", "false");
+    vi.stubEnv("DANMU_HOT_RANKING_ENABLED", "true");
+    vi.stubEnv("DATABASE_URL", "");
+    vi.stubEnv("RATING_COOKIE_SECRET", "");
+    expect(runtimeConfigurationErrors()).toHaveLength(2);
+  });
+
   it("接受完整的留言审核配置", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("RATINGS_ENABLED", "false");

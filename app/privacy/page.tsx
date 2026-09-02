@@ -12,6 +12,7 @@ const sections = [
   [copy.privacy.ratingTitle, copy.privacy.ratingDescription],
   [copy.privacy.commentTitle, copy.privacy.commentDescription],
   [copy.privacy.noteTitle, copy.privacy.noteDescription],
+  [copy.privacy.danmuHotTitle, copy.privacy.danmuHotDescription],
   [copy.privacy.analyticsTitle, copy.privacy.analyticsDescription],
   [copy.privacy.controlTitle, copy.privacy.controlDescription],
 ] as const;

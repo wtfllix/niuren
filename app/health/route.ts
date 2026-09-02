@@ -41,11 +41,22 @@ export async function GET() {
             AND to_regclass('public.event_ratings_event_updated_idx') IS NOT NULL
           )
           ELSE TRUE
+        END
+        AND CASE
+          WHEN $4::boolean THEN (
+            to_regclass('public.danmu_hot_items') IS NOT NULL
+            AND to_regclass('public.danmu_hot_variants') IS NOT NULL
+            AND to_regclass('public.danmu_hot_daily_counts') IS NOT NULL
+            AND to_regclass('public.danmu_hot_likes') IS NOT NULL
+            AND to_regclass('public.danmu_hot_favorites') IS NOT NULL
+          )
+          ELSE TRUE
         END AS schema_ready`,
         [
           process.env.NIUREN_NOTES_ENABLED === "true",
           process.env.COMMENTS_ENABLED === "true",
           process.env.RATINGS_ENABLED === "true",
+          process.env.DANMU_HOT_RANKING_ENABLED === "true",
         ],
       );
       if (!result.rows[0]?.schema_ready) {
