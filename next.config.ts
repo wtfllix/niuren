@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
+import { AUDIO_ROUTE_BASES } from "./lib/audio-sources";
 
 const isDev = process.env.NODE_ENV === "development";
 const scriptSources = ["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com"];
+const audioSources = AUDIO_ROUTE_BASES.filter(Boolean);
 
 if (isDev) scriptSources.push("'unsafe-eval'");
 
@@ -12,7 +14,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self' https://cloudflareinsights.com",
-  "media-src 'self'",
+  `media-src 'self' ${audioSources.join(" ")}`,
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",

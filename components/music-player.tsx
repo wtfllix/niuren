@@ -2,6 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import {
+  DEFAULT_AUDIO_ROUTE_INDEX,
+  getAudioRouteOrder,
+  getAudioSource,
+} from "@/lib/audio-sources";
 import type { MusicTrack } from "@/lib/music";
 
 type MusicPlayerProps = {
@@ -15,6 +20,10 @@ const MOBILE_PLAYBACK_QUERY = "(max-width: 760px), (max-width: 900px) and (point
 const START_TIME_SECONDS = 10;
 const DEFAULT_VOLUME = 0.5;
 const CONTINUE_WHEN_LEAVING_STORAGE_KEY = "niuren-music-continue-when-leaving";
+const AUDIO_ROUTE_STORAGE_KEY = "niuren-music-audio-route";
+const SOURCE_LOAD_TIMEOUT_MS = 8_000;
+const PLAYBACK_STALL_TIMEOUT_MS = 6_000;
+const MIN_BUFFERED_AHEAD_SECONDS = 1.5;
 
 function mobilePlaybackBlocked() {
   return typeof window !== "undefined" && window.matchMedia(MOBILE_PLAYBACK_QUERY).matches;
@@ -30,6 +39,15 @@ function chooseRandomTrack(length: number, currentIndex: number | null) {
 function seekToTrackStart(audio: HTMLAudioElement) {
   if (!Number.isFinite(audio.duration)) return;
   audio.currentTime = audio.duration > START_TIME_SECONDS ? START_TIME_SECONDS : 0;
+}
+
+function getBufferedSeconds(audio: HTMLAudioElement) {
+  for (let index = 0; index < audio.buffered.length; index += 1) {
+    if (audio.buffered.start(index) <= audio.currentTime && audio.buffered.end(index) >= audio.currentTime) {
+      return audio.buffered.end(index) - audio.currentTime;
+    }
+  }
+  return 0;
 }
 
 function formatTime(seconds: number) {
@@ -90,6 +108,14 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   const playlistId = useId();
   const audioRef = useRef<HTMLAudioElement>(null);
   const resumeAfterLeavingRef = useRef(false);
+  const currentTrackIndexRef = useRef<number | null>(null);
+  const preferredRouteRef = useRef(DEFAULT_AUDIO_ROUTE_INDEX);
+  const routeOrderRef = useRef(getAudioRouteOrder(DEFAULT_AUDIO_ROUTE_INDEX));
+  const routePositionRef = useRef(0);
+  const pendingResumeTimeRef = useRef<number | null>(null);
+  const shouldPlayRef = useRef(false);
+  const loadTimeoutRef = useRef<number | null>(null);
+  const stallTimeoutRef = useRef<number | null>(null);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [viewPreference, setViewPreference] = useState<{ pathname: string; expanded: boolean } | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -114,12 +140,21 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
         const nextContinueWhenLeaving = savedPreference === "true";
         timeoutId = window.setTimeout(() => setContinueWhenLeaving(nextContinueWhenLeaving), 0);
       }
+      const savedRoute = Number(window.sessionStorage.getItem(AUDIO_ROUTE_STORAGE_KEY));
+      if (Number.isInteger(savedRoute)) {
+        preferredRouteRef.current = getAudioRouteOrder(savedRoute)[0];
+      }
     } catch {
-      // localStorage may be unavailable in private browsing or restricted contexts.
+      // Browser storage may be unavailable in private browsing or restricted contexts.
     }
     return () => {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
+  }, []);
+
+  useEffect(() => () => {
+    if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
+    if (stallTimeoutRef.current !== null) window.clearTimeout(stallTimeoutRef.current);
   }, []);
 
   useEffect(() => {
@@ -129,6 +164,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
       const audio = audioRef.current;
       if (audio && !audio.paused) {
         resumeAfterLeavingRef.current = true;
+        shouldPlayRef.current = false;
         audio.pause();
       }
     };
@@ -142,7 +178,9 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
       resumeAfterLeavingRef.current = false;
       if (!audio) return;
       setError("");
+      shouldPlayRef.current = true;
       void audio.play().catch(() => {
+        shouldPlayRef.current = false;
         setError("自动继续播放失败，请点击播放键继续。");
       });
     };
@@ -167,7 +205,10 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
       if (!mobileQuery.matches) return;
       resumeAfterLeavingRef.current = false;
       const audio = audioRef.current;
-      if (audio && !audio.paused) audio.pause();
+      if (audio && !audio.paused) {
+        shouldPlayRef.current = false;
+        audio.pause();
+      }
     };
 
     stopMobilePlayback();
@@ -182,6 +223,92 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
 
   if (!enabled) return null;
 
+  const clearLoadTimeout = () => {
+    if (loadTimeoutRef.current === null) return;
+    window.clearTimeout(loadTimeoutRef.current);
+    loadTimeoutRef.current = null;
+  };
+
+  const clearStallTimeout = () => {
+    if (stallTimeoutRef.current === null) return;
+    window.clearTimeout(stallTimeoutRef.current);
+    stallTimeoutRef.current = null;
+  };
+
+  const rememberCurrentRoute = () => {
+    const routeIndex = routeOrderRef.current[routePositionRef.current];
+    if (routeIndex === undefined) return;
+    preferredRouteRef.current = routeIndex;
+    try {
+      window.sessionStorage.setItem(AUDIO_ROUTE_STORAGE_KEY, String(routeIndex));
+    } catch {
+      // sessionStorage may be unavailable in private browsing or restricted contexts.
+    }
+  };
+
+  const loadCurrentRoute = (track: MusicTrack, resumeTime: number | null) => {
+    const audio = audioRef.current;
+    const routeIndex = routeOrderRef.current[routePositionRef.current];
+    if (!audio || routeIndex === undefined) return;
+
+    clearLoadTimeout();
+    clearStallTimeout();
+    pendingResumeTimeRef.current = resumeTime;
+    audio.src = getAudioSource(track.src, routeIndex);
+    audio.load();
+
+    loadTimeoutRef.current = window.setTimeout(() => {
+      loadTimeoutRef.current = null;
+      if (audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) switchToNextRoute();
+    }, SOURCE_LOAD_TIMEOUT_MS);
+
+    if (shouldPlayRef.current) {
+      void audio.play().catch(() => {
+        // Media errors are handled by onError; AbortError is expected while changing routes.
+      });
+    }
+  };
+
+  const switchToNextRoute = () => {
+    const audio = audioRef.current;
+    const trackIndex = currentTrackIndexRef.current;
+    const track = trackIndex === null ? null : tracks[trackIndex];
+    if (!audio || !track) return;
+
+    const nextPosition = routePositionRef.current + 1;
+    if (nextPosition >= routeOrderRef.current.length) {
+      clearLoadTimeout();
+      clearStallTimeout();
+      shouldPlayRef.current = false;
+      setPlaying(false);
+      setError("当前音频线路暂时不可用，请稍后重试。");
+      return;
+    }
+
+    const resumeTime = Number.isFinite(audio.currentTime) && audio.currentTime > 0
+      ? audio.currentTime
+      : pendingResumeTimeRef.current;
+    routePositionRef.current = nextPosition;
+    setError("");
+    loadCurrentRoute(track, resumeTime);
+  };
+
+  const monitorPlaybackStall = () => {
+    const audio = audioRef.current;
+    if (!audio || !shouldPlayRef.current || audio.ended || stallTimeoutRef.current !== null) return;
+    stallTimeoutRef.current = window.setTimeout(() => {
+      stallTimeoutRef.current = null;
+      if (
+        shouldPlayRef.current
+        && !audio.ended
+        && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
+        && getBufferedSeconds(audio) < MIN_BUFFERED_AHEAD_SECONDS
+      ) {
+        switchToNextRoute();
+      }
+    }, PLAYBACK_STALL_TIMEOUT_MS);
+  };
+
   const playTrack = (trackIndex: number) => {
     const track = tracks[trackIndex];
     if (!track || mobilePlaybackBlocked()) return;
@@ -189,16 +316,16 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
     if (!audio) return;
 
     setCurrentIndex(trackIndex);
+    currentTrackIndexRef.current = trackIndex;
     setExpanded(true);
     setError("");
     setCurrentTime(0);
     setDuration(0);
-    audio.src = track.src;
-    audio.load();
-    void audio.play().catch(() => {
-      setPlaying(false);
-      setError("播放失败，请检查歌曲文件。");
-    });
+    routeOrderRef.current = getAudioRouteOrder(preferredRouteRef.current);
+    routePositionRef.current = 0;
+    pendingResumeTimeRef.current = null;
+    shouldPlayRef.current = true;
+    loadCurrentRoute(track, null);
   };
 
   const playRandom = () => {
@@ -215,8 +342,11 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
     }
     if (audio.paused) {
       setError("");
-      void audio.play().catch(() => setError("播放失败，请检查歌曲文件。"));
+      shouldPlayRef.current = true;
+      void audio.play().catch(() => setError("播放失败，请稍后重试。"));
     } else {
+      shouldPlayRef.current = false;
+      clearStallTimeout();
       audio.pause();
     }
   };
@@ -250,18 +380,38 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
         onLoadedMetadata={(event) => {
           const audio = event.currentTarget;
           setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-          seekToTrackStart(audio);
+          const resumeTime = pendingResumeTimeRef.current;
+          if (resumeTime !== null && Number.isFinite(audio.duration)) {
+            audio.currentTime = Math.min(Math.max(resumeTime, 0), audio.duration);
+          } else {
+            seekToTrackStart(audio);
+          }
+          pendingResumeTimeRef.current = null;
           setCurrentTime(audio.currentTime);
         }}
         onDurationChange={(event) => {
           const nextDuration = event.currentTarget.duration;
           setDuration(Number.isFinite(nextDuration) ? nextDuration : 0);
         }}
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-        onPlay={() => setPlaying(true)}
+        onTimeUpdate={(event) => {
+          setCurrentTime(event.currentTarget.currentTime);
+          if (getBufferedSeconds(event.currentTarget) >= MIN_BUFFERED_AHEAD_SECONDS) clearStallTimeout();
+        }}
+        onCanPlay={clearLoadTimeout}
+        onPlaying={() => {
+          clearLoadTimeout();
+          clearStallTimeout();
+          rememberCurrentRoute();
+          setPlaying(true);
+        }}
+        onWaiting={monitorPlaybackStall}
+        onStalled={monitorPlaybackStall}
         onPause={() => setPlaying(false)}
-        onEnded={playRandom}
-        onError={() => setError("歌曲加载失败，请检查文件。")}
+        onEnded={() => {
+          shouldPlayRef.current = false;
+          playRandom();
+        }}
+        onError={switchToNextRoute}
       />
 
       {!expanded ? (
