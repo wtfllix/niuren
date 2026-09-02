@@ -29,6 +29,13 @@ describe("production Nginx cache boundaries", () => {
     expect(block).not.toContain("stale-while-revalidate");
   });
 
+  it("caches same-origin video fallbacks as immutable media", () => {
+    const block = locationBlock("location /videos/");
+
+    expect(block).toContain("proxy_pass http://niuren_nextjs;");
+    expect(block).toContain('Cache-Control "public, max-age=2592000, immutable" always');
+  });
+
   it("keeps the event ratings collection API private and uncached", () => {
     const block = locationBlock("location = /api/v1/event-ratings");
 

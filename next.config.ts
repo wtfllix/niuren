@@ -72,6 +72,10 @@ const nextConfig: NextConfig = {
         source: "/audio/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
       },
+      {
+        source: "/videos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
+      },
     ];
   },
 };
