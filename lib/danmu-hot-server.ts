@@ -51,11 +51,14 @@ function validDate(date: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(new Date(`${date}T00:00:00Z`).valueOf());
 }
 
-export async function importDanmuSessionTopMessages(sessionStartedAt: string, messages: ImportedMessage[]) {
+export async function importDanmuSessionTopMessages(sessionStartedAt: string, sessionEndedAt: string | null, messages: ImportedMessage[]) {
   if (!danmuHotEnabled()) throw new Error("弹幕热榜尚未启用。");
   const startedAt = new Date(sessionStartedAt);
   if (Number.isNaN(startedAt.getTime())) throw new Error("场次开始时间无效。");
+  const endedAt = sessionEndedAt ? new Date(sessionEndedAt) : new Date();
+  if (Number.isNaN(endedAt.getTime()) || endedAt < startedAt) throw new Error("场次结束时间无效。");
   const observedDate = shanghaiDate(startedAt);
+  const endedDate = shanghaiDate(endedAt);
   if (!validDate(observedDate)) throw new Error("场次日期无效。");
   const normalized = messages.flatMap((message) => {
     const content = normalizeDanmuHotContent(message.content);
@@ -69,6 +72,12 @@ export async function importDanmuSessionTopMessages(sessionStartedAt: string, me
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await client.query(
+      `DELETE FROM danmu_hot_session_counts
+       WHERE is_legacy_daily = TRUE
+         AND (session_started_at AT TIME ZONE 'Asia/Shanghai')::date BETWEEN $1::date AND $2::date`,
+      [observedDate, endedDate],
+    );
     for (const message of normalized) {
       const existingVariant = await client.query<{ item_id: string; id: string }>(
         "SELECT item_id, id FROM danmu_hot_variants WHERE normalized_content = $1",
@@ -241,7 +250,9 @@ export async function mergeDanmuHotItems(sourceId: string, targetId: string, rev
     await client.query(
       `UPDATE danmu_hot_items AS item SET first_seen_date = summary.first_seen,
          last_seen_date = summary.last_seen, reviewed_at = NOW(), reviewed_by = $2, updated_at = NOW()
-       FROM (SELECT MIN(session.session_started_at)::date AS first_seen, MAX(session.session_started_at)::date AS last_seen
+       FROM (SELECT
+           MIN((session.session_started_at AT TIME ZONE 'Asia/Shanghai')::date) AS first_seen,
+           MAX((session.session_started_at AT TIME ZONE 'Asia/Shanghai')::date) AS last_seen
          FROM danmu_hot_variants variant JOIN danmu_hot_session_counts session ON session.variant_id = variant.id
          WHERE variant.item_id = $1) summary WHERE item.id = $1`,
       [targetId, reviewer],

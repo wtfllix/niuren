@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   if (!validRatingOrigin(request)) return NextResponse.json({ error: "请求来源无效。" }, { status: 403 });
   try {
     const ranking = await getDanmuSessionTopMessages();
-    const result = await importDanmuSessionTopMessages(ranking.session.startedAt, ranking.items);
+    const result = await importDanmuSessionTopMessages(ranking.session.startedAt, ranking.session.endedAt, ranking.items);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof DanmuApiError && error.code === "SESSION_NOT_FOUND") {

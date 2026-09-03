@@ -2745,7 +2745,8 @@ body::before { opacity: .17; }
     font-size: 9px;
   }
   .nav-label-full,
-  .nav-desktop-live {
+  .nav-desktop-live,
+  .nav-desktop-only {
     display: none !important;
   }
   .nav-label-short {

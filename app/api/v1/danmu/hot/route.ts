@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
     if (Date.now() - lastAutomaticSnapshotAt >= 10 * 60_000) {
       try {
         const ranking = await getDanmuSessionTopMessages();
-        await importDanmuSessionTopMessages(ranking.session.startedAt, ranking.items);
+        await importDanmuSessionTopMessages(ranking.session.startedAt, ranking.session.endedAt, ranking.items);
         lastAutomaticSnapshotAt = Date.now();
       } catch (error) {
         if (error instanceof DanmuApiError && error.code === "SESSION_NOT_FOUND") {

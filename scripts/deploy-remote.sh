@@ -221,7 +221,7 @@ if [[ "$danmu_hot_schema_ready" != "true" && "$danmu_hot_schema_ready" != "t" ]]
   [[ "$danmu_hot_schema_ready" == "true" || "$danmu_hot_schema_ready" == "t" ]] || { echo "009 迁移校验失败。" >&2; exit 1; }
 fi
 
-danmu_hot_session_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.danmu_hot_session_counts') IS NOT NULL AND to_regclass('public.danmu_hot_session_started_count_idx') IS NOT NULL)::text" </dev/null)"
+danmu_hot_session_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.danmu_hot_session_counts') IS NOT NULL AND to_regclass('public.danmu_hot_session_started_count_idx') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'danmu_hot_session_counts' AND column_name = 'is_legacy_daily'))::text" </dev/null)"
 if [[ "$danmu_hot_session_schema_ready" != "true" && "$danmu_hot_session_schema_ready" != "t" ]]; then
   backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   migration_backup="backups/pre-010-danmu-hot-session-counts-${short_sha}-${backup_stamp}.dump"
@@ -232,7 +232,7 @@ if [[ "$danmu_hot_session_schema_ready" != "true" && "$danmu_hot_session_schema_
   [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
   docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
   docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/010-danmu-hot-session-counts.sql
-  danmu_hot_session_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.danmu_hot_session_counts') IS NOT NULL AND to_regclass('public.danmu_hot_session_started_count_idx') IS NOT NULL)::text" </dev/null)"
+  danmu_hot_session_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.danmu_hot_session_counts') IS NOT NULL AND to_regclass('public.danmu_hot_session_started_count_idx') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'danmu_hot_session_counts' AND column_name = 'is_legacy_daily'))::text" </dev/null)"
   [[ "$danmu_hot_session_schema_ready" == "true" || "$danmu_hot_session_schema_ready" == "t" ]] || { echo "010 迁移校验失败。" >&2; exit 1; }
 fi
 

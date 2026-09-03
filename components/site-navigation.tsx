@@ -10,13 +10,33 @@ type NavigationItem = {
   shortLabel?: string;
   href: string;
   kind: "static" | "interactive" | "external";
+  /** 仅当前路径与 href 完全一致时才高亮（用于存在子路径的父级入口）。 */
+  exact?: boolean;
+  /** 附加到顶栏链接的类名；移动端顶栏只放单行五列，低频入口借此隐藏并进“更多”。 */
+  className?: string;
+};
+
+const danmuItem: NavigationItem = {
+  label: copy.navigation.danmu,
+  shortLabel: "弹幕",
+  href: "/danmu",
+  kind: "static",
+  exact: true,
+};
+const danmuHotItem: NavigationItem = {
+  label: copy.navigation.danmuHot,
+  shortLabel: "热榜",
+  href: "/danmu/hot",
+  kind: "interactive",
+  className: "nav-desktop-only",
 };
 
 const primaryItems: readonly NavigationItem[] = [
   { label: copy.navigation.home, href: "/", kind: "static" },
   { label: copy.navigation.say, shortLabel: "想说", href: "/say", kind: "interactive" },
   { label: copy.navigation.ranking, shortLabel: "榜单", href: "/ranking", kind: "interactive" },
-  { label: copy.navigation.danmu, shortLabel: "热榜", href: "/danmu/hot", kind: "interactive" },
+  danmuItem,
+  danmuHotItem,
 ] as const;
 
 const statsItem: NavigationItem = { label: copy.navigation.stats, href: "/stats", kind: "static" };
@@ -31,8 +51,8 @@ const communityItem: NavigationItem = {
   kind: "external",
 };
 
-function isCurrentPath(pathname: string, href: string) {
-  if (href === "/") return pathname === href;
+function isCurrentPath(pathname: string, href: string, exact = false) {
+  if (href === "/" || exact) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -57,8 +77,8 @@ function NavigationLink({
   className?: string;
   onNavigate?: () => void;
 }) {
-  const current = item.kind !== "external" && isCurrentPath(pathname, item.href);
-  const classes = `nav-bubble is-${item.kind}${current ? " is-current" : ""}${className ? ` ${className}` : ""}`;
+  const current = item.kind !== "external" && isCurrentPath(pathname, item.href, item.exact);
+  const classes = `nav-bubble is-${item.kind}${current ? " is-current" : ""}${className || item.className ? ` ${[className, item.className].filter(Boolean).join(" ")}` : ""}`;
 
   if (current) {
     return (
@@ -154,7 +174,7 @@ export function SiteNavigation() {
             <span>浏览</span>
             <NavigationLink item={statsItem} pathname={pathname} onNavigate={closeMenu} />
             <div className="nav-menu-mobile-only">
-              <NavigationLink item={primaryItems[3]} pathname={pathname} onNavigate={closeMenu} />
+              <NavigationLink item={danmuItem} pathname={pathname} onNavigate={closeMenu} />
             </div>
           </div>
 
