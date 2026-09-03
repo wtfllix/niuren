@@ -49,6 +49,24 @@ export const upstreamRealtimeTopMessagesSchema = z.object({
   })),
 });
 
+export const upstreamSessionTopMessagesSchema = z.object({
+  room_id: z.uuid(),
+  session_id: z.uuid(),
+  generated_at: z.string().datetime({ offset: true }),
+  session: z.object({
+    status: z.string().min(1),
+    detected_started_at: z.string().datetime({ offset: true }),
+    detected_ended_at: nullableIsoTime,
+    platform_started_at: nullableIsoTime,
+    platform_ended_at: nullableIsoTime,
+    title: z.string().nullable(),
+    category: z.string().nullable(),
+  }),
+  total_messages: decimalString,
+  data_complete: z.boolean().nullable(),
+  items: z.array(upstreamTopMessageSchema),
+});
+
 export const upstreamSessionSchema = z.object({
   id: z.uuid(),
   detected_started_at: z.string().datetime({ offset: true }),

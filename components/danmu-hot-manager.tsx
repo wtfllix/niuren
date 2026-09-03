@@ -46,9 +46,9 @@ export function DanmuHotManager() {
     setActing("import"); setMessage("");
     try {
       const response = await fetch("/api/manage/danmu-hot", { method: "POST" });
-      const result = await response.json() as { ok?: boolean; imported?: number; date?: string; error?: string };
+      const result = await response.json() as { ok?: boolean; imported?: number; error?: string };
       if (!response.ok || !result.ok) throw new Error(result.error ?? "导入失败。");
-      setMessage(`已更新 ${result.date} 的 Top ${result.imported ?? 0} 快照。`);
+      setMessage(`已更新本场 Top 50 快照，共 ${result.imported ?? 0} 条。`);
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "导入失败。"); }
     finally { setActing(""); }
@@ -87,12 +87,12 @@ export function DanmuHotManager() {
     <div className="hot-manager-toolbar">
       <div>{filters.map((filter) => <button key={filter.value} type="button" className={status === filter.value ? "is-active" : ""} onClick={() => { setLoading(true); setMessage(""); setStatus(filter.value); }}>{filter.label}</button>)}</div>
       <form onSubmit={submitSearch}><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索弹幕文案" maxLength={100} /><button type="submit">搜索</button></form>
-      <button className="is-import" type="button" disabled={Boolean(acting) || preview} onClick={() => void importToday()}>{acting === "import" ? "导入中…" : preview ? "预览模式" : "更新今日 Top 50"}</button>
+      <button className="is-import" type="button" disabled={Boolean(acting) || preview} onClick={() => void importToday()}>{acting === "import" ? "导入中…" : preview ? "预览模式" : "更新本场 Top 50"}</button>
     </div>
     {message ? <p className="manager-message is-warning" role="status">{message}</p> : null}
     {preview ? <p className="manager-message is-warning" role="status">本地预览正在直接读取监听器数据；尚未入库，管理操作暂不可用。</p> : null}
     {loading ? <div className="manager-empty">正在读取候选库……</div> : items.length ? <div className="hot-manager-list">{items.map((item) => <article key={item.id}>
-      <header><strong>{item.totalMessageCount.toLocaleString("zh-CN")} 次发送</strong><span>出现 {item.activeDayCount} 天 · {item.firstSeenDate}—{item.lastSeenDate}</span></header>
+      <header><strong>{item.totalMessageCount.toLocaleString("zh-CN")} 次发送</strong><span>出现 {item.activeSessionCount} 场 · {item.firstSeenDate}—{item.lastSeenDate}</span></header>
       <textarea aria-label="公开展示文案" value={drafts[item.id] ?? item.content} maxLength={1000} onChange={(event) => setDrafts((current) => ({ ...current, [item.id]: event.target.value }))} />
       <details><summary>{item.variants.length} 个文本变体 · 条目 ID</summary><code>{item.id}</code>{item.variants.map((variant) => <p key={variant.id}>{variant.content}</p>)}</details>
       <footer>

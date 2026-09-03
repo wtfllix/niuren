@@ -46,7 +46,7 @@ export async function GET() {
           WHEN $4::boolean THEN (
             to_regclass('public.danmu_hot_items') IS NOT NULL
             AND to_regclass('public.danmu_hot_variants') IS NOT NULL
-            AND to_regclass('public.danmu_hot_daily_counts') IS NOT NULL
+            AND to_regclass('public.danmu_hot_session_counts') IS NOT NULL
             AND to_regclass('public.danmu_hot_likes') IS NOT NULL
             AND to_regclass('public.danmu_hot_favorites') IS NOT NULL
           )

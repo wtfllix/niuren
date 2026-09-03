@@ -7,7 +7,7 @@ vi.mock("@/lib/database", () => ({
 }));
 
 import { danmuHotContentId, normalizeDanmuHotContent } from "@/lib/danmu-hot-content";
-import { importDanmuTopMessages } from "@/lib/danmu-hot-server";
+import { importDanmuSessionTopMessages } from "@/lib/danmu-hot-server";
 
 describe("弹幕热榜内容归一化", () => {
   it("跨天相同文本使用同一稳定 ID", () => {
@@ -17,7 +17,7 @@ describe("弹幕热榜内容归一化", () => {
   });
 });
 
-describe("每日 Top 50 快照", () => {
+describe("场次 Top 50 快照", () => {
   beforeEach(() => {
     vi.stubEnv("DANMU_HOT_RANKING_ENABLED", "true");
     const query = vi.fn(async (sql: string) => {
@@ -29,16 +29,25 @@ describe("每日 Top 50 快照", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("以文本和日期为唯一快照并在重复采集时覆盖次数", async () => {
-    const result = await importDanmuTopMessages("2026-09-02", [
+  it("以文本和场次开始时间为唯一快照并在重复采集时覆盖次数", async () => {
+    const startedAt = "2026-09-02T23:30:00+08:00";
+    const result = await importDanmuSessionTopMessages(startedAt, [
       { rank: 1, content: "牛人出事了", messageCount: 120 },
     ]);
-    expect(result).toEqual({ imported: 1, date: "2026-09-02" });
+    expect(result).toEqual({ imported: 1, sessionStartedAt: new Date(startedAt).toISOString() });
     const client = await database.connect.mock.results[0]?.value;
-    const dailyCall = client.query.mock.calls.find(([sql]: [string]) => sql.includes("INSERT INTO danmu_hot_daily_counts"));
-    expect(dailyCall?.[0]).toContain("ON CONFLICT (variant_id, observed_date) DO UPDATE");
-    expect(dailyCall?.[0]).toContain("message_count = EXCLUDED.message_count");
-    expect(dailyCall?.[1]).toEqual([danmuHotContentId("牛人出事了"), "2026-09-02", 120, 1]);
+    const sessionCall = client.query.mock.calls.find(([sql]: [string]) => sql.includes("INSERT INTO danmu_hot_session_counts"));
+    expect(sessionCall?.[0]).toContain("ON CONFLICT (variant_id, session_started_at) DO UPDATE");
+    expect(sessionCall?.[0]).toContain("message_count = EXCLUDED.message_count");
+    expect(sessionCall?.[1]).toEqual([danmuHotContentId("牛人出事了"), new Date(startedAt), 120, 1]);
+    const itemCall = client.query.mock.calls.find(([sql]: [string]) => sql.includes("INSERT INTO danmu_hot_items"));
+    expect(itemCall?.[1]).toEqual([danmuHotContentId("牛人出事了"), "牛人出事了", "2026-09-02"]);
     expect(client.query).toHaveBeenCalledWith("COMMIT");
+  });
+
+  it("拒绝无效的场次开始时间", async () => {
+    await expect(importDanmuSessionTopMessages("不是时间", [
+      { rank: 1, content: "牛人出事了", messageCount: 120 },
+    ])).rejects.toThrow("场次开始时间无效");
   });
 });

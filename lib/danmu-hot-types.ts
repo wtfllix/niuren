@@ -10,7 +10,7 @@ export type DanmuHotItem = {
   firstSeenDate: string;
   lastSeenDate: string;
   totalMessageCount: number;
-  activeDayCount: number;
+  activeSessionCount: number;
   likeCount: number;
   favoriteCount: number;
   likedByViewer: boolean;

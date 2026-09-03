@@ -143,6 +143,10 @@ export function DanmuDashboard() {
 
   const peak = counts?.summary.peak ?? null;
 
+  const topRangeLabel = topMessages?.session
+    ? `${formatTime(topMessages.session.startedAt)}${topMessages.session.endedAt ? ` – ${formatTime(topMessages.session.endedAt)}` : " 至今"}`
+    : topMessages?.date ?? "今天";
+
   const copyMessage = useCallback(async (key: string, content: string) => {
     try {
       await navigator.clipboard.writeText(content);
@@ -179,16 +183,19 @@ export function DanmuDashboard() {
       </section>
 
       <section className="echo-section echo-ranking" aria-labelledby="echo-ranking-title">
-        <header className="echo-section-heading"><div><p>TODAY&apos;S TOP 50</p><h2 id="echo-ranking-title">今日弹幕 Top 50</h2></div><span>{topMessages?.date ?? "今天"} · 已过滤低信息弹幕</span></header>
+        <header className="echo-section-heading">
+          <div><p>{topMessages?.scope === "session" ? "SESSION TOP 50" : "TODAY'S TOP 50"}</p><h2 id="echo-ranking-title">本场弹幕 Top 50</h2></div>
+          <span>{topRangeLabel} · 已过滤低信息弹幕{topMessages?.dataComplete === false ? " · 本场采集存在缺口" : ""}</span>
+        </header>
         {topMessages?.items.length ? <ol className="echo-ranking-list">{topMessages.items.slice(0, 50).map((item) => (
           <li className={item.rank <= 3 ? `is-top-${item.rank}` : ""} key={`${item.rank}-${item.content}`}>
             <b>{String(item.rank).padStart(2, "0")}</b>
             <div><span title={item.content}>{item.content || "（空文本）"}</span><strong>{numberFormatter.format(item.messageCount)} 次出现</strong></div>
-            <button type="button" onClick={() => void copyMessage(`day:${item.rank}`, item.content)} aria-label={`复制第 ${item.rank} 名弹幕：${item.content}`}>
-              {copiedKey === `day:${item.rank}` ? "已复制 ✓" : "复制"}
+            <button type="button" onClick={() => void copyMessage(`top:${item.rank}`, item.content)} aria-label={`复制第 ${item.rank} 名弹幕：${item.content}`}>
+              {copiedKey === `top:${item.rank}` ? "已复制 ✓" : "复制"}
             </button>
           </li>
-        ))}</ol> : <div className="echo-empty">今天还没有可排行的弹幕。</div>}
+        ))}</ol> : <div className="echo-empty">这场直播还没有可排行的弹幕。</div>}
       </section>
 
       <section className="echo-section echo-journey" aria-labelledby="echo-journey-title">
@@ -197,7 +204,7 @@ export function DanmuDashboard() {
         {peak ? <p className="echo-peak-story">最热闹的是 <b>{formatTime(peak.bucketAt)}</b>，一个时间桶里冒出了 <b>{numberFormatter.format(peak.messageCount)}</b> 条弹幕。</p> : null}
       </section>
 
-      <details className="echo-data-note"><summary>这些声音和数字是怎么来的？</summary><p>这里仅展示最新直播与今日统计，记录虎牙直播间真实普通文本发言次数，不代表点赞、认可度或本站社区热度。历史弹幕与烂梗会放在另一个独立模块。</p><p>页面生成于 {formatTime(counts?.generatedAt ?? live.generatedAt)}，采集状态：{live.room.collectorStatus === "listening" ? "监听中" : live.room.collectorStatus === "idle" ? "待机" : "连接波动"}。</p></details>
+      <details className="echo-data-note"><summary>这些声音和数字是怎么来的？</summary><p>这里展示最新一场直播的实时弹幕与热度轨迹，弹幕 Top 50 按整场直播统计，不会因为跨零点被拆成两天。记录虎牙直播间真实普通文本发言次数，不代表点赞、认可度或本站社区热度。历史弹幕与烂梗会放在另一个独立模块。</p><p>页面生成于 {formatTime(counts?.generatedAt ?? live.generatedAt)}，采集状态：{live.room.collectorStatus === "listening" ? "监听中" : live.room.collectorStatus === "idle" ? "待机" : "连接波动"}。</p></details>
     </div>
   );
 }

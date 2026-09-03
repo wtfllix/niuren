@@ -6,6 +6,7 @@ import {
   upstreamRealtimeTopMessagesSchema,
   upstreamRoomsSchema,
   upstreamSessionsSchema,
+  upstreamSessionTopMessagesSchema,
   upstreamTopMessagesSchema,
 } from "@/lib/danmu/schemas";
 import { createDanmuRange, createSessionRange, parseDanmuScope, shanghaiDate } from "@/lib/danmu/range";
@@ -67,6 +68,38 @@ describe("弹幕数据适配", () => {
     });
     expect(result.windows[0]?.window).toBe("1m");
     expect(result.windows[0]?.items[0]?.content).toBe("666");
+  });
+
+  it("校验场次 Top 聚合响应并保留场次起止时间", () => {
+    const result = upstreamSessionTopMessagesSchema.parse({
+      room_id: "e944b4a0-d51e-4673-82d0-b12b47dd9c78",
+      session_id: "f00e00d0-0fca-431d-a8b9-0e1dc594aafa",
+      generated_at: "2026-09-03T19:40:03.396Z",
+      session: {
+        status: "completed",
+        detected_started_at: "2026-09-02T12:00:00.000Z",
+        detected_ended_at: "2026-09-02T19:00:00.000Z",
+        platform_started_at: null,
+        platform_ended_at: null,
+        title: "深夜场",
+        category: "星秀",
+      },
+      total_messages: "1500",
+      data_complete: false,
+      items: [{ rank: "1", content: "666", message_count: "80", share: 0.053 }],
+    });
+    expect(result.session.detected_ended_at).toBe("2026-09-02T19:00:00.000Z");
+    expect(result.data_complete).toBe(false);
+    expect(result.items[0]?.content).toBe("666");
+    expect(() => upstreamSessionTopMessagesSchema.parse({
+      room_id: "e944b4a0-d51e-4673-82d0-b12b47dd9c78",
+      session_id: "f00e00d0-0fca-431d-a8b9-0e1dc594aafa",
+      generated_at: "2026-09-03T19:40:03.396Z",
+      session: { status: "active" },
+      total_messages: "1500",
+      data_complete: null,
+      items: [],
+    })).toThrow();
   });
 
   it("过滤纯符号和纯笑声并重新生成连续排名", () => {

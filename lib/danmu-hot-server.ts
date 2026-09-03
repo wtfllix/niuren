@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient, QueryResultRow } from "pg";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { danmuHotContentId, normalizeDanmuHotContent } from "@/lib/danmu-hot-content";
+import { shanghaiDate } from "@/lib/danmu/range";
 import type { AdminDanmuHotItem, DanmuHotItem, DanmuHotSort, DanmuHotStatus } from "@/lib/danmu-hot-types";
 
 type ImportedMessage = { content: string; messageCount: number; rank: number };
@@ -12,7 +13,7 @@ type HotRow = QueryResultRow & {
   first_seen_date: string | Date;
   last_seen_date: string | Date;
   total_message_count: string | number;
-  active_day_count: string | number;
+  active_session_count: string | number;
   like_count: string | number;
   favorite_count: string | number;
   liked_by_viewer?: boolean;
@@ -38,7 +39,7 @@ function toHotItem(row: HotRow): DanmuHotItem {
     firstSeenDate: isoDate(row.first_seen_date),
     lastSeenDate: isoDate(row.last_seen_date),
     totalMessageCount: Number(row.total_message_count),
-    activeDayCount: Number(row.active_day_count),
+    activeSessionCount: Number(row.active_session_count),
     likeCount: Number(row.like_count),
     favoriteCount: Number(row.favorite_count),
     likedByViewer: Boolean(row.liked_by_viewer),
@@ -50,9 +51,12 @@ function validDate(date: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(new Date(`${date}T00:00:00Z`).valueOf());
 }
 
-export async function importDanmuTopMessages(date: string, messages: ImportedMessage[]) {
+export async function importDanmuSessionTopMessages(sessionStartedAt: string, messages: ImportedMessage[]) {
   if (!danmuHotEnabled()) throw new Error("弹幕热榜尚未启用。");
-  if (!validDate(date)) throw new Error("弹幕日期无效。");
+  const startedAt = new Date(sessionStartedAt);
+  if (Number.isNaN(startedAt.getTime())) throw new Error("场次开始时间无效。");
+  const observedDate = shanghaiDate(startedAt);
+  if (!validDate(observedDate)) throw new Error("场次日期无效。");
   const normalized = messages.flatMap((message) => {
     const content = normalizeDanmuHotContent(message.content);
     if (!content || content.length > 1_000) return [];
@@ -79,7 +83,7 @@ export async function importDanmuTopMessages(date: string, messages: ImportedMes
            first_seen_date = LEAST(danmu_hot_items.first_seen_date, EXCLUDED.first_seen_date),
            last_seen_date = GREATEST(danmu_hot_items.last_seen_date, EXCLUDED.last_seen_date),
            updated_at = NOW()`,
-        [itemId, message.content, date],
+        [itemId, message.content, observedDate],
       );
       if (!existingVariant.rows[0]) {
         await client.query(
@@ -90,17 +94,17 @@ export async function importDanmuTopMessages(date: string, messages: ImportedMes
         );
       }
       await client.query(
-        `INSERT INTO danmu_hot_daily_counts (variant_id, observed_date, message_count, source_rank)
+        `INSERT INTO danmu_hot_session_counts (variant_id, session_started_at, message_count, source_rank)
          VALUES ($1, $2, $3, $4)
-         ON CONFLICT (variant_id, observed_date) DO UPDATE SET
+         ON CONFLICT (variant_id, session_started_at) DO UPDATE SET
            message_count = EXCLUDED.message_count,
            source_rank = EXCLUDED.source_rank,
            updated_at = NOW()`,
-        [variantId, date, message.messageCount, message.rank],
+        [variantId, startedAt, message.messageCount, message.rank],
       );
     }
     await client.query("COMMIT");
-    return { imported: normalized.length, date };
+    return { imported: normalized.length, sessionStartedAt: startedAt.toISOString() };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -111,12 +115,12 @@ export async function importDanmuTopMessages(date: string, messages: ImportedMes
 
 const aggregateSql = `SELECT item.id, item.display_content, item.status,
   item.first_seen_date, item.last_seen_date,
-  COALESCE(SUM(daily.message_count), 0) AS total_message_count,
-  COUNT(DISTINCT daily.observed_date) AS active_day_count,
+  COALESCE(SUM(session.message_count), 0) AS total_message_count,
+  COUNT(DISTINCT session.session_started_at) AS active_session_count,
   item.like_count, item.favorite_count`;
 const aggregateJoins = `FROM danmu_hot_items AS item
   JOIN danmu_hot_variants AS variant ON variant.item_id = item.id
-  LEFT JOIN danmu_hot_daily_counts AS daily ON daily.variant_id = variant.id`;
+  LEFT JOIN danmu_hot_session_counts AS session ON session.variant_id = variant.id`;
 
 export async function getPublishedDanmuHotItems(deviceHash: string, sort: DanmuHotSort) {
   const pool = danmuHotEnabled() ? getDatabasePool() : null;
@@ -237,8 +241,8 @@ export async function mergeDanmuHotItems(sourceId: string, targetId: string, rev
     await client.query(
       `UPDATE danmu_hot_items AS item SET first_seen_date = summary.first_seen,
          last_seen_date = summary.last_seen, reviewed_at = NOW(), reviewed_by = $2, updated_at = NOW()
-       FROM (SELECT MIN(daily.observed_date) AS first_seen, MAX(daily.observed_date) AS last_seen
-         FROM danmu_hot_variants variant JOIN danmu_hot_daily_counts daily ON daily.variant_id = variant.id
+       FROM (SELECT MIN(session.session_started_at)::date AS first_seen, MAX(session.session_started_at)::date AS last_seen
+         FROM danmu_hot_variants variant JOIN danmu_hot_session_counts session ON session.variant_id = variant.id
          WHERE variant.item_id = $1) summary WHERE item.id = $1`,
       [targetId, reviewer],
     );

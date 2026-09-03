@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCommentAdminIdentity } from "@/lib/comment-admin";
-import { getDanmuTopMessages } from "@/lib/danmu/client";
+import { DanmuApiError, getDanmuSessionTopMessages } from "@/lib/danmu/client";
+import { shanghaiDate } from "@/lib/danmu/range";
 import { danmuHotContentId } from "@/lib/danmu-hot-content";
-import { DanmuHotItemNotFoundError, DanmuHotMergeError, danmuHotEnabled, getAdminDanmuHotItems, importDanmuTopMessages, mergeDanmuHotItems, reviewDanmuHotItem } from "@/lib/danmu-hot-server";
+import { DanmuHotItemNotFoundError, DanmuHotMergeError, danmuHotEnabled, getAdminDanmuHotItems, importDanmuSessionTopMessages, mergeDanmuHotItems, reviewDanmuHotItem } from "@/lib/danmu-hot-server";
 import { DANMU_HOT_STATUSES, type DanmuHotStatus } from "@/lib/danmu-hot-types";
 import { validRatingOrigin } from "@/lib/rating-security";
 
@@ -26,12 +27,13 @@ export async function GET(request: NextRequest) {
   if (!danmuHotEnabled()) {
     if (process.env.NODE_ENV === "development") {
       try {
-        const ranking = await getDanmuTopMessages();
+        const ranking = await getDanmuSessionTopMessages();
+        const seenDate = shanghaiDate(new Date(ranking.session.startedAt));
         const query = request.nextUrl.searchParams.get("q")?.trim().toLocaleLowerCase() ?? "";
         const items = status === "pending" ? ranking.items.filter((item) => !query || item.content.toLocaleLowerCase().includes(query)).map((item) => ({
           id: danmuHotContentId(item.content), content: item.content, status: "pending",
-          firstSeenDate: ranking.date, lastSeenDate: ranking.date,
-          totalMessageCount: item.messageCount, activeDayCount: 1,
+          firstSeenDate: seenDate, lastSeenDate: seenDate,
+          totalMessageCount: item.messageCount, activeSessionCount: 1,
           likeCount: 0, favoriteCount: 0, variants: [{ id: danmuHotContentId(item.content), content: item.content }],
         })) : [];
         return NextResponse.json({ items, reviewer: identity.email, preview: true });
@@ -57,12 +59,15 @@ export async function POST(request: NextRequest) {
   if (!danmuHotEnabled()) return unavailable();
   if (!validRatingOrigin(request)) return NextResponse.json({ error: "请求来源无效。" }, { status: 403 });
   try {
-    const ranking = await getDanmuTopMessages();
-    const result = await importDanmuTopMessages(ranking.date, ranking.items);
+    const ranking = await getDanmuSessionTopMessages();
+    const result = await importDanmuSessionTopMessages(ranking.session.startedAt, ranking.items);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
+    if (error instanceof DanmuApiError && error.code === "SESSION_NOT_FOUND") {
+      return NextResponse.json({ error: "当前没有可导入的直播场次。" }, { status: 404 });
+    }
     console.error("[danmu-hot-manage] Import failed.", error);
-    return NextResponse.json({ error: "今日 Top 50 导入失败。" }, { status: 503 });
+    return NextResponse.json({ error: "本场 Top 50 导入失败。" }, { status: 503 });
   }
 }
 

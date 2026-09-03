@@ -5,19 +5,22 @@ import {
   upstreamMessagesSchema,
   upstreamRealtimeTopMessagesSchema,
   upstreamSessionsSchema,
+  upstreamSessionTopMessagesSchema,
   upstreamTopMessagesSchema,
   type UpstreamRoom,
+  type UpstreamSession,
 } from "@/lib/danmu/schemas";
 import { createDanmuRange, createSessionRange, shanghaiDate } from "@/lib/danmu/range";
 import { createMeaningfulRanking } from "@/lib/danmu/content";
 import type {
   DanmuCountsResponse,
+  DanmuDayTopMessagesResponse,
   DanmuLiveResponse,
   DanmuRecentMessagesResponse,
   DanmuRealtimeTopMessagesResponse,
   DanmuScope,
+  DanmuSessionTopMessagesResponse,
   DanmuSessionsResponse,
-  DanmuTopMessagesResponse,
 } from "@/lib/danmu/types";
 
 type Schema<T> = { parse(value: unknown): T };
@@ -95,6 +98,21 @@ function liveStatus(status: string): DanmuLiveResponse["room"]["liveStatus"] {
   if (status === "listening") return "live";
   if (status === "offline") return "offline";
   return "unknown";
+}
+
+function sessionStatus(status: string): "active" | "completed" | "unknown" {
+  if (status === "active") return "active";
+  if (status === "completed") return "completed";
+  return "unknown";
+}
+
+function topItems(upstream: Array<{ rank: string; content: string; message_count: string; share: number }>, limit: number) {
+  return createMeaningfulRanking(upstream.map((item) => ({
+    rank: safeDecimalNumber(item.rank, "rank"),
+    content: item.content,
+    messageCount: safeDecimalNumber(item.message_count, "message_count"),
+    share: item.share,
+  })), limit);
 }
 
 export async function getDanmuLive(): Promise<DanmuLiveResponse> {
@@ -185,7 +203,7 @@ export async function getDanmuCounts(scope: DanmuScope): Promise<DanmuCountsResp
   };
 }
 
-export async function getDanmuTopMessages(now = new Date()): Promise<DanmuTopMessagesResponse> {
+export async function getDanmuTopMessages(now = new Date()): Promise<DanmuDayTopMessagesResponse> {
   const room = await getRoom();
   const date = shanghaiDate(now);
   const parameters = new URLSearchParams({ room_id: room.id, date, limit: "100" });
@@ -193,13 +211,35 @@ export async function getDanmuTopMessages(now = new Date()): Promise<DanmuTopMes
   return {
     scope: "day",
     date,
+    session: null,
     generatedAt: new Date().toISOString(),
-    items: createMeaningfulRanking(upstream.map((item) => ({
-      rank: safeDecimalNumber(item.rank, "rank"),
-      content: item.content,
-      messageCount: safeDecimalNumber(item.message_count, "message_count"),
-      share: item.share,
-    })), 50),
+    dataComplete: null,
+    items: topItems(upstream, 50),
+  };
+}
+
+export async function getDanmuSessionTopMessages(): Promise<DanmuSessionTopMessagesResponse> {
+  const room = await getRoom();
+  const sessions = await requestUpstream(`/api/v1/rooms/${encodeURIComponent(room.id)}/sessions`, upstreamSessionsSchema);
+  const session: UpstreamSession | undefined = sessions.find((item) => item.status === "active") ?? sessions[0];
+  if (!session) throw new DanmuApiError("SESSION_NOT_FOUND", "当前没有可用直播场次", 404);
+  const parameters = new URLSearchParams({ room_id: room.id, session_id: session.id, limit: "100" });
+  const upstream = await requestUpstream(
+    `/api/v1/analytics/session-top-messages?${parameters}`,
+    upstreamSessionTopMessagesSchema,
+  );
+  return {
+    scope: "session",
+    date: null,
+    session: {
+      status: sessionStatus(upstream.session.status),
+      startedAt: upstream.session.detected_started_at,
+      endedAt: upstream.session.detected_ended_at,
+      title: upstream.session.title,
+    },
+    generatedAt: upstream.generated_at,
+    dataComplete: upstream.data_complete,
+    items: topItems(upstream.items, 50),
   };
 }
 
@@ -223,12 +263,7 @@ export async function getDanmuRealtimeTopMessages(): Promise<DanmuRealtimeTopMes
       to: window.to,
       totalMessages: safeDecimalNumber(window.total_messages, "total_messages"),
       dataComplete: window.data_complete,
-      items: createMeaningfulRanking(window.items.map((item) => ({
-        rank: safeDecimalNumber(item.rank, "rank"),
-        content: item.content,
-        messageCount: safeDecimalNumber(item.message_count, "message_count"),
-        share: item.share,
-      })), 10),
+      items: topItems(window.items, 10),
     })),
   };
 }

@@ -38,16 +38,37 @@ export type DanmuCountsResponse = {
   };
 };
 
+export type DanmuTopItem = {
+  rank: number;
+  content: string;
+  messageCount: number;
+  share: number;
+};
+
 export type DanmuTopMessagesResponse = {
+  scope: "session" | "day";
+  date: string | null;
+  session: {
+    status: "active" | "completed" | "unknown";
+    startedAt: string;
+    endedAt: string | null;
+    title: string | null;
+  } | null;
+  generatedAt: string;
+  dataComplete: boolean | null;
+  items: DanmuTopItem[];
+};
+
+export type DanmuDayTopMessagesResponse = DanmuTopMessagesResponse & {
   scope: "day";
   date: string;
-  generatedAt: string;
-  items: Array<{
-    rank: number;
-    content: string;
-    messageCount: number;
-    share: number;
-  }>;
+  session: null;
+};
+
+export type DanmuSessionTopMessagesResponse = DanmuTopMessagesResponse & {
+  scope: "session";
+  date: null;
+  session: NonNullable<DanmuTopMessagesResponse["session"]>;
 };
 
 export type DanmuRealtimeTopMessagesResponse = {

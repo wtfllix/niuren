@@ -93,7 +93,7 @@ export function DanmuHotBoard() {
             <b className="hot-board-rank">{String(index + 1).padStart(2, "0")}</b>
             <div className="hot-board-copy">
               <strong>{item.content}</strong>
-              <span>{numberFormat.format(item.totalMessageCount)} 次发送 · 出现 {numberFormat.format(item.activeDayCount)} 天 · 最近 {item.lastSeenDate}</span>
+              <span>{numberFormat.format(item.totalMessageCount)} 次发送 · 出现 {numberFormat.format(item.activeSessionCount)} 场 · 最近 {item.lastSeenDate}</span>
             </div>
             <div className="hot-board-actions">
               <button type="button" disabled={!interactionsEnabled} className={item.likedByViewer ? "is-active" : ""} aria-pressed={item.likedByViewer} onClick={() => void react(item, "like")}><span aria-hidden="true">♥</span>{numberFormat.format(item.likeCount)}</button>
@@ -103,7 +103,7 @@ export function DanmuHotBoard() {
         </ol>
       ) : <div className="hot-board-empty">{sort === "favorites" ? "还没有收藏弹幕，去另外两个榜挑几条吧。" : "精选弹幕正在赶来的路上。"}</div>}
 
-      <footer><p>{collectionNote}</p><Link href="/danmu">看看今天直播间正在刷什么 →</Link></footer>
+      <footer><p>{collectionNote}</p><Link href="/danmu">看看这场直播正在刷什么 →</Link></footer>
     </section>
   );
 }

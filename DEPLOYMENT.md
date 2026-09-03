@@ -42,7 +42,7 @@ git commit -m "feat: describe this release"
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
 3. 推送 `main` 后，从本机 SSH 到 VPS，循环拉取对应提交的 `sha-xxxxxxx` 镜像；精确 SHA 镜像可拉取即表示 GitHub Actions 的 `verify` 与 `publish-image` 已成功完成，不依赖 GitHub API。
 4. 用 `rsync` 同步 Compose、部署模板、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
-5. 若缺少 `005` 至 `009` 对应结构，先生成可校验的数据库备份再执行迁移。
+5. 若缺少 `005` 至 `010` 对应结构，先生成可校验的数据库备份再执行迁移。
 6. 从当前与待发布镜像合并 Next.js 静态资源，把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx` 并重建 Web 容器；严格校验运行中的容器确实使用本次精确 SHA 镜像，再检查 VPS 和公网 `/health`，切换失败会自动恢复上一镜像标签。
 
 可选环境变量：
@@ -250,7 +250,7 @@ COMMENT_ADMIN_EMAILS=
 
 - 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
 - `DANMU_EXTERNAL_ROOM_ID` 使用虎牙公开房间号（例如 `998`），不是监听器数据库内部 UUID。切换监听房间后需同步修改 VPS `.env` 并重建 Web 容器；`DANMU_API_TOKEN` 只放在 VPS，禁止提交到仓库。
-- `DANMU_HOT_RANKING_ENABLED=true` 会保存每日 Top 50 快照并开放匿名点赞、收藏；启用前必须应用 `009-danmu-hot-ranking.sql`，管理端继续使用 Cloudflare Access 身份验证。
+- `DANMU_HOT_RANKING_ENABLED=true` 会按直播场次保存 Top 50 快照并开放匿名点赞、收藏；启用前必须应用 `009-danmu-hot-ranking.sql` 和 `010-danmu-hot-session-counts.sql`，管理端继续使用 Cloudflare Access 身份验证。
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
 - `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
 - 生产构建会拒绝缺失、localhost 或非 HTTPS 的 `NEXT_PUBLIC_SITE_URL`；容器健康检查会在数据库功能缺少数据库地址或 Cookie 密钥时返回 503。
@@ -334,7 +334,7 @@ Compose 的安全边界：
 - 评分、嘉宾留言、行程留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql` 至 `009-danmu-hot-ranking.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql` 至 `010-danmu-hot-session-counts.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -605,11 +605,14 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/007-event-comments.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/008-event-ratings.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/009-danmu-hot-ranking.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/010-danmu-hot-session-counts.sql
 ```
 
 `004-niuren-notes.sql` 仅在 `niuren_notes` 为空时写入 10 条初始便利贴，其中 5 条公开、5 条待审核；已有数据时不会再次插入。迁移会把尚未人工处理的对应5条初始内容转入待审核，管理员处理后再次执行不会重置审核结果。
 
-日常发布脚本会检测 `005` 至 `009` 的表、字段及索引；缺失时自动生成完整备份、校验备份并在单个事务中执行对应迁移。上面的手动命令仍用于首次部署、故障排查或补跑更早的迁移。
+日常发布脚本会检测 `005` 至 `010` 的表、字段及索引；缺失时自动生成完整备份、校验备份并在单个事务中执行对应迁移。上面的手动命令仍用于首次部署、故障排查或补跑更早的迁移。
+
+`010-danmu-hot-session-counts.sql` 把弹幕热榜从按自然日改为按直播场次归档：历史按日计数会一次性回填为“伪场次”，跨零点的直播此后不再被拆成两天。如果执行迁移时正好有直播进行，该场已按日导入的部分会与新的场次快照重复计一次；建议在未开播时执行该迁移。
 
 以后增加迁移文件时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
 
@@ -661,7 +664,7 @@ curl --fail http://127.0.0.1:3000/health
 | 首页不显示小牛崽人数 | DB 是否健康、`VISITOR_COUNTER_ENABLED`、`002-visitors.sql` 是否执行 |
 | 节点弹窗不显示留言区 | DB 是否健康、`COMMENTS_ENABLED`、`003-comments.sql` 和 Access 环境变量是否配置 |
 | 便利贴墙提示尚未开放 | DB 是否健康、`NIUREN_NOTES_ENABLED`、`004-niuren-notes.sql` 和 Access 环境变量是否配置 |
-| 弹幕热榜提示尚未开放 | DB 是否健康、`DANMU_HOT_RANKING_ENABLED`、`009-danmu-hot-ranking.sql` 是否执行 |
+| 弹幕热榜提示尚未开放 | DB 是否健康、`DANMU_HOT_RANKING_ENABLED`、`009` 和 `010` 迁移是否执行 |
 | 留言审核页返回 404/401 | Cloudflare Access 是否覆盖页面和 API 两个路径、JWT Audience 与管理员邮箱是否一致 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
 | 发布后旧标签页提示页面无法加载 | `runtime/next-static/current` 是否包含当前与上一构建、Nginx 是否仍把 `/_next/static/` 代理到单一 Web 容器 |
