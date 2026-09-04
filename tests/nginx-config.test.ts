@@ -54,6 +54,15 @@ describe("production Nginx cache boundaries", () => {
     expect(commentsBlock).toContain('Cache-Control "private, no-store" always');
   });
 
+  it("allows public danmu hot reactions without opening other write methods", () => {
+    const block = locationBlock('location ~ "^/api/v1/danmu/hot/[a-f0-9]{64}/reaction$"');
+
+    expect(block).toContain("client_max_body_size 1k;");
+    expect(block).toContain("limit_except PUT");
+    expect(block).toContain("proxy_pass http://niuren_nextjs;");
+    expect(block).toContain('Cache-Control "private, no-store" always');
+  });
+
   it("allows authenticated danmu hot management methods without opening other management APIs", () => {
     const pageBlock = locationBlock("location = /manage/danmu-hot");
     const apiBlock = locationBlock("location = /api/manage/danmu-hot");
