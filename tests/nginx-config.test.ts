@@ -54,6 +54,15 @@ describe("production Nginx cache boundaries", () => {
     expect(commentsBlock).toContain('Cache-Control "private, no-store" always');
   });
 
+  it("allows authenticated danmu hot management methods without opening other management APIs", () => {
+    const pageBlock = locationBlock("location = /manage/danmu-hot");
+    const apiBlock = locationBlock("location = /api/manage/danmu-hot");
+
+    expect(pageBlock).toContain("limit_except GET HEAD");
+    expect(apiBlock).toContain("limit_except GET POST PATCH");
+    expect(apiBlock).toContain('Cache-Control "private, no-store" always');
+  });
+
   it("builds the static directory from both adjacent releases", () => {
     expect(deploymentScript).toContain('copy_next_static "$previous_image_ref"');
     expect(deploymentScript).toContain('copy_next_static "$expected_image_ref"');

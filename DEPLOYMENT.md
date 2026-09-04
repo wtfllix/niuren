@@ -416,7 +416,7 @@ sudo systemctl reload nginx
 - 反向代理真实协议和访客 IP
 - 清除客户端传入的 `CF-Connecting-IP`，应用只采用 Nginx 重写的 `X-Real-IP`
 
-除经过 Cloudflare Access 和源站 JWT 双重验证的 `/api/manage/comments` 外，不要把生产环境的 `/api/manage/*` 放行。Nginx 的方法限制是额外防线。
+除经过 Cloudflare Access 和源站 JWT 双重验证的 `/api/manage/comments`、`/api/manage/danmu-hot` 外，不要把生产环境的 `/api/manage/*` 放行。Nginx 的方法限制是额外防线。
 
 ## 10. 配置 Cloudflare
 
