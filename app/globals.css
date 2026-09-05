@@ -2733,6 +2733,10 @@ body::before { opacity: .17; }
 }
 
 @media (max-width: 760px) {
+  /* Keep the fixed navigation sheet anchored to the viewport. */
+  .site-header {
+    backdrop-filter: none;
+  }
   .main-nav {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2749,7 +2753,7 @@ body::before { opacity: .17; }
   }
   .nav-label-full,
   .nav-desktop-live,
-  .nav-desktop-only {
+  .main-nav > .nav-desktop-only {
     display: none !important;
   }
   .nav-label-short {
