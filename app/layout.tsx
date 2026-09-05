@@ -3,6 +3,7 @@ import "./globals.css";
 import { CloudflareAnalytics } from "@/components/cloudflare-analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { SiteDoodles } from "@/components/site-doodles";
 import { MusicPlayer } from "@/components/music-player";
 import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
@@ -47,7 +48,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <a className="skip-link" href="#main-content">{copy.accessibility.skipLink}</a>
         <SiteHeader />
-        <main id="main-content">{children}</main>
+        <main id="main-content" className="site-main">
+          <SiteDoodles />
+          {children}
+        </main>
         <MusicPlayer {...music} />
         <SiteFooter />
         <CloudflareAnalytics />

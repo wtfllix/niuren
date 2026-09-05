@@ -19,6 +19,7 @@
 html { scroll-behavior: smooth; background: var(--paper); }
 body {
   margin: 0;
+  isolation: isolate;
   color: var(--ink);
   background:
     radial-gradient(circle at 18% 8%, rgba(255,255,255,.58), transparent 28rem),
@@ -1879,8 +1880,10 @@ body::before { opacity: .17; }
     linear-gradient(180deg, rgba(255,255,255,.18), transparent 24%, transparent 76%, rgba(244,173,67,.075));
 }
 .home-journey > .shell { position: relative; z-index: 1; }
-.home-doodles { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.home-koboyo {
+/* Keep decoration behind content without trapping page dialogs in a stacking context. */
+.site-main { position: relative; display: flow-root; }
+.site-doodles { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.site-koboyo {
   position: absolute;
   display: block;
   background: currentColor;
@@ -1892,20 +1895,20 @@ body::before { opacity: .17; }
   mask-repeat: no-repeat;
   mask-size: contain;
 }
-.home-koboyo-stars { top: 28px; right: max(18px, calc((100vw - 1180px) / 2 - 50px)); width: 96px; aspect-ratio: 150 / 135; color: rgba(236,101,93,.32); transform: rotate(7deg); -webkit-mask-image: url("/images/decor/koboyo/star-cluster.svg"); mask-image: url("/images/decor/koboyo/star-cluster.svg"); }
-.home-koboyo-shooting-star { top: 210px; left: max(275px, calc((100vw - 1180px) / 2 + 326px)); width: 118px; aspect-ratio: 219 / 147; color: rgba(244,173,67,.34); transform: rotate(8deg); -webkit-mask-image: url("/images/decor/koboyo/shooting-star.svg"); mask-image: url("/images/decor/koboyo/shooting-star.svg"); }
-.home-koboyo-heart { top: 365px; left: max(210px, calc((100vw - 1180px) / 2 + 245px)); width: 90px; aspect-ratio: 173 / 161; color: rgba(236,101,93,.38); transform: rotate(8deg); -webkit-mask-image: url("/images/decor/koboyo/bubble-heart-slight-angle.svg"); mask-image: url("/images/decor/koboyo/bubble-heart-slight-angle.svg"); }
-.home-koboyo-play { top: 31%; right: max(14px, calc((100vw - 1180px) / 2 - 55px)); width: 84px; aspect-ratio: 159 / 156; color: rgba(63,116,108,.22); transform: rotate(5deg); -webkit-mask-image: url("/images/decor/koboyo/play-circle.svg"); mask-image: url("/images/decor/koboyo/play-circle.svg"); }
-.home-koboyo-microphone { top: 43%; left: max(14px, calc((100vw - 1180px) / 2 - 44px)); width: 48px; aspect-ratio: 103 / 201; color: rgba(244,173,67,.3); transform: rotate(-8deg); -webkit-mask-image: url("/images/decor/koboyo/microphone-open.svg"); mask-image: url("/images/decor/koboyo/microphone-open.svg"); }
-.home-koboyo-gift { top: 65%; right: max(14px, calc((100vw - 1180px) / 2 - 62px)); width: 86px; aspect-ratio: 158 / 169; color: rgba(236,101,93,.25); transform: rotate(6deg); -webkit-mask-image: url("/images/decor/koboyo/gift.svg"); mask-image: url("/images/decor/koboyo/gift.svg"); }
-.home-doodle {
+.site-koboyo-stars { top: 28px; right: max(18px, calc((100vw - 1180px) / 2 - 50px)); width: 96px; aspect-ratio: 150 / 135; color: rgba(236,101,93,.32); transform: rotate(7deg); -webkit-mask-image: url("/images/decor/koboyo/star-cluster.svg"); mask-image: url("/images/decor/koboyo/star-cluster.svg"); }
+.site-koboyo-shooting-star { top: min(180px, 18%); left: max(8px, calc((100% - 1180px) / 2 - 88px)); width: 118px; aspect-ratio: 219 / 147; color: rgba(244,173,67,.34); transform: rotate(8deg); -webkit-mask-image: url("/images/decor/koboyo/shooting-star.svg"); mask-image: url("/images/decor/koboyo/shooting-star.svg"); }
+.site-koboyo-heart { top: min(365px, 36%); right: max(8px, calc((100% - 1180px) / 2 - 58px)); width: 90px; aspect-ratio: 173 / 161; color: rgba(236,101,93,.38); transform: rotate(8deg); -webkit-mask-image: url("/images/decor/koboyo/bubble-heart-slight-angle.svg"); mask-image: url("/images/decor/koboyo/bubble-heart-slight-angle.svg"); }
+.site-koboyo-play { top: 52%; right: max(14px, calc((100% - 1180px) / 2 - 55px)); width: 84px; aspect-ratio: 159 / 156; color: rgba(63,116,108,.22); transform: rotate(5deg); -webkit-mask-image: url("/images/decor/koboyo/play-circle.svg"); mask-image: url("/images/decor/koboyo/play-circle.svg"); }
+.site-koboyo-microphone { top: 43%; left: max(14px, calc((100vw - 1180px) / 2 - 44px)); width: 48px; aspect-ratio: 103 / 201; color: rgba(244,173,67,.3); transform: rotate(-8deg); -webkit-mask-image: url("/images/decor/koboyo/microphone-open.svg"); mask-image: url("/images/decor/koboyo/microphone-open.svg"); }
+.site-koboyo-gift { top: 65%; right: max(14px, calc((100vw - 1180px) / 2 - 62px)); width: 86px; aspect-ratio: 158 / 169; color: rgba(236,101,93,.25); transform: rotate(6deg); -webkit-mask-image: url("/images/decor/koboyo/gift.svg"); mask-image: url("/images/decor/koboyo/gift.svg"); }
+.site-doodle {
   position: absolute;
   color: currentColor;
   pointer-events: none;
 }
-.home-doodle { overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.home-doodle path { vector-effect: non-scaling-stroke; }
-.home-doodle-waves { right: 0; bottom: 22px; left: 0; width: 100%; height: 76px; color: rgba(63,116,108,.14); stroke-width: 2; }
+.site-doodle { overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.site-doodle path { vector-effect: non-scaling-stroke; }
+.site-doodle-waves { right: 0; bottom: 22px; left: 0; width: 100%; height: 76px; color: rgba(63,116,108,.14); stroke-width: 2; }
 .moment-hero {
   position: relative;
   z-index: 1;
@@ -2395,12 +2398,12 @@ body::before { opacity: .17; }
   .moment-scroll-cue polyline { opacity: .78; animation: none; }
 }
 @media (max-width: 900px) {
-  .home-koboyo-stars { right: 8px; width: 86px; }
-  .home-koboyo-shooting-star { left: 248px; width: 104px; opacity: .82; }
-  .home-koboyo-heart { left: 210px; width: 78px; opacity: .85; }
-  .home-koboyo-play { right: -12px; opacity: .72; }
-  .home-koboyo-microphone { left: -4px; opacity: .72; }
-  .home-koboyo-gift { right: -8px; opacity: .7; }
+  .site-koboyo-stars { right: 8px; width: 86px; }
+  .site-koboyo-shooting-star { left: -18px; width: 104px; opacity: .62; }
+  .site-koboyo-heart { right: -12px; width: 78px; opacity: .65; }
+  .site-koboyo-play { right: -12px; opacity: .72; }
+  .site-koboyo-microphone { left: -4px; opacity: .72; }
+  .site-koboyo-gift { right: -8px; opacity: .7; }
   .moment-hero { grid-template-columns: minmax(240px, .72fr) minmax(480px, 1.28fr); gap: 28px; }
   .moment-hero-intro { min-height: 430px; }
   .moment-hero-intro h1 { font-size: clamp(45px, 6vw, 58px); }
@@ -2418,13 +2421,13 @@ body::before { opacity: .17; }
       radial-gradient(ellipse 25rem 20rem at 110% 5%, rgba(236,101,93,.12), transparent 72%),
       radial-gradient(ellipse 24rem 30rem at -15% 58%, rgba(63,116,108,.1), transparent 74%);
   }
-  .home-koboyo-stars { top: 18px; right: -12px; width: 76px; opacity: .72; }
-  .home-koboyo-heart { top: 345px; right: -8px; left: auto; width: 68px; opacity: .72; }
-  .home-koboyo-shooting-star,
-  .home-koboyo-play,
-  .home-koboyo-microphone,
-  .home-koboyo-gift { display: none; }
-  .home-doodle-waves { bottom: 12px; height: 54px; opacity: .8; }
+  .site-koboyo-stars { top: 18px; right: -12px; width: 76px; opacity: .72; }
+  .site-koboyo-heart { top: min(345px, 42%); right: -8px; width: 68px; opacity: .55; }
+  .site-koboyo-shooting-star,
+  .site-koboyo-play,
+  .site-koboyo-microphone,
+  .site-koboyo-gift { display: none; }
+  .site-doodle-waves { bottom: 12px; height: 54px; opacity: .8; }
   .moment-hero { grid-template-columns: 1fr; gap: 22px; padding-block: 26px 52px; }
   .moment-hero-intro { min-height: 0; padding: 8px 4px 0; }
   .moment-hero-intro h1 { font-size: clamp(45px, 13vw, 62px); }
