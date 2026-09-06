@@ -93,7 +93,7 @@ export function DanmuHotBoard() {
             <b className="hot-board-rank">{String(index + 1).padStart(2, "0")}</b>
             <div className="hot-board-copy">
               <strong>{item.content}</strong>
-              <span>{numberFormat.format(item.totalMessageCount)} 次发送 · 出现 {numberFormat.format(item.activeSessionCount)} 场 · 最近 {item.lastSeenDate}</span>
+              <span>{numberFormat.format(item.totalMessageCount)} 次发送{item.activeSessionCount > 0 ? ` · 记录 ${numberFormat.format(item.activeSessionCount)} 场` : ""} · 最近 {item.lastSeenDate}</span>
             </div>
             <div className="hot-board-actions">
               <button type="button" disabled={!interactionsEnabled} className={item.likedByViewer ? "is-active" : ""} aria-pressed={item.likedByViewer} onClick={() => void react(item, "like")}><span aria-hidden="true">♥</span>{numberFormat.format(item.likeCount)}</button>

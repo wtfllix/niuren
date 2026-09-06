@@ -29,6 +29,12 @@ export type DanmuHotResponse = {
 };
 
 export type AdminDanmuHotItem = Omit<DanmuHotItem, "likedByViewer" | "favoritedByViewer"> & {
+  dayMessageCount?: number;
+  dayCountExact?: boolean;
+  peakMessageCount?: number;
+  peakWindowIndex?: number;
   status: DanmuHotStatus;
   variants: Array<{ id: string; content: string }>;
 };
+
+export type DanmuHotSource = "daily" | "windows";

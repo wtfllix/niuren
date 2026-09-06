@@ -18,6 +18,24 @@ export function shanghaiDate(now: Date) {
   ].join("-");
 }
 
+export function validDanmuDate(value: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+    && value <= shanghaiDate(now);
+}
+
+export function danmuDayWindows(date: string, now = new Date()) {
+  if (!validDanmuDate(date, now)) throw new Error("日期无效。");
+  const start = new Date(`${date}T00:00:00+08:00`).getTime();
+  const count = Math.min(144, Math.floor((now.getTime() - start) / 600_000));
+  return Array.from({ length: count }, (_, index) => ({
+    index,
+    from: new Date(start + index * 600_000).toISOString(),
+    to: new Date(start + (index + 1) * 600_000).toISOString(),
+  }));
+}
+
 export function parseDanmuScope(value: string | null): DanmuScope {
   if (value === "session" || value === "7d" || value === "30d") return value;
   return "day";

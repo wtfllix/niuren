@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       generatedAt: new Date().toISOString(),
       sort,
       items,
-      collectionNote: "发送次数为进入场次 Top 50 后被系统记录到的累计次数。",
+      collectionNote: "发送次数综合已记录日榜、分时榜和场次榜，重叠统计不相加；分时采集可能不完整，不代表完整历史总量。",
     });
     response.headers.set("Cache-Control", "private, no-store");
     return attachRatingCookie(response, device);

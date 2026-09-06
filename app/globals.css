@@ -2869,6 +2869,18 @@ body::before { opacity: .17; }
 .hot-board > footer p { margin: 0; }.hot-board > footer a { color: var(--forest-dark); font-weight: 850; }
 
 .hot-manager { display: grid; gap: 16px; }
+.hot-manager-modes, .hot-manager-pages, .hot-manager-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.hot-manager-modes button, .hot-manager-pages button, .hot-manager-progress button { display: grid; place-items: center; min-height: 36px; padding: 8px 12px; border: 1px solid var(--ink-soft); border-radius: 6px; background: white; color: var(--ink); cursor: pointer; }
+.hot-manager-modes button[aria-pressed="true"] { background: var(--forest); color: white; }
+.hot-manager button:disabled { opacity: .5; cursor: default; }
+.hot-manager-progress progress { width: min(220px, 100%); accent-color: var(--forest); }
+.hot-manager-progress span, .hot-manager-pages span { font-size: 13px; }
+.hot-manager-peak { margin: 0 0 12px; color: var(--forest); font-size: 13px; overflow-wrap: anywhere; }
+.hot-manager-pages { justify-content: center; }
+.hot-manager-date { display: grid; gap: 5px; min-width: 0; font-size: 12px; }
+.hot-manager-toolbar .hot-manager-date input { min-width: 0; border-radius: 8px; }
+.hot-manager-toolbar form input { min-width: 0; }
+.hot-manager-toolbar .hot-manager-search { display: grid; place-items: center; flex: 0 0 42px; padding: 0; }
 .hot-manager-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 16px; background: #fffaf0; border: 1px solid rgba(39,51,74,.18); border-radius: 14px; }
 .hot-manager-toolbar > div { display: flex; gap: 5px; }.hot-manager-toolbar form { display: flex; flex: 1; min-width: 240px; }
 .hot-manager-toolbar input { width: 100%; padding: 9px 11px; border: 1px solid rgba(39,51,74,.22); border-radius: 8px 0 0 8px; }

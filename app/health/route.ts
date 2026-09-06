@@ -47,6 +47,8 @@ export async function GET() {
             to_regclass('public.danmu_hot_items') IS NOT NULL
             AND to_regclass('public.danmu_hot_variants') IS NOT NULL
             AND to_regclass('public.danmu_hot_session_counts') IS NOT NULL
+            AND to_regclass('public.danmu_hot_daily_counts') IS NOT NULL
+            AND to_regclass('public.danmu_hot_window_counts') IS NOT NULL
             AND EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'danmu_hot_session_counts' AND column_name = 'is_legacy_daily'

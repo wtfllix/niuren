@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCommentAdminIdentity } from "@/lib/comment-admin";
-import { DanmuApiError, getDanmuSessionTopMessages } from "@/lib/danmu/client";
-import { shanghaiDate } from "@/lib/danmu/range";
+import { DanmuApiError, getDanmuSessionTopMessages, getDanmuTopMessagesForDate, getDanmuWindowTopMessages } from "@/lib/danmu/client";
+import { shanghaiDate, validDanmuDate, danmuDayWindows } from "@/lib/danmu/range";
 import { danmuHotContentId } from "@/lib/danmu-hot-content";
-import { DanmuHotItemNotFoundError, DanmuHotMergeError, danmuHotEnabled, getAdminDanmuHotItems, importDanmuSessionTopMessages, mergeDanmuHotItems, reviewDanmuHotItem } from "@/lib/danmu-hot-server";
+import { DanmuHotItemNotFoundError, DanmuHotMergeError, danmuHotEnabled, getAdminDanmuHotItems, importDanmuDailyTopMessages, importDanmuSessionTopMessages, importDanmuWindowTopMessages, mergeDanmuHotItems, reviewDanmuHotItem } from "@/lib/danmu-hot-server";
 import { DANMU_HOT_STATUSES, type DanmuHotStatus } from "@/lib/danmu-hot-types";
 import { validRatingOrigin } from "@/lib/rating-security";
 
@@ -23,20 +23,28 @@ export async function GET(request: NextRequest) {
   const identity = await getCommentAdminIdentity(request.headers);
   if (!identity) return unauthorized();
   const status = request.nextUrl.searchParams.get("status") ?? "pending";
+  const date = request.nextUrl.searchParams.get("date") ?? undefined;
+  const source = request.nextUrl.searchParams.get("source") ?? "daily";
+  const offsetValue = request.nextUrl.searchParams.get("offset") ?? "0";
+  if ((source !== "daily" && source !== "windows") || !/^\d{1,6}$/.test(offsetValue) || (source === "windows" && !date)) return NextResponse.json({ error: "查询参数无效。" }, { status: 400 });
+  const offset = Number(offsetValue);
+  if (date !== undefined && !validDanmuDate(date)) return NextResponse.json({ error: "请选择有效日期，不能晚于今天。" }, { status: 400 });
   if (!DANMU_HOT_STATUSES.includes(status as DanmuHotStatus)) return NextResponse.json({ error: "候选状态无效。" }, { status: 400 });
   if (!danmuHotEnabled()) {
     if (process.env.NODE_ENV === "development") {
       try {
-        const ranking = await getDanmuSessionTopMessages();
-        const seenDate = shanghaiDate(new Date(ranking.session.startedAt));
+        if (source === "windows") return NextResponse.json({ items: [], preview: true, hasMore: false });
+        const ranking = date ? await getDanmuTopMessagesForDate(date) : await getDanmuSessionTopMessages();
+        const seenDate = ranking.date ?? shanghaiDate(new Date(ranking.session!.startedAt));
         const query = request.nextUrl.searchParams.get("q")?.trim().toLocaleLowerCase() ?? "";
         const items = status === "pending" ? ranking.items.filter((item) => !query || item.content.toLocaleLowerCase().includes(query)).map((item) => ({
           id: danmuHotContentId(item.content), content: item.content, status: "pending",
           firstSeenDate: seenDate, lastSeenDate: seenDate,
           totalMessageCount: item.messageCount, activeSessionCount: 1,
+          ...(date ? { dayMessageCount: item.messageCount } : {}),
           likeCount: 0, favoriteCount: 0, variants: [{ id: danmuHotContentId(item.content), content: item.content }],
         })) : [];
-        return NextResponse.json({ items, reviewer: identity.email, preview: true });
+        return NextResponse.json({ items: items.slice(offset, offset + 100), reviewer: identity.email, preview: true, hasMore: items.length > offset + 100 });
       } catch (error) {
         console.error("[danmu-hot-manage-preview] Listener read failed.", error);
       }
@@ -44,8 +52,8 @@ export async function GET(request: NextRequest) {
     return unavailable();
   }
   try {
-    const items = await getAdminDanmuHotItems(status as DanmuHotStatus, request.nextUrl.searchParams.get("q") ?? "");
-    const response = NextResponse.json({ items, reviewer: identity.email });
+    const items = await getAdminDanmuHotItems(status as DanmuHotStatus, request.nextUrl.searchParams.get("q") ?? "", date, source, offset);
+    const response = NextResponse.json({ items: items.slice(0, 100), hasMore: items.length > 100, reviewer: identity.email });
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   } catch {
@@ -58,16 +66,37 @@ export async function POST(request: NextRequest) {
   if (!identity) return unauthorized();
   if (!danmuHotEnabled()) return unavailable();
   if (!validRatingOrigin(request)) return NextResponse.json({ error: "请求来源无效。" }, { status: 403 });
+  const date = request.nextUrl.searchParams.get("date");
+  const source = request.nextUrl.searchParams.get("source") ?? "daily";
+  const windowIndex = request.nextUrl.searchParams.get("window");
+  if ((source !== "daily" && source !== "windows") || (source === "windows" && !date)
+    || (windowIndex !== null && (source !== "windows" || !/^\d{1,3}$/.test(windowIndex)))) return NextResponse.json({ error: "查询参数无效。" }, { status: 400 });
+  if (date !== null && !validDanmuDate(date)) return NextResponse.json({ error: "请选择有效日期，不能晚于今天。" }, { status: 400 });
   try {
+    if (date && source === "windows" && windowIndex !== null) {
+      if (!danmuDayWindows(date)[Number(windowIndex)]) return NextResponse.json({ error: "时段无效或尚未结束。" }, { status: 400 });
+      const ranking = await getDanmuWindowTopMessages(date, Number(windowIndex));
+      const result = await importDanmuWindowTopMessages(date, Number(windowIndex), ranking.items);
+      return NextResponse.json({ ok: true, imported: result.imported });
+    }
+    if (date) {
+      const ranking = await getDanmuTopMessagesForDate(date);
+      const result = await importDanmuDailyTopMessages(date, ranking.items);
+      return NextResponse.json({ ok: true, date, imported: result.imported,
+        ...(source === "windows" ? { windows: danmuDayWindows(date) } : {}) });
+    }
     const ranking = await getDanmuSessionTopMessages();
     const result = await importDanmuSessionTopMessages(ranking.session.startedAt, ranking.session.endedAt, ranking.items);
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
+    if (error instanceof DanmuApiError && ["RATE_LIMITED", "INCOMPLETE_WINDOW", "INVALID_WINDOW"].includes(error.code)) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     if (error instanceof DanmuApiError && error.code === "SESSION_NOT_FOUND") {
       return NextResponse.json({ error: "当前没有可导入的直播场次。" }, { status: 404 });
     }
     console.error("[danmu-hot-manage] Import failed.", error);
-    return NextResponse.json({ error: "本场 Top 50 导入失败。" }, { status: 503 });
+    return NextResponse.json({ error: date ? "所选日期的弹幕查询失败，请稍后重试。" : "本场 Top 50 导入失败。" }, { status: 503 });
   }
 }
 

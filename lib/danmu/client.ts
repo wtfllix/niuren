@@ -10,7 +10,7 @@ import {
   type UpstreamRoom,
   type UpstreamSession,
 } from "@/lib/danmu/schemas";
-import { createDanmuRange, createSessionRange, shanghaiDate } from "@/lib/danmu/range";
+import { createDanmuRange, createSessionRange, shanghaiDate, validDanmuDate, danmuDayWindows } from "@/lib/danmu/range";
 import { createMeaningfulRanking } from "@/lib/danmu/content";
 import type {
   DanmuCountsResponse,
@@ -204,8 +204,12 @@ export async function getDanmuCounts(scope: DanmuScope): Promise<DanmuCountsResp
 }
 
 export async function getDanmuTopMessages(now = new Date()): Promise<DanmuDayTopMessagesResponse> {
+  return getDanmuTopMessagesForDate(shanghaiDate(now), 50);
+}
+
+export async function getDanmuTopMessagesForDate(date: string, limit = 100): Promise<DanmuDayTopMessagesResponse> {
+  if (!validDanmuDate(date)) throw new DanmuApiError("INVALID_DATE", "日期无效或晚于今天", 400);
   const room = await getRoom();
-  const date = shanghaiDate(now);
   const parameters = new URLSearchParams({ room_id: room.id, date, limit: "100" });
   const upstream = await requestUpstream(`/api/v1/analytics/top-messages?${parameters}`, upstreamTopMessagesSchema);
   return {
@@ -214,8 +218,23 @@ export async function getDanmuTopMessages(now = new Date()): Promise<DanmuDayTop
     session: null,
     generatedAt: new Date().toISOString(),
     dataComplete: null,
-    items: topItems(upstream, 50),
+    items: topItems(upstream, limit),
   };
+}
+
+export async function getDanmuWindowTopMessages(date: string, index: number) {
+  const window = danmuDayWindows(date)[index];
+  if (!Number.isInteger(index) || !window) throw new DanmuApiError("INVALID_WINDOW", "时段无效或尚未结束", 400);
+  const room = await getRoom();
+  const parameters = new URLSearchParams({ room_id: room.id, at: window.to, windows: "10m", limit: "50" });
+  const result = await requestUpstream(`/api/v1/analytics/realtime-top-messages?${parameters}`, upstreamRealtimeTopMessagesSchema);
+  const ranking = result.windows.find((item) => item.window === "10m");
+  if (!ranking || new Date(ranking.from).getTime() !== new Date(window.from).getTime()
+    || new Date(ranking.to).getTime() !== new Date(window.to).getTime()) {
+    throw new DanmuApiError("INVALID_UPSTREAM_RESPONSE", "监听器返回的时段不匹配");
+  }
+  if (ranking.data_complete === false) throw new DanmuApiError("INCOMPLETE_WINDOW", "该时段存在采集缺口，请稍后重试");
+  return { ...window, items: topItems(ranking.items, 50) };
 }
 
 export async function getDanmuSessionTopMessages(): Promise<DanmuSessionTopMessagesResponse> {
