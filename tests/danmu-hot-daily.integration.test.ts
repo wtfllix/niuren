@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import EmbeddedPostgres from "embedded-postgres";
 import type { Pool } from "pg";
+import { parseEnv } from "node:util";
 
 let postgres: EmbeddedPostgres;
 let pool: Pool;
@@ -30,6 +31,85 @@ beforeAll(async () => {
 beforeEach(async () => { await pool.query("TRUNCATE danmu_hot_items CASCADE"); });
 afterAll(async () => { await pool?.end(); await Promise.all(clientEnds); global.niurenDatabasePool = undefined; await postgres?.stop(); vi.unstubAllEnvs(); }, 30000);
 const message = (content: string, messageCount: number) => ({ content, messageCount, rank: 1 });
+
+it("atomically imports a batch, keeps skipped/other windows, and preserves curated merged identities", async () => {
+  const date = "2026-09-02";
+  await hot.importDanmuWindowTopMessages(date, 0, [message("original", 20), message("variant", 5)]);
+  await hot.importDanmuWindowTopMessages(date, 1, [message("original", 8)]);
+  await hot.importDanmuWindowTopMessages(date, 2, [message("original", 9)]);
+  await hot.importDanmuWindowTopMessages("2026-09-01", 0, [message("original", 7)]);
+  const rows = await hot.getAdminDanmuHotItems("pending", "", date, "windows");
+  const target = rows.find((row) => row.content === "original")!;
+  await hot.mergeDanmuHotItems(rows.find((row) => row.content === "variant")!.id, target.id, "admin");
+  await hot.reviewDanmuHotItem(target.id, "published", "curated", "admin");
+  const windows = [{ index: 0, skipped: false, items: [message("original", 21), message("variant", 6)] },
+    { index: 1, skipped: true, items: [] }];
+  for (let i = 0; i < 2; i++) {
+    expect(await hot.importDanmuDayWindowSnapshot(date, [message("original", 50), message("variant", 10)], windows))
+      .toMatchObject({ completed: 1, skipped: 1, total: 2 });
+    const [item] = await hot.getAdminDanmuHotItems("published", "", date, "windows");
+    expect(item).toMatchObject({ id: target.id, content: "curated", dayMessageCount: 60, peakMessageCount: 27, peakWindowIndex: 0 });
+    expect(item.variants).toHaveLength(2);
+  }
+  expect((await pool.query("SELECT window_index, SUM(message_count)::int AS count FROM danmu_hot_window_counts WHERE observed_date=$1 GROUP BY window_index ORDER BY window_index", [date])).rows)
+    .toEqual([{ window_index: 0, count: 27 }, { window_index: 1, count: 8 }, { window_index: 2, count: 9 }]);
+  await hot.importDanmuDayWindowSnapshot(date, [], [{ index: 0, skipped: false, items: [] }]);
+  expect((await hot.getAdminDanmuHotItems("published", "", date, "windows"))[0]).toMatchObject({ dayMessageCount: 17, peakMessageCount: 9 });
+  expect((await hot.getAdminDanmuHotItems("published", "", "2026-09-01", "windows"))[0].dayMessageCount).toBe(7);
+});
+
+it("rolls back daily and window replacements together when a batch write fails", async () => {
+  const date = "2026-09-02";
+  await hot.importDanmuDailyTopMessages(date, [message("original", 100)]);
+  await hot.importDanmuWindowTopMessages(date, 0, [message("original", 20)]);
+  await pool.query("ALTER TABLE danmu_hot_window_counts ADD CONSTRAINT test_reject_count CHECK (message_count <> 999) NOT VALID");
+  try {
+    await expect(hot.importDanmuDayWindowSnapshot(date, [message("new daily", 5)], [{ index: 0, skipped: false, items: [message("new window", 999)] }])).rejects.toThrow();
+    expect((await hot.getAdminDanmuHotItems("pending", "", date))[0]).toMatchObject({ content: "original", dayMessageCount: 100 });
+    expect((await hot.getAdminDanmuHotItems("pending", "", date, "windows"))[0]).toMatchObject({ content: "original", peakMessageCount: 20 });
+    expect((await pool.query("SELECT COUNT(*)::int AS count FROM danmu_hot_items")).rows[0].count).toBe(1);
+  } finally { await pool.query("ALTER TABLE danmu_hot_window_counts DROP CONSTRAINT test_reject_count"); }
+});
+
+it("handles the maximum batch and normalized duplicates without per-message queries", async () => {
+  const windows = Array.from({ length: 144 }, (_, index) => ({ index, skipped: false,
+    items: Array.from({ length: 50 }, (_, rank) => ({ content: `batch ${index} item ${rank}`, messageCount: 10, rank: rank + 1 })) }));
+  windows[0].items[0].content = "Ａ B";
+  windows[0].items[1].content = "A  B";
+  const started = performance.now();
+  const result = await hot.importDanmuDayWindowSnapshot("2026-09-02", [], windows);
+  console.log(`Batch import fixture: ${result.imported} rows in ${Math.round(performance.now() - started)}ms`);
+  expect(result).toMatchObject({ completed: 144, skipped: 0, imported: 7199 });
+  expect((await pool.query("SELECT COUNT(*)::int AS count FROM danmu_hot_window_counts")).rows[0].count).toBe(7199);
+  expect((await hot.getAdminDanmuHotItems("pending", "A B", "2026-09-02", "windows"))[0].peakMessageCount).toBe(20);
+});
+
+it.skipIf(process.env.DANMU_BATCH_LIVE_TEST !== "1")("imports a read-only live listener snapshot into the temporary test database", async () => {
+  const configuration: Record<string, string> = {};
+  for (const file of [".env", ".env.local", ".env.development", ".env.development.local"]) {
+    try { Object.assign(configuration, parseEnv(await readFile(file, "utf8"))); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  }
+  for (const key of ["DANMU_API_BASE_URL", "DANMU_API_TOKEN", "DANMU_EXTERNAL_ROOM_ID"]) {
+    const value = process.env[key] || configuration[key];
+    expect(Boolean(value), `Missing ${key}`).toBe(true);
+    vi.stubEnv(key, value!);
+  }
+  const { getDanmuDayWindowTopMessages, getDanmuTopMessagesForDate } = await import("@/lib/danmu/client");
+  const date = "2026-09-06";
+  const start = performance.now();
+  const batch = await getDanmuDayWindowTopMessages(date);
+  const fetched = performance.now();
+  const daily = await getDanmuTopMessagesForDate(date);
+  const beforeWrite = performance.now();
+  const result = await hot.importDanmuDayWindowSnapshot(date, daily.items, batch.windows);
+  const end = performance.now();
+  expect(result.total).toBe(144);
+  expect(result.completed + result.skipped).toBe(144);
+  expect((await hot.getAdminDanmuHotItems("pending", "", date, "windows")).length).toBeGreaterThan(0);
+  console.log(JSON.stringify({ liveBatch: "passed", batchMs: Math.round(fetched - start), dailyMs: Math.round(beforeWrite - fetched),
+    importMs: Math.round(end - beforeWrite), totalMs: Math.round(end - start), ...result }));
+}, 60_000);
 
 it("sums upstream text variants that normalize to the same ID within a snapshot", async () => {
   await hot.importDanmuWindowTopMessages("2026-09-02", 0, [message("Ａ B", 8), message("A  B", 5)]);

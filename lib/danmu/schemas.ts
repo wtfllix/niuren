@@ -35,6 +35,23 @@ export const upstreamTopMessageSchema = z.object({
 
 export const upstreamTopMessagesSchema = z.array(upstreamTopMessageSchema);
 
+export const upstreamWindowTopMessagesSchema = z.object({
+  room_id: z.uuid(),
+  date: z.string(),
+  timezone: z.literal("Asia/Shanghai"),
+  window: z.literal("10m"),
+  as_of: z.string().datetime({ offset: true }),
+  generated_at: z.string().datetime({ offset: true }),
+  windows: z.array(z.object({
+    from: z.string().datetime({ offset: true }),
+    to: z.string().datetime({ offset: true }),
+    status: z.enum(["data_available", "no_messages_observed", "collection_gap", "raw_data_unavailable"]),
+    data_complete: z.boolean().nullable(),
+    total_messages: decimalString.nullable(),
+    items: z.array(upstreamTopMessageSchema).max(50),
+  })).max(144),
+});
+
 export const upstreamRealtimeTopMessagesSchema = z.object({
   room_id: z.uuid(),
   as_of: z.string().datetime({ offset: true }),

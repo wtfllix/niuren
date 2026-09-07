@@ -7,6 +7,7 @@ import {
   upstreamSessionsSchema,
   upstreamSessionTopMessagesSchema,
   upstreamTopMessagesSchema,
+  upstreamWindowTopMessagesSchema,
   type UpstreamRoom,
   type UpstreamSession,
 } from "@/lib/danmu/schemas";
@@ -30,6 +31,7 @@ export class DanmuApiError extends Error {
     public readonly code: string,
     message: string,
     public readonly status = 503,
+    public readonly retryAfter?: string,
   ) {
     super(message);
   }
@@ -59,20 +61,24 @@ function getConfiguration() {
   };
 }
 
-async function requestUpstream<T>(path: string, schema: Schema<T>) {
+async function requestUpstream<T>(path: string, schema: Schema<T>, timeout = 8_000) {
   const configuration = getConfiguration();
   let response: Response;
   try {
     response = await fetch(new URL(path, configuration.baseUrl), {
       headers: { Authorization: `Bearer ${configuration.token}`, Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(timeout),
     });
   } catch {
     throw new DanmuApiError("UPSTREAM_UNAVAILABLE", "弹幕数据源暂时不可用");
   }
   if (!response.ok) {
-    if (response.status === 429) throw new DanmuApiError("RATE_LIMITED", "请求过于频繁，请稍后重试", 429);
+    if (response.status === 429) {
+      const retryAfter = response.headers.get("Retry-After");
+      throw new DanmuApiError("RATE_LIMITED", "请求过于频繁，请稍后重试", 429,
+        retryAfter && /^\d{1,6}$/.test(retryAfter) ? retryAfter : undefined);
+    }
     throw new DanmuApiError("UPSTREAM_UNAVAILABLE", "弹幕数据源暂时不可用");
   }
   try {
@@ -83,15 +89,40 @@ async function requestUpstream<T>(path: string, schema: Schema<T>) {
 }
 
 let cachedRoom: { key: string; expiresAt: number; room: UpstreamRoom } | null = null;
+let cachedRoomId: { key: string; expiresAt: number; id: string } | null = null;
+let pendingRoom: { key: string; promise: Promise<UpstreamRoom> } | null = null;
+
+function roomCacheKey(configuration: ReturnType<typeof getConfiguration>) {
+  return JSON.stringify([configuration.baseUrl, configuration.token, configuration.externalRoomId]);
+}
 
 async function getRoom() {
   const configuration = getConfiguration();
-  if (cachedRoom?.key === configuration.externalRoomId && cachedRoom.expiresAt > Date.now()) return cachedRoom.room;
-  const rooms = await requestUpstream("/api/v1/rooms", upstreamRoomsSchema);
-  const room = rooms.find((item) => item.external_room_id === configuration.externalRoomId);
-  if (!room) throw new DanmuApiError("ROOM_NOT_FOUND", "没有找到配置的直播间");
-  cachedRoom = { key: configuration.externalRoomId, expiresAt: Date.now() + 10_000, room };
-  return room;
+  const key = roomCacheKey(configuration);
+  if (cachedRoom?.key === key && cachedRoom.expiresAt > Date.now()) return cachedRoom.room;
+  if (pendingRoom?.key === key) return pendingRoom.promise;
+  const promise = (async () => {
+    const rooms = await requestUpstream("/api/v1/rooms", upstreamRoomsSchema);
+    const room = rooms.find((item) => item.external_room_id === configuration.externalRoomId);
+    if (!room) throw new DanmuApiError("ROOM_NOT_FOUND", "没有找到配置的直播间");
+    return room;
+  })();
+  pendingRoom = { key, promise };
+  try {
+    const room = await promise;
+    if (pendingRoom?.promise === promise) {
+      cachedRoom = { key, expiresAt: Date.now() + 10_000, room };
+      cachedRoomId = { key, expiresAt: Date.now() + 300_000, id: room.id };
+    }
+    return room;
+  }
+  finally { if (pendingRoom?.promise === promise) pendingRoom = null; }
+}
+
+async function getRoomId() {
+  const key = roomCacheKey(getConfiguration());
+  if (cachedRoomId?.key === key && cachedRoomId.expiresAt > Date.now()) return cachedRoomId.id;
+  return (await getRoom()).id;
 }
 
 function liveStatus(status: string): DanmuLiveResponse["room"]["liveStatus"] {
@@ -209,8 +240,8 @@ export async function getDanmuTopMessages(now = new Date()): Promise<DanmuDayTop
 
 export async function getDanmuTopMessagesForDate(date: string, limit = 100): Promise<DanmuDayTopMessagesResponse> {
   if (!validDanmuDate(date)) throw new DanmuApiError("INVALID_DATE", "日期无效或晚于今天", 400);
-  const room = await getRoom();
-  const parameters = new URLSearchParams({ room_id: room.id, date, limit: "100" });
+  const roomId = await getRoomId();
+  const parameters = new URLSearchParams({ room_id: roomId, date, limit: "100" });
   const upstream = await requestUpstream(`/api/v1/analytics/top-messages?${parameters}`, upstreamTopMessagesSchema);
   return {
     scope: "day",
@@ -222,11 +253,48 @@ export async function getDanmuTopMessagesForDate(date: string, limit = 100): Pro
   };
 }
 
+export async function getDanmuDayWindowTopMessages(date: string) {
+  if (!validDanmuDate(date)) throw new DanmuApiError("INVALID_DATE", "日期无效或晚于今天", 400);
+  const roomId = await getRoomId();
+  const parameters = new URLSearchParams({ room_id: roomId, date, timezone: "Asia/Shanghai", window: "10m", limit: "50" });
+  const result = await requestUpstream(`/api/v1/analytics/window-top-messages?${parameters}`, upstreamWindowTopMessagesSchema, 25_000);
+  const asOf = new Date(result.as_of);
+  const expected = danmuDayWindows(date, asOf);
+  const invalid = () => new DanmuApiError("INVALID_UPSTREAM_RESPONSE", "监听器返回的分时快照不匹配");
+  if (result.room_id !== roomId || result.date !== date || asOf.getTime() > Date.now() + 60_000
+    || result.windows.length !== expected.length) throw invalid();
+  const windows = result.windows.map((window, index) => {
+    const target = expected[index];
+    if (Date.parse(window.from) !== Date.parse(target.from) || Date.parse(window.to) !== Date.parse(target.to)) throw invalid();
+    const skipped = window.data_complete === false || window.status === "collection_gap" || window.status === "raw_data_unavailable";
+    if (window.status === "raw_data_unavailable") {
+      if (window.total_messages !== null || window.items.length || window.data_complete !== false) throw invalid();
+    } else {
+      if (window.total_messages === null) throw invalid();
+      const total = safeDecimalNumber(window.total_messages, "total_messages");
+      if (window.status === "no_messages_observed" && (total !== 0 || window.items.length)) throw invalid();
+      if (window.status === "data_available" && total === 0) throw invalid();
+      if (window.status === "collection_gap" && window.data_complete !== false) throw invalid();
+      let previous = Infinity;
+      let sum = 0;
+      for (const [position, item] of window.items.entries()) {
+        const count = safeDecimalNumber(item.message_count, "message_count");
+        if (safeDecimalNumber(item.rank, "rank") !== position + 1 || count > previous || count > total) throw invalid();
+        previous = count;
+        sum += count;
+      }
+      if (!Number.isSafeInteger(sum) || sum > total) throw invalid();
+    }
+    return { ...target, skipped, items: skipped ? [] : topItems(window.items, 50) };
+  });
+  return { windows };
+}
+
 export async function getDanmuWindowTopMessages(date: string, index: number) {
   const window = danmuDayWindows(date)[index];
   if (!Number.isInteger(index) || !window) throw new DanmuApiError("INVALID_WINDOW", "时段无效或尚未结束", 400);
-  const room = await getRoom();
-  const parameters = new URLSearchParams({ room_id: room.id, at: window.to, windows: "10m", limit: "50" });
+  const roomId = await getRoomId();
+  const parameters = new URLSearchParams({ room_id: roomId, at: window.to, windows: "10m", limit: "50" });
   const result = await requestUpstream(`/api/v1/analytics/realtime-top-messages?${parameters}`, upstreamRealtimeTopMessagesSchema);
   const ranking = result.windows.find((item) => item.window === "10m");
   if (!ranking || new Date(ranking.from).getTime() !== new Date(window.from).getTime()

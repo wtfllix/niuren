@@ -15,6 +15,7 @@ try {
     let itemStatus = "pending";
     let windowCase = "success";
     let windowStored = false;
+    const windowRequests = [];
     const requests = [];
     await page.route("**/api/manage/danmu-hot**", async (route) => {
       const request = route.request();
@@ -24,9 +25,14 @@ try {
       if (url.searchParams.get("source") === "windows") {
         const slot = url.searchParams.get("window");
         if (request.method() === "POST") {
-          if (slot === null) await route.fulfill({ json: { ok: true, windows: [0, 1, 2].map((index) => ({ index })) } });
-          else if (windowCase === "failure" && slot === "1") await route.fulfill({ status: 503, json: { error: "test upstream gap" } });
-          else { windowStored = true; await route.fulfill({ json: { ok: true, imported: 1 } }); }
+          windowRequests.push({ slot, batch: url.searchParams.get("batch") });
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          if (windowCase === "failure") await route.fulfill({ status: 503, json: { error: "分时统计读取失败。" } });
+          else if (windowCase === "rate-limit") await route.fulfill({ status: 429, headers: { "Retry-After": "30" }, contentType: "text/html", body: "Rate limited" });
+          else {
+            windowStored = true;
+            await route.fulfill({ json: { ok: true, imported: 1, completed: windowCase === "gap" ? 2 : 3, skipped: windowCase === "gap" ? 1 : 0, total: 3 } });
+          }
         } else {
           const secondPage = Number(url.searchParams.get("offset")) > 0;
           const item = { id: (secondPage ? "b" : "a").repeat(64), content: secondPage ? "第二页分时弹幕" : "短时爆发弹幕", status: "pending", totalMessageCount: 39, dayMessageCount: 39, dayCountExact: false, peakMessageCount: 23, peakWindowIndex: 1, firstSeenDate: date, lastSeenDate: date, activeSessionCount: 0, likeCount: 0, favoriteCount: 0, variants: [] };
@@ -73,6 +79,8 @@ try {
     await expect(page.getByRole("progressbar")).toBeVisible();
     await expect(date).toBeDisabled();
     await expect(page.getByText(/分时查询完成，已保存 3 个时段/)).toBeVisible({ timeout: 15000 });
+    expect(windowRequests).toEqual([{ slot: null, batch: "1" }]);
+    await expect(page.getByRole("button", { name: "停止查询" })).toHaveCount(0);
     await expect(page.getByText("至少 39 次当天发送")).toBeVisible();
     await expect(page.getByText("已记录最热十分钟 23 次 · 00:10 - 00:20")).toBeVisible();
     await page.screenshot({ path: `${output}/windows-${viewport.width}.png`, fullPage: true });
@@ -81,15 +89,20 @@ try {
     await expect(page.getByRole("textbox", { name: "公开展示文案" })).toHaveValue("第二页分时弹幕");
     await page.getByRole("button", { name: "上一页", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "公开展示文案" })).toHaveValue("短时爆发弹幕");
+    windowCase = "gap";
     await windowQuery.click();
-    await expect(page.getByRole("progressbar")).toBeVisible();
-    await page.getByRole("button", { name: "停止查询" }).click();
-    await expect(page.getByText(/已停止，已保存/)).toBeVisible();
-    await expect(windowQuery).toBeEnabled();
+    await expect(page.getByText(/已保存 2 个时段，1 个时段因采集缺口或原始数据不可用未更新/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("textbox", { name: "公开展示文案" })).toHaveValue("短时爆发弹幕");
     windowCase = "failure";
     await windowQuery.click();
-    await expect(page.getByText(/已保存 2 个时段，1 个时段未更新/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/分时统计读取失败/)).toBeVisible();
     await expect(page.getByRole("textbox", { name: "公开展示文案" })).toHaveValue("短时爆发弹幕");
+    windowCase = "rate-limit";
+    const beforeLimit = windowRequests.length;
+    await windowQuery.click();
+    await expect(page.getByText(/请求过于频繁，请 30 秒后重试/)).toBeVisible({ timeout: 15000 });
+    expect(windowRequests.length).toBe(beforeLimit + 1);
+    await expect(windowQuery).toBeEnabled();
     expect(errors).toEqual([]);
     await context.close();
   }

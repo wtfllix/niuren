@@ -70,6 +70,83 @@ export async function importDanmuWindowTopMessages(date: string, index: number, 
   return importDanmuMessages(window.from, window.to, messages, date, index);
 }
 
+export async function importDanmuDayWindowSnapshot(date: string, daily: ImportedMessage[], windows: Array<{ index: number; skipped: boolean; items: ImportedMessage[] }>) {
+  if (!danmuHotEnabled() || !validDanmuDate(date)) throw new Error("分时快照不可导入。");
+  const allowed = danmuDayWindows(date);
+  const indices = new Set<number>();
+  for (const window of windows) {
+    if (!Number.isInteger(window.index) || !allowed[window.index] || indices.has(window.index)) throw new Error("时段无效或重复。");
+    indices.add(window.index);
+  }
+  const validWindows = windows.filter((window) => !window.skipped);
+  const snapshots = [{ index: -1, items: daily }, ...validWindows];
+  const records: Array<{ id: string; content: string; slot: number; count: number; rank: number }> = [];
+  for (const snapshot of snapshots) {
+    const normalized = new Map<string, (typeof records)[number]>();
+    for (const message of snapshot.items) {
+      const content = normalizeDanmuHotContent(message.content);
+      if (!content || content.length > 1_000 || !Number.isSafeInteger(message.messageCount) || message.messageCount < 0
+        || !Number.isSafeInteger(message.rank) || message.rank < 1 || message.rank > (snapshot.index === -1 ? 100 : 50)) continue;
+      const id = danmuHotContentId(content);
+      const existing = normalized.get(id);
+      if (existing) {
+        existing.count += message.messageCount;
+        existing.rank = Math.min(existing.rank, message.rank);
+        if (!Number.isSafeInteger(existing.count)) throw new Error("弹幕计数超出安全范围。");
+      } else normalized.set(id, { id, content, slot: snapshot.index, count: message.messageCount, rank: message.rank });
+    }
+    records.push(...normalized.values());
+  }
+  const pool = getDatabasePool();
+  if (!pool) throw new Error("数据库尚未配置。");
+  const client = await pool.connect();
+  const payload = JSON.stringify(records);
+  const recordset = `jsonb_to_recordset($1::jsonb) AS r(id text, content text, slot integer, count bigint, rank integer)`;
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout = '5s'");
+    await client.query("SET LOCAL statement_timeout = '15s'");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`danmu-day:${date}`]);
+    // Stabilize variant ownership against manual merges and concurrent legacy imports.
+    // Readers remain unblocked; all snapshot writes below are set-based and bounded.
+    await client.query("LOCK TABLE danmu_hot_items, danmu_hot_variants IN SHARE ROW EXCLUSIVE MODE");
+    await client.query(
+      `INSERT INTO danmu_hot_items (id, display_content, first_seen_date, last_seen_date)
+       SELECT DISTINCT ON (COALESCE(v.item_id, r.id)) COALESCE(v.item_id, r.id), r.content, $2::date, $2::date
+       FROM ${recordset} LEFT JOIN danmu_hot_variants v ON v.normalized_content = r.content
+       ORDER BY COALESCE(v.item_id, r.id), r.content
+       ON CONFLICT (id) DO UPDATE SET
+         first_seen_date = LEAST(danmu_hot_items.first_seen_date, EXCLUDED.first_seen_date),
+         last_seen_date = GREATEST(danmu_hot_items.last_seen_date, EXCLUDED.last_seen_date), updated_at = NOW()`,
+      [payload, date],
+    );
+    await client.query(
+      `INSERT INTO danmu_hot_variants (id, item_id, content, normalized_content)
+       SELECT DISTINCT r.id, r.id, r.content, r.content FROM ${recordset}
+       WHERE NOT EXISTS (SELECT 1 FROM danmu_hot_variants v WHERE v.normalized_content = r.content)
+       ON CONFLICT (normalized_content) DO NOTHING`, [payload],
+    );
+    await client.query("DELETE FROM danmu_hot_daily_counts WHERE observed_date = $1::date", [date]);
+    await client.query("DELETE FROM danmu_hot_window_counts WHERE observed_date = $1::date AND window_index = ANY($2::integer[])", [date, validWindows.map((window) => window.index)]);
+    await client.query(
+      `INSERT INTO danmu_hot_daily_counts (variant_id, observed_date, message_count, source_rank)
+       SELECT v.id, $2::date, r.count, r.rank FROM ${recordset}
+       JOIN danmu_hot_variants v ON v.normalized_content = r.content WHERE r.slot = -1`, [payload, date],
+    );
+    await client.query(
+      `INSERT INTO danmu_hot_window_counts (variant_id, observed_date, window_index, message_count, source_rank)
+       SELECT v.id, $2::date, r.slot, r.count, r.rank FROM ${recordset}
+       JOIN danmu_hot_variants v ON v.normalized_content = r.content WHERE r.slot >= 0`, [payload, date],
+    );
+    await client.query("COMMIT");
+    return { completed: validWindows.length, skipped: windows.length - validWindows.length, total: windows.length,
+      imported: records.filter((record) => record.slot >= 0).length };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+
 async function importDanmuMessages(sessionStartedAt: string, sessionEndedAt: string | null, messages: ImportedMessage[], date?: string, windowIndex?: number) {
   if (!danmuHotEnabled()) throw new Error("弹幕热榜尚未启用。");
   const startedAt = new Date(sessionStartedAt);

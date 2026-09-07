@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Search, ChevronLeft, ChevronRight, Square } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AdminDanmuHotItem, DanmuHotStatus, DanmuHotSource } from "@/lib/danmu-hot-types";
 import { shanghaiDate } from "@/lib/danmu/range";
 
@@ -28,11 +28,8 @@ export function DanmuHotManager() {
   const [source, setSource] = useState<DanmuHotSource>("daily");
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [stopping, setStopping] = useState(false);
-  const stopped = useRef(false);
   const scanController = useRef<AbortController | null>(null);
-  useEffect(() => () => { stopped.current = true; scanController.current?.abort(); }, []);
+  useEffect(() => () => { scanController.current?.abort(); }, []);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -63,55 +60,37 @@ export function DanmuHotManager() {
   }, [load]);
 
   const queryDay = async () => {
-    if (acting || !date) return;
+    if (acting || scanController.current || !date) return;
     setActing("import"); setMessage("");
-    stopped.current = false;
-    setStopping(false);
     const controller = new AbortController();
     scanController.current = controller;
-    let completed = 0;
-    let failed = 0;
     try {
       if (preview) { await load(); return; }
-      const response = await fetch(`/api/manage/danmu-hot?${new URLSearchParams({ date, source })}`, { method: "POST", signal: controller.signal });
-      const result = await response.json() as { ok?: boolean; imported?: number; windows?: Array<{ index: number }>; error?: string };
+      const parameters = new URLSearchParams({ date, source });
+      if (source === "windows") parameters.set("batch", "1");
+      const response = await fetch(`/api/manage/danmu-hot?${parameters}`, { method: "POST", signal: controller.signal });
+      if (response.status === 429) {
+        const retry = response.headers.get("Retry-After");
+        throw new Error(retry && /^\d{1,6}$/.test(retry) ? `请求过于频繁，请 ${retry} 秒后重试。` : "请求过于频繁，请稍后重试。");
+      }
+      if ([401, 403].includes(response.status)) throw new Error("管理权限已失效，请重新验证。");
+      const result = await response.json() as { ok?: boolean; imported?: number; completed?: number; skipped?: number; total?: number; error?: string };
       if (!response.ok || !result.ok) throw new Error(result.error ?? "导入失败。");
       if (source === "windows") {
-        if (!result.windows) throw new Error("分时查询计划读取失败。");
-        setProgress({ done: 0, total: result.windows.length });
-        let consecutiveFailures = 0;
-        for (const window of result.windows) {
-          if (stopped.current || controller.signal.aborted) break;
-          // Keep requests below the listener's 60 requests/minute limit.
-          await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 1_200));
-          if (stopped.current || controller.signal.aborted) break;
-          let rateLimited = false;
-          try {
-            const response = await fetch(`/api/manage/danmu-hot?${new URLSearchParams({ date, source, window: String(window.index) })}`, { method: "POST", signal: controller.signal });
-            rateLimited = response.status === 429 || response.status === 401 || response.status === 403;
-            const item = await response.json() as { ok?: boolean; error?: string };
-            if (!response.ok || !item.ok) throw new Error(item.error ?? "分时查询失败。");
-            completed++;
-            consecutiveFailures = 0;
-          } catch (error) {
-            failed++;
-            consecutiveFailures++;
-            if (controller.signal.aborted || rateLimited || consecutiveFailures >= 3) throw error;
-          }
-          setProgress({ done: completed + failed, total: result.windows.length });
-        }
-        if (!controller.signal.aborted && await load()) setMessage(stopped.current
-          ? `已停止，已保存 ${completed}/${result.windows.length} 个时段。`
-          : failed ? `分时查询结束，已保存 ${completed} 个时段，${failed} 个时段未更新，结果可能不完整。`
-          : `分时查询完成，已保存 ${completed} 个时段（北京时间已结束的十分钟时段）。`);
+        if (!Number.isInteger(result.completed) || !Number.isInteger(result.skipped) || !Number.isInteger(result.total)
+          || result.completed! < 0 || result.skipped! < 0 || result.total! > 144
+          || result.completed! + result.skipped! !== result.total) throw new Error("批量查询结果无效，请刷新候选库确认。");
+        if (!controller.signal.aborted && await load(controller.signal)) setMessage(result.skipped
+          ? `分时查询结束，已保存 ${result.completed} 个时段，${result.skipped} 个时段因采集缺口或原始数据不可用未更新，结果可能不完整。`
+          : `分时查询完成，已保存 ${result.completed} 个时段（北京时间已结束的十分钟时段）。`);
       } else if (await load()) setMessage(`${date} 查询完成，共 ${result.imported ?? 0} 条有效弹幕。`);
     } catch (error) {
       if (!controller.signal.aborted) {
-        await load();
-        setMessage(`${error instanceof Error ? error.message : "导入失败。"}${source === "windows" ? ` 已保存 ${completed} 个时段，结果可能不完整，可重新查询。` : ""}`);
+        await load(controller.signal);
+        if (!controller.signal.aborted) setMessage(`${error instanceof Error ? error.message : "导入失败。"}${source === "windows" ? " 可刷新候选库确认结果后重试。" : ""}`);
       }
     }
-    finally { setActing(""); setProgress(null); setStopping(false); scanController.current = null; }
+    finally { if (!controller.signal.aborted) setActing(""); scanController.current = null; }
   };
 
   const review = async (item: AdminDanmuHotItem, nextStatus: DanmuHotStatus) => {
@@ -153,7 +132,7 @@ export function DanmuHotManager() {
       <form onSubmit={submitSearch}><input aria-label="搜索弹幕文案" disabled={Boolean(acting)} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索弹幕文案" maxLength={100} /><button className="hot-manager-search" type="submit" aria-label="搜索" title="搜索" disabled={Boolean(acting) || loading}><Search size={16} aria-hidden="true" /></button></form>
       <button className="is-import" type="button" disabled={Boolean(acting) || loading || !date || (preview && source === "windows")} onClick={() => void queryDay()}>{acting === "import" ? "查询中…" : source === "windows" ? "查询分时热门" : "查询当天弹幕"}</button>
     </div>
-    {progress ? <div className="hot-manager-progress" role="status"><progress value={progress.done} max={Math.max(progress.total, 1)} aria-label="分时查询进度" /><span>{progress.done} / {progress.total} 个时段</span><button type="button" title="停止查询" aria-label="停止查询" disabled={stopping} onClick={() => { stopped.current = true; setStopping(true); }}><Square size={16} aria-hidden="true" /></button>{stopping ? <span>正在停止…</span> : null}</div> : null}
+    {acting === "import" && source === "windows" ? <div className="hot-manager-progress" role="status"><progress aria-label="分时查询进度" /><span>正在获取并保存分时统计…</span></div> : null}
     {message ? <p className="manager-message is-warning" role="status">{message}</p> : null}
     {preview ? <p className="manager-message is-warning" role="status">本地预览正在直接读取监听器数据；尚未入库，管理操作暂不可用。</p> : null}
     {loading ? <div className="manager-empty">正在读取候选库……</div> : items.length ? <div className="hot-manager-list">{items.map((item) => <article key={item.id}>
