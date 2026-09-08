@@ -87,6 +87,10 @@ short_sha="$2"
 expected_image_ref="$3"
 cd "$remote_dir"
 
+install -d -m 755 runtime
+exec 9>runtime/deploy.lock
+flock -n 9 || { echo "已有发布正在执行，终止本次远端切换。" >&2; exit 1; }
+
 previous_tag="$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)"
 [[ -n "$previous_tag" ]] || { echo "VPS .env 缺少 IMAGE_TAG。" >&2; exit 1; }
 
@@ -300,8 +304,14 @@ for _ in {1..12}; do
   if curl --fail --silent --show-error "http://127.0.0.1:${web_port}/health"; then
     echo
     trap - EXIT
-    find "$static_root/releases" -mindepth 1 -maxdepth 1 -type d ! -name "$static_release" -exec rm -rf -- {} + || \
-      echo "警告：旧静态资源集合清理失败，请稍后手动检查 $static_root/releases。" >&2
+    current_static_target="$(readlink -f "$static_root/current")"
+    current_static_release="$(basename "$current_static_target")"
+    if [[ -d "$current_static_target" && "$current_static_release" == "$static_release" ]]; then
+      find "$static_root/releases" -mindepth 1 -maxdepth 1 -type d ! -name "$current_static_release" -exec rm -rf -- {} + || \
+        echo "警告：旧静态资源集合清理失败，请稍后手动检查 $static_root/releases。" >&2
+    else
+      echo "警告：current 静态资源已被其他发布切换，跳过旧集合清理。" >&2
+    fi
     docker compose ps web
     df -h "$remote_dir" | tail -n 1
     exit 0

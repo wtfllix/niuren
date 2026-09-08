@@ -98,6 +98,14 @@ describe("production Nginx cache boundaries", () => {
     expect(deploymentScript).toContain('mv -Tf "$static_root/.current-$short_sha" "$static_root/current"');
   });
 
+  it("serializes remote releases and never deletes a newer current static directory", () => {
+    expect(deploymentScript).toContain("exec 9>runtime/deploy.lock");
+    expect(deploymentScript).toContain("flock -n 9");
+    expect(deploymentScript).toContain('current_static_target="$(readlink -f "$static_root/current")"');
+    expect(deploymentScript).toContain('! -name "$current_static_release"');
+    expect(deploymentScript).not.toContain('! -name "$static_release"');
+  });
+
   it("does not let Docker database checks consume the SSH deployment script", () => {
     const databaseChecks = deploymentScript
       .split("\n")
