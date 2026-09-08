@@ -84,7 +84,18 @@ export async function GET() {
             AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_public_number_immutable' AND NOT tgisinternal)
           )
           ELSE TRUE
-        END AS schema_ready`,
+        END
+        AND (
+          to_regclass('public.tournaments') IS NOT NULL
+          AND to_regclass('public.teams') IS NOT NULL
+          AND to_regclass('public.tournament_groups') IS NOT NULL
+          AND to_regclass('public.tournament_group_teams') IS NOT NULL
+          AND to_regclass('public.tournament_matches') IS NOT NULL
+          AND to_regclass('public.group_predictions') IS NOT NULL
+          AND to_regclass('public.group_results') IS NOT NULL
+          AND to_regclass('public.tournament_matches_tournament_time_idx') IS NOT NULL
+          AND to_regclass('public.group_predictions_tournament_user_idx') IS NOT NULL
+        ) AS schema_ready`,
         [
           process.env.NIUREN_NOTES_ENABLED === "true",
           process.env.COMMENTS_ENABLED === "true",

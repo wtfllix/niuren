@@ -1,0 +1,57 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getCommentAdminIdentity } from "@/lib/comment-admin";
+import { validRatingOrigin } from "@/lib/rating-security";
+import { getTournamentAdmin, PredictionError, publishTournament, saveGroupResult, saveTournamentConfiguration, saveTournamentSchedule } from "@/lib/shanghai-prediction-server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const id = z.string().min(1).max(100).regex(/^[a-z0-9-]+$/);
+const action = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("configure"),
+    predictionLockAt: z.iso.datetime({ offset: true }),
+    groups: z.array(z.object({ groupId: id, teamIds: z.array(id).length(4) }).strict()).length(4),
+  }).strict(),
+  z.object({
+    action: z.literal("schedule"),
+    matches: z.array(z.object({
+      id,
+      stage: z.string().trim().min(1).max(40),
+      startsAt: z.iso.datetime({ offset: true }),
+      teamAId: id.nullable(),
+      teamBId: id.nullable(),
+      bestOf: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+    }).strict()).max(128),
+  }).strict(),
+  z.object({ action: z.literal("publish") }).strict(),
+  z.object({ action: z.literal("result"), groupId: id, undefeatedTeamId: id, secondTeamId: id }).strict(),
+]);
+const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export async function GET(request: NextRequest) {
+  if (!await getCommentAdminIdentity(request.headers)) return reply({ error: "没有管理权限。" }, 401);
+  try { return reply(await getTournamentAdmin("shanghai-2026")); }
+  catch (error) { return reply({ error: error instanceof PredictionError ? error.message : "赛事配置无法读取。" }, error instanceof PredictionError ? error.status : 503); }
+}
+
+export async function POST(request: NextRequest) {
+  const admin = await getCommentAdminIdentity(request.headers);
+  if (!admin) return reply({ error: "没有管理权限。" }, 401);
+  if (!validRatingOrigin(request)) return reply({ error: "请求来源无效。" }, 403);
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return reply({ error: "请求格式无效。" }, 415);
+  try {
+    if (Number(request.headers.get("content-length") || 0) > 50_000) return reply({ error: "请求过大。" }, 413);
+    const raw = await request.text();
+    if (Buffer.byteLength(raw) > 50_000) return reply({ error: "请求过大。" }, 413);
+    const body = action.parse(JSON.parse(raw));
+    if (body.action === "configure") return reply(await saveTournamentConfiguration("shanghai-2026", admin.email, body.predictionLockAt, body.groups));
+    if (body.action === "schedule") return reply(await saveTournamentSchedule("shanghai-2026", admin.email, body.matches));
+    if (body.action === "publish") return reply(await publishTournament("shanghai-2026", admin.email));
+    return reply(await saveGroupResult("shanghai-2026", admin.email, body));
+  } catch (error) {
+    if (error instanceof PredictionError) return reply({ error: error.message }, error.status);
+    if (error instanceof z.ZodError || error instanceof SyntaxError) return reply({ error: "提交内容无效。" }, 400);
+    return reply({ error: "赛事配置保存失败。" }, 503);
+  }
+}

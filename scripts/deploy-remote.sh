@@ -283,6 +283,21 @@ if [[ "$account_numbers_schema_ready" != "true" && "$account_numbers_schema_read
   [[ "$account_numbers_schema_ready" == "true" || "$account_numbers_schema_ready" == "t" ]] || { echo "013 迁移校验失败。" >&2; exit 1; }
 fi
 
+champions_prediction_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.tournaments') IS NOT NULL AND to_regclass('public.teams') IS NOT NULL AND to_regclass('public.tournament_groups') IS NOT NULL AND to_regclass('public.tournament_group_teams') IS NOT NULL AND to_regclass('public.tournament_matches') IS NOT NULL AND to_regclass('public.group_predictions') IS NOT NULL AND to_regclass('public.group_results') IS NOT NULL AND to_regclass('public.tournament_matches_tournament_time_idx') IS NOT NULL AND to_regclass('public.group_predictions_tournament_user_idx') IS NOT NULL)::text" </dev/null)"
+if [[ "$champions_prediction_schema_ready" != "true" && "$champions_prediction_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-014-champions-shanghai-predictions-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 014，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/014-champions-shanghai-predictions.sql
+  champions_prediction_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.tournaments') IS NOT NULL AND to_regclass('public.teams') IS NOT NULL AND to_regclass('public.tournament_groups') IS NOT NULL AND to_regclass('public.tournament_group_teams') IS NOT NULL AND to_regclass('public.tournament_matches') IS NOT NULL AND to_regclass('public.group_predictions') IS NOT NULL AND to_regclass('public.group_results') IS NOT NULL AND to_regclass('public.tournament_matches_tournament_time_idx') IS NOT NULL AND to_regclass('public.group_predictions_tournament_user_idx') IS NOT NULL)::text" </dev/null)"
+  [[ "$champions_prediction_schema_ready" == "true" || "$champions_prediction_schema_ready" == "t" ]] || { echo "014 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

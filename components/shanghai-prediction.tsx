@@ -1,0 +1,262 @@
+"use client";
+
+import Image from "next/image";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
+import { AccountLoginDialog } from "@/components/account-controls";
+import type { GroupPrediction, GroupResult, GroupScore, PredictionGroup, PredictionTeam, TournamentMatch, TournamentPhase } from "@/lib/shanghai-prediction-types";
+
+type TournamentData = {
+  tournament: { id: string; slug: string; name: string; startAt: string; endAt: string; predictionLockAt: string | null; phase: TournamentPhase; serverTime: string };
+  groups: PredictionGroup[];
+  matches: TournamentMatch[];
+  participantCount: number;
+  authenticated: boolean;
+  myPredictions: GroupPrediction[];
+  results: GroupResult[];
+  score: { total: number; maximum: number; groups: GroupScore[] } | null;
+};
+
+type Draft = { undefeatedTeamId: string; qualifiedTeamId: string };
+const emptyDraft: Draft = { undefeatedTeamId: "", qualifiedTeamId: "" };
+
+function dateTime(value: string | null) {
+  if (!value) return "等待公布";
+  return new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
+}
+
+function remainingTime(value: string | null, now: number) {
+  if (!value) return "等待公布";
+  const remaining = Math.max(0, new Date(value).getTime() - now);
+  if (!remaining) return "预测已截止";
+  const days = Math.floor(remaining / 86_400_000);
+  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+  return days ? `${days} 天 ${hours} 小时` : `${hours} 小时 ${minutes} 分`;
+}
+
+function matchTime(value: string) {
+  const date = new Date(value);
+  return {
+    date: new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", weekday: "short" }).format(date),
+    time: new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hour12: false }).format(date),
+  };
+}
+
+function TeamMark({ team, size = 44 }: { team: PredictionTeam; size?: number }) {
+  return <span className="sh-team-mark" style={{ width: size, height: size }}>
+    {team.logo ? <Image src={team.logo} alt="" width={size} height={size} /> : <strong>{team.shortName}</strong>}
+  </span>;
+}
+
+function teamById(group: PredictionGroup, id: string) {
+  return group.teams.find((team) => team.id === id);
+}
+
+function HitLabel({ hit }: { hit: GroupScore["undefeatedHit"] }) {
+  if (hit === "perfect") return <span className="is-perfect"><CheckCircle2 size={15} />完全命中</span>;
+  if (hit === "qualified") return <span className="is-qualified"><Check size={15} />晋级命中</span>;
+  return <span className="is-miss"><XCircle size={15} />未晋级</span>;
+}
+
+export function ShanghaiPrediction() {
+  const [data, setData] = useState<TournamentData | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [activeView, setActiveView] = useState("");
+  const [busyGroup, setBusyGroup] = useState("");
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState("");
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [clock, setClock] = useState(0);
+  const [serverOffset, setServerOffset] = useState(0);
+
+  const load = useCallback(() => {
+    return fetch("/api/v1/tournaments/shanghai-2026", { cache: "no-store" }).then(async (response) => {
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "预测服务暂时无法读取。");
+      return payload as TournamentData;
+    }).then((next) => {
+      setData(next);
+      setClock(Date.now());
+      setServerOffset(new Date(next.tournament.serverTime).getTime() - Date.now());
+      setDrafts(Object.fromEntries(next.groups.map((group) => {
+        const saved = next.myPredictions.find((prediction) => prediction.groupId === group.id);
+        return [group.id, saved ? { undefeatedTeamId: saved.undefeatedTeamId, qualifiedTeamId: saved.qualifiedTeamId } : { ...emptyDraft }];
+      })));
+      setActiveView((current) => {
+        if (current === "summary" || next.groups.some((group) => group.id === current)) return current;
+        return next.groups.find((group) => !next.myPredictions.some((prediction) => prediction.groupId === group.id))?.id ?? "summary";
+      });
+      return next;
+    });
+  }, []);
+
+  useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : "预测服务暂时无法读取。")); }, [load]);
+  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); }, [toast]);
+
+  const phase = useMemo<TournamentPhase>(() => {
+    if (!data || data.tournament.phase !== "open" || !data.tournament.predictionLockAt) return data?.tournament.phase ?? "draft";
+    return clock && clock + serverOffset >= new Date(data.tournament.predictionLockAt).getTime() ? "locked" : "open";
+  }, [clock, data, serverOffset]);
+  const completed = data?.myPredictions.length ?? 0;
+  const activeGroup = data?.groups.find((group) => group.id === activeView) ?? null;
+  const effectiveNow = clock + serverOffset;
+  const matches = data?.matches ?? [];
+
+  function select(groupId: string, field: keyof Draft, teamId: string) {
+    setError("");
+    setDrafts((current) => ({ ...current, [groupId]: { ...(current[groupId] ?? emptyDraft), [field]: teamId } }));
+  }
+
+  async function save(group: PredictionGroup) {
+    const draft = drafts[group.id] ?? emptyDraft;
+    if (!draft.undefeatedTeamId || !draft.qualifiedTeamId) { setError("请先选择两支晋级队伍。"); return; }
+    if (!data?.authenticated) { setLoginOpen(true); return; }
+    setBusyGroup(group.id); setError("");
+    try {
+      const response = await fetch("/api/v1/tournaments/shanghai-2026/predictions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groupId: group.id, ...draft }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "预测保存失败。");
+      setToast(`${group.name} 组预测已保存`);
+      const next = await load();
+      const firstIncomplete = next.groups.find((candidate) => !next.myPredictions.some((prediction) => prediction.groupId === candidate.id));
+      setActiveView(firstIncomplete?.id ?? "summary");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "预测保存失败。"); }
+    finally { setBusyGroup(""); }
+  }
+
+  if (!data) return <div className="sh-page"><section className="sh-loading shell" role="status">{error || "正在读取赛事…"}</section></div>;
+
+  const renderSummary = () => <section className="sh-summary" aria-labelledby="sh-summary-title">
+    <header>
+      <div><p>MY GROUP PICKS</p><h2 id="sh-summary-title">我的小组赛预测</h2></div>
+      <strong>{completed} / 4</strong>
+    </header>
+    {data.score ? <div className="sh-total-score"><Trophy size={22} /><span>小组赛预测成绩</span><strong>{data.score.total} / {data.score.maximum} 分</strong></div>
+      : <p className="sh-summary-state">{phase === "open" ? "预测仍可修改" : phase === "locked" ? "预测已锁定 · 等待赛果" : "活动已结束"}</p>}
+    <div className="sh-summary-list">{data.groups.map((group) => {
+      const prediction = data.myPredictions.find((item) => item.groupId === group.id);
+      const score = data.score?.groups.find((item) => item.groupId === group.id);
+      return <button type="button" key={group.id} onClick={() => setActiveView(group.id)}>
+        <b>{group.name} 组</b>
+        {prediction ? <><span><small>2-0</small>{teamById(group, prediction.undefeatedTeamId)?.shortName}</span><span><small>晋级</small>{teamById(group, prediction.qualifiedTeamId)?.shortName}</span></> : <span className="is-empty">尚未预测</span>}
+        {score && <strong>{score.score} / 3</strong>}
+        <ArrowRight size={16} />
+      </button>;
+    })}</div>
+  </section>;
+
+  const renderGroup = (group: PredictionGroup) => {
+    const draft = drafts[group.id] ?? emptyDraft;
+    const saved = data.myPredictions.find((prediction) => prediction.groupId === group.id);
+    const groupScore = data.score?.groups.find((score) => score.groupId === group.id);
+    const locked = phase !== "open";
+    return <section className="sh-group" id={`group-${group.name}`} aria-labelledby={`group-title-${group.name}`}>
+      <header className="sh-group-heading">
+        <div><p>{group.name} GROUP</p><h2 id={`group-title-${group.name}`}>{group.name} 组</h2></div>
+        <span>{group.participantCount} 人已预测</span>
+        {groupScore && <strong>{groupScore.score} / 3</strong>}
+      </header>
+
+      <div className="sh-pick-guide"><span><b>1</b> 选择 2-0 全胜晋级</span><span><b>2</b> 选择另一支晋级队伍</span></div>
+      <div className="sh-pick-table" role="group" aria-label={`${group.name} 组预测`}>
+        <div className="sh-pick-row is-header"><span>队伍</span><span>2-0</span><span>晋级</span></div>
+        {group.teams.map((team) => {
+          const undefeated = draft.undefeatedTeamId === team.id;
+          const qualified = draft.qualifiedTeamId === team.id;
+          return <div className={`sh-pick-row${undefeated || qualified ? " is-selected" : ""}`} key={team.id}>
+            <span className="sh-pick-team"><TeamMark team={team} /><span><strong>{team.shortName}</strong><small>{team.name}</small></span></span>
+            <label className={qualified ? "is-disabled" : ""}>
+              <input type="radio" name={`${group.id}-undefeated`} checked={undefeated} disabled={locked || qualified} onChange={() => select(group.id, "undefeatedTeamId", team.id)} />
+              <span aria-hidden="true" />
+              <em className="sr-only">{team.shortName} 2-0 全胜晋级</em>
+            </label>
+            <label className={undefeated ? "is-disabled" : ""}>
+              <input type="radio" name={`${group.id}-qualified`} checked={qualified} disabled={locked || undefeated} onChange={() => select(group.id, "qualifiedTeamId", team.id)} />
+              <span aria-hidden="true" />
+              <em className="sr-only">{team.shortName} 另一支晋级</em>
+            </label>
+          </div>;
+        })}
+      </div>
+
+      <div className="sh-current-picks">
+        <span><small>2-0 全胜晋级</small><b>{teamById(group, draft.undefeatedTeamId)?.shortName ?? "待选择"}</b></span>
+        <span><small>另一支晋级</small><b>{teamById(group, draft.qualifiedTeamId)?.shortName ?? "待选择"}</b></span>
+      </div>
+
+      {groupScore && <div className="sh-result-line"><strong>本组 {groupScore.score} / 3</strong><HitLabel hit={groupScore.undefeatedHit} /><HitLabel hit={groupScore.qualifiedHit} /></div>}
+
+      <div className="sh-submit-row">
+        {locked ? <span className="sh-locked"><LockKeyhole size={15} />预测已锁定</span> : <span>{saved ? "已保存，可在截止前修改" : "每组独立保存"}</span>}
+        {!locked && <button type="button" disabled={!draft.undefeatedTeamId || !draft.qualifiedTeamId || busyGroup === group.id} onClick={() => void save(group)}>
+          {data.authenticated ? <Save size={17} /> : <LogIn size={17} />}{busyGroup === group.id ? "正在保存…" : saved ? "保存修改并继续" : `保存 ${group.name} 组并继续`}
+        </button>}
+      </div>
+    </section>;
+  };
+
+  return <div className="sh-page">
+    <div className={`shell sh-prediction-layout${matches.length ? "" : " is-schedule-empty"}`}>
+    <section className="sh-event-panel" aria-labelledby="sh-title">
+      <div className="sh-event-content">
+        <div className="sh-event-copy">
+          <p>VALORANT CHAMPIONS SHANGHAI</p>
+          <h1 id="sh-title">2026 上海冠军赛</h1>
+          <strong>小组赛预测</strong>
+        </div>
+        <div className="sh-countdown"><span>距离预测截止</span><strong>{remainingTime(data.tournament.predictionLockAt, effectiveNow)}</strong></div>
+        <div className="sh-event-stats">
+          <div><CalendarDays size={17} /><span>截止时间<b>{dateTime(data.tournament.predictionLockAt)} · 北京时间</b></span></div>
+          <div><Users size={17} /><span>参与预测<b>{data.participantCount} 人</b></span></div>
+          <div><ShieldCheck size={17} /><span>你的进度<b>{completed} / 4 组</b></span></div>
+        </div>
+        <div className="sh-progress" aria-label={`已完成 ${completed} / 4 组`}><i style={{ width: `${completed * 25}%` }} /></div>
+        <p className="sh-event-note">全胜晋级得2分，晋级得1分。</p>
+      </div>
+    </section>
+    {matches.length > 0 && <section className="sh-schedule" aria-labelledby="sh-schedule-title">
+      <header><div><p>MATCH SCHEDULE</p><h2 id="sh-schedule-title">小组赛赛程</h2></div><span><i className="sh-schedule-wide-hint">北京时间 · 纵向滚动</i><i className="sh-schedule-narrow-hint">北京时间 · 横向滑动</i></span></header>
+      <div className="sh-schedule-track">{matches.map((match) => {
+        const starts = matchTime(match.startsAt);
+        const teams = [match.teamA, match.teamB];
+        return <article className="sh-match-card" key={match.id}>
+          <span className="sh-match-stage">{match.stage}</span>
+          <header className="sh-match-date"><strong>{starts.date}</strong></header>
+          <div className="sh-match-versus">{teams.map((team, index) => <div className="sh-match-side" key={team?.id ?? index}>
+            {team ? <><TeamMark team={team} size={44} /><strong>{team.shortName}</strong></> : <><span className="sh-match-tbd">?</span><strong>待定</strong></>}
+          </div>)}<b className="sh-match-format">BO{match.bestOf}</b></div>
+          <time className="sh-match-clock" dateTime={match.startsAt}>{starts.time}</time>
+        </article>;
+      })}</div>
+    </section>}
+    <main className="sh-workspace">
+      <section className="sh-wizard" aria-label="小组赛预测向导">
+        <header className="sh-wizard-top">
+          <div><span>预测进度</span><strong>{completed} / 4</strong></div>
+          <nav className="sh-steps" aria-label="选择小组">
+            {data.groups.map((group) => {
+              const done = data.myPredictions.some((item) => item.groupId === group.id);
+              return <button key={group.id} type="button" className={`${activeView === group.id ? "is-active" : ""}${done ? " is-done" : ""}`} onClick={() => setActiveView(group.id)} aria-current={activeView === group.id ? "step" : undefined}>
+                {group.name}{done && <Check size={14} />}
+              </button>;
+            })}
+            <button type="button" className={activeView === "summary" ? "is-active is-summary" : "is-summary"} onClick={() => setActiveView("summary")}>汇总</button>
+          </nav>
+        </header>
+
+        {phase === "draft" ? <section className="sh-waiting"><Clock3 size={28} /><div><h2>分组待公布</h2><p>正式分组和首场时间确认后，预测将在这里开放。</p></div></section>
+          : activeView === "summary" ? renderSummary()
+            : activeGroup ? renderGroup(activeGroup) : null}
+        {error && <p className="sh-error" role="alert">{error}</p>}
+      </section>
+    </main>
+    </div>
+    {toast && <div className="sh-toast" role="status"><CheckCircle2 size={18} />{toast}</div>}
+    {loginOpen && <AccountLoginDialog returnTo="/games/shanghai-2026" onClose={() => setLoginOpen(false)} />}
+  </div>;
+}

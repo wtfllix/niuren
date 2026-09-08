@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify:content": "node scripts/verify-content.mjs",
-    "test:account-ui": "node scripts/check-account-ui.mjs"
+    "test:account-ui": "node scripts/check-account-ui.mjs",
+    "test:prediction-ui": "node scripts/check-shanghai-prediction-ui.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

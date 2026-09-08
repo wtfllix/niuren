@@ -102,7 +102,7 @@ function NumberRevealDialog({ publicNumber, onDone }: { publicNumber: number; on
   </AccountDialog>;
 }
 
-function LoginDialog({ onClose }: { onClose: () => void }) {
+export function AccountLoginDialog({ onClose, returnTo = "/account" }: { onClose: () => void; returnTo?: string }) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
@@ -112,8 +112,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
   const [publicNumber, setPublicNumber] = useState<number | null>(null);
   const code = useCodeSender();
   // A full navigation discards all anonymous interaction state after login.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  const enterAccount = () => { window.location.assign("/account"); };
+  const enterAccount = () => { window.location.assign(returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/account"); };
   function finishLogin(data: AccountState) {
     if (data.revealNumber && data.user?.publicNumber) {
       setAccount(null);
@@ -185,7 +184,7 @@ export function HomeLoginPrompt() {
     try { window.sessionStorage.setItem(HOME_LOGIN_PROMPT_DISMISSED, "1"); } catch {}
     setOpen(false);
   }
-  return open ? <LoginDialog onClose={close} /> : null;
+  return open ? <AccountLoginDialog onClose={close} /> : null;
 }
 
 export function AccountEntry({ variant = "menu" }: { variant?: "menu" | "avatar" }) {
@@ -198,11 +197,11 @@ export function AccountEntry({ variant = "menu" }: { variant?: "menu" | "avatar"
     return <>{state.user
       ? <Link href="/account" className="nav-account-entry" aria-label="我的账号" title="我的账号"><UserRound size={21} /></Link>
       : <button type="button" className="nav-account-entry" aria-label="邮箱登录" title="邮箱登录" onClick={() => setOpen(true)}><UserRound size={21} /></button>}
-      {open && <LoginDialog onClose={() => setOpen(false)} />}
+      {open && <AccountLoginDialog onClose={() => setOpen(false)} />}
     </>;
   }
   if (!state?.enabled) return null;
-  return <>{state.user ? <Link href="/account" className="nav-bubble"><UserRound size={16} />我的账号</Link> : <button type="button" className="nav-bubble" onClick={() => setOpen(true)}><LogIn size={16} />邮箱登录</button>}{open && <LoginDialog onClose={() => setOpen(false)} />}</>;
+  return <>{state.user ? <Link href="/account" className="nav-bubble"><UserRound size={16} />我的账号</Link> : <button type="button" className="nav-bubble" onClick={() => setOpen(true)}><LogIn size={16} />邮箱登录</button>}{open && <AccountLoginDialog onClose={() => setOpen(false)} />}</>;
 }
 
 type AccountItem = { id: string; title?: string; content?: string; nickname?: string; status?: string; score?: number; createdAt: string };
@@ -253,7 +252,7 @@ export function AccountPanel() {
     catch (error) { setError(errorMessage(error)); }
     finally { setBusy(false); }
   }
-  if (!state?.user) return <div className="account-panel"><h1>我的账号</h1>{loading ? <p role="status">正在读取…</p> : <><p>{state?.enabled ? "尚未登录" : "邮箱登录尚未开放"}</p>{state?.enabled && <button onClick={() => setOpen(true)}><LogIn size={17} />邮箱登录</button>}<Link href="/">继续游客浏览</Link></>}{error && <p role="alert">{error}</p>}{open && <LoginDialog onClose={() => setOpen(false)} />}</div>;
+  if (!state?.user) return <div className="account-panel"><h1>我的账号</h1>{loading ? <p role="status">正在读取…</p> : <><p>{state?.enabled ? "尚未登录" : "邮箱登录尚未开放"}</p>{state?.enabled && <button onClick={() => setOpen(true)}><LogIn size={17} />邮箱登录</button>}<Link href="/">继续游客浏览</Link></>}{error && <p role="alert">{error}</p>}{open && <AccountLoginDialog onClose={() => setOpen(false)} />}</div>;
   const currentView = accountViews.find((item) => item.id === view)!;
 
   return <div className="account-panel account-workspace">
@@ -319,7 +318,7 @@ export function AccountPanel() {
 
       {error && !deleting && <p role="alert" className="account-error">{error}</p>}
     </main>
-    {deleting && <AccountDialog title="永久注销账号" onClose={() => { if (!busy) setDeleting(false); }}><p>账号及其全部留言、便利贴、评分、点赞和收藏将永久删除。所有设备会退出登录，删除后无法恢复。</p><p>未合并的匿名记录不在删除范围内。</p><p className="account-email">{state.user.email}</p><button disabled={code.sending || code.remaining > 0 || busy} onClick={() => { setError(""); void code.send(state.user!.email).catch((error) => setError(errorMessage(error))); }}><Mail size={17} />{code.remaining ? `${code.remaining} 秒后重新发送` : "发送邮箱验证码"}</button><form onSubmit={(event) => { event.preventDefault(); void run({ action: "delete-account", otp }, true); }}><label>验证码<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))} /></label><button className="account-danger" disabled={busy} type="submit"><Trash2 size={17} />{busy ? "正在删除…" : "验证并永久注销"}</button></form>{error && <p role="alert" className="account-error">{error}</p>}</AccountDialog>}
+    {deleting && <AccountDialog title="永久注销账号" onClose={() => { if (!busy) setDeleting(false); }}><p>账号及其全部留言、便利贴、评分、点赞、收藏和赛事预测将永久删除。所有设备会退出登录，删除后无法恢复。</p><p>未合并的匿名记录不在删除范围内。</p><p className="account-email">{state.user.email}</p><button disabled={code.sending || code.remaining > 0 || busy} onClick={() => { setError(""); void code.send(state.user!.email).catch((error) => setError(errorMessage(error))); }}><Mail size={17} />{code.remaining ? `${code.remaining} 秒后重新发送` : "发送邮箱验证码"}</button><form onSubmit={(event) => { event.preventDefault(); void run({ action: "delete-account", otp }, true); }}><label>验证码<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))} /></label><button className="account-danger" disabled={busy} type="submit"><Trash2 size={17} />{busy ? "正在删除…" : "验证并永久注销"}</button></form>{error && <p role="alert" className="account-error">{error}</p>}</AccountDialog>}
     {state.revealNumber && <NumberRevealDialog publicNumber={state.user.publicNumber} onDone={() => setState((current) => current ? { ...current, revealNumber: false } : current)} />}
   </div>;
 }

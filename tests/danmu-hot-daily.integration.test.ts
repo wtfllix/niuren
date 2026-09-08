@@ -31,7 +31,7 @@ beforeAll(async () => {
   hot = await import("@/lib/danmu-hot-server");
 }, 60000);
 beforeEach(async () => { await pool.query("TRUNCATE danmu_hot_items CASCADE"); });
-afterAll(async () => { await pool?.end(); await Promise.all(clientEnds); global.niurenDatabasePool = undefined; await postgres?.stop(); vi.unstubAllEnvs(); }, 30000);
+afterAll(async () => { await pool?.end(); await Promise.all(clientEnds); global.niurenDatabasePool = undefined; await new Promise((resolve) => setTimeout(resolve, 100)); await postgres?.stop(); vi.unstubAllEnvs(); }, 30000);
 const message = (content: string, messageCount: number) => ({ content, messageCount, rank: 1 });
 
 it("atomically imports a batch, keeps skipped/other windows, and preserves curated merged identities", async () => {

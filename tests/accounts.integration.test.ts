@@ -58,7 +58,7 @@ beforeEach(async () => {
     person_comments, event_comments, niuren_notes, danmu_hot_items RESTART IDENTITY CASCADE`);
 });
 
-afterAll(async () => { await pool?.end(); global.niurenDatabasePool = undefined; await postgres?.stop(); vi.unstubAllEnvs(); }, 30000);
+afterAll(async () => { await pool?.end(); global.niurenDatabasePool = undefined; await new Promise((resolve) => setTimeout(resolve, 100)); await postgres?.stop(); vi.unstubAllEnvs(); }, 30000);
 
 function request(path: string, body?: object, cookie = "") {
   return new NextRequest(`http://localhost:3000${path}`, {

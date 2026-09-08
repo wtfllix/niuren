@@ -42,7 +42,7 @@ git commit -m "feat: describe this release"
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
 3. 推送 `main` 后，从本机 SSH 到 VPS，循环拉取对应提交的 `sha-xxxxxxx` 镜像；精确 SHA 镜像可拉取即表示 GitHub Actions 的 `verify` 与 `publish-image` 已成功完成，不依赖 GitHub API。
 4. 用 `rsync` 同步 Compose、部署模板、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
-5. 若缺少 `005` 至 `010` 对应结构，先生成可校验的数据库备份再执行迁移。
+5. 若缺少任一增量结构（包括赛事预测 `014`），先生成可校验的数据库备份再执行迁移。
 6. 从当前与待发布镜像合并 Next.js 静态资源，把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx` 并重建 Web 容器；严格校验运行中的容器确实使用本次精确 SHA 镜像，再检查 VPS 和公网 `/health`，切换失败会自动恢复上一镜像标签。
 
 可选环境变量：
