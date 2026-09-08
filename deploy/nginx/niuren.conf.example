@@ -213,6 +213,34 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
+    location ^~ /api/auth/ {
+        client_max_body_size 2k;
+        limit_except POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/account {
+        client_max_body_size 2k;
+        limit_except GET POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
     # 同时在 Cloudflare Access 中保护留言审核与弹幕热榜的页面和 API。
     location = /manage/comments {
         limit_except GET HEAD { deny all; }
@@ -254,6 +282,32 @@ server {
     location = /api/manage/danmu-hot {
         client_max_body_size 64k;
         limit_except GET POST PATCH { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    # 同时在 Cloudflare Access 中保护用户管理页面和 API。
+    location = /manage/users {
+        limit_except GET HEAD { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/manage/users {
+        client_max_body_size 2k;
+        limit_except GET POST { deny all; }
         proxy_pass http://niuren_nextjs;
         proxy_http_version 1.1;
         proxy_set_header Connection "";

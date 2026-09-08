@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import type { DanmuHotItem, DanmuHotResponse, DanmuHotSort } from "@/lib/danmu-hot-types";
 
 const tabs: Array<{ value: DanmuHotSort; label: string; description: string }> = [
@@ -18,6 +19,7 @@ export function DanmuHotBoard() {
   const [message, setMessage] = useState("");
   const [collectionNote, setCollectionNote] = useState("");
   const [interactionsEnabled, setInteractionsEnabled] = useState(true);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const acting = useRef(new Set<string>());
 
   const load = useCallback(async (nextSort: DanmuHotSort, signal?: AbortSignal) => {
@@ -74,6 +76,17 @@ export function DanmuHotBoard() {
     }
   };
 
+  const copyMessage = async (item: DanmuHotItem) => {
+    try {
+      await navigator.clipboard.writeText(item.content);
+      setCopiedId(item.id);
+      window.setTimeout(() => setCopiedId((current) => current === item.id ? null : current), 1600);
+    } catch {
+      setCopiedId(null);
+      setMessage("复制失败，请手动选择弹幕文本。");
+    }
+  };
+
   return (
     <section className="hot-board" aria-labelledby="hot-board-title">
       <header className="hot-board-tabs">
@@ -96,6 +109,7 @@ export function DanmuHotBoard() {
               <span>{numberFormat.format(item.totalMessageCount)} 次发送{item.activeSessionCount > 0 ? ` · 记录 ${numberFormat.format(item.activeSessionCount)} 场` : ""} · 最近 {item.lastSeenDate}</span>
             </div>
             <div className="hot-board-actions">
+              <button type="button" className={`hot-board-copy-button${copiedId === item.id ? " is-copied" : ""}`} onClick={() => void copyMessage(item)} aria-label={copiedId === item.id ? "已复制弹幕" : `复制弹幕：${item.content}`} title={copiedId === item.id ? "已复制" : "复制弹幕"}>{copiedId === item.id ? <Check size={15} /> : <Copy size={15} />}</button>
               <button type="button" disabled={!interactionsEnabled} className={item.likedByViewer ? "is-active" : ""} aria-pressed={item.likedByViewer} onClick={() => void react(item, "like")}><span aria-hidden="true">♥</span>{numberFormat.format(item.likeCount)}</button>
               <button type="button" disabled={!interactionsEnabled} className={item.favoritedByViewer ? "is-active" : ""} aria-pressed={item.favoritedByViewer} onClick={() => void react(item, "favorite")}><span aria-hidden="true">★</span>{item.favoritedByViewer ? "已收藏" : "收藏"}</button>
             </div>

@@ -72,6 +72,26 @@ describe("production Nginx cache boundaries", () => {
     expect(apiBlock).toContain('Cache-Control "private, no-store" always');
   });
 
+  it("allows only the account methods used by the public login flow", () => {
+    const authBlock = locationBlock("location ^~ /api/auth/");
+    const accountBlock = locationBlock("location = /api/account");
+
+    expect(authBlock).toContain("client_max_body_size 2k;");
+    expect(authBlock).toContain("limit_except POST");
+    expect(authBlock).toContain('Cache-Control "private, no-store" always');
+    expect(accountBlock).toContain("limit_except GET POST");
+    expect(accountBlock).toContain('Cache-Control "private, no-store" always');
+  });
+
+  it("opens only the required user management methods", () => {
+    const pageBlock = locationBlock("location = /manage/users");
+    const apiBlock = locationBlock("location = /api/manage/users");
+
+    expect(pageBlock).toContain("limit_except GET HEAD");
+    expect(apiBlock).toContain("client_max_body_size 2k;");
+    expect(apiBlock).toContain("limit_except GET POST");
+  });
+
   it("builds the static directory from both adjacent releases", () => {
     expect(deploymentScript).toContain('copy_next_static "$previous_image_ref"');
     expect(deploymentScript).toContain('copy_next_static "$expected_image_ref"');

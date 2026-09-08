@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import type {
   DanmuApiErrorResponse,
   DanmuCountsResponse,
@@ -190,7 +191,8 @@ export function DanmuDashboard() {
             <header><b>{shortLabel}</b><span>{numberFormatter.format(windowData?.totalMessages ?? 0)} 条弹幕</span></header>
             {windowData?.items.length ? <ol>{windowData.items.map((item) => {
               const copyKey = `${windowName}:${item.rank}`;
-              return <li key={`${item.rank}-${item.content}`}><b>{item.rank}</b><span title={item.content}>{item.content}</span><strong>{numberFormatter.format(item.messageCount)}</strong><button type="button" onClick={() => void copyMessage(copyKey, item.content)} aria-label={`复制${label}第 ${item.rank} 名弹幕：${item.content}`}>{copiedKey === copyKey ? "✓" : "复制"}</button></li>;
+              const copied = copiedKey === copyKey;
+              return <li key={`${item.rank}-${item.content}`}><b>{item.rank}</b><span title={item.content}>{item.content}</span><strong>{numberFormatter.format(item.messageCount)}</strong><button type="button" className={copied ? "is-copied" : ""} onClick={() => void copyMessage(copyKey, item.content)} aria-label={copied ? `已复制${label}第 ${item.rank} 名弹幕` : `复制${label}第 ${item.rank} 名弹幕：${item.content}`} title={copied ? "已复制" : "复制弹幕"}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></li>;
             })}</ol> : <p className="echo-window-empty">这段时间还没有弹幕</p>}
           </article>;
         })}</div>
