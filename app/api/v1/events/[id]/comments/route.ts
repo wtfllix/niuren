@@ -3,7 +3,8 @@ import { z } from "zod";
 import { commentsEnabled, CommentRateLimitError, DuplicateCommentError } from "@/lib/comment-server";
 import { commentSubmissionSchema } from "@/lib/comment-validation";
 import { getApprovedEventComments, submitEventComment } from "@/lib/event-comment-server";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 import { timelineEvents } from "@/lib/timeline-events";
 
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
   }
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (
       !allowRatingWrite(`event-comment-ip:${ip}`, 10, 60 * 60 * 1_000)

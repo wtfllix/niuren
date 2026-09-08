@@ -7,10 +7,12 @@ import { timelineEvents } from "@/lib/timeline-events";
 import { copy } from "@/lib/copy";
 import { siteConfig } from "@/lib/site";
 import { homeMoments } from "@/lib/home-moments";
+import { HomeLoginPrompt } from "@/components/account-controls";
 
 export default function HomePage() {
   return (
     <>
+      <HomeLoginPrompt />
       <JsonLd
         data={{
           "@context": "https://schema.org",

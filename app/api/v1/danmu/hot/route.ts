@@ -4,7 +4,8 @@ import { shanghaiDate } from "@/lib/danmu/range";
 import { danmuHotContentId } from "@/lib/danmu-hot-content";
 import { danmuHotEnabled, getPublishedDanmuHotItems, importDanmuSessionTopMessages } from "@/lib/danmu-hot-server";
 import { DANMU_HOT_SORTS, type DanmuHotSort } from "@/lib/danmu-hot-types";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
         }
       }
     }
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const sort = requestedSort as DanmuHotSort;
     const items = await getPublishedDanmuHotItems(device.deviceHash, sort);
     const response = NextResponse.json({

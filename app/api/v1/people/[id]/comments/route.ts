@@ -9,7 +9,8 @@ import {
   submitComment,
 } from "@/lib/comment-server";
 import { commentSubmissionSchema } from "@/lib/comment-validation";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 
 export const runtime = "nodejs";
@@ -82,7 +83,7 @@ export async function POST(
   }
 
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (
       !allowRatingWrite(`comment-ip:${ip}`, 10, 60 * 60 * 1_000)

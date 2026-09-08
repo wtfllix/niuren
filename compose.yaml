@@ -20,6 +20,9 @@ services:
       - ./deploy/postgres/008-event-ratings.sql:/docker-entrypoint-initdb.d/008-event-ratings.sql:ro
       - ./deploy/postgres/009-danmu-hot-ranking.sql:/docker-entrypoint-initdb.d/009-danmu-hot-ranking.sql:ro
       - ./deploy/postgres/010-danmu-hot-session-counts.sql:/docker-entrypoint-initdb.d/010-danmu-hot-session-counts.sql:ro
+      - ./deploy/postgres/011-users.sql:/docker-entrypoint-initdb.d/011-users.sql:ro
+      - ./deploy/postgres/012-danmu-hot-windows.sql:/docker-entrypoint-initdb.d/012-danmu-hot-windows.sql:ro
+      - ./deploy/postgres/013-account-public-numbers.sql:/docker-entrypoint-initdb.d/013-account-public-numbers.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s
@@ -62,6 +65,16 @@ services:
       CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
       CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
       COMMENT_ADMIN_EMAILS: ${COMMENT_ADMIN_EMAILS:-}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      BETTER_AUTH_URL: ${NEXT_PUBLIC_SITE_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
+      TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}
+      TENCENT_SES_REGION: ${TENCENT_SES_REGION:-ap-guangzhou}
+      TENCENT_SES_FROM: ${TENCENT_SES_FROM:-}
+      TENCENT_SES_TEMPLATE_ID: ${TENCENT_SES_TEMPLATE_ID:-}
+      TENCENT_SES_CODE_VARIABLE: ${TENCENT_SES_CODE_VARIABLE:-code}
+      TENCENT_SES_SUBJECT: ${TENCENT_SES_SUBJECT:-登录验证码}
     volumes:
       - ./public/audio:/app/public/audio:ro
     read_only: true

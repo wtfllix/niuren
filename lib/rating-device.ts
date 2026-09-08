@@ -37,6 +37,15 @@ export function ratingDevice(request: NextRequest) {
   };
 }
 
+export function newRatingDevice() {
+  const token = randomBytes(24).toString("base64url");
+  return {
+    deviceHash: createHash("sha256").update(token).digest("hex"),
+    cookieValue: `${token}.${signature(token)}`,
+    shouldSetCookie: true,
+  };
+}
+
 export function attachRatingCookie(
   response: NextResponse,
   device: ReturnType<typeof ratingDevice>,

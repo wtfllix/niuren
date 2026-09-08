@@ -14,7 +14,8 @@ import {
   type NiurenNoteSort,
 } from "@/lib/niuren-note-types";
 import { niurenNoteSubmissionSchema } from "@/lib/niuren-note-validation";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 
 export const runtime = "nodejs";
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "分页参数无效。" }, { status: 400 });
   }
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const result = nickname
       ? await getNiurenNotes(cursor, device.deviceHash, sort, nickname)
       : await getNiurenNotes(cursor, device.deviceHash, sort);
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (
       !allowRatingWrite(`niuren-note-ip:${ip}`, 8, 60 * 60 * 1_000)

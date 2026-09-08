@@ -7,6 +7,8 @@ import EmbeddedPostgres from "embedded-postgres";
 import type { Pool } from "pg";
 import { parseEnv } from "node:util";
 
+vi.mock("@/lib/interaction-guard", () => ({ lockInteractionWrite: async () => {} }));
+
 let postgres: EmbeddedPostgres;
 let pool: Pool;
 let hot: typeof import("@/lib/danmu-hot-server");

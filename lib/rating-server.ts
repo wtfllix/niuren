@@ -1,4 +1,5 @@
 import "server-only";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { emptyRatingSummary, type RatingSummary, type StarDistribution } from "@/lib/rating-types";
@@ -110,6 +111,7 @@ export async function saveRating(personId: string, deviceHash: string, score: nu
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client, deviceHash);
     // Serialize writes for the same person so a slower aggregate refresh cannot
     // overwrite a newer result from another concurrent transaction.
     await client.query(

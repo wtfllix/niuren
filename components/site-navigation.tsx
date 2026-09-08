@@ -3,114 +3,58 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
+import { AccountEntry } from "@/components/account-controls";
 import { copy } from "@/lib/copy";
 
 type NavigationItem = {
   label: string;
-  shortLabel?: string;
   href: string;
   kind: "static" | "interactive" | "external";
-  /** 仅当前路径与 href 完全一致时才高亮（用于存在子路径的父级入口）。 */
   exact?: boolean;
-  /** 附加到顶栏链接的类名；移动端顶栏只放单行五列，低频入口借此隐藏并进“更多”。 */
-  className?: string;
 };
 
-const danmuItem: NavigationItem = {
-  label: copy.navigation.danmu,
-  shortLabel: "弹幕",
-  href: "/danmu",
-  kind: "static",
-  exact: true,
-};
-const danmuHotItem: NavigationItem = {
-  label: copy.navigation.danmuHot,
-  shortLabel: "热榜",
-  href: "/danmu/hot",
-  kind: "interactive",
-  className: "nav-desktop-only",
-};
+type MenuName = "interaction" | "danmu" | "more";
 
-const primaryItems: readonly NavigationItem[] = [
-  { label: copy.navigation.home, href: "/", kind: "static" },
-  { label: copy.navigation.say, shortLabel: "想说", href: "/say", kind: "interactive" },
-  { label: copy.navigation.ranking, shortLabel: "榜单", href: "/ranking", kind: "interactive" },
-  danmuItem,
-  danmuHotItem,
-] as const;
+const homeItem: NavigationItem = { label: copy.navigation.home, href: "/", kind: "static" };
+const interactionItems: readonly NavigationItem[] = [
+  { label: copy.navigation.say, href: "/say", kind: "interactive" },
+  { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
+];
+const danmuItems: readonly NavigationItem[] = [
+  { label: copy.navigation.danmu, href: "/danmu", kind: "static", exact: true },
+  { label: copy.navigation.danmuHot, href: "/danmu/hot", kind: "interactive" },
+];
+const moreItems: readonly NavigationItem[] = [
+  { label: copy.navigation.stats, href: "/stats", kind: "static" },
+  { label: copy.navigation.liveRoom, href: "https://www.huya.com/116864", kind: "external" },
+  { label: copy.navigation.community, href: "https://kook.vip/2LFfNQ", kind: "external" },
+];
 
-const statsItem: NavigationItem = { label: copy.navigation.stats, href: "/stats", kind: "static" };
-const liveRoomItem: NavigationItem = {
-  label: copy.navigation.liveRoom,
-  href: "https://www.huya.com/116864",
-  kind: "external",
-};
-const communityItem: NavigationItem = {
-  label: copy.navigation.community,
-  href: "https://kook.vip/2LFfNQ",
-  kind: "external",
-};
+const menus: ReadonlyArray<{ name: MenuName; label: string; eyebrow: string; title: string; items: readonly NavigationItem[] }> = [
+  { name: "interaction", label: "互动", eyebrow: "JOIN IN", title: "一起玩", items: interactionItems },
+  { name: "danmu", label: "弹幕", eyebrow: "LIVE CHAT", title: "弹幕现场", items: danmuItems },
+  { name: "more", label: "更多", eyebrow: "EXPLORE", title: "更多去处", items: moreItems },
+];
 
 function isCurrentPath(pathname: string, href: string, exact = false) {
   if (href === "/" || exact) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavigationLabel({ item }: { item: NavigationItem }) {
-  if (!item.shortLabel) return item.label;
-  return (
-    <>
-      <span className="nav-label-full">{item.label}</span>
-      <span className="nav-label-short">{item.shortLabel}</span>
-    </>
-  );
-}
-
-function NavigationLink({
-  item,
-  pathname,
-  className = "",
-  onNavigate,
-}: {
-  item: NavigationItem;
-  pathname: string;
-  className?: string;
-  onNavigate?: () => void;
-}) {
+function NavigationLink({ item, pathname, onNavigate }: { item: NavigationItem; pathname: string; onNavigate?: () => void }) {
   const current = item.kind !== "external" && isCurrentPath(pathname, item.href, item.exact);
-  const classes = `nav-bubble is-${item.kind}${current ? " is-current" : ""}${className || item.className ? ` ${[className, item.className].filter(Boolean).join(" ")}` : ""}`;
-
-  if (current) {
-    return (
-      <span className={classes} aria-current="page" title={item.kind === "interactive" ? "当前互动模块" : "当前浏览页面"}>
-        <i aria-hidden="true" />
-        <NavigationLabel item={item} />
-      </span>
-    );
-  }
-
-  if (item.kind === "external") {
-    return (
-      <a className={classes} href={item.href} target="_blank" rel="noopener noreferrer" onClick={onNavigate}>
-        <NavigationLabel item={item} />
-        <small aria-hidden="true">↗</small>
-      </a>
-    );
-  }
-
-  return (
-    <Link className={classes} href={item.href} title={item.kind === "interactive" ? "互动模块" : undefined} onClick={onNavigate}>
-      <NavigationLabel item={item} />
-    </Link>
-  );
+  const classes = `nav-bubble is-${item.kind}${current ? " is-current" : ""}`;
+  if (current) return <span className={classes} aria-current="page"><i aria-hidden="true" />{item.label}</span>;
+  if (item.kind === "external") return <a className={classes} href={item.href} target="_blank" rel="noopener noreferrer" onClick={onNavigate}>{item.label}<small aria-hidden="true">↗</small></a>;
+  return <Link className={classes} href={item.href} onClick={onNavigate}>{item.label}</Link>;
 }
 
 export function SiteNavigation() {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement>(null);
+  const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
+  const navRef = useRef<HTMLElement>(null);
   const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const moreIsCurrent = isCurrentPath(pathname, statsItem.href);
 
   function supportsDesktopHover() {
     return window.matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine)").matches;
@@ -122,107 +66,63 @@ export function SiteNavigation() {
     hoverCloseTimerRef.current = null;
   }
 
-  function openMenuOnHover() {
+  function openMenuOnHover(menuName: MenuName) {
     if (!supportsDesktopHover()) return;
     clearHoverCloseTimer();
-    setMenuOpen(true);
+    setOpenMenu(menuName);
   }
 
   function closeMenuOnHover() {
     if (!supportsDesktopHover()) return;
     clearHoverCloseTimer();
     hoverCloseTimerRef.current = setTimeout(() => {
-      setMenuOpen(false);
+      setOpenMenu(null);
       hoverCloseTimerRef.current = null;
     }, 120);
   }
 
   useEffect(() => {
-    if (!menuOpen) return;
-
+    if (!openMenu) return;
     function closeOnOutsidePointer(event: PointerEvent) {
-      if (!moreRef.current?.contains(event.target as Node)) setMenuOpen(false);
+      if (!navRef.current?.contains(event.target as Node)) setOpenMenu(null);
     }
-
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") setOpenMenu(null);
     }
-
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [menuOpen]);
+  }, [openMenu]);
 
   useEffect(() => () => clearHoverCloseTimer(), []);
 
-  const closeMenu = () => {
-    clearHoverCloseTimer();
-    setMenuOpen(false);
-  };
-
   return (
-    <nav className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
-      {primaryItems.map((item) => (
-        <NavigationLink key={item.href} item={item} pathname={pathname} />
-      ))}
-
-      <NavigationLink item={liveRoomItem} pathname={pathname} className="nav-desktop-live" />
-
-      <div
-        className={`nav-more${menuOpen ? " is-open" : ""}`}
-        ref={moreRef}
-        onMouseEnter={openMenuOnHover}
-        onMouseLeave={closeMenuOnHover}
-      >
-        <button
-          className={`nav-bubble nav-more-trigger${moreIsCurrent ? " is-current" : ""}`}
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="site-navigation-more"
-          onClick={() => setMenuOpen((open) => !open)}
+    <nav ref={navRef} className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
+      <NavigationLink item={homeItem} pathname={pathname} />
+      {menus.map((menu) => {
+        const isOpen = openMenu === menu.name;
+        const isCurrent = menu.items.some((item) => item.kind !== "external" && isCurrentPath(pathname, item.href, item.exact));
+        const panelId = `site-navigation-${menu.name}`;
+        return <div
+          className={`nav-menu${isOpen ? " is-open" : ""}`}
+          key={menu.name}
+          onMouseEnter={() => openMenuOnHover(menu.name)}
+          onMouseLeave={closeMenuOnHover}
         >
-          {moreIsCurrent ? <i aria-hidden="true" /> : null}
-          更多
-          <small aria-hidden="true">⌄</small>
-        </button>
-
-        <button className="nav-menu-backdrop" type="button" tabIndex={-1} aria-label="关闭导航菜单" onClick={closeMenu} />
-        <section className="nav-more-panel" id="site-navigation-more" aria-label="更多导航">
-          <header>
-            <div>
-              <small>EXPLORE MORE</small>
-              <strong>更多去处</strong>
-            </div>
-            <button type="button" aria-label="关闭导航菜单" onClick={closeMenu}>×</button>
-          </header>
-
-          <div className="nav-menu-group nav-menu-mobile-only">
-            <span>互动</span>
-            {primaryItems.filter((item) => item.kind === "interactive").map((item) => (
-              <NavigationLink key={item.href} item={item} pathname={pathname} onNavigate={closeMenu} />
-            ))}
-          </div>
-
-          <div className="nav-menu-group">
-            <span>浏览</span>
-            <NavigationLink item={statsItem} pathname={pathname} onNavigate={closeMenu} />
-            <div className="nav-menu-mobile-only">
-              <NavigationLink item={danmuItem} pathname={pathname} onNavigate={closeMenu} />
-            </div>
-          </div>
-
-          <div className="nav-menu-group">
-            <span>外部链接</span>
-            <div className="nav-menu-mobile-only">
-              <NavigationLink item={liveRoomItem} pathname={pathname} onNavigate={closeMenu} />
-            </div>
-            <NavigationLink item={communityItem} pathname={pathname} onNavigate={closeMenu} />
-          </div>
-        </section>
-      </div>
+          <button className={`nav-bubble nav-menu-trigger${isCurrent ? " is-current" : ""}`} type="button" aria-haspopup="menu" aria-expanded={isOpen} aria-controls={panelId} onClick={() => setOpenMenu(isOpen ? null : menu.name)}>
+            {isCurrent ? <i aria-hidden="true" /> : null}{menu.label}<ChevronDown className="nav-menu-chevron" size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+          <button className="nav-menu-backdrop" type="button" tabIndex={-1} aria-label="关闭导航菜单" onClick={() => setOpenMenu(null)} />
+          <section className="nav-menu-panel" id={panelId} aria-label={`${menu.label}菜单`}>
+            <header><div><small>{menu.eyebrow}</small><strong>{menu.title}</strong></div><button type="button" aria-label="关闭导航菜单" title="关闭" onClick={() => setOpenMenu(null)}><X size={17} /></button></header>
+            <div className="nav-menu-links">{menu.items.map((item) => <NavigationLink key={item.href} item={item} pathname={pathname} onNavigate={() => setOpenMenu(null)} />)}</div>
+          </section>
+        </div>;
+      })}
+      <AccountEntry variant="avatar" />
     </nav>
   );
 }

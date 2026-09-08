@@ -1,4 +1,5 @@
 import "server-only";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { commentsEnabled, CommentRateLimitError, DuplicateCommentError, PUBLIC_COMMENT_PAGE_SIZE } from "@/lib/comment-server";
 import { getDatabasePool } from "@/lib/database";
@@ -95,6 +96,7 @@ export async function submitEventComment(eventId: string, deviceHash: string, co
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client, deviceHash);
     await checkSubmissionLimits(client, eventId, deviceHash, content);
     const result = await client.query<EventCommentRow>(
       `INSERT INTO event_comments (event_id, device_id_hash, content)

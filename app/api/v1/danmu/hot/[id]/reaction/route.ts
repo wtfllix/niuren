@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { DanmuHotItemNotFoundError, danmuHotEnabled, setDanmuHotReaction } from "@/lib/danmu-hot-server";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return NextResponse.json({ error: "请求格式无效。" }, { status: 415 });
   if (Number(request.headers.get("content-length") ?? 0) > 1_024) return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (!allowRatingWrite(`danmu-hot-ip:${ip}`, 40, 60_000) || !allowRatingWrite(`danmu-hot-device:${device.deviceHash}`, 40, 60_000)) {
       return NextResponse.json({ error: "操作太频繁，请稍后再试。" }, { status: 429 });

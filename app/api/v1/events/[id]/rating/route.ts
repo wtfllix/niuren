@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { eventRatingsEnabled, getEventRatingSummary, saveEventRating } from "@/lib/event-rating-server";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 import { timelineEvents } from "@/lib/timeline-events";
 
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!hasEvent(id)) return NextResponse.json({ error: "没有找到这个行程节点。" }, { status: 404 });
   if (!eventRatingsEnabled()) return unavailable();
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const rating = await getEventRatingSummary(id, device.deviceHash);
     const response = NextResponse.json({ enabled: true, rating });
     response.headers.set("Cache-Control", "private, no-store");
@@ -45,7 +46,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
   }
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (
       !allowRatingWrite(`event-rating-ip:${ip}`)

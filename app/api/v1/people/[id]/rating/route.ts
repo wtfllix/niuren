@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { people } from "@/lib/content";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { getRatingSummary, ratingsEnabled, saveRating } from "@/lib/rating-server";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 
@@ -28,7 +29,7 @@ export async function GET(
   if (!hasPerson(id)) return NextResponse.json({ error: "没有找到这位嘉宾。" }, { status: 404 });
   if (!ratingsEnabled()) return unavailable();
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const rating = await getRatingSummary(id, device.deviceHash);
     const response = NextResponse.json({ enabled: true, rating });
     response.headers.set("Cache-Control", "private, no-store");
@@ -56,7 +57,7 @@ export async function PUT(
   }
 
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (
       !allowRatingWrite(`ip:${ip}`)

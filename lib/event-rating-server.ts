@@ -1,4 +1,5 @@
 import "server-only";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { emptyRatingSummary, type RatingSummary, type StarDistribution } from "@/lib/rating-types";
@@ -106,6 +107,7 @@ export async function saveEventRating(eventId: string, deviceHash: string, score
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client, deviceHash);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 4))", [eventId]);
     await client.query(
       `INSERT INTO event_ratings (event_id, device_id_hash, score)

@@ -1,4 +1,5 @@
 import "server-only";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { danmuHotContentId, normalizeDanmuHotContent } from "@/lib/danmu-hot-content";
@@ -366,6 +367,7 @@ export async function setDanmuHotReaction(id: string, deviceHash: string, reacti
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client, deviceHash);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${reaction}:${id}`]);
     const item = await client.query<{ exists: boolean }>(
       "SELECT EXISTS (SELECT 1 FROM danmu_hot_items WHERE id = $1 AND status = 'published') AS exists", [id],
@@ -394,6 +396,7 @@ export async function mergeDanmuHotItems(sourceId: string, targetId: string, rev
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client);
     const items = await client.query<{ id: string }>("SELECT id FROM danmu_hot_items WHERE id = ANY($1::text[]) FOR UPDATE", [[sourceId, targetId]]);
     if (items.rows.length !== 2) throw new DanmuHotItemNotFoundError("待合并的弹幕不存在。");
     await client.query("UPDATE danmu_hot_variants SET item_id = $2 WHERE item_id = $1", [sourceId, targetId]);

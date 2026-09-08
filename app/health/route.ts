@@ -57,12 +57,40 @@ export async function GET() {
             AND to_regclass('public.danmu_hot_favorites') IS NOT NULL
           )
           ELSE TRUE
+        END
+        AND CASE
+          WHEN $5::boolean THEN (
+            to_regclass('public.auth_users') IS NOT NULL
+            AND to_regclass('public.auth_sessions') IS NOT NULL
+            AND to_regclass('public.auth_accounts') IS NOT NULL
+            AND to_regclass('public.auth_verifications') IS NOT NULL
+            AND to_regclass('public.auth_rate_limits') IS NOT NULL
+            AND to_regclass('public.auth_request_limits') IS NOT NULL
+            AND to_regclass('public.auth_identity_ids') IS NOT NULL
+            AND to_regclass('public.interaction_identities') IS NOT NULL
+            AND to_regclass('public.auth_pending_imports') IS NOT NULL
+            AND to_regclass('public.auth_audit_events') IS NOT NULL
+            AND to_regclass('public.auth_public_number_seq') IS NOT NULL
+            AND to_regclass('public.auth_users_public_number_idx') IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'auth_users' AND column_name = 'public_number'
+            )
+            AND EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'auth_users' AND column_name = 'public_number_revealed_at'
+            )
+            AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_interaction' AND NOT tgisinternal)
+            AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_public_number_immutable' AND NOT tgisinternal)
+          )
+          ELSE TRUE
         END AS schema_ready`,
         [
           process.env.NIUREN_NOTES_ENABLED === "true",
           process.env.COMMENTS_ENABLED === "true",
           process.env.RATINGS_ENABLED === "true",
           process.env.DANMU_HOT_RANKING_ENABLED === "true",
+          process.env.AUTH_ENABLED === "true",
         ],
       );
       if (!result.rows[0]?.schema_ready) {

@@ -2,12 +2,17 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync("app/globals.css", "utf8");
-const component = readFileSync("components/site-navigation.tsx", "utf8");
+const navigation = readFileSync("components/site-navigation.tsx", "utf8");
 
 describe("desktop navigation", () => {
-  it("opens More on hover only for desktop devices with a fine pointer", () => {
-    expect(component).toContain('(min-width: 761px) and (hover: hover) and (pointer: fine)');
-    expect(component).toMatch(/className=\{`nav-more[^]*?onMouseEnter=\{openMenuOnHover\}[^]*?onMouseLeave=\{closeMenuOnHover\}/);
+  it("opens every secondary menu on hover only for desktop devices with a fine pointer", () => {
+    expect(navigation).toContain('(min-width: 761px) and (hover: hover) and (pointer: fine)');
+    expect(navigation).toContain("onMouseEnter={() => openMenuOnHover(menu.name)}");
+    expect(navigation).toContain("onMouseLeave={closeMenuOnHover}");
+  });
+
+  it("hides the redundant close button only when hover navigation is available", () => {
+    expect(css).toMatch(/@media\s*\(min-width: 761px\) and \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.nav-menu-panel > header button\s*\{\s*display:\s*none;/);
   });
 });
 
@@ -16,17 +21,14 @@ describe("mobile navigation", () => {
     expect(css).toMatch(/@media\s*\(max-width: 760px\)\s*\{\s*\/\*[^]*?\*\/\s*\.site-header\s*\{\s*backdrop-filter:\s*none;/);
   });
 
-  it("only hides desktop-only entries in the top bar, not in the More menu", () => {
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-      .filter(([, selectors]) => selectors.includes(".nav-desktop-only"));
+  it("groups interaction, danmu and secondary destinations", () => {
+    expect(navigation).toMatch(/interactionItems[^]*navigation\.say[^]*navigation\.ranking/);
+    expect(navigation).toMatch(/danmuItems[^]*navigation\.danmu[^]*navigation\.danmuHot/);
+    expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.liveRoom[^]*navigation\.community/);
+  });
 
-    expect(rules.length).toBeGreaterThan(0);
-    for (const [, selectors, declarations] of rules) {
-      expect(selectors.split(",").map((selector) => selector.trim()))
-        .toContain(".main-nav > .nav-desktop-only");
-      expect(selectors.split(",").map((selector) => selector.trim()))
-        .not.toContain(".nav-desktop-only");
-      expect(declarations).toMatch(/display:\s*none/);
-    }
+  it("keeps the account avatar as the fifth mobile navigation item", () => {
+    expect(navigation).toContain('<AccountEntry variant="avatar" />');
+    expect(css).toMatch(/grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\)/);
   });
 });

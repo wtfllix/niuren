@@ -9,7 +9,8 @@ export function runtimeConfigurationErrors() {
   const commentsEnabled = process.env.COMMENTS_ENABLED === "true";
   const niurenNotesEnabled = process.env.NIUREN_NOTES_ENABLED === "true";
   const danmuHotEnabled = process.env.DANMU_HOT_RANKING_ENABLED === "true";
-  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled || niurenNotesEnabled || danmuHotEnabled;
+  const authEnabled = process.env.AUTH_ENABLED === "true";
+  const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled || niurenNotesEnabled || danmuHotEnabled || authEnabled;
   const databaseUrl = process.env.DATABASE_URL?.trim();
   const cookieSecret = process.env.RATING_COOKIE_SECRET?.trim();
 
@@ -59,5 +60,18 @@ export function runtimeConfigurationErrors() {
     }
   }
 
+  if (authEnabled) {
+    const secret = process.env.BETTER_AUTH_SECRET?.trim() || "";
+    if (secret.length < 32 || secret.includes("replace-with") || secret === cookieSecret) errors.push("邮箱登录需要独立且至少 32 字符的 BETTER_AUTH_SECRET。");
+    try {
+      const url = new URL(process.env.BETTER_AUTH_URL || "");
+      if (url.protocol !== "https:" || url.origin !== new URL(process.env.NEXT_PUBLIC_SITE_URL || "").origin) throw new Error("Invalid auth URL");
+    } catch { errors.push("BETTER_AUTH_URL 必须与正式站点的 HTTPS 地址一致。"); }
+    for (const name of ["TENCENT_SES_SECRET_ID", "TENCENT_SES_SECRET_KEY", "TENCENT_SES_REGION", "TENCENT_SES_FROM"]) {
+      if (!process.env[name]?.trim()) errors.push(`邮箱登录需要配置 ${name}。`);
+    }
+    const template = Number(process.env.TENCENT_SES_TEMPLATE_ID);
+    if (!Number.isSafeInteger(template) || template <= 0) errors.push("邮箱登录需要有效的 TENCENT_SES_TEMPLATE_ID。");
+  }
   return errors;
 }

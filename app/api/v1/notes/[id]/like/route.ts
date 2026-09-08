@@ -5,7 +5,8 @@ import {
   NiurenNoteNotFoundError,
   setNiurenNoteLike,
 } from "@/lib/niuren-note-server";
-import { attachRatingCookie, ratingDevice } from "@/lib/rating-device";
+import { attachRatingCookie } from "@/lib/rating-device";
+import { interactionDevice as ratingDevice } from "@/lib/interaction-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 
 export const runtime = "nodejs";
@@ -39,7 +40,7 @@ export async function PUT(
   }
 
   try {
-    const device = ratingDevice(request);
+    const device = await ratingDevice(request);
     const ip = ratingRequestIp(request);
     if (
       !allowRatingWrite(`niuren-note-like-ip:${ip}`, 30, 60_000)

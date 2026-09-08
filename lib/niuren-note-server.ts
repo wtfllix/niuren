@@ -1,4 +1,5 @@
 import "server-only";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { commentAdminConfigured } from "@/lib/comment-admin";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
@@ -245,6 +246,7 @@ export async function setNiurenNoteLike(noteId: string, deviceHash: string, like
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client, deviceHash);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [noteId]);
     const noteResult = await client.query<{ exists: boolean }>(
       `SELECT EXISTS (
@@ -319,6 +321,7 @@ export async function submitNiurenNote(deviceHash: string, nickname: string, con
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client, deviceHash);
     await checkSubmissionLimits(client, deviceHash, content);
     const result = await client.query<NiurenNoteRow>(
       `INSERT INTO niuren_notes (device_id_hash, nickname, content)
