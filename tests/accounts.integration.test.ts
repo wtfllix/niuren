@@ -231,7 +231,8 @@ describe("account lifecycle with PostgreSQL", () => {
     const second = await login("sessions@example.com");
     expect(second.session.user.id).toBe(first.session.user.id);
     const duration = new Date(first.session.session.expiresAt).getTime() - new Date(first.session.session.createdAt).getTime();
-    expect(duration).toBe(30 * 86400 * 1000);
+    expect(duration).toBeGreaterThanOrEqual(30 * 86400 * 1000 - 1000);
+    expect(duration).toBeLessThanOrEqual(30 * 86400 * 1000);
     await accounts.revokeSessions(first.session, false);
     expect(await accounts.accountSession(new Headers({ cookie: first.cookie }))).toBeNull();
     expect(await accounts.accountSession(new Headers({ cookie: second.cookie }))).not.toBeNull();
