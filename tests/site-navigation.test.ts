@@ -2,6 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync("app/globals.css", "utf8");
+const component = readFileSync("components/site-navigation.tsx", "utf8");
+
+describe("desktop navigation", () => {
+  it("opens More on hover only for desktop devices with a fine pointer", () => {
+    expect(component).toContain('(min-width: 761px) and (hover: hover) and (pointer: fine)');
+    expect(component).toMatch(/className=\{`nav-more[^]*?onMouseEnter=\{openMenuOnHover\}[^]*?onMouseLeave=\{closeMenuOnHover\}/);
+  });
+});
 
 describe("mobile navigation", () => {
   it("keeps the mobile fixed menu relative to the viewport", () => {

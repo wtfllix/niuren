@@ -109,7 +109,33 @@ export function SiteNavigation() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const moreIsCurrent = isCurrentPath(pathname, statsItem.href);
+
+  function supportsDesktopHover() {
+    return window.matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine)").matches;
+  }
+
+  function clearHoverCloseTimer() {
+    if (hoverCloseTimerRef.current === null) return;
+    clearTimeout(hoverCloseTimerRef.current);
+    hoverCloseTimerRef.current = null;
+  }
+
+  function openMenuOnHover() {
+    if (!supportsDesktopHover()) return;
+    clearHoverCloseTimer();
+    setMenuOpen(true);
+  }
+
+  function closeMenuOnHover() {
+    if (!supportsDesktopHover()) return;
+    clearHoverCloseTimer();
+    hoverCloseTimerRef.current = setTimeout(() => {
+      setMenuOpen(false);
+      hoverCloseTimerRef.current = null;
+    }, 120);
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -130,7 +156,12 @@ export function SiteNavigation() {
     };
   }, [menuOpen]);
 
-  const closeMenu = () => setMenuOpen(false);
+  useEffect(() => () => clearHoverCloseTimer(), []);
+
+  const closeMenu = () => {
+    clearHoverCloseTimer();
+    setMenuOpen(false);
+  };
 
   return (
     <nav className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
@@ -140,7 +171,12 @@ export function SiteNavigation() {
 
       <NavigationLink item={liveRoomItem} pathname={pathname} className="nav-desktop-live" />
 
-      <div className={`nav-more${menuOpen ? " is-open" : ""}`} ref={moreRef}>
+      <div
+        className={`nav-more${menuOpen ? " is-open" : ""}`}
+        ref={moreRef}
+        onMouseEnter={openMenuOnHover}
+        onMouseLeave={closeMenuOnHover}
+      >
         <button
           className={`nav-bubble nav-more-trigger${moreIsCurrent ? " is-current" : ""}`}
           type="button"
