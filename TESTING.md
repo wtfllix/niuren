@@ -31,7 +31,7 @@ AUTH_DEV_OTP=123456
 
 ### 数据库准备
 
-预测功能依赖 `auth_users`、`auth_sessions`、Migration 014、015 和 016。首次使用空的专用测试库时，应按文件名顺序执行 `deploy/postgres/001-*.sql` 至 `016-tournament-match-scores.sql`。
+预测功能依赖 `auth_users`、`auth_sessions` 以及 Migration 014 至 018。首次使用空的专用测试库时，应按文件名顺序执行 `deploy/postgres/001-*.sql` 至 `018-champions-group-standings.sql`。
 
 如果该数据库已经承载其他应用，执行迁移前必须先确认表名不会冲突并完成备份。不要直接在未知状态的共享数据库中批量执行迁移。
 
@@ -54,7 +54,7 @@ PGPASSWORD='<测试数据库密码>' psql \
   --port=5432 \
   --username=<测试数据库用户> \
   --dbname=<测试数据库名> \
-  --command="SELECT to_regclass('public.tournaments'), to_regclass('public.group_predictions'), to_regclass('public.group_results');"
+  --command="SELECT to_regclass('public.tournaments'), to_regclass('public.group_predictions'), to_regclass('public.group_results'), to_regclass('public.prediction_stages'), to_regclass('public.user_event_scores'), to_regclass('public.group_standings');"
 ```
 
 ### 启动与验证
@@ -65,7 +65,7 @@ npm run dev
 
 打开：
 
-- 用户页面：<http://localhost:3000/games/shanghai-2026>
+- 用户页面：<http://localhost:3000/games/shanghai-2026-group>
 - 管理页面：<http://localhost:3000/manage/shanghai-2026>
 
 如果用户页面提示“预测服务暂时无法读取”，表示 `DATABASE_URL` 无法连接，或者数据库尚未完成所需迁移；这与赛事是否已经配置分组无关。

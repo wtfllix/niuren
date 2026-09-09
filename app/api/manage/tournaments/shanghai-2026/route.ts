@@ -2,7 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCommentAdminIdentity } from "@/lib/comment-admin";
 import { validRatingOrigin } from "@/lib/rating-security";
-import { getTournamentAdmin, PredictionError, publishTournament, saveGroupResult, saveTournamentConfiguration, saveTournamentSchedule } from "@/lib/shanghai-prediction-server";
+import {
+  getTournamentAdmin,
+  PredictionError,
+  publishTournament,
+  recalculateEventScores,
+  recalculateUserEventScore,
+  saveGroupResult,
+  saveGroupStandings,
+  saveKnockoutResults,
+  savePredictionStageWindow,
+  saveTournamentConfiguration,
+  saveTournamentSchedule,
+} from "@/lib/shanghai-prediction-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +41,19 @@ const action = z.discriminatedUnion("action", [
   }).strict(),
   z.object({ action: z.literal("publish") }).strict(),
   z.object({ action: z.literal("result"), groupId: id, undefeatedTeamId: id, secondTeamId: id }).strict(),
+  z.object({ action: z.literal("standings"), groupId: id, teamIds: z.array(id).length(4) }).strict(),
+  z.object({
+    action: z.literal("stage-window"),
+    stage: z.enum(["quarterfinal", "semifinal", "final"]),
+    predictionOpenAt: z.iso.datetime({ offset: true }),
+    predictionLockAt: z.iso.datetime({ offset: true }),
+  }).strict(),
+  z.object({
+    action: z.literal("knockout-result"),
+    stage: z.enum(["quarterfinal", "semifinal", "final"]),
+    teamIds: z.array(id).min(1).max(4),
+  }).strict(),
+  z.object({ action: z.literal("recalculate"), userId: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
 ]);
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 
@@ -51,9 +76,15 @@ export async function POST(request: NextRequest) {
     if (body.action === "configure") return reply(await saveTournamentConfiguration("shanghai-2026", admin.email, body.predictionLockAt, body.groups));
     if (body.action === "schedule") return reply(await saveTournamentSchedule("shanghai-2026", admin.email, body.matches));
     if (body.action === "publish") return reply(await publishTournament("shanghai-2026", admin.email));
-    return reply(await saveGroupResult("shanghai-2026", admin.email, body));
+    if (body.action === "result") return reply(await saveGroupResult("shanghai-2026", admin.email, body));
+    if (body.action === "standings") return reply(await saveGroupStandings("shanghai-2026", admin.email, body.groupId, body.teamIds));
+    if (body.action === "stage-window") return reply(await savePredictionStageWindow("shanghai-2026", body.stage, body.predictionOpenAt, body.predictionLockAt));
+    if (body.action === "knockout-result") return reply(await saveKnockoutResults("shanghai-2026", admin.email, body.stage, body.teamIds));
+    return reply(body.userId
+      ? await recalculateUserEventScore("champions-shanghai-2026", body.userId)
+      : await recalculateEventScores("champions-shanghai-2026"));
   } catch (error) {
-    if (error instanceof PredictionError) return reply({ error: error.message }, error.status);
+    if (error instanceof PredictionError) return reply({ error: error.message, code: error.code }, error.status);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return reply({ error: "提交内容无效。" }, 400);
     return reply({ error: "赛事配置保存失败。" }, 503);
   }

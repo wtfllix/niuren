@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, Clock3, Plus, Save, Send, Trash2, Trophy } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock3, ListOrdered, Plus, Save, Send, Trash2, Trophy } from "lucide-react";
 import type { GroupResult, PredictionGroup, PredictionTeam, TournamentMatch, TournamentMatchStatus, TournamentPhase } from "@/lib/shanghai-prediction-types";
 
 type AdminData = {
@@ -39,6 +39,7 @@ export function ShanghaiPredictionManager() {
   const [assignments, setAssignments] = useState<Record<string, string[]>>({});
   const [scheduleDrafts, setScheduleDrafts] = useState<ScheduleDraft[]>([]);
   const [resultDrafts, setResultDrafts] = useState<Record<string, [string, string]>>({});
+  const [standingDrafts, setStandingDrafts] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -68,6 +69,10 @@ export function ShanghaiPredictionManager() {
         const result = next.results.find((item) => item.groupId === group.id);
         return [group.id, result ? [result.undefeatedQualifiedTeamId, result.secondQualifiedTeamId] : ["", ""]];
       })));
+      setStandingDrafts(Object.fromEntries(next.groups.map((group) => {
+        const ranked = [...(group.standings ?? [])].sort((a, b) => a.position - b.position).map((item) => item.teamId);
+        return [group.id, ranked.length === 4 ? ranked : group.teams.map((team) => team.id)];
+      })));
     });
   }, []);
 
@@ -93,6 +98,17 @@ export function ShanghaiPredictionManager() {
 
   function updateSchedule(id: string, patch: Partial<ScheduleDraft>) {
     setScheduleDrafts((current) => current.map((match) => match.id === id ? { ...match, ...patch } : match));
+  }
+
+  function rankTeam(groupId: string, slot: number, teamId: string) {
+    setStandingDrafts((current) => {
+      const next = [...(current[groupId] ?? [])];
+      const previous = next[slot];
+      const otherSlot = next.indexOf(teamId);
+      if (otherSlot >= 0) next[otherSlot] = previous;
+      next[slot] = teamId;
+      return { ...current, [groupId]: next };
+    });
   }
 
   function addScheduleNode() {
@@ -164,6 +180,17 @@ export function ShanghaiPredictionManager() {
         <div className="sh-manager-actions"><button type="submit" disabled={Boolean(busy)}><Save size={17} />{busy === "config" ? "正在保存…" : "保存配置"}</button>{data.tournament.status !== "published" && <button type="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm("发布后用户即可开始预测，确认发布？")) void post({ action: "publish" }, "publish", "预测活动已发布"); }}><Send size={17} />{busy === "publish" ? "正在发布…" : "发布预测"}</button>}</div>
       </section>
     </form>
+
+    <section className="sh-manager-section">
+      <header><ListOrdered size={20} /><div><h2>小组实时排名</h2><p>按比赛实时战绩手工调整；保存后会立即显示在前台对应小组标题右侧。</p></div></header>
+      <div className="sh-manager-standings">{data.groups.map((group) => {
+        const ranking = standingDrafts[group.id] ?? [];
+        return <fieldset key={group.id} disabled={Boolean(busy)}><legend>{group.name} 组</legend>
+          {[0, 1, 2, 3].map((slot) => <label key={slot}>第 {slot + 1} 名<select required value={ranking[slot] ?? ""} onChange={(event) => rankTeam(group.id, slot, event.target.value)}>{group.teams.map((team) => <option key={team.id} value={team.id}>{team.shortName} · {team.name}</option>)}</select></label>)}
+          <button type="button" disabled={ranking.length !== 4 || new Set(ranking).size !== 4 || Boolean(busy)} onClick={() => void post({ action: "standings", groupId: group.id, teamIds: ranking }, `standings-${group.id}`, `${group.name} 组实时排名已保存`)}><Save size={15} />{busy === `standings-${group.id}` ? "正在保存…" : "保存排名"}</button>
+        </fieldset>;
+      })}</div>
+    </section>
 
     <section className="sh-manager-section">
       <header><Trophy size={20} /><div><h2>小组赛果</h2><p>{canEnterResults ? "选择每组 2-0 和另一支晋级队伍；修正后用户积分会自动重算。" : "预测截止后才能录入赛果。"}</p></div></header>

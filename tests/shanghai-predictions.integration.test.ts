@@ -25,6 +25,10 @@ let postgres: EmbeddedPostgres;
 let pool: Pool;
 let predictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/route");
 let publicRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/route");
+let myPredictionsRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/me/route");
+let groupPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/groups/[groupId]/route");
+let knockoutPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
+let scoreRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
 let serverApi: typeof import("@/lib/shanghai-prediction-server");
 
 async function unusedPort() {
@@ -63,13 +67,18 @@ beforeAll(async () => {
   for (const file of (await readdir("deploy/postgres")).filter((name) => name.endsWith(".sql")).sort()) await pool.query(await readFile(join("deploy/postgres", file), "utf8"));
   predictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/route");
   publicRoute = await import("@/app/api/v1/tournaments/shanghai-2026/route");
+  myPredictionsRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/me/route");
+  groupPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/groups/[groupId]/route");
+  knockoutPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
+  scoreRoute = await import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
   serverApi = await import("@/lib/shanghai-prediction-server");
 }, 60000);
 
 beforeEach(async () => {
-  await pool.query("TRUNCATE auth_identity_ids, group_results, group_predictions, tournament_matches RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE auth_identity_ids, score_breakdowns, user_event_scores, knockout_results, knockout_predictions, group_results, group_predictions, tournament_matches RESTART IDENTITY CASCADE");
   await pool.query("DELETE FROM tournament_group_teams WHERE tournament_id='champions-shanghai-2026'");
   await pool.query("UPDATE tournaments SET status='draft',prediction_lock_at=NULL,updated_by=NULL WHERE id='champions-shanghai-2026'");
+  await pool.query("UPDATE prediction_stages SET prediction_open_at=NULL,prediction_lock_at=NULL,status='upcoming' WHERE tournament_id='champions-shanghai-2026'");
   const userId = "a".repeat(64);
   const interactionHash = createHash("sha256").update(`account:${userId}`).digest("hex");
   await pool.query("INSERT INTO auth_identity_ids (id) VALUES ($1)", [userId]);
@@ -86,6 +95,13 @@ describe("Champions Shanghai prediction persistence", () => {
     expect(await browse.json()).toMatchObject({ authenticated: false, tournament: { phase: "draft" }, participantCount: 0 });
     const save = await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }));
     expect(save.status).toBe(401);
+    expect((await myPredictionsRoute.GET(request("/api/v1/tournaments/shanghai-2026/predictions/me"))).status).toBe(401);
+    expect((await scoreRoute.GET(request("/api/v1/tournaments/shanghai-2026/score/me"))).status).toBe(401);
+    const groupSave = await groupPredictionRoute.PUT(
+      request(`/api/v1/tournaments/shanghai-2026/predictions/groups/${groups[0].groupId}`, { undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }),
+      { params: Promise.resolve({ groupId: groups[0].groupId }) },
+    );
+    expect(groupSave.status).toBe(401);
   });
 
   it("upserts one prediction per account and keeps participation counts distinct", async () => {
@@ -135,11 +151,15 @@ describe("Champions Shanghai prediction persistence", () => {
     await pool.query(await readFile("deploy/postgres/014-champions-shanghai-predictions.sql", "utf8"));
     await pool.query(await readFile("deploy/postgres/015-tournament-match-undecided-times.sql", "utf8"));
     await pool.query(await readFile("deploy/postgres/016-tournament-match-scores.sql", "utf8"));
+    await pool.query(await readFile("deploy/postgres/017-champions-prediction-scoring.sql", "utf8"));
+    await pool.query(await readFile("deploy/postgres/018-champions-group-standings.sql", "utf8"));
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM teams")).rows[0].count).toBe(16);
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM tournament_groups WHERE tournament_id='champions-shanghai-2026'")).rows[0].count).toBe(4);
     expect((await pool.query("SELECT to_regclass('public.tournament_matches') AS table_name")).rows[0].table_name).toBe("tournament_matches");
     expect((await pool.query("SELECT is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='tournament_matches' AND column_name='starts_at'")).rows[0].is_nullable).toBe("YES");
     expect((await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='tournament_matches' AND column_name IN ('status','team_a_score','team_b_score') ORDER BY column_name")).rows.map((row) => row.column_name)).toEqual(["status", "team_a_score", "team_b_score"]);
+    expect((await pool.query("SELECT to_regclass('public.user_event_scores') AS table_name")).rows[0].table_name).toBe("user_event_scores");
+    expect((await pool.query("SELECT to_regclass('public.group_standings') AS table_name")).rows[0].table_name).toBe("group_standings");
   });
 
   it("saves manual match statuses and scores, sorts undecided times last, and supports undecided teams", async () => {
@@ -161,12 +181,24 @@ describe("Champions Shanghai prediction persistence", () => {
     ])).rejects.toMatchObject({ status: 400 });
   });
 
+  it("saves administrator-maintained group standings and exposes them in rank order", async () => {
+    await openTournament();
+    const ranking = [...groups[0].teamIds].reverse();
+    await expect(serverApi.saveGroupStandings("shanghai-2026", "test-admin", groups[0].groupId, ranking))
+      .resolves.toMatchObject({ saved: true });
+    const data = await (await publicRoute.GET(request("/api/v1/tournaments/shanghai-2026"))).json();
+    expect(data.groups[0].standings).toEqual(ranking.map((teamId, index) => ({ position: index + 1, teamId })));
+    await expect(serverApi.saveGroupStandings("shanghai-2026", "test-admin", groups[0].groupId, ["nrg", "g2", "loud", "vit"]))
+      .rejects.toMatchObject({ status: 400 });
+  });
+
   it("rejects duplicate, foreign-group, and exact-boundary submissions", async () => {
     await openTournament();
     const cookie = "prediction-session=1";
     expect((await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "nrg" }, cookie))).status).toBe(400);
     expect((await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "vit" }, cookie))).status).toBe(400);
     await pool.query("UPDATE tournaments SET prediction_lock_at=NOW() WHERE id='champions-shanghai-2026'");
+    await pool.query("UPDATE prediction_stages SET prediction_open_at=NOW()-INTERVAL '1 second',prediction_lock_at=NOW() WHERE tournament_id='champions-shanghai-2026' AND stage='group'");
     expect((await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }, cookie))).status).toBe(409);
   });
 
@@ -186,5 +218,97 @@ describe("Champions Shanghai prediction persistence", () => {
     const userId = (await pool.query("SELECT id FROM auth_users WHERE email='player@example.com'")).rows[0].id;
     await pool.query("DELETE FROM auth_users WHERE id=$1", [userId]);
     expect((await pool.query("SELECT * FROM group_predictions")).rows).toHaveLength(0);
+  });
+
+  it("rejects a forged userId and always writes the authenticated account", async () => {
+    await openTournament();
+    const otherUserId = "b".repeat(64);
+    await pool.query("INSERT INTO auth_identity_ids (id) VALUES ($1)", [otherUserId]);
+    await pool.query(
+      `INSERT INTO auth_users (id,name,email,"emailVerified","interactionHash") VALUES ($1,'Other','other@example.com',TRUE,$2)`,
+      [otherUserId, createHash("sha256").update(`account:${otherUserId}`).digest("hex")],
+    );
+    const response = await predictionRoute.POST(request(
+      "/api/v1/tournaments/shanghai-2026/predictions",
+      { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2", userId: otherUserId },
+      "prediction-session=1",
+    ));
+    expect(response.status).toBe(400);
+    expect((await pool.query("SELECT * FROM group_predictions WHERE user_id=$1", [otherUserId])).rowCount).toBe(0);
+
+    const valid = await groupPredictionRoute.PUT(
+      request(`/api/v1/tournaments/shanghai-2026/predictions/groups/${groups[0].groupId}`, { undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }, "prediction-session=1"),
+      { params: Promise.resolve({ groupId: groups[0].groupId }) },
+    );
+    expect(valid.status).toBe(200);
+    expect((await pool.query("SELECT user_id FROM group_predictions")).rows[0].user_id).toBe("a".repeat(64));
+  });
+
+  it("scores every stage, recalculates idempotently, and downgrades the coin after a correction", async () => {
+    await openTournament();
+    const cookie = "prediction-session=1";
+    for (const group of groups) {
+      await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", {
+        groupId: group.groupId,
+        undefeatedTeamId: group.teamIds[0],
+        qualifiedTeamId: group.teamIds[1],
+      }, cookie));
+    }
+    await pool.query("UPDATE tournaments SET prediction_lock_at=NOW()-INTERVAL '1 second' WHERE id='champions-shanghai-2026'");
+    await pool.query("UPDATE prediction_stages SET prediction_open_at=NOW()-INTERVAL '2 seconds',prediction_lock_at=NOW()-INTERVAL '1 second' WHERE tournament_id='champions-shanghai-2026' AND stage='group'");
+    for (const group of groups) {
+      await serverApi.saveGroupResult("shanghai-2026", "test-admin", {
+        groupId: group.groupId,
+        undefeatedTeamId: group.teamIds[0],
+        secondTeamId: group.teamIds[1],
+      });
+    }
+
+    const futureWindow = () => ({
+      openAt: new Date(Date.now() - 60_000).toISOString(),
+      lockAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const submitStage = async (stage: "quarterfinal" | "semifinal", teamIds: string[]) => {
+      const window = futureWindow();
+      await serverApi.savePredictionStageWindow("shanghai-2026", stage, window.openAt, window.lockAt);
+      const response = await knockoutPredictionRoute.PUT(
+        request(`/api/v1/tournaments/shanghai-2026/predictions/${stage}`, { teamIds }, cookie),
+        { params: Promise.resolve({ stage }) },
+      );
+      expect(response.status).toBe(200);
+      await pool.query("UPDATE prediction_stages SET prediction_lock_at=NOW()-INTERVAL '1 second' WHERE tournament_id='champions-shanghai-2026' AND stage=$1", [stage]);
+      await serverApi.saveKnockoutResults("shanghai-2026", "test-admin", stage, teamIds);
+    };
+    const semifinalists = ["nrg", "vit", "prx", "jdg"];
+    await submitStage("quarterfinal", semifinalists);
+    const finalists = ["nrg", "vit"];
+    await submitStage("semifinal", finalists);
+
+    const finalWindow = futureWindow();
+    await serverApi.savePredictionStageWindow("shanghai-2026", "final", finalWindow.openAt, finalWindow.lockAt);
+    const champion = await knockoutPredictionRoute.PUT(
+      request("/api/v1/tournaments/shanghai-2026/predictions/final", { teamId: "nrg" }, cookie),
+      { params: Promise.resolve({ stage: "final" }) },
+    );
+    expect(champion.status).toBe(200);
+    await pool.query("UPDATE prediction_stages SET prediction_lock_at=NOW()-INTERVAL '1 second' WHERE tournament_id='champions-shanghai-2026' AND stage='final'");
+    await serverApi.saveKnockoutResults("shanghai-2026", "test-admin", "final", ["nrg"]);
+
+    const first = await serverApi.recalculateUserEventScore("champions-shanghai-2026", "a".repeat(64));
+    const second = await serverApi.recalculateUserEventScore("champions-shanghai-2026", "a".repeat(64));
+    expect(first).toEqual(second);
+    expect(second).toEqual({ groupScore: 12, quarterfinalScore: 8, semifinalScore: 6, finalScore: 4, totalScore: 30, coinTier: "diamond" });
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM score_breakdowns")).rows[0].count).toBe(15);
+
+    for (const group of groups) {
+      await serverApi.saveGroupResult("shanghai-2026", "test-admin", {
+        groupId: group.groupId,
+        undefeatedTeamId: group.teamIds[2],
+        secondTeamId: group.teamIds[3],
+      });
+    }
+    const corrected = await (await scoreRoute.GET(request("/api/v1/tournaments/shanghai-2026/score/me", undefined, cookie))).json();
+    expect(corrected).toMatchObject({ groupScore: 0, quarterfinalScore: 8, semifinalScore: 6, finalScore: 4, totalScore: 18, coinTier: "gold" });
+    expect((await pool.query("SELECT total_score,coin_tier FROM user_event_scores")).rows[0]).toEqual({ total_score: 18, coin_tier: "gold" });
   });
 });

@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
+import { CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Medal, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
+import { ShanghaiPredictionSummaryPoster } from "@/components/shanghai-prediction-summary";
 import { shanghaiRosterRoleLabels, shanghaiTeamProfiles } from "@/lib/shanghai-team-profiles";
 import type { GroupPrediction, GroupResult, GroupScore, PredictionGroup, PredictionTeam, TournamentMatch, TournamentPhase } from "@/lib/shanghai-prediction-types";
 
@@ -16,6 +17,15 @@ type TournamentData = {
   myPredictions: GroupPrediction[];
   results: GroupResult[];
   score: { total: number; maximum: number; groups: GroupScore[] } | null;
+};
+
+type EventScore = {
+  groupScore: number;
+  quarterfinalScore: number;
+  semifinalScore: number;
+  finalScore: number;
+  totalScore: number;
+  coinTier: "none" | "bronze" | "silver" | "gold" | "diamond";
 };
 
 type Draft = { undefeatedTeamId: string; qualifiedTeamId: string };
@@ -53,6 +63,8 @@ const matchStatusLabels = {
   cancelled: "已取消",
 } as const;
 
+const groupStandingRecords = ["2-0", "2-1", "1-2", "0-2"] as const;
+
 function TeamMark({ team, size = 44, prominent = false }: { team: PredictionTeam; size?: number; prominent?: boolean }) {
   return <span className={`sh-team-mark${prominent ? " is-prominent" : ""}`} style={prominent ? undefined : { width: size, height: size }}>
     {team.logo ? <Image src={team.logo} alt="" width={size} height={size} /> : <strong>{team.shortName}</strong>}
@@ -79,13 +91,14 @@ export function ShanghaiPrediction() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [clock, setClock] = useState(0);
   const [serverOffset, setServerOffset] = useState(0);
+  const [eventScore, setEventScore] = useState<EventScore | null>(null);
 
   const load = useCallback(() => {
     return fetch("/api/v1/tournaments/shanghai-2026", { cache: "no-store" }).then(async (response) => {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "预测服务暂时无法读取。");
       return payload as TournamentData;
-    }).then((next) => {
+    }).then(async (next) => {
       setData(next);
       setClock(Date.now());
       setServerOffset(new Date(next.tournament.serverTime).getTime() - Date.now());
@@ -97,6 +110,16 @@ export function ShanghaiPrediction() {
         if (current === "summary" || next.groups.some((group) => group.id === current)) return current;
         return next.groups.find((group) => !next.myPredictions.some((prediction) => prediction.groupId === group.id))?.id ?? "summary";
       });
+      if (next.authenticated) {
+        try {
+          const scoreResponse = await fetch("/api/v1/tournaments/shanghai-2026/score/me", { cache: "no-store" });
+          setEventScore(scoreResponse.ok ? await scoreResponse.json() as EventScore : null);
+        } catch {
+          setEventScore(null);
+        }
+      } else {
+        setEventScore(null);
+      }
       return next;
     });
   }, []);
@@ -113,6 +136,7 @@ export function ShanghaiPrediction() {
   const activeGroup = data?.groups.find((group) => group.id === activeView) ?? null;
   const effectiveNow = clock + serverOffset;
   const matches = data?.matches ?? [];
+  const currentScore = eventScore?.totalScore;
 
   function select(groupId: string, field: keyof Draft, teamId: string) {
     setError("");
@@ -148,16 +172,7 @@ export function ShanghaiPrediction() {
     </header>
     {data.score ? <div className="sh-total-score"><Trophy size={22} /><span>小组赛预测成绩</span><strong>{data.score.total} / {data.score.maximum} 分</strong></div>
       : <p className="sh-summary-state">{phase === "open" ? "预测仍可修改" : phase === "locked" ? "预测已锁定 · 等待赛果" : "活动已结束"}</p>}
-    <div className="sh-summary-list">{data.groups.map((group) => {
-      const prediction = data.myPredictions.find((item) => item.groupId === group.id);
-      const score = data.score?.groups.find((item) => item.groupId === group.id);
-      return <button type="button" key={group.id} onClick={() => setActiveView(group.id)}>
-        <b>{group.name} 组</b>
-        {prediction ? <><span><small>2-0</small>{teamById(group, prediction.undefeatedTeamId)?.shortName}</span><span><small>晋级</small>{teamById(group, prediction.qualifiedTeamId)?.shortName}</span></> : <span className="is-empty">尚未预测</span>}
-        {score && <strong>{score.score} / 3</strong>}
-        <ArrowRight size={16} />
-      </button>;
-    })}</div>
+    <ShanghaiPredictionSummaryPoster groups={data.groups} predictions={data.myPredictions} />
   </section>;
 
   const renderGroup = (group: PredictionGroup) => {
@@ -168,6 +183,9 @@ export function ShanghaiPrediction() {
     return <section className="sh-group" id={`group-${group.name}`} aria-labelledby={`group-title-${group.name}`}>
       <header className="sh-group-heading">
         <div><p>{group.name} GROUP</p><h2 id={`group-title-${group.name}`}>{group.name} 组</h2></div>
+        <div className="sh-live-ranking"><span>实时排名</span>{(group.standings ?? []).length === 4
+          ? <ol>{group.standings.map((standing) => <li key={standing.teamId}><b>{standing.position}</b>{teamById(group, standing.teamId)?.shortName}<em>{groupStandingRecords[standing.position - 1]}</em></li>)}</ol>
+          : <small>排名待更新</small>}</div>
         <span>{group.participantCount} 人已预测</span>
         {groupScore && <strong>{groupScore.score} / 3</strong>}
       </header>
@@ -235,11 +253,16 @@ export function ShanghaiPrediction() {
           <strong>小组赛预测</strong>
         </div>
         <div className="sh-countdown"><span>距离预测截止</span><strong>{remainingTime(data.tournament.predictionLockAt, effectiveNow)}</strong></div>
+        <aside className="sh-coin-guide" aria-label="竞猜硬币分数说明">
+          <span>硬币门槛</span>
+          <div><b><i className="is-bronze" />铜币<small>参与</small></b><b><i className="is-silver" />银币<small>8 分</small></b><b><i className="is-gold" />金币<small>15 分</small></b><b><i className="is-diamond" />钻石<small>22 分</small></b></div>
+        </aside>
         <div className="sh-achievement-coin" aria-hidden="true"><span><Trophy size={30} /></span></div>
         <div className="sh-event-stats">
           <div><CalendarDays size={17} /><span>截止时间<b>{dateTime(data.tournament.predictionLockAt)} · 北京时间</b></span></div>
           <div><Users size={17} /><span>参与预测<b>{data.participantCount} 人</b></span></div>
           <div><ShieldCheck size={17} /><span>你的进度<b>{completed} / 4 组</b></span></div>
+          <div><Medal size={17} /><span>目前得分<b>{currentScore ?? "--"} / 30 分</b></span></div>
         </div>
       </div>
     </section>
@@ -295,6 +318,6 @@ export function ShanghaiPrediction() {
     </main>
     </div>
     {toast && <div className="sh-toast" role="status"><CheckCircle2 size={18} />{toast}</div>}
-    {loginOpen && <AccountLoginDialog returnTo="/games/shanghai-2026" onClose={() => setLoginOpen(false)} />}
+    {loginOpen && <AccountLoginDialog returnTo="/games/shanghai-2026-group" onClose={() => setLoginOpen(false)} />}
   </div>;
 }

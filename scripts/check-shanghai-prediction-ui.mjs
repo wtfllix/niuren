@@ -7,10 +7,14 @@ await mkdir(output, { recursive: true });
 
 const ids = ["nrg", "g2", "loud", "100t", "vit", "fut", "tl", "kc", "prx", "ns", "ge", "t1", "jdg", "xlg", "tyl", "edg"];
 const names = { nrg: "NRG", g2: "G2 Esports", loud: "LOUD", "100t": "100 Thieves", vit: "Team Vitality", fut: "FUT Esports", tl: "Team Liquid", kc: "Karmine Corp", prx: "Paper Rex", ns: "Nongshim RedForce", ge: "Global Esports", t1: "T1", jdg: "JD Gaming", xlg: "Xi Lai Gaming", tyl: "TYLOO", edg: "EDward Gaming" };
-const groups = ["A", "B", "C", "D"].map((name, index) => ({
-  id: `champions-shanghai-2026-${name.toLowerCase()}`, name, participantCount: 31 - index,
-  teams: ids.slice(index * 4, index * 4 + 4).map((id) => ({ id, name: names[id], shortName: id.toUpperCase(), logo: `/images/shanghai-2026/teams/${id}.png` })),
-}));
+const groups = ["A", "B", "C", "D"].map((name, index) => {
+  const groupIds = ids.slice(index * 4, index * 4 + 4);
+  return {
+    id: `champions-shanghai-2026-${name.toLowerCase()}`, name, participantCount: 31 - index,
+    teams: groupIds.map((id) => ({ id, name: names[id], shortName: id.toUpperCase(), logo: `/images/shanghai-2026/teams/${id}.png` })),
+    standings: groupIds.map((teamId, position) => ({ teamId, position: position + 1 })),
+  };
+});
 
 function payload(phase, predictions = []) {
   const results = groups.map((group) => ({ groupId: group.id, undefeatedQualifiedTeamId: group.teams[0].id, secondQualifiedTeamId: group.teams[1].id }));
@@ -36,13 +40,16 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     let predictions = [];
     await page.route("**/api/account**", (route) => route.fulfill({ json: { enabled: true, user: { id: "a".repeat(64), email: "ui@example.com", publicNumber: 2600100 } } }));
+    await page.route("**/api/v1/tournaments/shanghai-2026/score/me", (route) => route.fulfill({ json: {
+      groupScore: 0, quarterfinalScore: 0, semifinalScore: 0, finalScore: 0, totalScore: 0, coinTier: "bronze", breakdowns: [],
+    } }));
     await page.route("**/api/v1/tournaments/shanghai-2026/predictions", async (route) => {
       const body = route.request().postDataJSON();
       predictions = [...predictions.filter((item) => item.groupId !== body.groupId), { ...body, updatedAt: new Date().toISOString() }];
       await route.fulfill({ json: { prediction: predictions.at(-1), message: "A 组预测已保存" } });
     });
     await page.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: payload("open", predictions) }));
-    await page.goto(`${baseURL}/games/shanghai-2026`);
+    await page.goto(`${baseURL}/games/shanghai-2026-group`);
     await expect(page.getByRole("heading", { name: "2026 上海冠军赛" })).toBeVisible();
     await expect(page.locator(".sh-countdown strong")).toContainText(/\d+ 秒/);
     await expect(page.locator(".sh-progress, .sh-event-note")).toHaveCount(0);
@@ -60,9 +67,16 @@ try {
     } else {
       await expect(page.locator(".sh-achievement-coin")).toBeHidden();
     }
+    await expect(page.getByText("目前得分")).toBeVisible();
+    await expect(page.getByText("0 / 30 分")).toBeVisible();
+    if (viewport.width >= 1200) await expect(page.getByLabel("竞猜硬币分数说明")).toBeVisible();
+    else await expect(page.getByLabel("竞猜硬币分数说明")).toBeHidden();
     await expect(page.getByText("128 人")).toBeVisible();
     await expect(page.getByRole("heading", { name: "小组赛赛程" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "小组赛竞猜" })).toBeVisible();
+    await expect(page.getByText("实时排名").first()).toBeVisible();
+    await expect(page.locator(".sh-live-ranking").first()).toContainText("2-0");
+    await expect(page.locator(".sh-live-ranking").first()).toContainText("0-2");
     const rules = page.locator(".sh-wizard-progress small");
     await expect(rules).toContainText("每组选 1 支 2-0 队伍与 1 支其他晋级队伍");
     await expect(rules).toContainText("2-0 命中得 2 分；未 2-0 但晋级得 1 分；另一支晋级命中得 1 分");
@@ -189,20 +203,37 @@ try {
   const predictions = groups.map((group) => ({ groupId: group.id, undefeatedTeamId: group.teams[0].id, qualifiedTeamId: group.teams[1].id, updatedAt: "2026-09-08T08:00:00.000Z" }));
   await page.route("**/api/account**", (route) => route.fulfill({ json: { enabled: true, user: { id: "a".repeat(64), email: "ui@example.com", publicNumber: 2600100 } } }));
   await page.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: payload("completed", predictions) }));
-  await page.goto(`${baseURL}/games/shanghai-2026`);
+  await page.goto(`${baseURL}/games/shanghai-2026-group`);
   await expect(page.getByText("12 / 12 分")).toBeVisible();
+  const poster = page.locator(".sh-summary-poster canvas");
+  await expect(poster).toHaveAttribute("data-ready", "true");
+  await expect(page.getByRole("button", { name: "保存汇总图" })).toBeEnabled();
+  const filledLogoPixel = await poster.evaluate((canvas) => {
+    const context = canvas.getContext("2d");
+    const [red, green, blue, alpha] = context.getImageData(58, 759, 1, 1).data;
+    return { red, green, blue, alpha };
+  });
+  expect(filledLogoPixel.alpha).toBe(255);
+  expect(filledLogoPixel.red + filledLogoPixel.green + filledLogoPixel.blue).toBeGreaterThan(600);
+  await page.screenshot({ path: `${output}/summary-1365.png`, fullPage: true });
   await page.getByRole("button", { name: "A组", exact: true }).click();
   await expect(page.getByText("完全命中").first()).toBeVisible();
   await expect(page.getByText("预测已锁定").first()).toBeVisible();
   await page.screenshot({ path: `${output}/completed-1365.png`, fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "汇总", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".sh-summary-poster canvas")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByRole("button", { name: "保存汇总图" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: `${output}/summary-390.png`, fullPage: true });
   await context.close();
 
   const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const guestPage = await guestContext.newPage();
   await guestPage.route("**/api/account**", (route) => route.fulfill({ json: { enabled: true, user: null } }));
   await guestPage.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: { ...payload("open"), authenticated: false } }));
-  await guestPage.goto(`${baseURL}/games/shanghai-2026`);
+  await guestPage.goto(`${baseURL}/games/shanghai-2026-group`);
   const guestGroup = guestPage.locator("#group-A");
   await guestGroup.getByRole("radio", { name: "NRG 2-0 全胜晋级" }).check({ force: true });
   await guestGroup.getByRole("radio", { name: "G2 另一支晋级" }).check({ force: true });

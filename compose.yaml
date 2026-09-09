@@ -24,6 +24,10 @@ services:
       - ./deploy/postgres/012-danmu-hot-windows.sql:/docker-entrypoint-initdb.d/012-danmu-hot-windows.sql:ro
       - ./deploy/postgres/013-account-public-numbers.sql:/docker-entrypoint-initdb.d/013-account-public-numbers.sql:ro
       - ./deploy/postgres/014-champions-shanghai-predictions.sql:/docker-entrypoint-initdb.d/014-champions-shanghai-predictions.sql:ro
+      - ./deploy/postgres/015-tournament-match-undecided-times.sql:/docker-entrypoint-initdb.d/015-tournament-match-undecided-times.sql:ro
+      - ./deploy/postgres/016-tournament-match-scores.sql:/docker-entrypoint-initdb.d/016-tournament-match-scores.sql:ro
+      - ./deploy/postgres/017-champions-prediction-scoring.sql:/docker-entrypoint-initdb.d/017-champions-prediction-scoring.sql:ro
+      - ./deploy/postgres/018-champions-group-standings.sql:/docker-entrypoint-initdb.d/018-champions-group-standings.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

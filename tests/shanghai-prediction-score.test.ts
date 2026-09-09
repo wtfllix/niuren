@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { scoreGroup, type GroupPrediction, type GroupResult } from "@/lib/shanghai-prediction-types";
+import {
+  calculateFinalScore,
+  calculateGroupPredictionScore,
+  calculateQuarterfinalScore,
+  calculateSemifinalScore,
+  getCoinTier,
+} from "@/lib/prediction-scoring";
+import type { GroupPrediction, GroupResult } from "@/lib/shanghai-prediction-types";
 
 const result: GroupResult = { groupId: "b", undefeatedQualifiedTeamId: "edg", secondQualifiedTeamId: "vit" };
 const prediction = (undefeatedTeamId: string, qualifiedTeamId: string): GroupPrediction => ({
@@ -15,6 +22,40 @@ describe("Champions Shanghai scoring", () => {
     ["nrg", "edg", 1, "miss", "qualified"],
     ["nrg", "g2", 0, "miss", "miss"],
   ] as const)("scores %s / %s as %s", (undefeated, qualified, score, undefeatedHit, qualifiedHit) => {
-    expect(scoreGroup(prediction(undefeated, qualified), result)).toMatchObject({ score, undefeatedHit, qualifiedHit });
+    expect(calculateGroupPredictionScore(prediction(undefeated, qualified), result)).toMatchObject({ score, undefeatedHit, qualifiedHit });
+  });
+
+  it("scores all four perfect groups as 12", () => {
+    expect(Array.from({ length: 4 }, () => calculateGroupPredictionScore(prediction("edg", "vit"), result).score)
+      .reduce((total, score) => total + score, 0)).toBe(12);
+  });
+
+  it("scores quarterfinal, semifinal, and final predictions", () => {
+    expect(calculateQuarterfinalScore(["a", "b", "c", "d"], ["a", "b", "c", "d"])).toBe(8);
+    expect(calculateQuarterfinalScore(["a", "x", "y", "z"], ["a", "b", "c", "d"])).toBe(2);
+    expect(calculateSemifinalScore(["a", "b"], ["a", "b"])).toBe(6);
+    expect(calculateSemifinalScore(["a", "x"], ["a", "b"])).toBe(3);
+    expect(calculateFinalScore("a", "a")).toBe(4);
+    expect(calculateFinalScore("a", "b")).toBe(0);
+  });
+
+  it("has a 30 point maximum", () => {
+    const group = calculateGroupPredictionScore(prediction("edg", "vit"), result).score * 4;
+    expect(group + calculateQuarterfinalScore(["a", "b", "c", "d"], ["a", "b", "c", "d"])
+      + calculateSemifinalScore(["a", "b"], ["a", "b"]) + calculateFinalScore("a", "a")).toBe(30);
+  });
+
+  it.each([
+    [0, false, "none"],
+    [0, true, "bronze"],
+    [7, true, "bronze"],
+    [8, true, "silver"],
+    [14, true, "silver"],
+    [15, true, "gold"],
+    [21, true, "gold"],
+    [22, true, "diamond"],
+    [30, true, "diamond"],
+  ] as const)("maps %s points with participation=%s to %s", (score, participated, tier) => {
+    expect(getCoinTier(score, participated)).toBe(tier);
   });
 });

@@ -1,5 +1,8 @@
 export type TournamentPhase = "draft" | "open" | "locked" | "completed" | "archived";
 export type TournamentMatchStatus = "scheduled" | "live" | "completed" | "cancelled";
+export type PredictionStage = "group" | "quarterfinal" | "semifinal" | "final";
+export type PredictionStageStatus = "upcoming" | "open" | "locked" | "scored";
+export type CoinTier = "none" | "bronze" | "silver" | "gold" | "diamond";
 
 export type PredictionTeam = {
   id: string;
@@ -13,6 +16,7 @@ export type PredictionGroup = {
   name: string;
   participantCount: number;
   teams: PredictionTeam[];
+  standings: { position: number; teamId: string }[];
 };
 
 export type TournamentMatch = {
@@ -49,16 +53,25 @@ export type GroupScore = {
   qualifiedHit: PredictionHit;
 };
 
-export function scoreGroup(prediction: GroupPrediction, result: GroupResult): GroupScore {
-  const qualified = new Set([result.undefeatedQualifiedTeamId, result.secondQualifiedTeamId]);
-  const undefeatedHit: PredictionHit = prediction.undefeatedTeamId === result.undefeatedQualifiedTeamId
-    ? "perfect"
-    : qualified.has(prediction.undefeatedTeamId) ? "qualified" : "miss";
-  const qualifiedHit: PredictionHit = qualified.has(prediction.qualifiedTeamId) ? "qualified" : "miss";
-  return {
-    groupId: prediction.groupId,
-    score: (undefeatedHit === "perfect" ? 2 : undefeatedHit === "qualified" ? 1 : 0) + (qualifiedHit === "qualified" ? 1 : 0),
-    undefeatedHit,
-    qualifiedHit,
-  };
-}
+export type KnockoutPrediction = {
+  stage: Exclude<PredictionStage, "group">;
+  teamIds: string[];
+  updatedAt: string;
+};
+
+export type StageWindow = {
+  stage: PredictionStage;
+  name: string;
+  predictionOpenAt: string | null;
+  predictionLockAt: string | null;
+  status: PredictionStageStatus;
+  canModify: boolean;
+};
+
+export type ScoreBreakdown = {
+  stage: PredictionStage;
+  sourceId: string;
+  teamId: string;
+  score: number;
+  reason: string;
+};

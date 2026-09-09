@@ -4,10 +4,29 @@ import { accountInteractionHash } from "@/lib/auth";
 import { accountSession, type AccountSession } from "@/lib/account-server";
 import { getDatabasePool } from "@/lib/database";
 import { lockInteractionWrite } from "@/lib/interaction-guard";
-import { scoreGroup, type GroupPrediction, type GroupResult, type PredictionGroup, type PredictionTeam, type TournamentMatch, type TournamentMatchStatus, type TournamentPhase } from "@/lib/shanghai-prediction-types";
+import {
+  groupScoreBreakdowns,
+  getCoinTier,
+  knockoutScoreBreakdowns,
+  scoreGroup,
+} from "@/lib/prediction-scoring";
+import type {
+  GroupPrediction,
+  GroupResult,
+  KnockoutPrediction,
+  PredictionGroup,
+  PredictionStage,
+  PredictionStageStatus,
+  PredictionTeam,
+  ScoreBreakdown,
+  StageWindow,
+  TournamentMatch,
+  TournamentMatchStatus,
+  TournamentPhase,
+} from "@/lib/shanghai-prediction-types";
 
 export class PredictionError extends Error {
-  constructor(message: string, public status = 400) { super(message); }
+  constructor(message: string, public status = 400, public code?: string) { super(message); }
 }
 
 type TournamentRow = {
@@ -30,7 +49,56 @@ type GroupTeamRow = {
   short_name: string | null;
   logo_path: string | null;
   team_order: number | null;
+  standing_position: number | null;
 };
+
+const knockoutSelectionCounts = { quarterfinal: 4, semifinal: 2, final: 1 } as const;
+const knockoutResultCounts = { quarterfinal: 4, semifinal: 2, final: 1 } as const;
+const knockoutEligibleCounts = { quarterfinal: 8, semifinal: 4, final: 2 } as const;
+
+type StageRow = {
+  stage: PredictionStage;
+  name: string;
+  prediction_open_at: Date | null;
+  prediction_lock_at: Date | null;
+  configured_status: PredictionStageStatus;
+  server_now: Date;
+  result_count: number;
+};
+
+function stageStatus(row: StageRow): PredictionStageStatus {
+  const expectedResults = row.stage === "group" ? 4 : knockoutResultCounts[row.stage];
+  if (row.result_count === expectedResults) return "scored";
+  if (!row.prediction_open_at || !row.prediction_lock_at || row.configured_status === "upcoming") return "upcoming";
+  if (row.server_now < row.prediction_open_at) return "upcoming";
+  if (row.server_now >= row.prediction_lock_at) return "locked";
+  return "open";
+}
+
+async function readStageWindows(client: Pick<PoolClient, "query">, tournamentId: string): Promise<StageWindow[]> {
+  const result = await client.query<StageRow>(
+    `SELECT stage.stage,stage.name,stage.prediction_open_at,stage.prediction_lock_at,
+       stage.status AS configured_status,NOW() AS server_now,
+       CASE WHEN stage.stage='group'
+         THEN (SELECT COUNT(*)::integer FROM group_results result WHERE result.tournament_id=stage.tournament_id)
+         ELSE (SELECT COUNT(*)::integer FROM knockout_results result WHERE result.tournament_id=stage.tournament_id AND result.stage=stage.stage)
+       END AS result_count
+     FROM prediction_stages stage WHERE stage.tournament_id=$1
+     ORDER BY CASE stage.stage WHEN 'group' THEN 1 WHEN 'quarterfinal' THEN 2 WHEN 'semifinal' THEN 3 ELSE 4 END`,
+    [tournamentId],
+  );
+  return result.rows.map((row) => {
+    const status = stageStatus(row);
+    return {
+      stage: row.stage,
+      name: row.name,
+      predictionOpenAt: row.prediction_open_at?.toISOString() ?? null,
+      predictionLockAt: row.prediction_lock_at?.toISOString() ?? null,
+      status,
+      canModify: status === "open",
+    };
+  });
+}
 
 function phaseFor(tournament: TournamentRow, resultCount: number, groupCount: number): TournamentPhase {
   if (tournament.status === "archived") return "archived";
@@ -44,14 +112,15 @@ function buildGroups(rows: GroupTeamRow[], counts: Map<string, number>) {
   for (const row of rows) {
     let group = groups.get(row.group_id);
     if (!group) {
-      group = { id: row.group_id, name: row.group_name, participantCount: counts.get(row.group_id) ?? 0, teams: [] };
+      group = { id: row.group_id, name: row.group_name, participantCount: counts.get(row.group_id) ?? 0, teams: [], standings: [] };
       groups.set(row.group_id, group);
     }
     if (row.team_id && row.team_name && row.short_name) {
       group.teams.push({ id: row.team_id, name: row.team_name, shortName: row.short_name, logo: row.logo_path });
+      if (row.standing_position) group.standings.push({ position: row.standing_position, teamId: row.team_id });
     }
   }
-  return [...groups.values()];
+  return [...groups.values()].map((group) => ({ ...group, standings: group.standings.sort((a, b) => a.position - b.position) }));
 }
 
 async function tournamentRow(slug: string, client: Pick<PoolClient, "query"> = getDatabasePool()!) {
@@ -130,13 +199,15 @@ export async function getPublicTournament(slug: string, headers: Headers) {
   if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
   const session = await accountSession(headers);
   const tournament = await tournamentRow(slug, pool);
-  const [groupRows, countRows, participantRows, results, predictions, matches] = await Promise.all([
+  const [groupRows, countRows, participantRows, results, predictions, matches, stages] = await Promise.all([
     pool.query<GroupTeamRow>(
       `SELECT g.id AS group_id,g.name AS group_name,g.display_order AS group_order,
-        t.id AS team_id,t.name AS team_name,t.short_name,t.logo_path,gt.display_order AS team_order
+        t.id AS team_id,t.name AS team_name,t.short_name,t.logo_path,gt.display_order AS team_order,
+        standing.position AS standing_position
        FROM tournament_groups g
        LEFT JOIN tournament_group_teams gt ON gt.group_id=g.id
        LEFT JOIN teams t ON t.id=gt.team_id
+       LEFT JOIN group_standings standing ON standing.group_id=g.id AND standing.team_id=gt.team_id
        WHERE g.tournament_id=$1 ORDER BY g.display_order,gt.display_order`, [tournament.id],
     ),
     pool.query<{ group_id: string; count: number }>(
@@ -145,11 +216,15 @@ export async function getPublicTournament(slug: string, headers: Headers) {
        WHERE g.tournament_id=$1 GROUP BY g.id`, [tournament.id],
     ),
     pool.query<{ count: number }>(
-      "SELECT COUNT(DISTINCT user_id)::integer AS count FROM group_predictions WHERE tournament_id=$1", [tournament.id],
+      `SELECT COUNT(*)::integer AS count FROM (
+         SELECT user_id FROM group_predictions WHERE tournament_id=$1
+         UNION SELECT user_id FROM knockout_predictions WHERE tournament_id=$1
+       ) participant`, [tournament.id],
     ),
     readResults(pool, tournament.id),
     session ? readPredictions(pool, tournament.id, session.user.id) : Promise.resolve([]),
     readMatches(pool, tournament.id),
+    readStageWindows(pool, tournament.id),
   ]);
   const counts = new Map(countRows.rows.map((row) => [row.group_id, row.count]));
   const groups = buildGroups(groupRows.rows, counts);
@@ -170,6 +245,7 @@ export async function getPublicTournament(slug: string, headers: Headers) {
     },
     groups,
     matches,
+    stages,
     participantCount: participantRows.rows[0]?.count ?? 0,
     authenticated: Boolean(session),
     myPredictions: predictions,
@@ -243,6 +319,23 @@ async function assertLiveSession(client: PoolClient, session: AccountSession) {
   if (!valid.rowCount) throw new PredictionError("登录已失效，请重新登录。", 401);
 }
 
+async function assertStageOpen(client: PoolClient, tournamentId: string, stage: PredictionStage) {
+  const result = await client.query<{
+    prediction_open_at: Date | null; prediction_lock_at: Date | null; status: PredictionStageStatus; server_now: Date;
+  }>(
+    `SELECT prediction_open_at,prediction_lock_at,status,NOW() AS server_now
+     FROM prediction_stages WHERE tournament_id=$1 AND stage=$2 FOR SHARE`,
+    [tournamentId, stage],
+  );
+  const current = result.rows[0];
+  if (!current || current.status === "upcoming" || !current.prediction_open_at || current.server_now < current.prediction_open_at) {
+    throw new PredictionError("预测尚未开放。", 409, "PREDICTION_NOT_OPEN");
+  }
+  if (!current.prediction_lock_at || current.server_now >= current.prediction_lock_at || current.status === "locked" || current.status === "scored") {
+    throw new PredictionError("预测已截止。", 409, "PREDICTION_LOCKED");
+  }
+}
+
 export async function saveGroupPrediction(
   slug: string,
   session: AccountSession,
@@ -262,8 +355,8 @@ export async function saveGroupPrediction(
     );
     const current = tournament.rows[0];
     if (!current) throw new PredictionError("赛事不存在。", 404);
-    if (current.status !== "published" || !current.prediction_lock_at) throw new PredictionError("预测尚未开放。", 409);
-    if (current.server_now >= current.prediction_lock_at) throw new PredictionError("预测已截止。", 409);
+    if (current.status !== "published") throw new PredictionError("预测尚未开放。", 409, "PREDICTION_NOT_OPEN");
+    await assertStageOpen(client, current.id, "group");
     const membership = await client.query<{ team_id: string }>(
       `SELECT gt.team_id FROM tournament_group_teams gt JOIN tournament_groups g ON g.id=gt.group_id
        WHERE gt.group_id=$1 AND g.tournament_id=$2 AND gt.team_id=ANY($3::text[])`,
@@ -302,6 +395,36 @@ export async function getTournamentAdmin(slug: string) {
     availableTeams: teams.rows.map((row): PredictionTeam => ({ id: row.id, name: row.name, shortName: row.short_name, logo: row.logo_path })),
     results,
   };
+}
+
+export async function saveGroupStandings(slug: string, actor: string, groupId: string, teamIds: string[]) {
+  if (teamIds.length !== 4 || new Set(teamIds).size !== 4) throw new PredictionError("实时排名必须包含四支不同队伍。");
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("数据库不可用。", 503);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const tournament = await client.query<{ id: string }>("SELECT id FROM tournaments WHERE slug=$1 FOR SHARE", [slug]);
+    const tournamentId = tournament.rows[0]?.id;
+    if (!tournamentId) throw new PredictionError("赛事不存在。", 404);
+    const membership = await client.query(
+      `SELECT team_id FROM tournament_group_teams
+       WHERE tournament_id=$1 AND group_id=$2 AND team_id=ANY($3::text[])`,
+      [tournamentId, groupId, teamIds],
+    );
+    if (membership.rowCount !== 4) throw new PredictionError("排名队伍不属于这个小组。");
+    await client.query("DELETE FROM group_standings WHERE tournament_id=$1 AND group_id=$2", [tournamentId, groupId]);
+    for (const [index, teamId] of teamIds.entries()) {
+      await client.query(
+        `INSERT INTO group_standings (tournament_id,group_id,team_id,position,updated_by)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [tournamentId, groupId, teamId, index + 1, actor],
+      );
+    }
+    await client.query("COMMIT");
+    return { saved: true, groupId, standings: teamIds.map((teamId, index) => ({ position: index + 1, teamId })) };
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
 }
 
 export async function saveTournamentConfiguration(
@@ -349,6 +472,10 @@ export async function saveTournamentConfiguration(
       }
     }
     await client.query("UPDATE tournaments SET prediction_lock_at=$2,updated_by=$3,updated_at=NOW() WHERE id=$1", [current.id, parsedLock, actor]);
+    await client.query(
+      `UPDATE prediction_stages SET prediction_lock_at=$2,updated_at=NOW() WHERE tournament_id=$1 AND stage='group'`,
+      [current.id, parsedLock],
+    );
     await client.query("COMMIT");
     return { saved: true };
   } catch (error) { await client.query("ROLLBACK"); throw error; }
@@ -356,16 +483,27 @@ export async function saveTournamentConfiguration(
 }
 
 export async function publishTournament(slug: string, actor: string) {
-  const result = await getDatabasePool()!.query(
-    `UPDATE tournaments tournament SET status='published',updated_by=$2,updated_at=NOW()
-     WHERE slug=$1 AND status<>'archived' AND prediction_lock_at>NOW()
-       AND (SELECT COUNT(*) FROM tournament_group_teams WHERE tournament_id=tournament.id)=16
-       AND (SELECT COUNT(*) FROM tournament_groups g WHERE g.tournament_id=tournament.id
-         AND (SELECT COUNT(*) FROM tournament_group_teams gt WHERE gt.group_id=g.id)=4)=4
-     RETURNING id`, [slug, actor],
-  );
-  if (!result.rowCount) throw new PredictionError("请先配置完整分组和未来的截止时间。", 409);
-  return { published: true };
+  const client = await getDatabasePool()!.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<{ id: string }>(
+      `UPDATE tournaments tournament SET status='published',updated_by=$2,updated_at=NOW()
+       WHERE slug=$1 AND status<>'archived' AND prediction_lock_at>NOW()
+         AND (SELECT COUNT(*) FROM tournament_group_teams WHERE tournament_id=tournament.id)=16
+         AND (SELECT COUNT(*) FROM tournament_groups g WHERE g.tournament_id=tournament.id
+           AND (SELECT COUNT(*) FROM tournament_group_teams gt WHERE gt.group_id=g.id)=4)=4
+       RETURNING id`, [slug, actor],
+    );
+    if (!result.rowCount) throw new PredictionError("请先配置完整分组和未来的截止时间。", 409);
+    await client.query(
+      `UPDATE prediction_stages SET prediction_open_at=COALESCE(prediction_open_at,NOW()),status='open',updated_at=NOW()
+       WHERE tournament_id=$1 AND stage='group'`,
+      [result.rows[0].id],
+    );
+    await client.query("COMMIT");
+    return { published: true };
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
 }
 
 export async function saveGroupResult(
@@ -391,5 +529,317 @@ export async function saveGroupResult(
        second_qualified_team_id=EXCLUDED.second_qualified_team_id,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,
     [input.groupId, tournament.id, input.undefeatedTeamId, input.secondTeamId, actor],
   );
-  return { saved: true };
+  await pool.query(
+    `UPDATE prediction_stages SET status='scored',updated_at=NOW()
+     WHERE tournament_id=$1 AND stage='group'
+       AND (SELECT COUNT(*) FROM group_results WHERE tournament_id=$1)=4`,
+    [tournament.id],
+  );
+  await recalculateEventScores(tournament.id);
+  return { saved: true, recalculated: true };
+}
+
+async function readKnockoutPredictions(
+  client: Pick<PoolClient, "query">,
+  tournamentId: string,
+  userId: string,
+): Promise<KnockoutPrediction[]> {
+  const result = await client.query<{
+    stage: Exclude<PredictionStage, "group">; team_id: string; updated_at: Date;
+  }>(
+    `SELECT stage,team_id,updated_at FROM knockout_predictions
+     WHERE tournament_id=$1 AND user_id=$2 ORDER BY
+       CASE stage WHEN 'quarterfinal' THEN 1 WHEN 'semifinal' THEN 2 ELSE 3 END,slot`,
+    [tournamentId, userId],
+  );
+  const predictions = new Map<Exclude<PredictionStage, "group">, KnockoutPrediction>();
+  for (const row of result.rows) {
+    const existing = predictions.get(row.stage);
+    if (existing) {
+      existing.teamIds.push(row.team_id);
+      if (row.updated_at > new Date(existing.updatedAt)) existing.updatedAt = row.updated_at.toISOString();
+    } else {
+      predictions.set(row.stage, { stage: row.stage, teamIds: [row.team_id], updatedAt: row.updated_at.toISOString() });
+    }
+  }
+  return [...predictions.values()];
+}
+
+async function eligibleTeamIds(
+  client: Pick<PoolClient, "query">,
+  tournamentId: string,
+  stage: Exclude<PredictionStage, "group">,
+) {
+  if (stage === "quarterfinal") {
+    const result = await client.query<{ team_id: string }>(
+      `SELECT undefeated_qualified_team_id AS team_id FROM group_results WHERE tournament_id=$1
+       UNION SELECT second_qualified_team_id FROM group_results WHERE tournament_id=$1`,
+      [tournamentId],
+    );
+    return result.rows.map((row) => row.team_id);
+  }
+  const previous = stage === "semifinal" ? "quarterfinal" : "semifinal";
+  const result = await client.query<{ team_id: string }>(
+    "SELECT team_id FROM knockout_results WHERE tournament_id=$1 AND stage=$2 AND qualified ORDER BY team_id",
+    [tournamentId, previous],
+  );
+  return result.rows.map((row) => row.team_id);
+}
+
+export async function getMyPredictions(slug: string, session: AccountSession) {
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await assertLiveSession(client, session);
+    const tournament = await tournamentRow(slug, client);
+    const stages = await readStageWindows(client, tournament.id);
+    const groupPredictions = await readPredictions(client, tournament.id, session.user.id);
+    const knockoutPredictions = await readKnockoutPredictions(client, tournament.id, session.user.id);
+    await client.query("COMMIT");
+    return { tournamentId: tournament.id, stages, groupPredictions, knockoutPredictions };
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
+
+export async function saveKnockoutPrediction(
+  slug: string,
+  session: AccountSession,
+  stage: Exclude<PredictionStage, "group">,
+  teamIds: string[],
+) {
+  const expected = knockoutSelectionCounts[stage];
+  if (teamIds.length !== expected || new Set(teamIds).size !== expected) {
+    throw new PredictionError(`${stage === "quarterfinal" ? "八强" : stage === "semifinal" ? "四强" : "冠军"}预测队伍数量无效。`);
+  }
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await lockInteractionWrite(client, accountInteractionHash(session.user.id));
+    await assertLiveSession(client, session);
+    const tournament = await tournamentRow(slug, client);
+    if (tournament.status !== "published") throw new PredictionError("预测尚未开放。", 409, "PREDICTION_NOT_OPEN");
+    await assertStageOpen(client, tournament.id, stage);
+    const eligible = await eligibleTeamIds(client, tournament.id, stage);
+    if (eligible.length !== knockoutEligibleCounts[stage] || teamIds.some((teamId) => !eligible.includes(teamId))) {
+      throw new PredictionError("所选队伍不属于当前阶段。", 400, "INVALID_STAGE_TEAM");
+    }
+    const canonicalTeamIds = [...teamIds].sort();
+    await client.query(
+      "DELETE FROM knockout_predictions WHERE tournament_id=$1 AND user_id=$2 AND stage=$3",
+      [tournament.id, session.user.id, stage],
+    );
+    for (const [index, teamId] of canonicalTeamIds.entries()) {
+      await client.query(
+        `INSERT INTO knockout_predictions (user_id,tournament_id,stage,slot,team_id)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [session.user.id, tournament.id, stage, index + 1, teamId],
+      );
+    }
+    await client.query("COMMIT");
+    return { stage, teamIds: canonicalTeamIds };
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
+
+type KnockoutPredictionRow = {
+  stage: Exclude<PredictionStage, "group">;
+  team_id: string;
+};
+
+async function recalculateUserEventScoreWithClient(client: PoolClient, tournamentId: string, userId: string) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))", [tournamentId, userId]);
+  const groupPredictions = await readPredictions(client, tournamentId, userId);
+  const groupResults = await readResults(client, tournamentId);
+  const knockoutPredictionsResult = await client.query<KnockoutPredictionRow>(
+    "SELECT stage,team_id FROM knockout_predictions WHERE tournament_id=$1 AND user_id=$2 ORDER BY stage,slot",
+    [tournamentId, userId],
+  );
+  const knockoutResultsResult = await client.query<{ stage: Exclude<PredictionStage, "group">; team_id: string }>(
+    "SELECT stage,team_id FROM knockout_results WHERE tournament_id=$1 AND qualified ORDER BY stage,team_id",
+    [tournamentId],
+  );
+  const participated = groupPredictions.length > 0 || knockoutPredictionsResult.rows.length > 0;
+  await client.query("DELETE FROM score_breakdowns WHERE tournament_id=$1 AND user_id=$2", [tournamentId, userId]);
+  if (!participated) {
+    await client.query("DELETE FROM user_event_scores WHERE tournament_id=$1 AND user_id=$2", [tournamentId, userId]);
+    return { groupScore: 0, quarterfinalScore: 0, semifinalScore: 0, finalScore: 0, totalScore: 0, coinTier: "none" as const };
+  }
+
+  const breakdowns: ScoreBreakdown[] = [];
+  for (const prediction of groupPredictions) {
+    const result = groupResults.find((item) => item.groupId === prediction.groupId);
+    if (result) breakdowns.push(...groupScoreBreakdowns(prediction, result));
+  }
+  for (const stage of ["quarterfinal", "semifinal", "final"] as const) {
+    const predictions = knockoutPredictionsResult.rows.filter((row) => row.stage === stage).map((row) => row.team_id);
+    const results = knockoutResultsResult.rows.filter((row) => row.stage === stage).map((row) => row.team_id);
+    if (results.length === knockoutResultCounts[stage]) breakdowns.push(...knockoutScoreBreakdowns(stage, predictions, results));
+  }
+  for (const item of breakdowns) {
+    await client.query(
+      `INSERT INTO score_breakdowns (tournament_id,user_id,stage,source_id,team_id,score,reason)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [tournamentId, userId, item.stage, item.sourceId, item.teamId, item.score, item.reason],
+    );
+  }
+  const scoreFor = (stage: PredictionStage) => breakdowns
+    .filter((item) => item.stage === stage)
+    .reduce((total, item) => total + item.score, 0);
+  const groupScore = scoreFor("group");
+  const quarterfinalScore = scoreFor("quarterfinal");
+  const semifinalScore = scoreFor("semifinal");
+  const finalScore = scoreFor("final");
+  const totalScore = groupScore + quarterfinalScore + semifinalScore + finalScore;
+  const coinTier = getCoinTier(totalScore, true);
+  await client.query(
+    `INSERT INTO user_event_scores
+       (tournament_id,user_id,group_score,quarterfinal_score,semifinal_score,final_score,total_score,coin_tier)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     ON CONFLICT (tournament_id,user_id) DO UPDATE SET
+       group_score=EXCLUDED.group_score,quarterfinal_score=EXCLUDED.quarterfinal_score,
+       semifinal_score=EXCLUDED.semifinal_score,final_score=EXCLUDED.final_score,
+       total_score=EXCLUDED.total_score,coin_tier=EXCLUDED.coin_tier,last_calculated_at=NOW()`,
+    [tournamentId, userId, groupScore, quarterfinalScore, semifinalScore, finalScore, totalScore, coinTier],
+  );
+  return { groupScore, quarterfinalScore, semifinalScore, finalScore, totalScore, coinTier };
+}
+
+export async function recalculateUserEventScore(eventId: string, userId: string) {
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("数据库不可用。", 503);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const event = await client.query("SELECT 1 FROM tournaments WHERE id=$1 FOR SHARE", [eventId]);
+    if (!event.rowCount) throw new PredictionError("赛事不存在。", 404);
+    const user = await client.query("SELECT 1 FROM auth_users WHERE id=$1", [userId]);
+    if (!user.rowCount) throw new PredictionError("用户不存在。", 404);
+    const score = await recalculateUserEventScoreWithClient(client, eventId, userId);
+    await client.query("COMMIT");
+    return score;
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
+
+export async function recalculateEventScores(eventId: string) {
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("数据库不可用。", 503);
+  const users = await pool.query<{ user_id: string }>(
+    `SELECT user_id FROM group_predictions WHERE tournament_id=$1
+     UNION SELECT user_id FROM knockout_predictions WHERE tournament_id=$1
+     UNION SELECT user_id FROM user_event_scores WHERE tournament_id=$1`,
+    [eventId],
+  );
+  for (const row of users.rows) await recalculateUserEventScore(eventId, row.user_id);
+  return { recalculated: users.rows.length };
+}
+
+export async function getMyEventScore(slug: string, session: AccountSession) {
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
+  const tournament = await tournamentRow(slug, pool);
+  const score = await recalculateUserEventScore(tournament.id, session.user.id);
+  const breakdowns = await pool.query<{
+    stage: PredictionStage; source_id: string; team_id: string; team_name: string; score: number; reason: string; calculated_at: Date;
+  }>(
+    `SELECT breakdown.stage,breakdown.source_id,breakdown.team_id,team.name AS team_name,
+       breakdown.score,breakdown.reason,breakdown.calculated_at
+     FROM score_breakdowns breakdown JOIN teams team ON team.id=breakdown.team_id
+     WHERE breakdown.tournament_id=$1 AND breakdown.user_id=$2
+     ORDER BY CASE breakdown.stage WHEN 'group' THEN 1 WHEN 'quarterfinal' THEN 2 WHEN 'semifinal' THEN 3 ELSE 4 END,breakdown.source_id`,
+    [tournament.id, session.user.id],
+  );
+  return {
+    ...score,
+    breakdowns: breakdowns.rows.map((row) => ({
+      stage: row.stage,
+      sourceId: row.source_id,
+      teamId: row.team_id,
+      teamName: row.team_name,
+      score: row.score,
+      reason: row.reason,
+      calculatedAt: row.calculated_at.toISOString(),
+    })),
+  };
+}
+
+export async function savePredictionStageWindow(
+  slug: string,
+  stage: Exclude<PredictionStage, "group">,
+  openAt: string,
+  lockAt: string,
+) {
+  const open = new Date(openAt);
+  const lock = new Date(lockAt);
+  if (Number.isNaN(open.getTime()) || Number.isNaN(lock.getTime()) || lock <= open) {
+    throw new PredictionError("阶段开放和截止时间无效。");
+  }
+  const pool = getDatabasePool()!;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const tournament = await client.query<{ id: string; status: string }>(
+      "SELECT id,status FROM tournaments WHERE slug=$1 FOR UPDATE",
+      [slug],
+    );
+    const current = tournament.rows[0];
+    if (!current) throw new PredictionError("赛事不存在。", 404);
+    if (current.status !== "published") throw new PredictionError("赛事尚未发布。", 409);
+    const updated = await client.query(
+      `UPDATE prediction_stages SET prediction_open_at=$3,prediction_lock_at=$4,status='open',updated_at=NOW()
+       WHERE tournament_id=$1 AND stage=$2
+         AND (prediction_lock_at IS NULL OR prediction_lock_at>NOW())`,
+      [current.id, stage, open, lock],
+    );
+    if (!updated.rowCount) throw new PredictionError("该阶段已经锁定，不能重新开放。", 409, "PREDICTION_LOCKED");
+    await client.query("COMMIT");
+    return { saved: true };
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+}
+
+export async function saveKnockoutResults(
+  slug: string,
+  actor: string,
+  stage: Exclude<PredictionStage, "group">,
+  teamIds: string[],
+) {
+  const expected = knockoutResultCounts[stage];
+  if (teamIds.length !== expected || new Set(teamIds).size !== expected) throw new PredictionError("赛果队伍数量无效。");
+  const pool = getDatabasePool()!;
+  const client = await pool.connect();
+  let tournamentId = "";
+  try {
+    await client.query("BEGIN");
+    const tournament = await tournamentRow(slug, client);
+    tournamentId = tournament.id;
+    const stageWindow = await readStageWindows(client, tournament.id);
+    const current = stageWindow.find((item) => item.stage === stage);
+    if (!current?.predictionLockAt || new Date(current.predictionLockAt) > tournament.server_now) {
+      throw new PredictionError("只能在本阶段预测截止后录入赛果。", 409);
+    }
+    const eligible = await eligibleTeamIds(client, tournament.id, stage);
+    if (eligible.length !== knockoutEligibleCounts[stage] || teamIds.some((teamId) => !eligible.includes(teamId))) {
+      throw new PredictionError("赛果队伍不属于当前阶段。");
+    }
+    await client.query("DELETE FROM knockout_results WHERE tournament_id=$1 AND stage=$2", [tournament.id, stage]);
+    for (const teamId of [...teamIds].sort()) {
+      await client.query(
+        `INSERT INTO knockout_results (tournament_id,stage,team_id,updated_by) VALUES ($1,$2,$3,$4)`,
+        [tournament.id, stage, teamId, actor],
+      );
+    }
+    await client.query(
+      "UPDATE prediction_stages SET status='scored',updated_at=NOW() WHERE tournament_id=$1 AND stage=$2",
+      [tournament.id, stage],
+    );
+    await client.query("COMMIT");
+  } catch (error) { await client.query("ROLLBACK"); throw error; }
+  finally { client.release(); }
+  await recalculateEventScores(tournamentId);
+  return { saved: true, recalculated: true };
 }

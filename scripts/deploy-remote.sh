@@ -328,6 +328,36 @@ if [[ "$champions_schedule_scores_ready" != "true" && "$champions_schedule_score
   [[ "$champions_schedule_scores_ready" == "true" || "$champions_schedule_scores_ready" == "t" ]] || { echo "016 迁移校验失败。" >&2; exit 1; }
 fi
 
+champions_scoring_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.prediction_stages') IS NOT NULL AND to_regclass('public.knockout_predictions') IS NOT NULL AND to_regclass('public.knockout_results') IS NOT NULL AND to_regclass('public.user_event_scores') IS NOT NULL AND to_regclass('public.score_breakdowns') IS NOT NULL)::text" </dev/null)"
+if [[ "$champions_scoring_schema_ready" != "true" && "$champions_scoring_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-017-champions-prediction-scoring-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 017，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/017-champions-prediction-scoring.sql
+  champions_scoring_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.prediction_stages') IS NOT NULL AND to_regclass('public.knockout_predictions') IS NOT NULL AND to_regclass('public.knockout_results') IS NOT NULL AND to_regclass('public.user_event_scores') IS NOT NULL AND to_regclass('public.score_breakdowns') IS NOT NULL)::text" </dev/null)"
+  [[ "$champions_scoring_schema_ready" == "true" || "$champions_scoring_schema_ready" == "t" ]] || { echo "017 迁移校验失败。" >&2; exit 1; }
+fi
+
+champions_standings_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.group_standings') IS NOT NULL AND to_regclass('public.group_standings_tournament_group_idx') IS NOT NULL)::text" </dev/null)"
+if [[ "$champions_standings_schema_ready" != "true" && "$champions_standings_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-018-champions-group-standings-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 018，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/018-champions-group-standings.sql
+  champions_standings_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.group_standings') IS NOT NULL AND to_regclass('public.group_standings_tournament_group_idx') IS NOT NULL)::text" </dev/null)"
+  [[ "$champions_standings_schema_ready" == "true" || "$champions_standings_schema_ready" == "t" ]] || { echo "018 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

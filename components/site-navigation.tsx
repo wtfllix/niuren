@@ -20,7 +20,7 @@ const homeItem: NavigationItem = { label: copy.navigation.home, href: "/", kind:
 const interactionItems: readonly NavigationItem[] = [
   { label: copy.navigation.say, href: "/say", kind: "interactive" },
   { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
-  { label: copy.navigation.shanghaiPrediction, href: "/games/shanghai-2026", kind: "interactive" },
+  { label: copy.navigation.shanghaiPrediction, href: "/games/shanghai-2026-group", kind: "interactive" },
 ];
 const danmuItems: readonly NavigationItem[] = [
   { label: copy.navigation.danmu, href: "/danmu", kind: "static", exact: true },
