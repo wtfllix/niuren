@@ -16,9 +16,9 @@ function payload(phase, predictions = []) {
   const results = groups.map((group) => ({ groupId: group.id, undefeatedQualifiedTeamId: group.teams[0].id, secondQualifiedTeamId: group.teams[1].id }));
   const scores = predictions.map((prediction) => ({ groupId: prediction.groupId, score: 3, undefeatedHit: "perfect", qualifiedHit: "qualified" }));
   const matches = [
-    { id: "match-a1", stage: "A 组首轮", startsAt: "2026-09-24T08:00:00.000Z", bestOf: 3, teamA: groups[0].teams[0], teamB: groups[0].teams[1] },
-    { id: "match-b1", stage: "B 组首轮", startsAt: "2026-09-24T11:00:00.000Z", bestOf: 3, teamA: groups[1].teams[0], teamB: groups[1].teams[1] },
-    { id: "match-tbd", stage: "胜者组", startsAt: null, bestOf: 3, teamA: null, teamB: null },
+    { id: "match-a1", stage: "A 组首轮", startsAt: "2026-09-24T08:00:00.000Z", status: "completed", teamAScore: 2, teamBScore: 1, bestOf: 3, teamA: groups[0].teams[0], teamB: groups[0].teams[1] },
+    { id: "match-b1", stage: "B 组首轮", startsAt: "2026-09-24T11:00:00.000Z", status: "live", teamAScore: 1, teamBScore: 1, bestOf: 3, teamA: groups[1].teams[0], teamB: groups[1].teams[1] },
+    { id: "match-tbd", stage: "胜者组", startsAt: null, status: "scheduled", teamAScore: null, teamBScore: null, bestOf: 3, teamA: null, teamB: null },
   ];
   return {
     tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z", predictionLockAt: phase === "open" ? "2099-09-24T04:00:00.000Z" : "2026-09-24T04:00:00.000Z", phase, serverTime: "2026-09-08T08:00:00.000Z" },
@@ -67,8 +67,18 @@ try {
     await expect(rules).toContainText("每组选 1 支 2-0 队伍与 1 支其他晋级队伍");
     await expect(rules).toContainText("2-0 命中得 2 分；未 2-0 但晋级得 1 分；另一支晋级命中得 1 分");
     await expect(page.locator(".sh-match-card")).toHaveCount(3);
+    const completedMatch = page.locator(".sh-match-card").filter({ hasText: "A 组首轮" });
+    await expect(completedMatch).toHaveClass(/is-completed/);
+    await expect(completedMatch.locator(".sh-match-clock.is-score")).toHaveText("2 : 1");
+    await expect(completedMatch.locator("time.sh-match-clock")).toHaveCount(0);
+    expect(await completedMatch.evaluate((node) => getComputedStyle(node, "::after").backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    const liveMatch = page.locator(".sh-match-card").filter({ hasText: "B 组首轮" });
+    await expect(liveMatch).toContainText("进行中");
+    await expect(liveMatch.locator(".sh-match-clock.is-score")).toHaveText("1 : 1");
     await expect(page.locator(".sh-match-card").filter({ hasText: "胜者组" })).toContainText("日期待定");
-    await expect(page.locator(".sh-match-card").filter({ hasText: "胜者组" })).toContainText("时间待定");
+    const scheduledMatch = page.locator(".sh-match-card").filter({ hasText: "胜者组" });
+    await expect(scheduledMatch.locator("time.sh-match-clock")).toHaveText("时间待定");
+    await expect(scheduledMatch.locator(".sh-match-clock.is-score")).toHaveCount(0);
     await expect(page.locator(".sh-pick-guide, .sh-current-picks")).toHaveCount(0);
     const pickLayout = await page.locator(".sh-pick-table").evaluate((node) => {
       const style = getComputedStyle(node);

@@ -133,24 +133,31 @@ describe("Champions Shanghai prediction persistence", () => {
 
   it("can apply the idempotent migration again without changing the seed", async () => {
     await pool.query(await readFile("deploy/postgres/014-champions-shanghai-predictions.sql", "utf8"));
+    await pool.query(await readFile("deploy/postgres/015-tournament-match-undecided-times.sql", "utf8"));
+    await pool.query(await readFile("deploy/postgres/016-tournament-match-scores.sql", "utf8"));
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM teams")).rows[0].count).toBe(16);
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM tournament_groups WHERE tournament_id='champions-shanghai-2026'")).rows[0].count).toBe(4);
     expect((await pool.query("SELECT to_regclass('public.tournament_matches') AS table_name")).rows[0].table_name).toBe("tournament_matches");
     expect((await pool.query("SELECT is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='tournament_matches' AND column_name='starts_at'")).rows[0].is_nullable).toBe("YES");
+    expect((await pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='tournament_matches' AND column_name IN ('status','team_a_score','team_b_score') ORDER BY column_name")).rows.map((row) => row.column_name)).toEqual(["status", "team_a_score", "team_b_score"]);
   });
 
-  it("saves schedule nodes, sorts undecided times last, and supports undecided teams", async () => {
+  it("saves manual match statuses and scores, sorts undecided times last, and supports undecided teams", async () => {
     await serverApi.saveTournamentSchedule("shanghai-2026", "test-admin", [
-      { id: "match-later", stage: "B 组首轮", startsAt: "2026-09-24T19:00:00+08:00", teamAId: "vit", teamBId: "fut", bestOf: 3 },
-      { id: "match-earlier", stage: "A 组首轮", startsAt: "2026-09-24T16:00:00+08:00", teamAId: "nrg", teamBId: "g2", bestOf: 3 },
-      { id: "match-tbd", stage: "胜者组", startsAt: null, teamAId: null, teamBId: null, bestOf: 5 },
+      { id: "match-later", stage: "B 组首轮", startsAt: "2026-09-24T19:00:00+08:00", status: "live", teamAScore: 1, teamBScore: 1, teamAId: "vit", teamBId: "fut", bestOf: 3 },
+      { id: "match-earlier", stage: "A 组首轮", startsAt: "2026-09-24T16:00:00+08:00", status: "completed", teamAScore: 2, teamBScore: 1, teamAId: "nrg", teamBId: "g2", bestOf: 3 },
+      { id: "match-tbd", stage: "胜者组", startsAt: null, status: "scheduled", teamAScore: null, teamBScore: null, teamAId: null, teamBId: null, bestOf: 5 },
     ]);
     const data = await (await publicRoute.GET(request("/api/v1/tournaments/shanghai-2026"))).json();
     expect(data.matches.map((match: { id: string }) => match.id)).toEqual(["match-earlier", "match-later", "match-tbd"]);
-    expect(data.matches[0]).toMatchObject({ stage: "A 组首轮", bestOf: 3, teamA: { id: "nrg" }, teamB: { id: "g2" } });
-    expect(data.matches[2]).toMatchObject({ startsAt: null, bestOf: 5, teamA: null, teamB: null });
+    expect(data.matches[0]).toMatchObject({ stage: "A 组首轮", status: "completed", teamAScore: 2, teamBScore: 1, bestOf: 3, teamA: { id: "nrg" }, teamB: { id: "g2" } });
+    expect(data.matches[1]).toMatchObject({ status: "live", teamAScore: 1, teamBScore: 1 });
+    expect(data.matches[2]).toMatchObject({ startsAt: null, status: "scheduled", teamAScore: null, teamBScore: null, bestOf: 5, teamA: null, teamB: null });
     await expect(serverApi.saveTournamentSchedule("shanghai-2026", "test-admin", [
-      { id: "match-invalid", stage: "无效对阵", startsAt: "2026-09-24T16:00:00+08:00", teamAId: "nrg", teamBId: "nrg", bestOf: 3 },
+      { id: "match-invalid", stage: "无效对阵", startsAt: "2026-09-24T16:00:00+08:00", status: "scheduled", teamAScore: null, teamBScore: null, teamAId: "nrg", teamBId: "nrg", bestOf: 3 },
+    ])).rejects.toMatchObject({ status: 400 });
+    await expect(serverApi.saveTournamentSchedule("shanghai-2026", "test-admin", [
+      { id: "match-invalid-score", stage: "无效比分", startsAt: null, status: "completed", teamAScore: 1, teamBScore: 1, teamAId: "nrg", teamBId: "g2", bestOf: 3 },
     ])).rejects.toMatchObject({ status: 400 });
   });
 

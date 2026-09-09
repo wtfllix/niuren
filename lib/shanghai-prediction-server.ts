@@ -4,7 +4,7 @@ import { accountInteractionHash } from "@/lib/auth";
 import { accountSession, type AccountSession } from "@/lib/account-server";
 import { getDatabasePool } from "@/lib/database";
 import { lockInteractionWrite } from "@/lib/interaction-guard";
-import { scoreGroup, type GroupPrediction, type GroupResult, type PredictionGroup, type PredictionTeam, type TournamentMatch, type TournamentPhase } from "@/lib/shanghai-prediction-types";
+import { scoreGroup, type GroupPrediction, type GroupResult, type PredictionGroup, type PredictionTeam, type TournamentMatch, type TournamentMatchStatus, type TournamentPhase } from "@/lib/shanghai-prediction-types";
 
 export class PredictionError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -95,11 +95,12 @@ async function readResults(client: Pick<PoolClient, "query">, tournamentId: stri
 
 async function readMatches(client: Pick<PoolClient, "query">, tournamentId: string) {
   const result = await client.query<{
-    id: string; stage: string; starts_at: Date | null; best_of: 1 | 3 | 5;
+    id: string; stage: string; starts_at: Date | null; status: TournamentMatchStatus;
+    team_a_score: number | null; team_b_score: number | null; best_of: 1 | 3 | 5;
     team_a_id: string | null; team_a_name: string | null; team_a_short_name: string | null; team_a_logo: string | null;
     team_b_id: string | null; team_b_name: string | null; team_b_short_name: string | null; team_b_logo: string | null;
   }>(
-    `SELECT match.id,match.stage,match.starts_at,match.best_of,
+    `SELECT match.id,match.stage,match.starts_at,match.status,match.team_a_score,match.team_b_score,match.best_of,
        team_a.id AS team_a_id,team_a.name AS team_a_name,team_a.short_name AS team_a_short_name,team_a.logo_path AS team_a_logo,
        team_b.id AS team_b_id,team_b.name AS team_b_name,team_b.short_name AS team_b_short_name,team_b.logo_path AS team_b_logo
      FROM tournament_matches match
@@ -115,6 +116,9 @@ async function readMatches(client: Pick<PoolClient, "query">, tournamentId: stri
     id: row.id,
     stage: row.stage,
     startsAt: row.starts_at?.toISOString() ?? null,
+    status: row.status,
+    teamAScore: row.team_a_score,
+    teamBScore: row.team_b_score,
     bestOf: row.best_of,
     teamA: team(row.team_a_id, row.team_a_name, row.team_a_short_name, row.team_a_logo),
     teamB: team(row.team_b_id, row.team_b_name, row.team_b_short_name, row.team_b_logo),
@@ -177,12 +181,29 @@ export async function getPublicTournament(slug: string, headers: Headers) {
 export async function saveTournamentSchedule(
   slug: string,
   actor: string,
-  matches: { id: string; stage: string; startsAt: string | null; teamAId: string | null; teamBId: string | null; bestOf: 1 | 3 | 5 }[],
+  matches: {
+    id: string; stage: string; startsAt: string | null; status: TournamentMatchStatus;
+    teamAScore: number | null; teamBScore: number | null;
+    teamAId: string | null; teamBId: string | null; bestOf: 1 | 3 | 5;
+  }[],
 ) {
   if (new Set(matches.map((match) => match.id)).size !== matches.length) throw new PredictionError("赛程节点 ID 不能重复。");
   const parsed = matches.map((match) => ({ ...match, startsAt: match.startsAt === null ? null : new Date(match.startsAt) }));
   if (parsed.some((match) => match.startsAt && Number.isNaN(match.startsAt.getTime()))) throw new PredictionError("比赛时间无效。");
   if (parsed.some((match) => match.teamAId && match.teamAId === match.teamBId)) throw new PredictionError("同一场比赛的双方队伍不能相同。");
+  for (const match of parsed) {
+    const scores = [match.teamAScore, match.teamBScore];
+    const hasScores = scores.every((score) => score !== null);
+    if (scores.some((score) => score !== null) !== hasScores) throw new PredictionError("双方比分必须同时填写或同时留空。");
+    if (hasScores && (!match.teamAId || !match.teamBId)) throw new PredictionError("填写比分前必须先选择双方队伍。");
+    if ((match.status === "scheduled" || match.status === "cancelled") && hasScores) throw new PredictionError("未开始或已取消的比赛不能填写比分。");
+    const winsRequired = (match.bestOf + 1) / 2;
+    if (scores.some((score) => score !== null && score > winsRequired)) throw new PredictionError(`BO${match.bestOf} 比分超出有效范围。`);
+    if (match.status === "completed" && (
+      !hasScores || match.teamAScore === match.teamBScore
+      || Math.max(match.teamAScore!, match.teamBScore!) !== winsRequired
+    )) throw new PredictionError(`已结束的 BO${match.bestOf} 比赛必须填写有效终局比分。`);
+  }
   const pool = getDatabasePool();
   if (!pool) throw new PredictionError("数据库不可用。", 503);
   const client = await pool.connect();
@@ -199,9 +220,9 @@ export async function saveTournamentSchedule(
     await client.query("DELETE FROM tournament_matches WHERE tournament_id=$1", [tournamentId]);
     for (const [index, match] of parsed.entries()) {
       await client.query(
-        `INSERT INTO tournament_matches (id,tournament_id,stage,starts_at,team_a_id,team_b_id,best_of,display_order,updated_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [match.id, tournamentId, match.stage.trim(), match.startsAt, match.teamAId, match.teamBId, match.bestOf, index + 1, actor],
+        `INSERT INTO tournament_matches (id,tournament_id,stage,starts_at,status,team_a_score,team_b_score,team_a_id,team_b_id,best_of,display_order,updated_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [match.id, tournamentId, match.stage.trim(), match.startsAt, match.status, match.teamAScore, match.teamBScore, match.teamAId, match.teamBId, match.bestOf, index + 1, actor],
       );
     }
     await client.query("UPDATE tournaments SET updated_by=$2,updated_at=NOW() WHERE id=$1", [tournamentId, actor]);

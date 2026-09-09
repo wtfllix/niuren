@@ -46,6 +46,13 @@ function matchTime(value: string | null) {
   };
 }
 
+const matchStatusLabels = {
+  scheduled: "未开始",
+  live: "进行中",
+  completed: "已结束",
+  cancelled: "已取消",
+} as const;
+
 function TeamMark({ team, size = 44, prominent = false }: { team: PredictionTeam; size?: number; prominent?: boolean }) {
   return <span className={`sh-team-mark${prominent ? " is-prominent" : ""}`} style={prominent ? undefined : { width: size, height: size }}>
     {team.logo ? <Image src={team.logo} alt="" width={size} height={size} /> : <strong>{team.shortName}</strong>}
@@ -241,13 +248,17 @@ export function ShanghaiPrediction() {
       <div className="sh-schedule-track">{matches.map((match) => {
         const starts = matchTime(match.startsAt);
         const teams = [match.teamA, match.teamB];
-        return <article className="sh-match-card" key={match.id}>
+        const hasScore = match.teamAScore !== null && match.teamBScore !== null;
+        const showScore = hasScore && (match.status === "live" || match.status === "completed");
+        return <article className={`sh-match-card is-${match.status}`} key={match.id}>
           <span className="sh-match-stage">{match.stage}</span>
-          <header className="sh-match-date"><strong>{starts.date}</strong></header>
+          <header className="sh-match-date"><strong>{starts.date}</strong><small className={`is-${match.status}`}>{matchStatusLabels[match.status]}</small></header>
           <div className="sh-match-versus">{teams.map((team, index) => <div className="sh-match-side" key={team?.id ?? index}>
             {team ? <><TeamMark team={team} size={44} /><strong>{team.shortName}</strong></> : <><span className="sh-match-tbd">?</span><strong>待定</strong></>}
           </div>)}<b className="sh-match-format">BO{match.bestOf}</b></div>
-          <time className="sh-match-clock" dateTime={match.startsAt ?? undefined}>{starts.time}</time>
+          {showScore
+            ? <strong className="sh-match-clock is-score" aria-label={`比分 ${match.teamAScore} 比 ${match.teamBScore}`}>{match.teamAScore} : {match.teamBScore}</strong>
+            : <time className="sh-match-clock" dateTime={match.startsAt ?? undefined}>{starts.time}</time>}
         </article>;
       })}</div>
     </section>}

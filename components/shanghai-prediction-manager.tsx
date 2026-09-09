@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCircle2, Clock3, Plus, Save, Send, Trash2, Trophy } from "lucide-react";
-import type { GroupResult, PredictionGroup, PredictionTeam, TournamentMatch, TournamentPhase } from "@/lib/shanghai-prediction-types";
+import type { GroupResult, PredictionGroup, PredictionTeam, TournamentMatch, TournamentMatchStatus, TournamentPhase } from "@/lib/shanghai-prediction-types";
 
 type AdminData = {
   tournament: { status: string; phase: TournamentPhase; predictionLockAt: string | null; updatedBy: string | null };
@@ -13,7 +13,18 @@ type AdminData = {
   participantCount: number;
 };
 
-type ScheduleDraft = { id: string; stage: string; startsAt: string; timeTbd: boolean; teamAId: string; teamBId: string; bestOf: 1 | 3 | 5 };
+type ScheduleDraft = {
+  id: string;
+  stage: string;
+  startsAt: string;
+  timeTbd: boolean;
+  status: TournamentMatchStatus;
+  teamAScore: string;
+  teamBScore: string;
+  teamAId: string;
+  teamBId: string;
+  bestOf: 1 | 3 | 5;
+};
 
 function shanghaiInput(iso: string | null) {
   if (!iso) return "";
@@ -46,6 +57,9 @@ export function ShanghaiPredictionManager() {
         stage: match.stage,
         startsAt: shanghaiInput(match.startsAt),
         timeTbd: match.startsAt === null,
+        status: match.status,
+        teamAScore: match.teamAScore?.toString() ?? "",
+        teamBScore: match.teamBScore?.toString() ?? "",
         teamAId: match.teamA?.id ?? "",
         teamBId: match.teamB?.id ?? "",
         bestOf: match.bestOf,
@@ -82,7 +96,18 @@ export function ShanghaiPredictionManager() {
   }
 
   function addScheduleNode() {
-    setScheduleDrafts((current) => [...current, { id: `match-${crypto.randomUUID()}`, stage: "小组赛", startsAt: "", timeTbd: true, teamAId: "", teamBId: "", bestOf: 3 }]);
+    setScheduleDrafts((current) => [...current, {
+      id: `match-${crypto.randomUUID()}`,
+      stage: "小组赛",
+      startsAt: "",
+      timeTbd: true,
+      status: "scheduled",
+      teamAScore: "",
+      teamBScore: "",
+      teamAId: "",
+      teamBId: "",
+      bestOf: 3,
+    }]);
   }
 
   async function post(body: object, key: string, success: string) {
@@ -101,7 +126,14 @@ export function ShanghaiPredictionManager() {
 
   return <div className="sh-manager">
     <section className="sh-manager-status"><div><span>当前状态</span><strong>{data.tournament.status === "published" ? "已发布" : "草稿"}</strong></div><div><span>参与人数</span><strong>{data.participantCount}</strong></div><div><span>最后修改</span><strong>{data.tournament.updatedBy || "迁移初始化"}</strong></div></section>
-    <form onSubmit={(event) => { event.preventDefault(); void post({ action: "schedule", matches: scheduleDrafts.map(({ timeTbd, ...match }) => ({ ...match, startsAt: timeTbd ? null : `${match.startsAt}:00+08:00`, teamAId: match.teamAId || null, teamBId: match.teamBId || null })) }, "schedule", "赛程已保存"); }}>
+    <form onSubmit={(event) => { event.preventDefault(); void post({ action: "schedule", matches: scheduleDrafts.map(({ timeTbd, ...match }) => ({
+      ...match,
+      startsAt: timeTbd ? null : `${match.startsAt}:00+08:00`,
+      teamAScore: match.teamAScore === "" ? null : Number(match.teamAScore),
+      teamBScore: match.teamBScore === "" ? null : Number(match.teamBScore),
+      teamAId: match.teamAId || null,
+      teamBId: match.teamBId || null,
+    })) }, "schedule", "赛程已保存"); }}>
       <section className="sh-manager-section">
         <header><CalendarDays size={20} /><div><h2>赛程维护</h2><p>按北京时间维护比赛节点；前台会按开赛时间排序并横向展示。</p></div></header>
         <div className="sh-manager-schedule">{scheduleDrafts.map((match, index) => <fieldset key={match.id}>
@@ -109,9 +141,15 @@ export function ShanghaiPredictionManager() {
           <label>阶段<input required maxLength={40} value={match.stage} onChange={(event) => updateSchedule(match.id, { stage: event.target.value })} /></label>
           <label>比赛时间<input type="datetime-local" required={!match.timeTbd} disabled={match.timeTbd} value={match.startsAt} onChange={(event) => updateSchedule(match.id, { startsAt: event.target.value })} /></label>
           <label className="sh-manager-time-tbd"><input type="checkbox" checked={match.timeTbd} onChange={(event) => updateSchedule(match.id, { timeTbd: event.target.checked })} />时间待定</label>
+          <label>比赛状态<select value={match.status} onChange={(event) => {
+            const status = event.target.value as TournamentMatchStatus;
+            updateSchedule(match.id, { status, ...(status === "scheduled" || status === "cancelled" ? { teamAScore: "", teamBScore: "" } : {}) });
+          }}><option value="scheduled">未开始</option><option value="live">进行中</option><option value="completed">已结束</option><option value="cancelled">已取消</option></select></label>
           <label>队伍 A<select value={match.teamAId} onChange={(event) => updateSchedule(match.id, { teamAId: event.target.value })}><option value="">待定</option>{data.availableTeams.map((team) => <option key={team.id} value={team.id} disabled={match.teamBId === team.id}>{team.shortName} · {team.name}</option>)}</select></label>
           <label>队伍 B<select value={match.teamBId} onChange={(event) => updateSchedule(match.id, { teamBId: event.target.value })}><option value="">待定</option>{data.availableTeams.map((team) => <option key={team.id} value={team.id} disabled={match.teamAId === team.id}>{team.shortName} · {team.name}</option>)}</select></label>
           <label>赛制<select value={match.bestOf} onChange={(event) => updateSchedule(match.id, { bestOf: Number(event.target.value) as 1 | 3 | 5 })}><option value={1}>BO1</option><option value={3}>BO3</option><option value={5}>BO5</option></select></label>
+          <label>A 队比分<input type="number" min={0} max={(match.bestOf + 1) / 2} required={match.status === "completed"} disabled={!match.teamAId || !match.teamBId || match.status === "scheduled" || match.status === "cancelled"} value={match.teamAScore} onChange={(event) => updateSchedule(match.id, { teamAScore: event.target.value })} /></label>
+          <label>B 队比分<input type="number" min={0} max={(match.bestOf + 1) / 2} required={match.status === "completed"} disabled={!match.teamAId || !match.teamBId || match.status === "scheduled" || match.status === "cancelled"} value={match.teamBScore} onChange={(event) => updateSchedule(match.id, { teamBScore: event.target.value })} /></label>
           <button className="is-remove" type="button" disabled={Boolean(busy)} onClick={() => setScheduleDrafts((current) => current.filter((item) => item.id !== match.id))}><Trash2 size={15} />删除节点</button>
         </fieldset>)}</div>
         {!scheduleDrafts.length && <p className="sh-manager-empty">尚未配置赛程，前台不会显示赛程模块。</p>}

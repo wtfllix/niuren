@@ -58,6 +58,15 @@ describe("评分接口限流", () => {
     expect(validRatingOrigin(request)).toBe(false);
     vi.unstubAllEnvs();
   });
+
+  it("开发环境接受相同端口的 localhost 和 127.0.0.1", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const request = new NextRequest("http://localhost:3000/api/manage/tournaments/shanghai-2026", {
+      headers: { origin: "http://127.0.0.1:3000" },
+    });
+    expect(validRatingOrigin(request)).toBe(true);
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("生产运行配置", () => {

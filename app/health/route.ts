@@ -100,6 +100,11 @@ export async function GET() {
             WHERE table_schema = 'public' AND table_name = 'tournament_matches'
               AND column_name = 'starts_at' AND is_nullable = 'YES'
           )
+          AND (
+            SELECT COUNT(*) FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'tournament_matches'
+              AND column_name IN ('status', 'team_a_score', 'team_b_score')
+          ) = 3
         ) AS schema_ready`,
         [
           process.env.NIUREN_NOTES_ENABLED === "true",
