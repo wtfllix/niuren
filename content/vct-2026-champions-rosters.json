@@ -1,0 +1,562 @@
+[
+  {
+    "league": "VCT CN",
+    "team": "TYLOO",
+    "players": {
+      "duelist": {
+        "id": "Splash",
+        "name": "摩西"
+      },
+      "controller": {
+        "id": "Erv",
+        "name": "沈志伟"
+      },
+      "flex": {
+        "id": "slowly",
+        "name": "孙科伦"
+      },
+      "initiator": {
+        "id": "SiuFatBB",
+        "name": "龐加曦"
+      },
+      "sentinel": {
+        "id": "Scales",
+        "name": "张震"
+      }
+    },
+    "headCoach": {
+      "id": "hypnotizing",
+      "name": "谢昊志"
+    },
+    "assistantCoach": {
+      "id": "Billyo",
+      "name": "李新宇"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT CN",
+    "team": "JD Gaming",
+    "players": {
+      "duelist": {
+        "id": "zhe",
+        "name": "牛哲"
+      },
+      "controller": {
+        "id": "crownfisher",
+        "name": "李翱"
+      },
+      "flex": {
+        "id": "jkuro",
+        "name": "杨浩聪"
+      },
+      "initiator": {
+        "id": "BerLIN",
+        "name": "張柏霖"
+      },
+      "sentinel": {
+        "id": "Yuicaw",
+        "name": "黃湧傑"
+      }
+    },
+    "headCoach": {
+      "id": "bail",
+      "name": "李成宰"
+    },
+    "assistantCoach": {
+      "id": "desire",
+      "name": "彭思骥"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT CN",
+    "team": "EDward Gaming",
+    "players": {
+      "duelist": {
+        "id": "ZmjjKK",
+        "name": "郑永康"
+      },
+      "controller": {
+        "id": "Smoggy",
+        "name": "张钊"
+      },
+      "flex": {
+        "id": "stew",
+        "name": "朴楹赞"
+      },
+      "initiator": {
+        "id": "nobody",
+        "name": "王森旭"
+      },
+      "sentinel": {
+        "id": "CHICHOO",
+        "name": "万顺治"
+      }
+    },
+    "headCoach": {
+      "id": "Autumn",
+      "name": "尹恩奉"
+    },
+    "assistantCoach": {
+      "id": "indigo",
+      "name": "徐道勋"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT CN",
+    "team": "Xi Lai Gaming",
+    "players": {
+      "duelist": {
+        "id": "Rarga",
+        "name": "Arthur Churyumov"
+      },
+      "controller": {
+        "id": "lysoar",
+        "name": "梁优好"
+      },
+      "flex": {
+        "id": "NoMan",
+        "name": "文家杰"
+      },
+      "initiator": {
+        "id": "WsLeo",
+        "name": "黄品維"
+      },
+      "sentinel": {
+        "id": "happywei",
+        "name": "邓闵维"
+      }
+    },
+    "headCoach": {
+      "id": "hvoya",
+      "name": "Aleksandr Eremin"
+    },
+    "assistantCoach": {
+      "id": "steady",
+      "name": "Dmitry Prutkov"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Pacific",
+    "team": "Global Esports",
+    "players": {
+      "duelist": {
+        "id": "UdoTan",
+        "name": "高熲源"
+      },
+      "controller": {
+        "id": "xavi8k",
+        "name": "Xavier Juan"
+      },
+      "flex": {
+        "id": "PatMen",
+        "name": "Patrick Mendoza"
+      },
+      "initiator": {
+        "id": "Kr1stal",
+        "name": "Savva Fedorov"
+      },
+      "sentinel": {
+        "id": "Autumn",
+        "name": "Kale Dunne"
+      }
+    },
+    "headCoach": {
+      "id": "Platoon",
+      "name": "Daniel Zhou"
+    },
+    "assistantCoach": {
+      "id": "Aimix",
+      "name": "Derren dela Cruz"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Pacific",
+    "team": "Nongshim RedForce",
+    "players": {
+      "duelist": {
+        "id": "Dambi",
+        "name": "李赫奎"
+      },
+      "controller": {
+        "id": "Rb",
+        "name": "具相珉"
+      },
+      "flex": {
+        "id": "Xross",
+        "name": "郑桓"
+      },
+      "initiator": {
+        "id": "Francis",
+        "name": "金武斌"
+      },
+      "sentinel": {
+        "id": "Ivy",
+        "name": "朴成睍"
+      }
+    },
+    "headCoach": {
+      "id": "SilKanoN",
+      "name": "金京敏"
+    },
+    "assistantCoach": {
+      "id": "Sungmin",
+      "name": "苏成民"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Pacific",
+    "team": "Paper Rex",
+    "players": {
+      "duelist": {
+        "id": "Jinggg",
+        "name": "王靖杰"
+      },
+      "controller": {
+        "id": "f0rsakeN",
+        "name": "Jason Susanto"
+      },
+      "flex": {
+        "id": "something",
+        "name": "Ilya Petrov"
+      },
+      "initiator": {
+        "id": "invy",
+        "name": "Adrian Jiggs Reyes"
+      },
+      "sentinel": {
+        "id": "d4v41",
+        "name": "Khalish Rusyaidee"
+      }
+    },
+    "headCoach": {
+      "id": "alecks",
+      "name": "Alexandre Sallé"
+    },
+    "assistantCoach": {
+      "id": "Wendler",
+      "name": "Ashton Wendler"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Pacific",
+    "team": "T1",
+    "players": {
+      "duelist": {
+        "id": "BuZz",
+        "name": "柳炳哲"
+      },
+      "controller": {
+        "id": "stax",
+        "name": "金古泰"
+      },
+      "flex": {
+        "id": "Meteor",
+        "name": "金泰奥"
+      },
+      "initiator": {
+        "id": "iZu",
+        "name": "咸宇州"
+      },
+      "sentinel": {
+        "id": "Munchkin",
+        "name": "边尚范"
+      }
+    },
+    "headCoach": {
+      "id": "KDG",
+      "name": "金東健"
+    },
+    "assistantCoach": {
+      "id": "CheongGak",
+      "name": "李一浩"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT EMEA",
+    "team": "Karmine Corp",
+    "players": {
+      "duelist": {
+        "id": "LêwN",
+        "name": "Burak Alkan"
+      },
+      "controller": {
+        "id": "dos9",
+        "name": "Zhumagali Dastan"
+      },
+      "flex": {
+        "id": "N4RRATE",
+        "name": "Marshall Massey"
+      },
+      "initiator": {
+        "id": "avez",
+        "name": "Hazem Khaled"
+      },
+      "sentinel": {
+        "id": "SUYGETSU",
+        "name": "Dmitry Ilyushin"
+      }
+    },
+    "headCoach": {
+      "id": "ZE1SH",
+      "name": "Ahmed El Sheikh"
+    },
+    "assistantCoach": {
+      "id": "simoz",
+      "name": "Simone Giovannini"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT EMEA",
+    "team": "Team Liquid",
+    "players": {
+      "duelist": {
+        "id": "purp0",
+        "name": "Semyon Borchev"
+      },
+      "controller": {
+        "id": "Kicks",
+        "name": "Kimmie Laasner"
+      },
+      "flex": {
+        "id": "kamo",
+        "name": "Kamil Frąckowiak"
+      },
+      "initiator": {
+        "id": "trexx",
+        "name": "Nikita Cherednichenko"
+      },
+      "sentinel": {
+        "id": "nAts",
+        "name": "Ayaz Akhmetshin"
+      }
+    },
+    "headCoach": {
+      "id": "LohaN",
+      "name": "Ivo Albino"
+    },
+    "assistantCoach": {
+      "id": "yaotziN",
+      "name": "Daniel Roczniak"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT EMEA",
+    "team": "FUT Esports",
+    "players": {
+      "duelist": {
+        "id": "xeus",
+        "name": "Doğan Gözgen"
+      },
+      "controller": {
+        "id": "sociablEE",
+        "name": "Volkan Yonal"
+      },
+      "flex": {
+        "id": "s0pp",
+        "name": "Efe Tur"
+      },
+      "initiator": {
+        "id": "KROSTALY",
+        "name": "Okan Alaçam"
+      },
+      "sentinel": {
+        "id": "yetujey",
+        "name": "Eray Budak"
+      }
+    },
+    "headCoach": {
+      "id": "Vlad",
+      "name": "Berke Kantürk"
+    },
+    "assistantCoach": {
+      "id": "Bambino",
+      "name": "Tyler Jay"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT EMEA",
+    "team": "Team Vitality",
+    "players": {
+      "duelist": {
+        "id": "Derke",
+        "name": "Nikita Sirmitev"
+      },
+      "controller": {
+        "id": "PROFEK",
+        "name": "Dawid Święć"
+      },
+      "flex": {
+        "id": "Sayonara",
+        "name": "Ștefan Mîtcu"
+      },
+      "initiator": {
+        "id": "Jamppi",
+        "name": "Elias Olkkonen"
+      },
+      "sentinel": {
+        "id": "Chronicle",
+        "name": "Timofey Khromov"
+      }
+    },
+    "headCoach": {
+      "id": "PAL",
+      "name": "Gregor Morton"
+    },
+    "assistantCoach": {
+      "id": "Scuttt",
+      "name": "Benjamin Hutchinson"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Americas",
+    "team": "100 Thieves",
+    "players": {
+      "duelist": {
+        "id": "Timotino",
+        "name": "Timothée Dupont"
+      },
+      "controller": {
+        "id": "bang",
+        "name": "Sean Bezerra"
+      },
+      "flex": {
+        "id": "Asuna",
+        "name": "Peter Mazuryk"
+      },
+      "initiator": {
+        "id": "vora",
+        "name": "Jordan Pulwer"
+      },
+      "sentinel": {
+        "id": "Cryocells",
+        "name": "Matthew Panganiban"
+      }
+    },
+    "headCoach": {
+      "id": "Nbs",
+      "name": "Laurynas Kisielius"
+    },
+    "assistantCoach": {
+      "id": "d00mbr0s",
+      "name": "Carl Sandgren"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Americas",
+    "team": "LOUD",
+    "players": {
+      "duelist": {
+        "id": "tkzin",
+        "name": "Enzo Zimiani"
+      },
+      "controller": {
+        "id": "Darker",
+        "name": "Sebastián Cicuamia"
+      },
+      "flex": {
+        "id": "luk xo",
+        "name": "Lucca Travaioli"
+      },
+      "initiator": {
+        "id": "DaviH",
+        "name": "David Cruz"
+      },
+      "sentinel": {
+        "id": "Erde",
+        "name": "Roberto Lobos"
+      }
+    },
+    "headCoach": {
+      "id": "Romanilly",
+      "name": "Gonzalo Manzano"
+    },
+    "assistantCoach": {
+      "id": "Bati",
+      "name": "Miguel Batista"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Americas",
+    "team": "NRG",
+    "players": {
+      "duelist": {
+        "id": "mada",
+        "name": "Adam Pampuch"
+      },
+      "controller": {
+        "id": "skuba",
+        "name": "Logan Jenkins"
+      },
+      "flex": {
+        "id": "keiko",
+        "name": "Georgio Sanassy"
+      },
+      "initiator": {
+        "id": "Ethan",
+        "name": "Ethan Arnold"
+      },
+      "sentinel": {
+        "id": "brawk",
+        "name": "Brock Somerhalder"
+      }
+    },
+    "headCoach": {
+      "id": "bonkar",
+      "name": "Malkolm Rench"
+    },
+    "assistantCoach": {
+      "id": "mitch",
+      "name": "Mitchell Semago"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  },
+  {
+    "league": "VCT Americas",
+    "team": "G2 Esports",
+    "players": {
+      "duelist": {
+        "id": "jawgemo",
+        "name": "Alexander Mor"
+      },
+      "controller": {
+        "id": "valyn",
+        "name": "Jacob Batio"
+      },
+      "flex": {
+        "id": "leaf",
+        "name": "Nathan Orf"
+      },
+      "initiator": {
+        "id": "trent",
+        "name": "Trent Cairns"
+      },
+      "sentinel": {
+        "id": "BABYBAY",
+        "name": "Andrej Francisty"
+      }
+    },
+    "headCoach": {
+      "id": "JoshRT",
+      "name": "Josh Lee"
+    },
+    "assistantCoach": {
+      "id": "shhhack",
+      "name": "Peter Belej"
+    },
+    "source": "https://zh.wikipedia.org/wiki/2026%E6%97%A0%E7%95%8F%E5%A5%91%E7%BA%A6%E5%85%A8%E7%90%83%E5%86%A0%E5%86%9B%E8%B5%9B"
+  }
+]

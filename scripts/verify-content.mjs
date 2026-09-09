@@ -9,8 +9,43 @@ const timelineEvents = JSON.parse(fs.readFileSync(path.join(root, "content/timel
 const music = JSON.parse(fs.readFileSync(path.join(root, "content/music.json"), "utf8"));
 const homeMoments = JSON.parse(fs.readFileSync(path.join(root, "content/home-moments.json"), "utf8"));
 const rankingCatalog = JSON.parse(fs.readFileSync(path.join(root, "content/ranking-items.json"), "utf8"));
+const championsRosters = JSON.parse(fs.readFileSync(path.join(root, "content/vct-2026-champions-rosters.json"), "utf8"));
 const allowMissingAudio = process.env.ALLOW_MISSING_AUDIO_FILES === "true";
 const errors = [];
+
+const championsTeams = new Set([
+  "TYLOO", "JD Gaming", "EDward Gaming", "Xi Lai Gaming",
+  "Global Esports", "Nongshim RedForce", "Paper Rex", "T1",
+  "Karmine Corp", "Team Liquid", "FUT Esports", "Team Vitality",
+  "100 Thieves", "LOUD", "NRG", "G2 Esports",
+]);
+const rosterRoles = ["duelist", "controller", "flex", "initiator", "sentinel"];
+const rosterTeams = new Set();
+for (const entry of championsRosters) {
+  if (!championsTeams.has(entry.team)) errors.push(`冠军赛阵容包含未知队伍：${String(entry.team)}`);
+  if (rosterTeams.has(entry.team)) errors.push(`冠军赛阵容队伍重复：${entry.team}`);
+  rosterTeams.add(entry.team);
+  if (!["VCT CN", "VCT Pacific", "VCT EMEA", "VCT Americas"].includes(entry.league)) {
+    errors.push(`冠军赛队伍“${entry.team}”赛区无效：${String(entry.league)}`);
+  }
+  for (const role of rosterRoles) {
+    const player = entry.players?.[role];
+    if (!player || typeof player.id !== "string" || !player.id.trim() || typeof player.name !== "string" || !player.name.trim()) {
+      errors.push(`冠军赛队伍“${entry.team}”缺少 ${role} 选手资料`);
+    }
+  }
+  for (const [label, coach] of [["主教练", entry.headCoach], ["助理教练", entry.assistantCoach]]) {
+    if (!coach || typeof coach.id !== "string" || !coach.id.trim() || typeof coach.name !== "string" || !coach.name.trim()) {
+      errors.push(`冠军赛队伍“${entry.team}”缺少${label}资料`);
+    }
+  }
+  if (typeof entry.source !== "string" || !entry.source.startsWith("https://")) {
+    errors.push(`冠军赛队伍“${entry.team}”缺少 HTTPS 资料来源`);
+  }
+}
+for (const team of championsTeams) {
+  if (!rosterTeams.has(team)) errors.push(`冠军赛队伍缺少阵容：${team}`);
+}
 
 function publicFile(publicPath, expectedPrefix) {
   if (typeof publicPath !== "string" || !publicPath.startsWith(expectedPrefix)) {
@@ -177,5 +212,5 @@ if (errors.length) {
   console.error(["内容完整性校验失败：", ...errors.map((error) => `- ${error}`)].join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`内容完整性校验通过：${people.length} 位人物，${rankingCatalog.boards.length} 个榜单及 ${rankingItemCount} 个候选项，${timelineEvents.length} 个行程节点，${videos.length} 条视频资料，${imageReferences.size} 张内容图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐。`);
+  console.log(`内容完整性校验通过：${people.length} 位人物，${rankingCatalog.boards.length} 个榜单及 ${rankingItemCount} 个候选项，${timelineEvents.length} 个行程节点，${videos.length} 条视频资料，${imageReferences.size} 张内容图片，${homeVideoReferences.size} 段首页视频及首帧，${music.tracks.length} 首音乐，${championsRosters.length} 支冠军赛队伍阵容。`);
 }

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
+import { shanghaiRosterRoleLabels, shanghaiTeamProfiles } from "@/lib/shanghai-team-profiles";
 import type { GroupPrediction, GroupResult, GroupScore, PredictionGroup, PredictionTeam, TournamentMatch, TournamentPhase } from "@/lib/shanghai-prediction-types";
 
 type TournamentData = {
@@ -32,7 +33,8 @@ function remainingTime(value: string | null, now: number) {
   const days = Math.floor(remaining / 86_400_000);
   const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
   const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-  return days ? `${days} 天 ${hours} 小时` : `${hours} 小时 ${minutes} 分`;
+  const seconds = Math.floor((remaining % 60_000) / 1_000);
+  return days ? `${days} 天 ${hours} 小时 ${minutes} 分 ${seconds} 秒` : `${hours} 小时 ${minutes} 分 ${seconds} 秒`;
 }
 
 function matchTime(value: string) {
@@ -43,8 +45,8 @@ function matchTime(value: string) {
   };
 }
 
-function TeamMark({ team, size = 44 }: { team: PredictionTeam; size?: number }) {
-  return <span className="sh-team-mark" style={{ width: size, height: size }}>
+function TeamMark({ team, size = 44, prominent = false }: { team: PredictionTeam; size?: number; prominent?: boolean }) {
+  return <span className={`sh-team-mark${prominent ? " is-prominent" : ""}`} style={prominent ? undefined : { width: size, height: size }}>
     {team.logo ? <Image src={team.logo} alt="" width={size} height={size} /> : <strong>{team.shortName}</strong>}
   </span>;
 }
@@ -92,7 +94,7 @@ export function ShanghaiPrediction() {
   }, []);
 
   useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : "预测服务暂时无法读取。")); }, [load]);
-  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 1_000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); }, [toast]);
 
   const phase = useMemo<TournamentPhase>(() => {
@@ -162,31 +164,46 @@ export function ShanghaiPrediction() {
         {groupScore && <strong>{groupScore.score} / 3</strong>}
       </header>
 
-      <div className="sh-pick-guide"><span><b>1</b> 选择 2-0 全胜晋级</span><span><b>2</b> 选择另一支晋级队伍</span></div>
       <div className="sh-pick-table" role="group" aria-label={`${group.name} 组预测`}>
         <div className="sh-pick-row is-header"><span>队伍</span><span>2-0</span><span>晋级</span></div>
         {group.teams.map((team) => {
           const undefeated = draft.undefeatedTeamId === team.id;
           const qualified = draft.qualifiedTeamId === team.id;
+          const profile = shanghaiTeamProfiles[team.id];
           return <div className={`sh-pick-row${undefeated || qualified ? " is-selected" : ""}`} key={team.id}>
-            <span className="sh-pick-team"><TeamMark team={team} /><span><strong>{team.shortName}</strong><small>{team.name}</small></span></span>
-            <label className={qualified ? "is-disabled" : ""}>
+            <span className="sh-pick-team">
+              <TeamMark team={team} size={92} prominent />
+              <span className="sh-team-identity">
+                <strong>
+                  {profile && <Image className="sh-team-country" src={profile.country.icon} alt={profile.country.label} width={22} height={16} />}
+                  <span className="sh-team-short-name">{team.shortName}</span>
+                </strong>
+                <small>{team.name}</small>
+              </span>
+              {profile && <span className="sh-team-profile">
+                <b>{profile.region}</b>
+                <span className="sh-team-seed">{profile.seed} 号种子</span>
+                {!profile.qualification.startsWith("冠军赛积分") && <small>{profile.qualification}</small>}
+              </span>}
+              <span className="sh-team-roster">
+                <b>首发阵容</b>
+                <span>{profile?.roster.map((player) => <span key={player.role}>
+                  <small>{shanghaiRosterRoleLabels[player.role]}</small><strong className={player.id.length > 9 ? "is-long" : undefined}>{player.id}</strong>
+                </span>)}</span>
+              </span>
+            </span>
+            <label className={!undefeated && (locked || qualified) ? "is-disabled" : ""}>
               <input type="radio" name={`${group.id}-undefeated`} checked={undefeated} disabled={locked || qualified} onChange={() => select(group.id, "undefeatedTeamId", team.id)} />
-              <span aria-hidden="true" />
+              <span className="sh-pick-choice" aria-hidden="true"><b>2-0</b><Check size={13} /></span>
               <em className="sr-only">{team.shortName} 2-0 全胜晋级</em>
             </label>
-            <label className={undefeated ? "is-disabled" : ""}>
+            <label className={!qualified && (locked || undefeated) ? "is-disabled" : ""}>
               <input type="radio" name={`${group.id}-qualified`} checked={qualified} disabled={locked || undefeated} onChange={() => select(group.id, "qualifiedTeamId", team.id)} />
-              <span aria-hidden="true" />
+              <span className="sh-pick-choice" aria-hidden="true"><b>晋级</b><Check size={13} /></span>
               <em className="sr-only">{team.shortName} 另一支晋级</em>
             </label>
           </div>;
         })}
-      </div>
-
-      <div className="sh-current-picks">
-        <span><small>2-0 全胜晋级</small><b>{teamById(group, draft.undefeatedTeamId)?.shortName ?? "待选择"}</b></span>
-        <span><small>另一支晋级</small><b>{teamById(group, draft.qualifiedTeamId)?.shortName ?? "待选择"}</b></span>
       </div>
 
       {groupScore && <div className="sh-result-line"><strong>本组 {groupScore.score} / 3</strong><HitLabel hit={groupScore.undefeatedHit} /><HitLabel hit={groupScore.qualifiedHit} /></div>}
@@ -210,13 +227,12 @@ export function ShanghaiPrediction() {
           <strong>小组赛预测</strong>
         </div>
         <div className="sh-countdown"><span>距离预测截止</span><strong>{remainingTime(data.tournament.predictionLockAt, effectiveNow)}</strong></div>
+        <div className="sh-achievement-coin" aria-hidden="true"><span><Trophy size={30} /></span></div>
         <div className="sh-event-stats">
           <div><CalendarDays size={17} /><span>截止时间<b>{dateTime(data.tournament.predictionLockAt)} · 北京时间</b></span></div>
           <div><Users size={17} /><span>参与预测<b>{data.participantCount} 人</b></span></div>
           <div><ShieldCheck size={17} /><span>你的进度<b>{completed} / 4 组</b></span></div>
         </div>
-        <div className="sh-progress" aria-label={`已完成 ${completed} / 4 组`}><i style={{ width: `${completed * 25}%` }} /></div>
-        <p className="sh-event-note">全胜晋级得2分，晋级得1分。</p>
       </div>
     </section>
     {matches.length > 0 && <section className="sh-schedule" aria-labelledby="sh-schedule-title">
@@ -234,15 +250,25 @@ export function ShanghaiPrediction() {
         </article>;
       })}</div>
     </section>}
-    <main className="sh-workspace">
+    <main className="sh-workspace" aria-labelledby="sh-prediction-title">
+      <header>
+        <div><p>GROUP PREDICTION</p><h2 id="sh-prediction-title">小组赛竞猜</h2></div>
+        <span>选出每组两支晋级队伍</span>
+      </header>
       <section className="sh-wizard" aria-label="小组赛预测向导">
         <header className="sh-wizard-top">
-          <div><span>预测进度</span><strong>{completed} / 4</strong></div>
+          <div className="sh-wizard-progress">
+            <span>预测进度</span><strong>{completed} / 4</strong>
+            <small>
+              <b>规则</b>
+              <span>每组选 1 支 2-0 队伍与 1 支其他晋级队伍<br />2-0 命中得 2 分；未 2-0 但晋级得 1 分；另一支晋级命中得 1 分</span>
+            </small>
+          </div>
           <nav className="sh-steps" aria-label="选择小组">
             {data.groups.map((group) => {
               const done = data.myPredictions.some((item) => item.groupId === group.id);
               return <button key={group.id} type="button" className={`${activeView === group.id ? "is-active" : ""}${done ? " is-done" : ""}`} onClick={() => setActiveView(group.id)} aria-current={activeView === group.id ? "step" : undefined}>
-                {group.name}{done && <Check size={14} />}
+                {group.name}组{done && <Check size={14} />}
               </button>;
             })}
             <button type="button" className={activeView === "summary" ? "is-active is-summary" : "is-summary"} onClick={() => setActiveView("summary")}>汇总</button>

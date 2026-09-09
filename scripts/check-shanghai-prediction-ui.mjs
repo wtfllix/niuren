@@ -44,12 +44,110 @@ try {
     await page.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: payload("open", predictions) }));
     await page.goto(`${baseURL}/games/shanghai-2026`);
     await expect(page.getByRole("heading", { name: "2026 上海冠军赛" })).toBeVisible();
+    await expect(page.locator(".sh-countdown strong")).toContainText(/\d+ 秒/);
+    await expect(page.locator(".sh-progress, .sh-event-note")).toHaveCount(0);
+    if (viewport.width >= 1200) {
+      const coinPlacement = await page.evaluate(() => {
+        const countdown = document.querySelector(".sh-countdown")?.getBoundingClientRect();
+        const coin = document.querySelector(".sh-achievement-coin")?.getBoundingClientRect();
+        const panel = document.querySelector(".sh-event-panel")?.getBoundingClientRect();
+        return {
+          rightOfCountdown: (coin?.left ?? 0) > (countdown?.right ?? Number.POSITIVE_INFINITY),
+          insidePanel: (coin?.right ?? Number.POSITIVE_INFINITY) < (panel?.right ?? 0),
+        };
+      });
+      expect(coinPlacement).toEqual({ rightOfCountdown: true, insidePanel: true });
+    } else {
+      await expect(page.locator(".sh-achievement-coin")).toBeHidden();
+    }
     await expect(page.getByText("128 人")).toBeVisible();
     await expect(page.getByRole("heading", { name: "小组赛赛程" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "小组赛竞猜" })).toBeVisible();
+    const rules = page.locator(".sh-wizard-progress small");
+    await expect(rules).toContainText("每组选 1 支 2-0 队伍与 1 支其他晋级队伍");
+    await expect(rules).toContainText("2-0 命中得 2 分；未 2-0 但晋级得 1 分；另一支晋级命中得 1 分");
     await expect(page.locator(".sh-match-card")).toHaveCount(3);
+    await expect(page.locator(".sh-pick-guide, .sh-current-picks")).toHaveCount(0);
+    const pickLayout = await page.locator(".sh-pick-table").evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { display: style.display, columns: style.gridTemplateColumns === "none" ? 0 : style.gridTemplateColumns.split(" ").length };
+    });
+    expect(pickLayout).toEqual(viewport.width >= 1200 ? { display: "grid", columns: 4 } : viewport.width >= 761 ? { display: "grid", columns: 2 } : { display: "block", columns: 0 });
+    if (viewport.width >= 761) {
+      await expect(page.locator("#group-A .sh-team-roster")).toHaveCount(4);
+      await expect(page.locator("#group-A .sh-team-roster").first()).toContainText("mada");
+      const standee = await page.locator("#group-A .sh-pick-row:not(.is-header)").first().evaluate((card) => {
+        const logo = card.querySelector(".sh-team-mark")?.getBoundingClientRect();
+        const identity = card.querySelector(".sh-team-identity")?.getBoundingClientRect();
+        const roster = card.querySelector(".sh-team-roster")?.getBoundingClientRect();
+        return {
+          logoWidth: logo?.width ?? 0,
+          detailsBesideLogo: (identity?.left ?? 0) >= (logo?.right ?? 0) + 8,
+          rosterUnderLogo: (roster?.left ?? 0) <= (logo?.left ?? 0) && (roster?.right ?? 0) < (identity?.left ?? 0),
+          seedLabel: card.querySelector(".sh-team-seed")?.textContent === "3 号种子",
+        };
+      });
+      expect(standee).toEqual({ logoWidth: 104, detailsBesideLogo: true, rosterUnderLogo: true, seedLabel: true });
+      const overflowingTeamNames = await page.locator("#group-A .sh-team-short-name").evaluateAll((nodes) => nodes
+        .filter((node) => node.scrollWidth > node.clientWidth)
+        .map((node) => ({ name: node.textContent, clientWidth: node.clientWidth, scrollWidth: node.scrollWidth })));
+      expect(overflowingTeamNames).toEqual([]);
+      await expect(page.locator("#group-A .sh-seed-watermark")).toHaveCount(0);
+      await expect(page.locator("#group-A .sh-team-profile i")).toHaveCount(0);
+    } else {
+      await expect(page.locator("#group-A .sh-team-roster").first()).toBeHidden();
+    }
+    if (viewport.width >= 1200) {
+      const alignment = await page.evaluate(() => {
+        const hero = document.querySelector(".sh-event-panel")?.getBoundingClientRect();
+        const heroStyle = document.querySelector(".sh-event-panel") ? getComputedStyle(document.querySelector(".sh-event-panel")) : null;
+        const schedule = document.querySelector(".sh-schedule")?.getBoundingClientRect();
+        const workspace = document.querySelector(".sh-workspace")?.getBoundingClientRect();
+        const scheduleHeading = document.querySelector(".sh-schedule > header")?.getBoundingClientRect();
+        const predictionHeading = document.querySelector(".sh-workspace > header")?.getBoundingClientRect();
+        const firstMatch = document.querySelector(".sh-match-card")?.getBoundingClientRect();
+        const wizard = document.querySelector(".sh-wizard")?.getBoundingClientRect();
+        return {
+          heading: Math.abs((scheduleHeading?.top ?? -100) - (predictionHeading?.top ?? 100)),
+          panel: Math.abs((firstMatch?.top ?? -100) - (wizard?.top ?? 100)),
+          leftInset: Math.abs((schedule?.left ?? -100) - ((hero?.left ?? 100) + Number.parseFloat(heroStyle?.paddingLeft ?? "0"))),
+          rightInset: Math.abs((workspace?.right ?? -100) - ((hero?.right ?? 100) - Number.parseFloat(heroStyle?.paddingRight ?? "0"))),
+        };
+      });
+      expect(alignment.heading).toBeLessThanOrEqual(1);
+      expect(alignment.panel).toBeLessThanOrEqual(1);
+      expect(alignment.leftInset).toBeLessThanOrEqual(1);
+      expect(alignment.rightInset).toBeLessThanOrEqual(1);
+      await page.getByRole("button", { name: "D组", exact: true }).click();
+      const longPlayerId = page.getByText("crownfisher", { exact: true });
+      await expect(longPlayerId).toBeVisible();
+      expect(await longPlayerId.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      await page.getByRole("button", { name: "A组", exact: true }).click();
+    }
     const aGroup = page.locator("#group-A");
-    await aGroup.getByRole("radio", { name: "NRG 2-0 全胜晋级" }).check({ force: true });
-    await expect(aGroup.getByRole("radio", { name: "NRG 另一支晋级" })).toBeDisabled();
+    await expect(aGroup.getByRole("img", { name: "美国" })).toHaveCount(3);
+    await expect(aGroup.getByRole("img", { name: "巴西" })).toHaveCount(1);
+    const selectedCard = aGroup.locator(".sh-pick-row:not(.is-header)").first();
+    const restingTop = await selectedCard.evaluate((node) => node.getBoundingClientRect().top);
+    const undefeatedChoice = aGroup.getByRole("radio", { name: "NRG 2-0 全胜晋级" });
+    await undefeatedChoice.check({ force: true });
+    await expect(selectedCard).toHaveClass(/is-selected/);
+    const stampColor = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--stamp)";
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await expect(selectedCard.locator("input:checked + .sh-pick-choice")).toHaveCSS("background-color", stampColor);
+    await expect(selectedCard.locator("input:checked + .sh-pick-choice svg")).toBeVisible();
+    if (viewport.width >= 761) {
+      await expect.poll(() => selectedCard.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(restingTop - 5);
+    }
+    const disabledChoice = aGroup.getByRole("radio", { name: "NRG 另一支晋级" });
+    await expect(disabledChoice).toBeDisabled();
+    await expect(disabledChoice.locator("..")).toHaveClass(/is-disabled/);
     await aGroup.getByRole("radio", { name: "G2 另一支晋级" }).check({ force: true });
     await aGroup.getByRole("button", { name: "保存 A 组并继续" }).click();
     await expect(page.getByText("A 组预测已保存", { exact: true })).toBeVisible();
@@ -81,7 +179,7 @@ try {
   await page.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: payload("completed", predictions) }));
   await page.goto(`${baseURL}/games/shanghai-2026`);
   await expect(page.getByText("12 / 12 分")).toBeVisible();
-  await page.getByRole("button", { name: "A", exact: true }).click();
+  await page.getByRole("button", { name: "A组", exact: true }).click();
   await expect(page.getByText("完全命中").first()).toBeVisible();
   await expect(page.getByText("预测已锁定").first()).toBeVisible();
   await page.screenshot({ path: `${output}/completed-1365.png`, fullPage: true });
