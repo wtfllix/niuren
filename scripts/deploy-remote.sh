@@ -298,6 +298,21 @@ if [[ "$champions_prediction_schema_ready" != "true" && "$champions_prediction_s
   [[ "$champions_prediction_schema_ready" == "true" || "$champions_prediction_schema_ready" == "t" ]] || { echo "014 迁移校验失败。" >&2; exit 1; }
 fi
 
+champions_schedule_nullable_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tournament_matches' AND column_name = 'starts_at' AND is_nullable = 'YES')::text" </dev/null)"
+if [[ "$champions_schedule_nullable_ready" != "true" && "$champions_schedule_nullable_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-015-tournament-match-undecided-times-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 015，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/015-tournament-match-undecided-times.sql
+  champions_schedule_nullable_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tournament_matches' AND column_name = 'starts_at' AND is_nullable = 'YES')::text" </dev/null)"
+  [[ "$champions_schedule_nullable_ready" == "true" || "$champions_schedule_nullable_ready" == "t" ]] || { echo "015 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

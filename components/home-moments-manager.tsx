@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useId, useMemo, useState } from "react";
-import type { HomeMoment, HomeMomentsConfig } from "@/lib/home-moments";
+import type { HomeMoment, HomeMomentsConfig, HomePromotion } from "@/lib/home-moments";
 import type { Person, Video } from "@/lib/types";
 
 type SaveState = "idle" | "saving" | "saved" | "warning" | "error";
@@ -38,6 +39,7 @@ export function HomeMomentsManager({
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
+  const [promotionUploading, setPromotionUploading] = useState(false);
 
   const availableVideos = useMemo(() => videos.map((video) => ({
     video,
@@ -61,6 +63,39 @@ export function HomeMomentsManager({
       moments: current.moments.map((moment, momentIndex) => momentIndex === index ? { ...moment, ...update } : moment),
     }));
     markChanged();
+  };
+
+  const updatePromotion = (update: Partial<HomePromotion>) => {
+    setConfig((current) => ({
+      ...current,
+      promotion: { ...current.promotion, ...update },
+    }));
+    markChanged();
+  };
+
+  const uploadPromotionImage = async (file?: File) => {
+    if (!file) return;
+    setPromotionUploading(true);
+    setSaveState("saving");
+    setMessage(`正在上传活动海报“${file.name}”……`);
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      formData.set("slug", config.promotion.id);
+      formData.set("name", "hero");
+      formData.set("collection", "home-promotions");
+      const response = await fetch("/api/manage/images", { method: "POST", body: formData });
+      const result = await response.json() as { ok?: boolean; path?: string; error?: string };
+      if (!response.ok || !result.ok || !result.path) throw new Error(result.error ?? "活动海报上传失败。");
+      updatePromotion({ imageSrc: result.path });
+      setSaveState("warning");
+      setMessage("活动海报已上传，请确认预览并保存首页轮播设置。");
+    } catch (error) {
+      setSaveState("error");
+      setMessage(error instanceof Error ? error.message : "活动海报上传失败。");
+    } finally {
+      setPromotionUploading(false);
+    }
   };
 
   const addMoment = () => {
@@ -139,6 +174,21 @@ export function HomeMomentsManager({
     try {
       const normalized: HomeMomentsConfig = {
         intervalMs: config.intervalMs,
+        promotion: {
+          ...config.promotion,
+          id: config.promotion.id.trim(),
+          eyebrow: config.promotion.eyebrow.trim(),
+          shortTitle: config.promotion.shortTitle.trim(),
+          headline: config.promotion.headline.trim(),
+          description: config.promotion.description.trim(),
+          imageSrc: config.promotion.imageSrc.trim(),
+          href: config.promotion.href.trim(),
+          actionLabel: config.promotion.actionLabel.trim(),
+          focus: {
+            desktop: config.promotion.focus.desktop.trim(),
+            mobile: config.promotion.focus.mobile.trim(),
+          },
+        },
         moments: withNormalizedOrder(config.moments).map((moment) => ({
           ...moment,
           shortTitle: moment.shortTitle.trim(),
@@ -174,9 +224,9 @@ export function HomeMomentsManager({
           <span>{dirty ? "有尚未保存的修改" : `${config.moments.length} 段素材，内容已同步`}</span>
         </div>
         <div className="manager-toolbar-actions">
-          <button type="button" onClick={addMoment} disabled={uploadingIndex !== null}>＋ 新增片段</button>
-          <button className="manager-save" type="button" onClick={() => void save()} disabled={saveState === "saving" || uploadingIndex !== null}>
-            {saveState === "saving" && uploadingIndex === null ? "保存中…" : "保存轮播设置"}
+          <button type="button" onClick={addMoment} disabled={uploadingIndex !== null || promotionUploading}>＋ 新增片段</button>
+          <button className="manager-save" type="button" onClick={() => void save()} disabled={saveState === "saving" || uploadingIndex !== null || promotionUploading}>
+            {saveState === "saving" && uploadingIndex === null && !promotionUploading ? "保存中…" : "保存轮播设置"}
           </button>
         </div>
       </div>
@@ -191,7 +241,52 @@ export function HomeMomentsManager({
       </section>
 
       <section className="manager-form-section">
-        <header><span>02</span><div><h2>视频素材</h2><p>最多 8 段；上传后会压缩至适合网页播放的 MP4，并自动截取首帧。</p></div></header>
+        <header><span>02</span><div><h2>活动入口</h2><p>活动会作为一项加入首页轮播，入口按钮跳转到指定站内页面。</p></div></header>
+        <article className="manager-moment">
+          <header>
+            <div className="manager-moment-number">活动</div>
+            <div><strong>{config.promotion.shortTitle || "未命名活动"}</strong><span>{config.promotion.href || "尚未设置入口"}</span></div>
+            <label className="manager-moment-enabled"><input type="checkbox" checked={config.promotion.enabled} onChange={(event) => updatePromotion({ enabled: event.target.checked })} />启用</label>
+          </header>
+          <div className="manager-moment-body">
+            <div className="manager-moment-preview">
+              {config.promotion.imageSrc.startsWith("/images/")
+                ? <Image src={config.promotion.imageSrc} alt="" width={1600} height={700} sizes="(max-width: 980px) 360px, 32vw" unoptimized />
+                : <span>请填写有效的活动海报路径</span>}
+              <label className={`manager-upload-button ${promotionUploading ? "is-disabled" : ""}`} htmlFor={`${inputPrefix}-promotion-image`}>
+                {promotionUploading ? "上传中…" : "上传活动海报"}
+              </label>
+              <input
+                id={`${inputPrefix}-promotion-image`}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                disabled={promotionUploading || uploadingIndex !== null}
+                onChange={(event) => {
+                  void uploadPromotionImage(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              <small>{config.promotion.imageSrc || "支持 JPG、PNG、WebP、AVIF，最大 5MB。"}</small>
+            </div>
+            <div className="manager-form-grid manager-moment-fields">
+              <label><span>活动 ID</span><input value={config.promotion.id} maxLength={80} onChange={(event) => updatePromotion({ id: event.target.value.toLowerCase() })} /><small>只能使用小写字母、数字和连字符。</small></label>
+              <label><span>轮播位置</span><select value={config.promotion.placement} onChange={(event) => updatePromotion({ placement: event.target.value as HomePromotion["placement"] })}><option value="first">第一项</option><option value="last">最后一项</option></select></label>
+              <label className="manager-field-wide"><span>眉题</span><input value={config.promotion.eyebrow} maxLength={40} onChange={(event) => updatePromotion({ eyebrow: event.target.value })} /></label>
+              <label className="manager-field-wide"><span>轮播标题</span><input value={config.promotion.shortTitle} maxLength={32} onChange={(event) => updatePromotion({ shortTitle: event.target.value })} /></label>
+              <label className="manager-field-wide"><span>海报主标题</span><input value={config.promotion.headline} maxLength={32} onChange={(event) => updatePromotion({ headline: event.target.value })} /></label>
+              <label className="manager-field-wide"><span>海报说明</span><input value={config.promotion.description} maxLength={80} onChange={(event) => updatePromotion({ description: event.target.value })} /></label>
+              <label><span>按钮文字</span><input value={config.promotion.actionLabel} maxLength={16} onChange={(event) => updatePromotion({ actionLabel: event.target.value })} /></label>
+              <label><span>站内入口路径</span><input value={config.promotion.href} placeholder="/games/example" onChange={(event) => updatePromotion({ href: event.target.value })} /></label>
+              <label className="manager-field-wide"><span>活动海报路径</span><input value={config.promotion.imageSrc} placeholder="/images/home-promotions/..." onChange={(event) => updatePromotion({ imageSrc: event.target.value })} /></label>
+              <label><span>桌面端画面焦点</span><input value={config.promotion.focus.desktop} placeholder="50% 50%" onChange={(event) => updatePromotion({ focus: { ...config.promotion.focus, desktop: event.target.value } })} /></label>
+              <label><span>手机端画面焦点</span><input value={config.promotion.focus.mobile} placeholder="50% 50%" onChange={(event) => updatePromotion({ focus: { ...config.promotion.focus, mobile: event.target.value } })} /></label>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section className="manager-form-section">
+        <header><span>03</span><div><h2>视频素材</h2><p>最多 8 段；上传后会压缩至适合网页播放的 MP4，并自动截取首帧。</p></div></header>
         <div className="manager-moment-list">
           {config.moments.map((moment, index) => {
             const selected = availableVideos.find(({ video }) => video.id === moment.videoId);

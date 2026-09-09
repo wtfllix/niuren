@@ -37,7 +37,8 @@ function remainingTime(value: string | null, now: number) {
   return days ? `${days} 天 ${hours} 小时 ${minutes} 分 ${seconds} 秒` : `${hours} 小时 ${minutes} 分 ${seconds} 秒`;
 }
 
-function matchTime(value: string) {
+function matchTime(value: string | null) {
+  if (!value) return { date: "日期待定", time: "时间待定" };
   const date = new Date(value);
   return {
     date: new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", weekday: "short" }).format(date),
@@ -246,7 +247,7 @@ export function ShanghaiPrediction() {
           <div className="sh-match-versus">{teams.map((team, index) => <div className="sh-match-side" key={team?.id ?? index}>
             {team ? <><TeamMark team={team} size={44} /><strong>{team.shortName}</strong></> : <><span className="sh-match-tbd">?</span><strong>待定</strong></>}
           </div>)}<b className="sh-match-format">BO{match.bestOf}</b></div>
-          <time className="sh-match-clock" dateTime={match.startsAt}>{starts.time}</time>
+          <time className="sh-match-clock" dateTime={match.startsAt ?? undefined}>{starts.time}</time>
         </article>;
       })}</div>
     </section>}

@@ -127,7 +127,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   const [error, setError] = useState("");
   const expanded = viewPreference?.pathname === pathname
     ? viewPreference.expanded
-    : !["/ranking", "/games/shanghai-2026"].includes(pathname);
+    : false;
   const setExpanded = (nextExpanded: boolean) => {
     setViewPreference({ pathname, expanded: nextExpanded });
   };

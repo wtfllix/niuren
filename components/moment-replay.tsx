@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeftIcon, ArrowUpRightIcon, PlayIcon } from "@/components/icons";
 import { createDanmakuFeedItems } from "@/lib/comment-feed";
 import type { PublicCommentFeedResponse } from "@/lib/comment-types";
 import { formatDate } from "@/lib/format";
-import type { ResolvedHomeMoment } from "@/lib/home-moments";
+import type { HomePromotion, ResolvedHomeMoment } from "@/lib/home-moments";
 import {
   DEFAULT_MEDIA_ROUTE_INDEX,
   getMediaRouteOrder,
@@ -16,7 +17,12 @@ import {
 type MomentReplayProps = {
   intervalMs: number;
   moments: ResolvedHomeMoment[];
+  promotion?: HomePromotion;
 };
+
+type ReplayItem =
+  | ({ kind: "moment" } & ResolvedHomeMoment)
+  | (NonNullable<MomentReplayProps["promotion"]> & { kind: "promotion" });
 
 const trackPositions = [15, 35, 56, 74];
 const replayPlaybackRate = 0.9;
@@ -39,7 +45,7 @@ function getBufferedSeconds(video: HTMLVideoElement) {
   return 0;
 }
 
-export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
+export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [comments, setComments] = useState<PublicCommentFeedResponse["comments"]>([]);
   const [isPageVisible, setIsPageVisible] = useState(true);
@@ -58,7 +64,13 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
   const pendingResumeTimeRef = useRef<number | null>(null);
   const loadTimeoutRef = useRef<number | null>(null);
   const stallTimeoutRef = useRef<number | null>(null);
-  const current = moments[activeIndex];
+  const momentItems: ReplayItem[] = moments.map((moment) => ({ ...moment, kind: "moment" }));
+  const promotionItem: ReplayItem | undefined = promotion ? { ...promotion, kind: "promotion" } : undefined;
+  const items = promotionItem
+    ? promotionItem.placement === "first" ? [promotionItem, ...momentItems] : [...momentItems, promotionItem]
+    : momentItems;
+  const current = items[activeIndex];
+  const currentVideoSrc = current?.kind === "moment" ? current.videoSrc : undefined;
 
   const clearLoadTimeout = () => {
     if (loadTimeoutRef.current === null) return;
@@ -85,7 +97,7 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
   const switchToNextVideoRoute = () => {
     const video = videoRef.current;
-    if (!video || !current || !playbackRequested) return;
+    if (!video || current?.kind !== "moment" || !playbackRequested) return;
     clearLoadTimeout();
     clearStallTimeout();
 
@@ -187,13 +199,14 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
   useEffect(() => {
     if (
       hasAutoPlayedRef.current
+      || current?.kind !== "moment"
       || !automaticPlaybackAllowed
       || reduceMotion
       || !isInViewport
     ) return;
     hasAutoPlayedRef.current = true;
     setPlaybackRequested(true);
-  }, [automaticPlaybackAllowed, isInViewport, reduceMotion]);
+  }, [automaticPlaybackAllowed, current?.kind, isInViewport, reduceMotion]);
 
   useEffect(() => {
     if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
@@ -205,7 +218,7 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
     pendingResumeTimeRef.current = null;
     setVideoRouteIndex(routeOrderRef.current[0]);
     setVideoUnavailable(false);
-  }, [current?.videoSrc]);
+  }, [currentVideoSrc]);
 
   useEffect(() => () => {
     if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
@@ -245,52 +258,52 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
   }, [activeIndex, paused, playbackRequested, videoRouteIndex, videoUnavailable]);
 
   useEffect(() => {
-    if (playbackRequested || reduceMotion || !isPageVisible || !isInViewport || moments.length < 2) return;
+    if (playbackRequested || reduceMotion || !isPageVisible || !isInViewport || items.length < 2) return;
     const timer = window.setTimeout(
-      () => setActiveIndex((current) => (current + 1) % moments.length),
+      () => setActiveIndex((current) => (current + 1) % items.length),
       intervalMs,
     );
     return () => window.clearTimeout(timer);
-  }, [activeIndex, intervalMs, isInViewport, isPageVisible, moments.length, playbackRequested, reduceMotion]);
+  }, [activeIndex, intervalMs, isInViewport, isPageVisible, items.length, playbackRequested, reduceMotion]);
 
   const currentComments = useMemo(
-    () => comments.filter((comment) => comment.personId === current?.personId).slice(0, 2),
-    [comments, current?.personId],
+    () => current?.kind === "moment" ? comments.filter((comment) => comment.personId === current.personId).slice(0, 2) : [],
+    [comments, current],
   );
   const displayItems = useMemo(
-    () => current ? createDanmakuFeedItems(current.messages, currentComments, 4) : [],
+    () => current?.kind === "moment" ? createDanmakuFeedItems(current.messages, currentComments, 4) : [],
     [current, currentComments],
   );
 
   if (!current) return null;
 
   const playMoment = (index: number) => {
-    const nextIndex = (index + moments.length) % moments.length;
+    const nextIndex = (index + items.length) % items.length;
     if (nextIndex === activeIndex && videoRef.current?.ended) videoRef.current.currentTime = 0;
     setActiveIndex(nextIndex);
-    setPlaybackRequested(true);
+    setPlaybackRequested(items[nextIndex]?.kind === "moment");
   };
 
   const showNextPoster = () => {
     setPlaybackRequested(false);
-    setActiveIndex((index) => (index + 1) % moments.length);
+    setActiveIndex((index) => (index + 1) % items.length);
   };
 
   return (
     <section
       ref={replayRef}
       className="moment-replay"
-      aria-label="暧昧瞬间回放"
+      aria-label="首页精选轮播"
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft") playMoment(activeIndex - 1);
         if (event.key === "ArrowRight") playMoment(activeIndex + 1);
         if (event.key === "Home") playMoment(0);
-        if (event.key === "End") playMoment(moments.length - 1);
+        if (event.key === "End") playMoment(items.length - 1);
       }}
     >
       <header className="moment-replay-header">
         <div className="moment-replay-current" aria-live="polite">
-          <p>{current.personName} · {formatDate(current.date)}</p>
+          <p>{current.kind === "promotion" ? current.eyebrow : `${current.personName} · ${formatDate(current.date)}`}</p>
           <h2>{current.shortTitle}</h2>
         </div>
       </header>
@@ -302,7 +315,21 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
           "--moment-focus-mobile": current.focus.mobile,
         } as CSSProperties}
       >
-        <video
+        {current.kind === "promotion" ? <>
+          <Image
+            key={current.id}
+            className="moment-replay-image"
+            src={current.imageSrc}
+            alt=""
+            fill
+            sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1200px) 60vw, 720px"
+            preload
+          />
+          <div className="moment-promotion-copy">
+            <strong>{current.headline}</strong>
+            <span>{current.description}</span>
+          </div>
+        </> : <video
           ref={videoRef}
           key={current.videoId}
           className="moment-replay-image"
@@ -335,21 +362,29 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
           onStalled={monitorPlaybackStall}
           onError={switchToNextVideoRoute}
           onEnded={showNextPoster}
-        />
+        />}
         <div className="moment-replay-shade" aria-hidden="true" />
-        {!playbackRequested ? (
-          <button
-            className="moment-video-play"
-            type="button"
-            onClick={() => playMoment(activeIndex)}
-            aria-label={`播放当前片段：${current.shortTitle}`}
-          >
-            <PlayIcon />
-            <span>播放片段</span>
-          </button>
-        ) : null}
+        <div className="moment-stage-actions">
+          {current.kind === "promotion" ? <Link className="moment-watch-button is-promotion" href={current.href}>
+            {current.actionLabel}<ArrowUpRightIcon />
+          </Link> : <>
+            {!playbackRequested ? <button
+              className="moment-video-play"
+              type="button"
+              onClick={() => playMoment(activeIndex)}
+              aria-label={`播放当前片段：${current.shortTitle}`}
+            >
+              <PlayIcon />
+              <span>播放片段</span>
+            </button> : null}
+            <a className="moment-watch-button" href={current.bilibiliUrl} target="_blank" rel="noopener noreferrer">
+              <PlayIcon />
+              观看原片
+            </a>
+          </>}
+        </div>
 
-        <div key={`${current.videoId}-danmaku`} className="moment-replay-danmaku">
+        <div key={`${current.kind === "moment" ? current.videoId : current.id}-danmaku`} className="moment-replay-danmaku">
           {displayItems.map((item, index) => {
             const style = {
               "--track": `${trackPositions[index % trackPositions.length]}%`,
@@ -378,32 +413,26 @@ export function MomentReplay({ intervalMs, moments }: MomentReplayProps) {
 
       <footer className="moment-replay-footer">
         <div className="moment-replay-controls">
-          <button type="button" onClick={() => playMoment(activeIndex - 1)} aria-label="播放上一段">
+          <button type="button" onClick={() => playMoment(activeIndex - 1)} aria-label="查看上一项">
             <ArrowLeftIcon />
           </button>
-          <div className="moment-replay-dots" aria-label="选择回放片段">
-            {moments.map((moment, index) => (
+          <div className="moment-replay-dots" aria-label="选择轮播内容">
+            {items.map((item, index) => (
               <button
-                key={moment.videoId}
+                key={item.kind === "moment" ? item.videoId : item.id}
                 type="button"
                 className={index === activeIndex ? "is-active" : ""}
                 onClick={() => playMoment(index)}
-                aria-label={`播放第 ${index + 1} 段：${moment.personName}`}
+                aria-label={`查看第 ${index + 1} 项：${item.kind === "moment" ? item.personName : item.shortTitle}`}
                 aria-current={index === activeIndex ? "true" : undefined}
               />
             ))}
           </div>
-          <button type="button" onClick={() => playMoment(activeIndex + 1)} aria-label="播放下一段">
+          <button type="button" onClick={() => playMoment(activeIndex + 1)} aria-label="查看下一项">
             <ArrowLeftIcon className="is-next" />
           </button>
         </div>
 
-        <div className="moment-replay-actions">
-          <a className="moment-watch-button" href={current.bilibiliUrl} target="_blank" rel="noopener noreferrer">
-            <PlayIcon />
-            观看原片
-          </a>
-        </div>
       </footer>
     </section>
   );

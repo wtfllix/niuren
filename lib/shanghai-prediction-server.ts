@@ -95,7 +95,7 @@ async function readResults(client: Pick<PoolClient, "query">, tournamentId: stri
 
 async function readMatches(client: Pick<PoolClient, "query">, tournamentId: string) {
   const result = await client.query<{
-    id: string; stage: string; starts_at: Date; best_of: 1 | 3 | 5;
+    id: string; stage: string; starts_at: Date | null; best_of: 1 | 3 | 5;
     team_a_id: string | null; team_a_name: string | null; team_a_short_name: string | null; team_a_logo: string | null;
     team_b_id: string | null; team_b_name: string | null; team_b_short_name: string | null; team_b_logo: string | null;
   }>(
@@ -105,7 +105,7 @@ async function readMatches(client: Pick<PoolClient, "query">, tournamentId: stri
      FROM tournament_matches match
      LEFT JOIN teams team_a ON team_a.id=match.team_a_id
      LEFT JOIN teams team_b ON team_b.id=match.team_b_id
-     WHERE match.tournament_id=$1 ORDER BY match.starts_at,match.display_order`,
+     WHERE match.tournament_id=$1 ORDER BY match.starts_at NULLS LAST,match.display_order`,
     [tournamentId],
   );
   const team = (id: string | null, name: string | null, shortName: string | null, logo: string | null): PredictionTeam | null => (
@@ -114,7 +114,7 @@ async function readMatches(client: Pick<PoolClient, "query">, tournamentId: stri
   return result.rows.map((row): TournamentMatch => ({
     id: row.id,
     stage: row.stage,
-    startsAt: row.starts_at.toISOString(),
+    startsAt: row.starts_at?.toISOString() ?? null,
     bestOf: row.best_of,
     teamA: team(row.team_a_id, row.team_a_name, row.team_a_short_name, row.team_a_logo),
     teamB: team(row.team_b_id, row.team_b_name, row.team_b_short_name, row.team_b_logo),
@@ -177,11 +177,11 @@ export async function getPublicTournament(slug: string, headers: Headers) {
 export async function saveTournamentSchedule(
   slug: string,
   actor: string,
-  matches: { id: string; stage: string; startsAt: string; teamAId: string | null; teamBId: string | null; bestOf: 1 | 3 | 5 }[],
+  matches: { id: string; stage: string; startsAt: string | null; teamAId: string | null; teamBId: string | null; bestOf: 1 | 3 | 5 }[],
 ) {
   if (new Set(matches.map((match) => match.id)).size !== matches.length) throw new PredictionError("赛程节点 ID 不能重复。");
-  const parsed = matches.map((match) => ({ ...match, startsAt: new Date(match.startsAt) }));
-  if (parsed.some((match) => Number.isNaN(match.startsAt.getTime()))) throw new PredictionError("比赛时间无效。");
+  const parsed = matches.map((match) => ({ ...match, startsAt: match.startsAt === null ? null : new Date(match.startsAt) }));
+  if (parsed.some((match) => match.startsAt && Number.isNaN(match.startsAt.getTime()))) throw new PredictionError("比赛时间无效。");
   if (parsed.some((match) => match.teamAId && match.teamAId === match.teamBId)) throw new PredictionError("同一场比赛的双方队伍不能相同。");
   const pool = getDatabasePool();
   if (!pool) throw new PredictionError("数据库不可用。", 503);

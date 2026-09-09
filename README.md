@@ -207,6 +207,8 @@ openssl rand -hex 48
 
 ## 发布前验收
 
+数据库连接、上海冠军赛预测流程和边界测试步骤见 [测试指南](TESTING.md)。
+
 ```bash
 npm run verify:content
 npm run lint

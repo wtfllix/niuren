@@ -180,6 +180,10 @@ if (!allowMissingAudio) {
 
 const homeVideoReferences = new Set();
 const homePosterReferences = new Set();
+if (homeMoments.promotion) {
+  const promotionImage = publicFile(homeMoments.promotion.imageSrc, "/images/");
+  if (promotionImage && !fs.existsSync(promotionImage)) errors.push(`首页活动海报不存在：${homeMoments.promotion.imageSrc}`);
+}
 for (const moment of homeMoments.moments) {
   if (!knownVideoIds.has(moment.videoId)) errors.push(`首页精选“${moment.shortTitle}”引用了不存在的视频：${moment.videoId}`);
   const filePath = publicFile(moment.videoSrc, "/videos/home/");

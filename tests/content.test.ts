@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { people, personSchema } from "@/lib/content";
-import { homeMomentsConfig, homeMomentsSchema } from "@/lib/home-moments";
+import { homeMomentsConfig, homeMomentsSchema, resolveHomeMoments } from "@/lib/home-moments";
 import { music, musicSchema } from "@/lib/music";
 import { timelineEventSchema, timelineEvents } from "@/lib/timeline-events";
 import { videoSchema, videos } from "@/lib/videos";
@@ -103,6 +103,25 @@ describe("首页轮播内容", () => {
       moments: homeMomentsConfig.moments.map((moment, index) => index === 0 ? { ...moment, videoSrc: "/uploads/test.mp4" } : moment),
     });
     expect(result.success).toBe(false);
+  });
+
+  it("活动入口可关闭或调整到轮播末尾", () => {
+    const disabled = resolveHomeMoments({
+      ...homeMomentsConfig,
+      promotion: { ...homeMomentsConfig.promotion, enabled: false, placement: "last" },
+    });
+    expect(disabled.promotion).toBeUndefined();
+  });
+
+  it("拒绝外部活动入口和非图片目录海报", () => {
+    expect(homeMomentsSchema.safeParse({
+      ...homeMomentsConfig,
+      promotion: { ...homeMomentsConfig.promotion, href: "https://example.com" },
+    }).success).toBe(false);
+    expect(homeMomentsSchema.safeParse({
+      ...homeMomentsConfig,
+      promotion: { ...homeMomentsConfig.promotion, imageSrc: "/uploads/promotion.webp" },
+    }).success).toBe(false);
   });
 });
 

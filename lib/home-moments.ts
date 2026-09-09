@@ -24,8 +24,26 @@ const homeMomentSchema = z.object({
   messages: z.array(z.string().min(1).max(40)).max(8),
 });
 
+const homePromotionSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "活动 ID 只能包含小写字母、数字和连字符"),
+  enabled: z.boolean(),
+  placement: z.enum(["first", "last"]),
+  eyebrow: z.string().min(1).max(40),
+  shortTitle: z.string().min(1).max(32),
+  headline: z.string().min(1).max(32),
+  description: z.string().min(1).max(80),
+  imageSrc: z.string().regex(/^\/images\/[a-zA-Z0-9/_-]+\.(?:avif|webp|png|jpe?g)$/, "活动海报必须使用 images 目录下的图片"),
+  href: z.string().regex(/^\/(?!\/)[a-z0-9/_-]*$/, "活动入口必须是站内路径"),
+  actionLabel: z.string().min(1).max(16),
+  focus: z.object({
+    desktop: focusValueSchema,
+    mobile: focusValueSchema,
+  }),
+});
+
 export const homeMomentsSchema = z.object({
   intervalMs: z.number().int().min(5000).max(15000),
+  promotion: homePromotionSchema,
   moments: z.array(homeMomentSchema).max(8),
 }).superRefine((value, ctx) => {
   const videoIds = new Set<string>();
@@ -48,6 +66,7 @@ export const homeMomentsSchema = z.object({
 });
 
 export type HomeMoment = z.infer<typeof homeMomentSchema>;
+export type HomePromotion = z.infer<typeof homePromotionSchema>;
 export type HomeMomentsConfig = z.infer<typeof homeMomentsSchema>;
 
 function verifyHomeMomentFiles(moments: HomeMoment[]) {
@@ -64,9 +83,19 @@ function verifyHomeMomentFiles(moments: HomeMoment[]) {
   }
 }
 
+function verifyHomePromotionFile(promotion: HomePromotion) {
+  if (process.env.NODE_ENV === "test") return;
+  const absolutePath = path.resolve(process.cwd(), "public", promotion.imageSrc.slice(1));
+  const publicDirectory = path.resolve(process.cwd(), "public");
+  if (!absolutePath.startsWith(`${publicDirectory}${path.sep}`) || !fs.existsSync(absolutePath)) {
+    throw new Error(`首页活动海报不存在：${promotion.imageSrc}`);
+  }
+}
+
 export function parseHomeMoments(value: unknown) {
   const parsed = homeMomentsSchema.parse(value);
   verifyHomeMomentFiles(parsed.moments);
+  verifyHomePromotionFile(parsed.promotion);
   return parsed;
 }
 
@@ -100,7 +129,11 @@ export function resolveHomeMoments(value: unknown) {
       };
     });
 
-  return { intervalMs: parsed.intervalMs, moments };
+  return {
+    intervalMs: parsed.intervalMs,
+    promotion: parsed.promotion.enabled ? parsed.promotion : undefined,
+    moments,
+  };
 }
 
 export const homeMomentsConfig = parseHomeMoments(rawHomeMoments);

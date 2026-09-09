@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isSupportedImageType, MAX_IMAGE_SIZE, storePersonImage, storeRankingImage, storeTimelineEventImage, storeVideoImage } from "@/lib/local-image-storage";
+import { isSupportedImageType, MAX_IMAGE_SIZE, storeHomePromotionImage, storePersonImage, storeRankingImage, storeTimelineEventImage, storeVideoImage } from "@/lib/local-image-storage";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,9 @@ export async function POST(request: Request) {
         ? storeVideoImage
         : collection === "ranking"
           ? storeRankingImage
-          : storePersonImage;
+          : collection === "home-promotions"
+            ? storeHomePromotionImage
+            : storePersonImage;
     const storedPath = await storeImage({ bytes, mimeType: file.type, slug, imageName });
     return NextResponse.json({ ok: true, path: storedPath });
   } catch (error) {

@@ -95,6 +95,11 @@ export async function GET() {
           AND to_regclass('public.group_results') IS NOT NULL
           AND to_regclass('public.tournament_matches_tournament_time_idx') IS NOT NULL
           AND to_regclass('public.group_predictions_tournament_user_idx') IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'tournament_matches'
+              AND column_name = 'starts_at' AND is_nullable = 'YES'
+          )
         ) AS schema_ready`,
         [
           process.env.NIUREN_NOTES_ENABLED === "true",

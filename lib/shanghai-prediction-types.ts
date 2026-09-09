@@ -17,7 +17,7 @@ export type PredictionGroup = {
 export type TournamentMatch = {
   id: string;
   stage: string;
-  startsAt: string;
+  startsAt: string | null;
   bestOf: 1 | 3 | 5;
   teamA: PredictionTeam | null;
   teamB: PredictionTeam | null;

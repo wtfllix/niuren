@@ -13,6 +13,7 @@
   --stamp: #a44f3f;
   --line: rgba(40, 49, 40, 0.2);
   --shadow: 0 18px 50px rgba(41, 38, 29, 0.14);
+  --font-sans-cn: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -25,7 +26,7 @@ body {
     radial-gradient(circle at 18% 8%, rgba(255,255,255,.58), transparent 28rem),
     repeating-linear-gradient(0deg, rgba(77,60,35,.018) 0, rgba(77,60,35,.018) 1px, transparent 1px, transparent 4px),
     var(--paper);
-  font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-family: var(--font-sans-cn);
   line-height: 1.6;
   min-width: 320px;
 }
@@ -312,7 +313,7 @@ nav a:hover::after { left: 0; width: 100%; }
 .sh-schedule { width: 100%; min-width: 0; }
 .sh-schedule > header { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 11px; }
 .sh-schedule > header p { margin: 0; color: var(--stamp); font-size: 9px; font-weight: 900; letter-spacing: 0; }
-.sh-schedule > header h2 { margin: 3px 0 0; font: 800 25px/1.1 "Songti SC",serif; letter-spacing: 0; }
+.sh-schedule > header h2 { margin: 3px 0 0; font: 800 25px/1.1 var(--font-sans-cn); letter-spacing: 0; }
 .sh-schedule > header > span { color: var(--ink-soft); font-size: 9px; }
 .sh-schedule > header i { font-style: normal; }
 .sh-schedule-wide-hint { display: none; }
@@ -332,14 +333,14 @@ nav a:hover::after { left: 0; width: 100%; }
 .sh-workspace { display: flex; width: 100%; min-width: 0; flex-direction: column; }
 .sh-workspace > header { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 11px; }
 .sh-workspace > header p { margin: 0; color: var(--stamp); font-size: 9px; font-weight: 900; letter-spacing: 0; }
-.sh-workspace > header h2 { margin: 3px 0 0; font: 800 25px/1.1 "Songti SC",serif; letter-spacing: 0; }
+.sh-workspace > header h2 { margin: 3px 0 0; font: 800 25px/1.1 var(--font-sans-cn); letter-spacing: 0; }
 .sh-workspace > header > span { color: var(--ink-soft); font-size: 9px; }
 .sh-event-panel { position: relative; isolation: isolate; display: flex; min-width: 0; overflow: hidden; padding: 46px 38px 34px; color: #fffaf0; background: #243d36; }
 .sh-event-panel::before, .sh-event-panel::after { position: absolute; inset: 0; display: none; pointer-events: none; content: ""; }
 .sh-event-content { position: relative; z-index: 2; display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .sh-event-copy > p { margin: 0; color: #e2bd6a; font-size: 10px; font-weight: 900; letter-spacing: 0; }
-.sh-event-copy h1 { max-width: 320px; margin: 13px 0 0; font: 800 43px/1.08 "Songti SC","STSong",serif; letter-spacing: 0; }
-.sh-event-copy > strong { display: block; margin-top: 10px; color: #ef8068; font: 800 24px/1.2 "Songti SC","STSong",serif; }
+.sh-event-copy h1 { max-width: 320px; margin: 13px 0 0; font: 800 43px/1.08 var(--font-sans-cn); letter-spacing: 0; }
+.sh-event-copy > strong { display: block; margin-top: 10px; color: #ef8068; font: 800 24px/1.2 var(--font-sans-cn); }
 .sh-countdown { margin-top: 55px; padding-block: 19px; border-block: 1px solid rgba(255,250,240,.24); }
 .sh-countdown span { display: block; color: rgba(255,250,240,.65); font-size: 10px; }
 .sh-countdown strong { display: block; margin-top: 5px; color: white; font-size: 34px; font-weight: 900; font-variant-numeric: tabular-nums; }
@@ -365,7 +366,7 @@ nav a:hover::after { left: 0; width: 100%; }
 .sh-group { padding-top: 27px; }
 .sh-group-heading { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: end; gap: 12px; margin-bottom: 20px; }
 .sh-group-heading p, .sh-summary header p { margin: 0; color: var(--stamp); font-size: 9px; font-weight: 900; letter-spacing: 0; }
-.sh-group-heading h2, .sh-summary h2 { margin: 2px 0 0; font: 800 28px/1.1 "Songti SC",serif; letter-spacing: 0; }
+.sh-group-heading h2, .sh-summary h2 { margin: 2px 0 0; font: 800 28px/1.1 var(--font-sans-cn); letter-spacing: 0; }
 .sh-group-heading > span { color: var(--ink-soft); font-size: 10px; }
 .sh-group-heading > strong { min-width: 58px; padding: 5px 9px; color: white; background: var(--stamp); border-radius: 5px; text-align: center; font-size: 12px; }
 .sh-pick-table { overflow: hidden; border: 1px solid rgba(40,49,40,.24); border-radius: 6px; }
@@ -424,23 +425,23 @@ nav a:hover::after { left: 0; width: 100%; }
 .sh-total-score strong { font-size: 24px; }
 .sh-waiting { display: flex; min-height: 420px; align-items: center; justify-content: center; gap: 18px; padding: 30px; }
 .sh-waiting svg { color: var(--stamp); }
-.sh-waiting h2 { margin: 0; font: 800 27px/1.2 "Songti SC",serif; }
+.sh-waiting h2 { margin: 0; font: 800 27px/1.2 var(--font-sans-cn); }
 .sh-waiting p { max-width: 420px; margin: 6px 0 0; color: var(--ink-soft); font-size: 10px; }
 .sh-error { position: sticky; z-index: 29; bottom: 18px; max-width: 560px; margin: 15px auto 0; padding: 10px 15px; color: white; background: #8f3f34; border-radius: 5px; box-shadow: var(--shadow); text-align: center; font-size: 10px; }
 .sh-toast { position: fixed; z-index: 950; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 8px; padding: 12px 16px; color: white; background: var(--forest-dark); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; box-shadow: var(--shadow); font-size: 11px; }
 
 @media (min-width: 761px) {
-  .sh-event-panel { grid-column: 1 / -1; min-height: 210px; padding: 24px 30px; border-radius: 8px; }
+  .sh-event-panel { grid-column: 1 / -1; min-height: 176px; padding: 16px 30px; border-radius: 8px; }
   .sh-event-panel::before { z-index: 0; display: block; background: url("/images/shanghai-2026/hero.avif") center center / cover no-repeat; opacity: .52; }
   .sh-event-panel::after { z-index: 1; display: block; background: linear-gradient(180deg,rgba(13,31,26,.5) 0%,rgba(13,31,26,.68) 48%,rgba(13,31,26,.94) 100%); }
   .sh-event-content { display: grid; grid-template-columns: minmax(280px,1.1fr) minmax(230px,.8fr); grid-template-areas: "copy countdown" "stats stats"; column-gap: 34px; align-items: center; }
   .sh-event-copy { grid-area: copy; }
-  .sh-event-copy h1 { max-width: none; margin-top: 7px; font-size: 35px; }
-  .sh-event-copy > strong { margin-top: 5px; font-size: 19px; }
+  .sh-event-copy h1 { max-width: none; margin-top: 5px; font-size: 32px; }
+  .sh-event-copy > strong { margin-top: 3px; font-size: 17px; }
   .sh-countdown { grid-area: countdown; margin: 0; padding: 4px 0 4px 28px; border-block: 0; border-left: 1px solid rgba(255,250,240,.28); }
-  .sh-countdown strong { font-size: 36px; }
-  .sh-event-stats { grid-area: stats; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: 17px; padding-top: 12px; border-top: 1px solid rgba(255,250,240,.2); }
-  .sh-event-stats > div { min-height: 38px; border-bottom: 0; }
+  .sh-countdown strong { font-size: 32px; }
+  .sh-event-stats { grid-area: stats; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,250,240,.2); }
+  .sh-event-stats > div { min-height: 32px; border-bottom: 0; }
   .sh-pick-table { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; overflow: visible; border: 0; border-radius: 0; }
   .sh-pick-row { position: relative; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: minmax(280px,1fr) 52px; min-height: 332px; overflow: hidden; background: rgba(255,252,245,.86); border: 1px solid rgba(40,49,40,.24); border-radius: 8px 8px 5px 5px; box-shadow: 0 6px 13px rgba(40,49,40,.09); transform: translateY(0); transition: transform .2s ease,border-color .2s ease,box-shadow .2s ease,background .2s ease; }
   .sh-pick-row::before { position: absolute; z-index: 2; top: 0; left: 50%; width: 62px; height: 3px; background: rgba(40,49,40,.2); border-radius: 0 0 3px 3px; content: ""; transform: translateX(-50%); }
@@ -1281,6 +1282,7 @@ body::before { opacity: .08; }
 .manager-moment-body { display: grid; grid-template-columns: minmax(260px, .72fr) minmax(340px, 1.28fr); gap: 20px; padding: 18px 16px; }
 .manager-moment-preview { display: grid; align-content: start; gap: 9px; min-width: 0; }
 .manager-moment-preview video,
+.manager-moment-preview img,
 .manager-moment-preview > span { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #24343e; border-radius: 9px; }
 .manager-moment-preview > span { display: grid; place-items: center; color: #cbd7da; font-size: 11px; }
 .manager-moment-preview > input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
@@ -1298,6 +1300,7 @@ body::before { opacity: .08; }
   .manager-moment-body { grid-template-columns: 1fr; }
   .manager-moment-preview { grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); }
   .manager-moment-preview video,
+  .manager-moment-preview img,
   .manager-moment-preview > span { grid-row: 1 / 4; }
 }
 
@@ -1337,6 +1340,7 @@ body::before { opacity: .08; }
   .manager-moment-body { padding: 14px 12px; }
   .manager-moment-preview { grid-template-columns: 1fr; }
   .manager-moment-preview video,
+  .manager-moment-preview img,
   .manager-moment-preview > span { grid-row: auto; }
   .manager-moment > footer { align-items: flex-start; flex-direction: column; padding: 12px; }
   .comment-manager { padding: 18px 13px 30px; }
@@ -2472,7 +2476,7 @@ body::before { opacity: .17; }
 }
 .moment-replay-footer {
   display: grid;
-  grid-template-columns: minmax(230px, 1fr) auto;
+  grid-template-columns: 1fr;
   align-items: center;
   gap: 20px;
   min-height: 72px;
@@ -2480,7 +2484,6 @@ body::before { opacity: .17; }
   border-top: 1px solid rgba(255,255,255,.14);
   box-shadow: 0 -14px 34px rgba(7,13,17,.15);
 }
-.moment-replay-actions { display: grid; grid-template-columns: minmax(140px, 1fr); width: min(160px, 100%); }
 .moment-watch-button,
 .moment-timeline-link {
   display: inline-flex;
@@ -2507,7 +2510,7 @@ body::before { opacity: .17; }
 .moment-timeline-link { color: #e7edef; border: 1px solid rgba(255,255,255,.27); background: rgba(255,255,255,.055); }
 .moment-timeline-link:hover { color: white; background: rgba(255,255,255,.11); transform: translateY(-1px); }
 .moment-timeline-link span { color: #ff9d92; font-size: 14px; }
-.moment-replay-controls { display: grid; grid-template-columns: 35px minmax(110px, 210px) 35px; align-items: center; gap: 10px; width: max-content; }
+.moment-replay-controls { display: grid; grid-template-columns: 35px minmax(110px, 210px) 35px; align-items: center; justify-self: center; gap: 10px; width: max-content; }
 .moment-replay-controls > button {
   display: grid;
   width: 35px;
@@ -2566,11 +2569,35 @@ body::before { opacity: .17; }
     linear-gradient(180deg, rgba(5,10,14,.17), transparent 24%, transparent 72%, rgba(5,11,15,.28));
   box-shadow: inset 0 0 72px rgba(5,11,15,.12);
 }
-.moment-video-play {
+.moment-promotion-copy {
   position: absolute;
+  z-index: 2;
+  left: clamp(22px, 5vw, 54px);
+  bottom: clamp(24px, 5vw, 48px);
+  display: grid;
+  max-width: min(360px, 70%);
+  gap: 7px;
+  color: #fffaf0;
+  text-shadow: 0 2px 12px rgba(5,11,15,.72);
+}
+.moment-promotion-copy strong { font: 800 clamp(25px, 3.2vw, 38px)/1.1 var(--font-sans-cn); }
+.moment-promotion-copy span { font-size: 11px; font-weight: 750; line-height: 1.5; }
+.moment-watch-button.is-promotion { gap: 6px; }
+.moment-watch-button.is-promotion svg { fill: none; }
+.moment-stage-actions {
+  position: absolute;
+  z-index: 5;
   top: 50%;
   left: 50%;
-  z-index: 5;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transform: translate(-50%, -50%);
+}
+.moment-video-play {
   display: inline-flex;
   min-height: 46px;
   align-items: center;
@@ -2582,11 +2609,10 @@ body::before { opacity: .17; }
   border-radius: 999px;
   box-shadow: 0 10px 28px rgba(0,0,0,.28);
   backdrop-filter: blur(8px);
-  transform: translate(-50%, -50%);
   cursor: pointer;
   font-weight: 800;
 }
-.moment-video-play:hover { background: rgba(8,18,24,.88); transform: translate(-50%, -50%) scale(1.03); }
+.moment-video-play:hover { background: rgba(8,18,24,.88); transform: scale(1.03); }
 .moment-video-play svg { width: 18px; height: 18px; fill: currentColor; }
 .moment-replay-danmaku { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .moment-danmaku-item {
@@ -2695,11 +2721,13 @@ body::before { opacity: .17; }
   .moment-replay-current h2 { font-size: 19px; }
   .moment-replay-stage { height: auto; aspect-ratio: 16 / 10; }
   .moment-replay-image { object-position: var(--moment-focus-mobile); }
+  .moment-promotion-copy { left: 20px; bottom: 22px; max-width: 76%; }
+  .moment-promotion-copy strong { font-size: clamp(23px, 7vw, 31px); }
   .moment-danmaku-item { padding: 5px 9px; font-size: 11px; }
   .moment-danmaku-item:nth-child(n + 5) { display: none; }
   .moment-replay-footer { grid-template-columns: 1fr; gap: 14px; min-height: 0; padding: 17px 21px 20px; }
   .moment-replay-controls { justify-self: stretch; grid-template-columns: 35px 1fr 35px; width: 100%; }
-  .moment-replay-actions { width: 100%; }
+  .moment-stage-actions { flex-direction: column; }
 }
 
 @media (max-width: 430px) {
@@ -3182,6 +3210,8 @@ body::before { opacity: .17; }
 .sh-manager-schedule { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .sh-manager-schedule fieldset { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .sh-manager-schedule legend, .sh-manager-schedule .is-remove { grid-column: 1 / -1; }
+.sh-manager-schedule .sh-manager-time-tbd { display: flex; min-height: 39px; align-items: center; align-self: end; gap: 7px; color: var(--ink); }
+.sh-manager-schedule .sh-manager-time-tbd input { width: 16px; min-width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--forest); }
 .sh-manager-schedule .is-remove { color: #8f3f34; background: transparent; border-color: rgba(143,63,52,.35); box-shadow: none; }
 .sh-manager-empty { margin: 0; padding: 16px; color: var(--ink-soft); background: rgba(40,49,40,.04); border: 1px dashed rgba(40,49,40,.22); border-radius: 6px; text-align: center; font-size: 10px; }
 .sh-manager fieldset { display: grid; min-width: 0; gap: 9px; margin: 0; padding: 14px; border: 1px solid rgba(40,49,40,.22); border-radius: 6px; }

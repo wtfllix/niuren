@@ -18,7 +18,7 @@ const action = z.discriminatedUnion("action", [
     matches: z.array(z.object({
       id,
       stage: z.string().trim().min(1).max(40),
-      startsAt: z.iso.datetime({ offset: true }),
+      startsAt: z.iso.datetime({ offset: true }).nullable(),
       teamAId: id.nullable(),
       teamBId: id.nullable(),
       bestOf: z.union([z.literal(1), z.literal(3), z.literal(5)]),
