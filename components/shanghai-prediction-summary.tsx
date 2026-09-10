@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { Share2 } from "lucide-react";
 import type { GroupPrediction, PredictionGroup, PredictionTeam } from "@/lib/shanghai-prediction-types";
 
 const posterWidth = 1086;
 const posterHeight = 1448;
 const templateUrl = "/images/shanghai-2026/summary-template.png";
+const posterFilename = "champions-shanghai-2026-group-picks.png";
 
 const columns = [
   { logoX: 41, textX: 139, textWidth: 102 },
@@ -27,6 +28,23 @@ function loadImage(src: string) {
     image.onerror = () => reject(new Error(`Unable to load ${src}`));
     image.src = src;
   });
+}
+
+function canvasBlob(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("汇总图生成失败")), "image/png");
+  });
+}
+
+function supportsNativeFileShare(file: File) {
+  try {
+    return window.matchMedia("(max-width: 760px), (pointer: coarse)").matches
+      && typeof navigator.share === "function"
+      && typeof navigator.canShare === "function"
+      && navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
 }
 
 function drawFittedImage(context: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, size: number) {
@@ -72,6 +90,8 @@ export function ShanghaiPredictionSummaryPoster({ groups, predictions }: { group
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -126,13 +146,50 @@ export function ShanghaiPredictionSummaryPoster({ groups, predictions }: { group
     return () => { cancelled = true; };
   }, [groups, predictions]);
 
-  function download() {
+  async function download() {
     const canvas = canvasRef.current;
-    if (!canvas || !ready) return;
-    const link = document.createElement("a");
-    link.download = "champions-shanghai-2026-group-picks.png";
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    if (!canvas || !ready || saving) return;
+    const coarsePointer = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    const insecureLanPreview = coarsePointer && !window.isSecureContext ? window.open("", "_blank") : null;
+    setSaving(true);
+    setSaveStatus("");
+    try {
+      const blob = await canvasBlob(canvas);
+      const file = new File([blob], posterFilename, { type: "image/png" });
+      if (supportsNativeFileShare(file)) {
+        try {
+          insecureLanPreview?.close();
+          await navigator.share({ files: [file], title: "2026 上海冠军赛小组赛竞猜" });
+          setSaveStatus("已打开系统保存菜单");
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      if (insecureLanPreview) {
+        insecureLanPreview.location.replace(url);
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        setSaveStatus("图片已打开，请长按保存");
+        return;
+      }
+      const link = document.createElement("a");
+      link.download = posterFilename;
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+      setSaveStatus("汇总图已生成");
+    } catch {
+      insecureLanPreview?.close();
+      setSaveStatus("保存失败，请稍后重试");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <div className="sh-summary-poster">
@@ -149,8 +206,8 @@ export function ShanghaiPredictionSummaryPoster({ groups, predictions }: { group
       </span>}
     </div>
     <div className="sh-summary-poster-actions">
-      <span>{predictions.length === 4 ? "已生成完整竞猜图" : `已填入 ${predictions.length} / 4 组`}</span>
-      <button type="button" disabled={!ready} onClick={download}><Download size={17} />保存汇总图</button>
+      <span role="status">{saveStatus || (predictions.length === 4 ? "已生成完整竞猜图" : `已填入 ${predictions.length} / 4 组`)}</span>
+      <button type="button" disabled={!ready || saving} onClick={() => void download()}><Share2 size={18} />{saving ? "正在生成…" : "分享 / 保存汇总图"}</button>
     </div>
   </div>;
 }

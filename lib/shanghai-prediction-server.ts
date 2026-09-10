@@ -52,6 +52,13 @@ type GroupTeamRow = {
   standing_position: number | null;
 };
 
+type PredictionStatRow = {
+  group_id: string;
+  team_id: string;
+  undefeated_count: number;
+  qualified_count: number;
+};
+
 const knockoutSelectionCounts = { quarterfinal: 4, semifinal: 2, final: 1 } as const;
 const knockoutResultCounts = { quarterfinal: 4, semifinal: 2, final: 1 } as const;
 const knockoutEligibleCounts = { quarterfinal: 8, semifinal: 4, final: 2 } as const;
@@ -199,7 +206,7 @@ export async function getPublicTournament(slug: string, headers: Headers) {
   if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
   const session = await accountSession(headers);
   const tournament = await tournamentRow(slug, pool);
-  const [groupRows, countRows, participantRows, results, predictions, matches, stages] = await Promise.all([
+  const [groupRows, countRows, statRows, participantRows, results, predictions, matches, stages] = await Promise.all([
     pool.query<GroupTeamRow>(
       `SELECT g.id AS group_id,g.name AS group_name,g.display_order AS group_order,
         t.id AS team_id,t.name AS team_name,t.short_name,t.logo_path,gt.display_order AS team_order,
@@ -215,6 +222,17 @@ export async function getPublicTournament(slug: string, headers: Headers) {
        LEFT JOIN group_predictions p ON p.group_id=g.id
        WHERE g.tournament_id=$1 GROUP BY g.id`, [tournament.id],
     ),
+    pool.query<PredictionStatRow>(
+      `SELECT g.id AS group_id,gt.team_id,
+         COUNT(p.id) FILTER (WHERE p.undefeated_team_id=gt.team_id)::integer AS undefeated_count,
+         COUNT(p.id) FILTER (WHERE p.qualified_team_id=gt.team_id)::integer AS qualified_count
+       FROM tournament_groups g
+       JOIN tournament_group_teams gt ON gt.group_id=g.id AND gt.tournament_id=g.tournament_id
+       LEFT JOIN group_predictions p ON p.group_id=g.id AND p.tournament_id=g.tournament_id
+       WHERE g.tournament_id=$1
+       GROUP BY g.id,g.display_order,gt.team_id,gt.display_order
+       ORDER BY g.display_order,gt.display_order`, [tournament.id],
+    ),
     pool.query<{ count: number }>(
       `SELECT COUNT(*)::integer AS count FROM (
          SELECT user_id FROM group_predictions WHERE tournament_id=$1
@@ -228,6 +246,7 @@ export async function getPublicTournament(slug: string, headers: Headers) {
   ]);
   const counts = new Map(countRows.rows.map((row) => [row.group_id, row.count]));
   const groups = buildGroups(groupRows.rows, counts);
+  const stats = new Map(statRows.rows.map((row) => [`${row.group_id}:${row.team_id}`, row]));
   const phase = phaseFor(tournament, results.length, groups.length);
   const scores = phase === "completed" && session
     ? predictions.map((prediction) => scoreGroup(prediction, results.find((result) => result.groupId === prediction.groupId)!))
@@ -244,6 +263,14 @@ export async function getPublicTournament(slug: string, headers: Headers) {
       serverTime: tournament.server_now.toISOString(),
     },
     groups,
+    predictionStats: groups.map((group) => ({
+      groupId: group.id,
+      participantCount: group.participantCount,
+      teams: group.teams.map((team) => {
+        const stat = stats.get(`${group.id}:${team.id}`);
+        return { teamId: team.id, undefeatedCount: stat?.undefeated_count ?? 0, qualifiedCount: stat?.qualified_count ?? 0 };
+      }),
+    })),
     matches,
     stages,
     participantCount: participantRows.rows[0]?.count ?? 0,

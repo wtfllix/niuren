@@ -616,6 +616,12 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 
 以后增加迁移文件时按编号依次执行，并在发布记录中注明。不要假设把文件放进 `docker-entrypoint-initdb.d` 就会作用于已有数据卷。
 
+`019-champions-coin-thresholds.sql` 将竞猜硬币门槛调整为银币 10 分、金币 18 分、钻石 27 分，并修正已有积分记录的硬币等级。已有数据卷升级时应先备份，再执行：
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/019-champions-coin-thresholds.sql
+```
+
 ### 从 v1.0.x 升级到 v1.1.0
 
 已有数据卷不会自动执行 `004-niuren-notes.sql`，按以下顺序升级：

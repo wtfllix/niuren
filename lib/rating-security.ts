@@ -51,6 +51,13 @@ export function validRatingOrigin(request: NextRequest) {
   const allowed = new Set([new URL(siteConfig.url).origin]);
   if (process.env.NODE_ENV !== "production") {
     allowed.add(request.nextUrl.origin);
+    const requestHost = request.headers.get("host");
+    try {
+      const originUrl = new URL(origin);
+      if (requestHost && originUrl.protocol === request.nextUrl.protocol && originUrl.host === requestHost) return true;
+    } catch {
+      return false;
+    }
     for (const allowedOrigin of [...allowed]) {
       const loopback = new URL(allowedOrigin);
       if (loopback.hostname === "localhost") loopback.hostname = "127.0.0.1";

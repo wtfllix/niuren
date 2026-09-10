@@ -20,13 +20,19 @@ function payload(phase, predictions = []) {
   const results = groups.map((group) => ({ groupId: group.id, undefeatedQualifiedTeamId: group.teams[0].id, secondQualifiedTeamId: group.teams[1].id }));
   const scores = predictions.map((prediction) => ({ groupId: prediction.groupId, score: 3, undefeatedHit: "perfect", qualifiedHit: "qualified" }));
   const matches = [
-    { id: "match-a1", stage: "A 组首轮", startsAt: "2026-09-24T08:00:00.000Z", status: "completed", teamAScore: 2, teamBScore: 1, bestOf: 3, teamA: groups[0].teams[0], teamB: groups[0].teams[1] },
+    { id: "match-a1", stage: "A 组首轮", startsAt: "2026-09-23T08:00:00.000Z", status: "completed", teamAScore: 2, teamBScore: 1, bestOf: 3, teamA: groups[0].teams[0], teamB: groups[0].teams[1] },
     { id: "match-b1", stage: "B 组首轮", startsAt: "2026-09-24T11:00:00.000Z", status: "live", teamAScore: 1, teamBScore: 1, bestOf: 3, teamA: groups[1].teams[0], teamB: groups[1].teams[1] },
     { id: "match-tbd", stage: "胜者组", startsAt: null, status: "scheduled", teamAScore: null, teamBScore: null, bestOf: 3, teamA: null, teamB: null },
   ];
   return {
-    tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z", predictionLockAt: phase === "open" ? "2099-09-24T04:00:00.000Z" : "2026-09-24T04:00:00.000Z", phase, serverTime: "2026-09-08T08:00:00.000Z" },
-    groups, matches, participantCount: 128, authenticated: true, myPredictions: predictions,
+    tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z", predictionLockAt: phase === "open" ? "2099-09-24T04:00:00.000Z" : "2026-09-24T04:00:00.000Z", phase, serverTime: "2026-09-24T02:00:00.000Z" },
+    groups,
+    predictionStats: groups.map((group) => ({
+      groupId: group.id,
+      participantCount: 10,
+      teams: group.teams.map((team, index) => ({ teamId: team.id, undefeatedCount: 4 - index, qualifiedCount: index + 1 })),
+    })),
+    matches, participantCount: 128, authenticated: true, myPredictions: predictions,
     results: phase === "completed" ? results : [], score: phase === "completed" ? { total: scores.length * 3, maximum: 12, groups: scores } : null,
   };
 }
@@ -69,7 +75,20 @@ try {
     }
     await expect(page.getByText("目前得分")).toBeVisible();
     await expect(page.getByText("0 / 30 分")).toBeVisible();
-    if (viewport.width >= 1200) await expect(page.getByLabel("竞猜硬币分数说明")).toBeVisible();
+    if (viewport.width >= 1200) {
+      const coinGuide = page.getByLabel("竞猜硬币分数说明");
+      await expect(coinGuide).toBeVisible();
+      await expect(coinGuide).toContainText("铜币参与");
+      await expect(coinGuide).toContainText("银币10 分");
+      await expect(coinGuide).toContainText("金币18 分");
+      await expect(coinGuide).toContainText("钻石27 分");
+      const stageScores = page.getByLabel("各阶段得分");
+      await expect(stageScores).toBeVisible();
+      await expect(stageScores).toContainText("小组赛0/ 12");
+      await expect(stageScores).toContainText("八强0/ 8");
+      await expect(stageScores).toContainText("半决赛0/ 6");
+      await expect(stageScores).toContainText("决赛0/ 4");
+    }
     else await expect(page.getByLabel("竞猜硬币分数说明")).toBeHidden();
     await expect(page.getByText("128 人")).toBeVisible();
     await expect(page.getByRole("heading", { name: "小组赛赛程" })).toBeVisible();
@@ -77,10 +96,34 @@ try {
     await expect(page.getByText("实时排名").first()).toBeVisible();
     await expect(page.locator(".sh-live-ranking").first()).toContainText("2-0");
     await expect(page.locator(".sh-live-ranking").first()).toContainText("0-2");
+    if (viewport.width <= 760) {
+      const mobileRanking = await page.locator(".sh-live-ranking").first().evaluate((node) => {
+        const list = node.querySelector("ol");
+        const last = list?.lastElementChild;
+        const listRect = list?.getBoundingClientRect();
+        const lastRect = last?.getBoundingClientRect();
+        return {
+          columns: list ? getComputedStyle(list).gridTemplateColumns.split(" ").length : 0,
+          fullyVisible: Boolean(listRect && lastRect && lastRect.right <= listRect.right + 1),
+          noOverflow: Boolean(list && list.scrollWidth <= list.clientWidth),
+        };
+      });
+      expect(mobileRanking).toEqual({ columns: 4, fullyVisible: true, noOverflow: true });
+    }
     const rules = page.locator(".sh-wizard-progress small");
     await expect(rules).toContainText("每组选 1 支 2-0 队伍与 1 支其他晋级队伍");
     await expect(rules).toContainText("2-0 命中得 2 分；未 2-0 但晋级得 1 分；另一支晋级命中得 1 分");
+    expect(await rules.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(11);
+    expect(await page.locator(".sh-wizard-progress > strong").evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(24);
     await expect(page.locator(".sh-match-card")).toHaveCount(3);
+    if (viewport.width <= 760) {
+      await expect.poll(() => page.locator(".sh-schedule-track").evaluate((node) => node.scrollLeft)).toBeGreaterThan(100);
+      const todayOffset = await page.locator(".sh-schedule-track").evaluate((track) => {
+        const todayMatch = track.children.item(1);
+        return todayMatch ? Math.abs(todayMatch.getBoundingClientRect().left - track.getBoundingClientRect().left) : Number.POSITIVE_INFINITY;
+      });
+      expect(todayOffset).toBeLessThanOrEqual(12);
+    }
     const completedMatch = page.locator(".sh-match-card").filter({ hasText: "A 组首轮" });
     await expect(completedMatch).toHaveClass(/is-completed/);
     await expect(completedMatch.locator(".sh-match-clock.is-score")).toHaveText("2 : 1");
@@ -207,7 +250,24 @@ try {
   await expect(page.getByText("12 / 12 分")).toBeVisible();
   const poster = page.locator(".sh-summary-poster canvas");
   await expect(poster).toHaveAttribute("data-ready", "true");
+  await expect(poster).toHaveAttribute("width", "1086");
+  await expect(poster).toHaveAttribute("height", "1448");
+  expect((await poster.boundingBox())?.width).toBeLessThanOrEqual(400);
+  const analysis = page.getByLabel("预测数据分析");
+  await expect(analysis).toBeVisible();
+  const aChart = page.getByRole("group", { name: "A 组预测选择率" });
+  await expect(aChart).toBeVisible();
+  await expect(aChart.getByLabel("NRG 40%，4 票")).toBeVisible();
+  await expect(aChart.locator(".sh-analysis-bar")).toHaveCount(2);
+  await page.getByRole("button", { name: "B 组数据" }).click();
+  const bChart = page.getByRole("group", { name: "B 组预测选择率" });
+  await expect(bChart.getByLabel("VIT 40%，4 票")).toBeVisible();
+  expect(await bChart.locator(".sh-analysis-bar").first().evaluate((bar) => [...bar.children].map((segment) => getComputedStyle(segment).flexGrow))).toEqual(["4", "3", "2", "1"]);
   await expect(page.getByRole("button", { name: "保存汇总图" })).toBeEnabled();
+  const posterDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "保存汇总图" }).click();
+  expect((await posterDownload).suggestedFilename()).toBe("champions-shanghai-2026-group-picks.png");
+  await expect(page.getByRole("status").filter({ hasText: "汇总图已生成" })).toBeVisible();
   const filledLogoPixel = await poster.evaluate((canvas) => {
     const context = canvas.getContext("2d");
     const [red, green, blue, alpha] = context.getImageData(58, 759, 1, 1).data;
@@ -224,7 +284,15 @@ try {
   await page.getByRole("button", { name: "汇总", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".sh-summary-poster canvas")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByLabel("预测数据分析")).toBeHidden();
   await expect(page.getByRole("button", { name: "保存汇总图" })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: ({ files }) => files?.[0]?.type === "image/png" });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async ({ files }) => { window.__sharedPosterName = files?.[0]?.name; } });
+  });
+  await page.getByRole("button", { name: "保存汇总图" }).click();
+  await expect.poll(() => page.evaluate(() => window.__sharedPosterName)).toBe("champions-shanghai-2026-group-picks.png");
+  await expect(page.getByRole("status").filter({ hasText: "已打开系统保存菜单" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: `${output}/summary-390.png`, fullPage: true });
   await context.close();

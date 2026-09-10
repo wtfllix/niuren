@@ -48,12 +48,12 @@ describe("Champions Shanghai scoring", () => {
   it.each([
     [0, false, "none"],
     [0, true, "bronze"],
-    [7, true, "bronze"],
-    [8, true, "silver"],
-    [14, true, "silver"],
-    [15, true, "gold"],
-    [21, true, "gold"],
-    [22, true, "diamond"],
+    [9, true, "bronze"],
+    [10, true, "silver"],
+    [17, true, "silver"],
+    [18, true, "gold"],
+    [26, true, "gold"],
+    [27, true, "diamond"],
     [30, true, "diamond"],
   ] as const)("maps %s points with participation=%s to %s", (score, participated, tier) => {
     expect(getCoinTier(score, participated)).toBe(tier);

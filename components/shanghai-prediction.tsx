@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Medal, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Medal, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
 import { ShanghaiPredictionSummaryPoster } from "@/components/shanghai-prediction-summary";
 import { shanghaiRosterRoleLabels, shanghaiTeamProfiles } from "@/lib/shanghai-team-profiles";
@@ -11,6 +11,7 @@ import type { GroupPrediction, GroupResult, GroupScore, PredictionGroup, Predict
 type TournamentData = {
   tournament: { id: string; slug: string; name: string; startAt: string; endAt: string; predictionLockAt: string | null; phase: TournamentPhase; serverTime: string };
   groups: PredictionGroup[];
+  predictionStats: { groupId: string; participantCount: number; teams: { teamId: string; undefeatedCount: number; qualifiedCount: number }[] }[];
   matches: TournamentMatch[];
   participantCount: number;
   authenticated: boolean;
@@ -30,6 +31,17 @@ type EventScore = {
 
 type Draft = { undefeatedTeamId: string; qualifiedTeamId: string };
 const emptyDraft: Draft = { undefeatedTeamId: "", qualifiedTeamId: "" };
+const shanghaiDateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function shanghaiDateKey(value: string) {
+  return shanghaiDateKeyFormatter.format(new Date(value));
+}
+
+function selectionPercent(count: number, total: number) {
+  return total ? Math.round(count / total * 100) : 0;
+}
 
 function dateTime(value: string | null) {
   if (!value) return "等待公布";
@@ -92,6 +104,9 @@ export function ShanghaiPrediction() {
   const [clock, setClock] = useState(0);
   const [serverOffset, setServerOffset] = useState(0);
   const [eventScore, setEventScore] = useState<EventScore | null>(null);
+  const [analysisGroupId, setAnalysisGroupId] = useState("");
+  const scheduleTrackRef = useRef<HTMLDivElement>(null);
+  const positionedScheduleDayRef = useRef("");
 
   const load = useCallback(() => {
     return fetch("/api/v1/tournaments/shanghai-2026", { cache: "no-store" }).then(async (response) => {
@@ -110,6 +125,7 @@ export function ShanghaiPrediction() {
         if (current === "summary" || next.groups.some((group) => group.id === current)) return current;
         return next.groups.find((group) => !next.myPredictions.some((prediction) => prediction.groupId === group.id))?.id ?? "summary";
       });
+      setAnalysisGroupId((current) => next.groups.some((group) => group.id === current) ? current : next.groups[0]?.id ?? "");
       if (next.authenticated) {
         try {
           const scoreResponse = await fetch("/api/v1/tournaments/shanghai-2026/score/me", { cache: "no-store" });
@@ -138,6 +154,30 @@ export function ShanghaiPrediction() {
   const matches = data?.matches ?? [];
   const currentScore = eventScore?.totalScore;
 
+  useEffect(() => {
+    if (!data || !data.matches.length) return;
+    const today = shanghaiDateKey(data.tournament.serverTime);
+    const positionKey = `${data.tournament.id}:${today}`;
+    if (positionedScheduleDayRef.current === positionKey) return;
+    const todayMatchIndex = data.matches.findIndex((match) => match.startsAt && shanghaiDateKey(match.startsAt) === today);
+    if (todayMatchIndex < 0) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const track = scheduleTrackRef.current;
+      const target = track?.children.item(todayMatchIndex);
+      if (!(track instanceof HTMLElement) || !(target instanceof HTMLElement)) return;
+      const trackRect = track.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      track.scrollTo({
+        left: track.scrollLeft + targetRect.left - trackRect.left,
+        top: track.scrollTop + targetRect.top - trackRect.top,
+        behavior: "auto",
+      });
+      positionedScheduleDayRef.current = positionKey;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [data]);
+
   function select(groupId: string, field: keyof Draft, teamId: string) {
     setError("");
     setDrafts((current) => ({ ...current, [groupId]: { ...(current[groupId] ?? emptyDraft), [field]: teamId } }));
@@ -165,15 +205,47 @@ export function ShanghaiPrediction() {
 
   if (!data) return <div className="sh-page"><section className="sh-loading shell" role="status">{error || "正在读取赛事…"}</section></div>;
 
-  const renderSummary = () => <section className="sh-summary" aria-labelledby="sh-summary-title">
-    <header>
-      <div><p>MY GROUP PICKS</p><h2 id="sh-summary-title">我的小组赛预测</h2></div>
-      <strong>{completed} / 4</strong>
-    </header>
-    {data.score ? <div className="sh-total-score"><Trophy size={22} /><span>小组赛预测成绩</span><strong>{data.score.total} / {data.score.maximum} 分</strong></div>
-      : <p className="sh-summary-state">{phase === "open" ? "预测仍可修改" : phase === "locked" ? "预测已锁定 · 等待赛果" : "活动已结束"}</p>}
-    <ShanghaiPredictionSummaryPoster groups={data.groups} predictions={data.myPredictions} />
-  </section>;
+  const renderSummary = () => {
+    const analysisGroup = data.groups.find((group) => group.id === analysisGroupId) ?? data.groups[0];
+    const analysisStats = data.predictionStats.find((group) => group.groupId === analysisGroup?.id);
+    const statByTeam = new Map(analysisStats?.teams.map((team) => [team.teamId, team]));
+    const sampleSize = analysisStats?.participantCount ?? 0;
+    const analysisColumns = [
+      { key: "undefeatedCount", label: "2-0" },
+      { key: "qualifiedCount", label: "晋级" },
+    ] as const;
+    return <section className="sh-summary" aria-labelledby="sh-summary-title">
+      <header>
+        <div><p>MY GROUP PICKS</p><h2 id="sh-summary-title">我的小组赛预测</h2></div>
+        <strong>{completed} / 4</strong>
+      </header>
+      {data.score ? <div className="sh-total-score"><Trophy size={22} /><span>小组赛预测成绩</span><strong>{data.score.total} / {data.score.maximum} 分</strong></div>
+        : <p className="sh-summary-state">{phase === "open" ? "预测仍可修改" : phase === "locked" ? "预测已锁定 · 等待赛果" : "活动已结束"}</p>}
+      <div className="sh-summary-grid">
+        <aside className="sh-summary-analysis" aria-label="预测数据分析">
+          <header><div><p>PREDICTION INSIGHTS</p><h3>分组选择率</h3></div><span><BarChart3 size={16} />{sampleSize} 份预测</span></header>
+          <nav aria-label="选择统计分组">{data.groups.map((group) => <button type="button" className={analysisGroup?.id === group.id ? "is-active" : undefined} aria-label={`${group.name} 组数据`} aria-pressed={analysisGroup?.id === group.id} onClick={() => setAnalysisGroupId(group.id)} key={group.id}>{group.name}组</button>)}</nav>
+          {analysisGroup && <div className="sh-analysis-chart" role="group" aria-label={`${analysisGroup.name} 组预测选择率`}>
+            <div className="sh-analysis-columns">{analysisColumns.map((column) => <section key={column.key}>
+              <strong>{column.label}</strong>
+              <div className={`sh-analysis-bar${sampleSize ? "" : " is-empty"}`} aria-label={`${column.label}选择率`}>
+                {sampleSize ? analysisGroup.teams.map((team, index) => {
+                  const count = statByTeam.get(team.id)?.[column.key] ?? 0;
+                  const rate = selectionPercent(count, sampleSize);
+                  return count > 0 ? <span className={`is-team-${index + 1}`} style={{ flexGrow: count }} aria-label={`${team.shortName} ${rate}%，${count} 票`} key={team.id}>
+                    {rate >= 9 && <b>{team.shortName}<small>{rate}%</small></b>}
+                  </span> : null;
+                }) : <em>暂无数据</em>}
+              </div>
+            </section>)}</div>
+            <ul className="sh-analysis-legend" aria-label="队伍图例">{analysisGroup.teams.map((team, index) => <li key={team.id}><i className={`is-team-${index + 1}`} aria-hidden="true" /><span>{team.shortName}</span></li>)}</ul>
+          </div>}
+          <p>按本组已保存预测实时统计</p>
+        </aside>
+        <ShanghaiPredictionSummaryPoster groups={data.groups} predictions={data.myPredictions} />
+      </div>
+    </section>;
+  };
 
   const renderGroup = (group: PredictionGroup) => {
     const draft = drafts[group.id] ?? emptyDraft;
@@ -255,7 +327,13 @@ export function ShanghaiPrediction() {
         <div className="sh-countdown"><span>距离预测截止</span><strong>{remainingTime(data.tournament.predictionLockAt, effectiveNow)}</strong></div>
         <aside className="sh-coin-guide" aria-label="竞猜硬币分数说明">
           <span>硬币门槛</span>
-          <div><b><i className="is-bronze" />铜币<small>参与</small></b><b><i className="is-silver" />银币<small>8 分</small></b><b><i className="is-gold" />金币<small>15 分</small></b><b><i className="is-diamond" />钻石<small>22 分</small></b></div>
+          <div><b><i className="is-bronze" />铜币<small>参与</small></b><b><i className="is-silver" />银币<small>10 分</small></b><b><i className="is-gold" />金币<small>18 分</small></b><b><i className="is-diamond" />钻石<small>27 分</small></b></div>
+          <dl className="sh-stage-scores" aria-label="各阶段得分">
+            <div><dt>小组赛</dt><dd>{eventScore?.groupScore ?? "--"}<small>/ 12</small></dd></div>
+            <div><dt>八强</dt><dd>{eventScore?.quarterfinalScore ?? "--"}<small>/ 8</small></dd></div>
+            <div><dt>半决赛</dt><dd>{eventScore?.semifinalScore ?? "--"}<small>/ 6</small></dd></div>
+            <div><dt>决赛</dt><dd>{eventScore?.finalScore ?? "--"}<small>/ 4</small></dd></div>
+          </dl>
         </aside>
         <div className="sh-achievement-coin" aria-hidden="true"><span><Trophy size={30} /></span></div>
         <div className="sh-event-stats">
@@ -268,7 +346,7 @@ export function ShanghaiPrediction() {
     </section>
     {matches.length > 0 && <section className="sh-schedule" aria-labelledby="sh-schedule-title">
       <header><div><p>MATCH SCHEDULE</p><h2 id="sh-schedule-title">小组赛赛程</h2></div><span><i className="sh-schedule-wide-hint">北京时间 · 纵向滚动</i><i className="sh-schedule-narrow-hint">北京时间 · 横向滑动</i></span></header>
-      <div className="sh-schedule-track">{matches.map((match) => {
+      <div className="sh-schedule-track" ref={scheduleTrackRef}>{matches.map((match) => {
         const starts = matchTime(match.startsAt);
         const teams = [match.teamA, match.teamB];
         const hasScore = match.teamAScore !== null && match.teamBScore !== null;

@@ -31,7 +31,7 @@ AUTH_DEV_OTP=123456
 
 ### 数据库准备
 
-预测功能依赖 `auth_users`、`auth_sessions` 以及 Migration 014 至 018。首次使用空的专用测试库时，应按文件名顺序执行 `deploy/postgres/001-*.sql` 至 `018-champions-group-standings.sql`。
+预测功能依赖 `auth_users`、`auth_sessions` 以及 Migration 014 至 019。首次使用空的专用测试库时，应按文件名顺序执行 `deploy/postgres/001-*.sql` 至 `019-champions-coin-thresholds.sql`。
 
 如果该数据库已经承载其他应用，执行迁移前必须先确认表名不会冲突并完成备份。不要直接在未知状态的共享数据库中批量执行迁移。
 

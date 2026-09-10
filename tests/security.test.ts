@@ -67,6 +67,24 @@ describe("评分接口限流", () => {
     expect(validRatingOrigin(request)).toBe(true);
     vi.unstubAllEnvs();
   });
+
+  it("开发环境接受与请求 Host 一致的局域网来源", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const request = new NextRequest("http://localhost:3000/api/auth/sign-in/email-otp", {
+      headers: { host: "10.0.0.110:3000", origin: "http://10.0.0.110:3000" },
+    });
+    expect(validRatingOrigin(request)).toBe(true);
+    vi.unstubAllEnvs();
+  });
+
+  it("开发环境仍拒绝与请求 Host 不一致的局域网来源", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const request = new NextRequest("http://localhost:3000/api/auth/sign-in/email-otp", {
+      headers: { host: "10.0.0.110:3000", origin: "http://10.0.0.99:3000" },
+    });
+    expect(validRatingOrigin(request)).toBe(false);
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("生产运行配置", () => {

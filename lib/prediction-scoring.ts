@@ -42,9 +42,9 @@ export function calculateFinalScore(predictedTeamId: string | null, championTeam
 
 export function getCoinTier(totalScore: number, participated: boolean): CoinTier {
   if (!participated) return "none";
-  if (totalScore >= 22) return "diamond";
-  if (totalScore >= 15) return "gold";
-  if (totalScore >= 8) return "silver";
+  if (totalScore >= 27) return "diamond";
+  if (totalScore >= 18) return "gold";
+  if (totalScore >= 10) return "silver";
   return "bronze";
 }
 

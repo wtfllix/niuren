@@ -115,6 +115,10 @@ describe("Champions Shanghai prediction persistence", () => {
     const data = await (await publicRoute.GET(request("/api/v1/tournaments/shanghai-2026", undefined, cookie))).json();
     expect(data).toMatchObject({ participantCount: 1, myPredictions: [{ undefeatedTeamId: "g2", qualifiedTeamId: "nrg" }] });
     expect(data.groups[0].participantCount).toBe(1);
+    expect(data.predictionStats[0]).toMatchObject({ groupId: groups[0].groupId, participantCount: 1 });
+    expect(data.predictionStats[0].teams).toHaveLength(4);
+    expect(data.predictionStats[0].teams.find((team: { teamId: string }) => team.teamId === "nrg")).toMatchObject({ undefeatedCount: 0, qualifiedCount: 1 });
+    expect(data.predictionStats[0].teams.find((team: { teamId: string }) => team.teamId === "g2")).toMatchObject({ undefeatedCount: 1, qualifiedCount: 0 });
   });
 
   it("serializes concurrent submissions and rechecks a revoked session inside the transaction", async () => {
@@ -153,6 +157,7 @@ describe("Champions Shanghai prediction persistence", () => {
     await pool.query(await readFile("deploy/postgres/016-tournament-match-scores.sql", "utf8"));
     await pool.query(await readFile("deploy/postgres/017-champions-prediction-scoring.sql", "utf8"));
     await pool.query(await readFile("deploy/postgres/018-champions-group-standings.sql", "utf8"));
+    await pool.query(await readFile("deploy/postgres/019-champions-coin-thresholds.sql", "utf8"));
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM teams")).rows[0].count).toBe(16);
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM tournament_groups WHERE tournament_id='champions-shanghai-2026'")).rows[0].count).toBe(4);
     expect((await pool.query("SELECT to_regclass('public.tournament_matches') AS table_name")).rows[0].table_name).toBe("tournament_matches");
