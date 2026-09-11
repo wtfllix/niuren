@@ -8,6 +8,7 @@ import { EventRatingWidget } from "@/components/rating-widget";
 import { ArrowUpRightIcon, PlayIcon } from "@/components/icons";
 import { formatDate } from "@/lib/format";
 import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
+import { useWebviewOverlay } from "@/lib/use-webview-overlay";
 
 export function TimelineEventModal({ event, onClose }: { event: ResolvedTimelineEvent; onClose: () => void }) {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -16,6 +17,9 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
   const dateLabel = event.endDate && event.endDate !== event.date
     ? `${formatDate(event.date)} — ${formatDate(event.endDate)}`
     : formatDate(event.date);
+
+  // The modal only mounts while it is open, so it always registers as open.
+  useWebviewOverlay(true, onClose);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;

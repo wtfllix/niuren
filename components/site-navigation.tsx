@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { AccountEntry } from "@/components/account-controls";
 import { copy } from "@/lib/copy";
+import { useWebviewOverlay } from "@/lib/use-webview-overlay";
 
 type NavigationItem = {
   label: string;
@@ -56,6 +57,9 @@ export function SiteNavigation() {
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Android back closes the open navigation panel before WebView history.
+  useWebviewOverlay(openMenu !== null, () => setOpenMenu(null));
 
   function supportsDesktopHover() {
     return window.matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine)").matches;

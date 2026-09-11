@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Share2 } from "lucide-react";
 import type { GroupPrediction, PredictionGroup, PredictionTeam } from "@/lib/shanghai-prediction-types";
+import { isWebviewBridgeAvailable, sharePosterBlob } from "@/lib/webview-bridge";
 
 const posterWidth = 1086;
 const posterHeight = 1448;
@@ -155,6 +156,21 @@ export function ShanghaiPredictionSummaryPoster({ groups, predictions }: { group
     setSaveStatus("");
     try {
       const blob = await canvasBlob(canvas);
+      // Inside the approved App WebView the native share-poster bridge wins over
+      // the browser Web Share path. A refusal (for example an oversized poster)
+      // falls through to the unchanged browser/download behavior below.
+      if (isWebviewBridgeAvailable()) {
+        const bridgeResult = await sharePosterBlob({
+          blob,
+          fileName: posterFilename,
+          title: "2026 上海冠军赛小组赛竞猜",
+        });
+        if (bridgeResult.ok) {
+          insecureLanPreview?.close();
+          setSaveStatus("已打开系统分享菜单");
+          return;
+        }
+      }
       const file = new File([blob], posterFilename, { type: "image/png" });
       if (supportsNativeFileShare(file)) {
         try {

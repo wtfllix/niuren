@@ -10,6 +10,7 @@ import { SocialLinks } from "@/components/social-links";
 import { copy } from "@/lib/copy";
 import { formatDate } from "@/lib/format";
 import type { ResolvedPerson } from "@/lib/types";
+import { useWebviewOverlay } from "@/lib/use-webview-overlay";
 
 type PersonModalProps = {
   person: ResolvedPerson;
@@ -23,6 +24,9 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
     () => [...person.videos].sort((a, b) => a.date.localeCompare(b.date)),
     [person.videos],
   );
+
+  // The modal only mounts while it is open, so it always registers as open.
+  useWebviewOverlay(true, onClose);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;

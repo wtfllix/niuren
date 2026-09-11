@@ -14,6 +14,8 @@ import {
 import { copyRankingPoster, generateRankingPoster } from "@/lib/ranking-poster";
 import type { RankingBoardDefinition } from "@/lib/ranking-items";
 import { registerAndGetVisitorCount } from "@/lib/visitor-client";
+import { isWebviewBridgeAvailable, sharePosterBlob } from "@/lib/webview-bridge";
+import { useWebviewOverlay } from "@/lib/use-webview-overlay";
 
 const STORAGE_KEY_PREFIX = "niuren-ranking-v3";
 
@@ -195,9 +197,10 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
       const url = URL.createObjectURL(poster.blob);
       shareUrlRef.current = url;
       setSharePreview({ ...poster, url });
+      const appWebviewAvailable = isWebviewBridgeAvailable();
       const nativeShareAvailable = supportsNativeFileShare(createPosterFile(poster.blob, boardDefinition.title));
-      setShareMode(nativeShareAvailable ? "share" : "copy");
-      if (nativeShareAvailable) {
+      setShareMode(appWebviewAvailable || nativeShareAvailable ? "share" : "copy");
+      if (appWebviewAvailable || nativeShareAvailable) {
         setShareStatus(copy.ranking.shareReady);
       } else {
         try {
@@ -225,6 +228,19 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
   const shareOrCopyImage = async () => {
     if (!sharePreview) return;
     if (shareMode === "share") {
+      // Inside the approved App WebView the native share-poster bridge wins.
+      if (isWebviewBridgeAvailable()) {
+        const bridgeResult = await sharePosterBlob({
+          blob: sharePreview.blob,
+          fileName: rankingPosterFilename(boardDefinition.title),
+          title: boardDefinition.title,
+        });
+        if (bridgeResult.ok) {
+          setShareStatus(copy.ranking.shareShared);
+          return;
+        }
+        // Bridge refused (for example an oversized poster): keep the browser fallback.
+      }
       try {
         await navigator.share({
           files: [createPosterFile(sharePreview.blob, boardDefinition.title)],
@@ -252,6 +268,10 @@ function RankingSession({ boardDefinition }: { boardDefinition: RankingBoardDefi
     setSharePreview(null);
     setShareStatus("");
   };
+
+  // Android back closes the share preview first, then the tier picker.
+  useWebviewOverlay(rankPickerId !== null, () => setRankPickerId(null));
+  useWebviewOverlay(sharePreview !== null, closeSharePreview);
 
   return (
     <div className="ranking-session">
