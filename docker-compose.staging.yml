@@ -1,0 +1,137 @@
+# Isolated staging stack for https://app-staging.niu123.net
+#
+# This file is a STAGING-ONLY Compose project. It must never reference the
+# production services, image, database, volume or network defined in compose.yaml.
+#
+# Always drive it through scripts/deploy-staging.sh, which pins the project name
+# and the environment file:
+#
+#   docker compose \
+#     --project-name niuren-staging \
+#     --env-file .env.staging \
+#     --file docker-compose.staging.yml \
+#     <command>
+#
+# The top-level `name` keeps the project pinned even if the file is invoked
+# directly, so `docker compose -f docker-compose.staging.yml ...` still cannot
+# touch the production `niuren` project.
+#
+# Isolation by construction:
+#   - separate Compose project:  niuren-staging
+#   - separate services:         staging-web, staging-db
+#   - separate database:         niuren_staging (user and database)
+#   - separate volume:           niuren-staging-postgres-data
+#   - separate network:          niuren-staging-internal
+#   - staging web is built from this checkout, never pulled from the published
+#     production container image, so NEXT_PUBLIC_SITE_URL is baked as staging
+#   - the database publishes no host port; only the staging network can reach it
+
+name: niuren-staging
+
+services:
+  staging-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: niuren_staging
+      POSTGRES_USER: niuren_staging
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?请在 .env.staging 中配置独立的 staging 数据库密码}
+    # No `ports:` on purpose: the staging database is reachable only from the
+    # staging Compose network. Use `docker compose exec staging-db psql ...`.
+    volumes:
+      - staging-postgres-data:/var/lib/postgresql/data
+      # Fresh staging data volume is initialised from the existing migrations.
+      # This is the repository's own migration set, never a production snapshot.
+      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U niuren_staging -d niuren_staging"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - staging-internal
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  staging-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Baked into the client bundle at build time; must be the staging origin.
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?请在 .env.staging 中配置 staging 站点地址}
+        NEXT_PUBLIC_CF_BEACON_TOKEN: ${NEXT_PUBLIC_CF_BEACON_TOKEN:-}
+        NEXT_PUBLIC_CORRECTION_URL: ${NEXT_PUBLIC_CORRECTION_URL:-}
+        # Staging does not ship the private audio library.
+        ALLOW_MISSING_AUDIO_FILES: "true"
+    image: niuren-staging-web:local
+    restart: unless-stopped
+    ports:
+      # localhost only; Nginx is the single external entry point.
+      - "127.0.0.1:${STAGING_WEB_PORT:-3101}:3000"
+    depends_on:
+      staging-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?请在 .env.staging 中配置 staging 站点地址}
+      NEXT_PUBLIC_CF_BEACON_TOKEN: ${NEXT_PUBLIC_CF_BEACON_TOKEN:-}
+      NEXT_PUBLIC_CORRECTION_URL: ${NEXT_PUBLIC_CORRECTION_URL:-}
+      DANMU_API_BASE_URL: ${DANMU_API_BASE_URL:-}
+      DANMU_API_TOKEN: ${DANMU_API_TOKEN:-}
+      DANMU_EXTERNAL_ROOM_ID: ${DANMU_EXTERNAL_ROOM_ID:-}
+      DANMU_TEST_MODE: ${DANMU_TEST_MODE:-true}
+      DANMU_HOT_RANKING_ENABLED: ${DANMU_HOT_RANKING_ENABLED:-false}
+      RATINGS_ENABLED: ${RATINGS_ENABLED:-true}
+      VISITOR_COUNTER_ENABLED: ${VISITOR_COUNTER_ENABLED:-true}
+      COMMENTS_ENABLED: ${COMMENTS_ENABLED:-false}
+      NIUREN_NOTES_ENABLED: ${NIUREN_NOTES_ENABLED:-false}
+      # Built from staging-only names; never the production database.
+      DATABASE_URL: postgresql://niuren_staging:${STAGING_POSTGRES_PASSWORD:?请在 .env.staging 中配置独立的 staging 数据库密码}@staging-db:5432/niuren_staging
+      DATABASE_SSL: "false"
+      RATING_COOKIE_SECRET: ${RATING_COOKIE_SECRET:?请在 .env.staging 中配置至少 32 字符的 staging Cookie 密钥}
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      COMMENT_ADMIN_EMAILS: ${COMMENT_ADMIN_EMAILS:-}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?请在 .env.staging 中配置 staging 登录地址}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?请在 .env.staging 中配置独立的 staging 登录密钥}
+      TENCENT_SES_SECRET_ID: ${TENCENT_SES_SECRET_ID:-}
+      TENCENT_SES_SECRET_KEY: ${TENCENT_SES_SECRET_KEY:-}
+      TENCENT_SES_REGION: ${TENCENT_SES_REGION:-ap-guangzhou}
+      TENCENT_SES_FROM: ${TENCENT_SES_FROM:-}
+      TENCENT_SES_TEMPLATE_ID: ${TENCENT_SES_TEMPLATE_ID:-}
+      TENCENT_SES_CODE_VARIABLE: ${TENCENT_SES_CODE_VARIABLE:-code}
+      TENCENT_SES_SUBJECT: ${TENCENT_SES_SUBJECT:-登录验证码}
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=64m,uid=1001,gid=1001
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 160
+    mem_limit: 512m
+    cpus: 1.0
+    networks:
+      - staging-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  staging-postgres-data:
+    name: niuren-staging-postgres-data
+
+networks:
+  staging-internal:
+    name: niuren-staging-internal
+    driver: bridge

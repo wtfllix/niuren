@@ -1,0 +1,97 @@
+# EXAMPLE ONLY — staging vhost for https://app-staging.niu123.net
+#
+# This file is a staging example. Do NOT overwrite the production
+# deploy/nginx/niuren.conf.example or /etc/nginx/sites-enabled/niuren.conf with it.
+#
+# It proxies to the isolated staging app on 127.0.0.1:3101 (see
+# docker-compose.staging.yml). It shares only the generic rate-limit zones and
+# the Cloudflare real-IP snippet with production; it has its own upstream name,
+# its own certificate paths and its own server_name.
+#
+# Install on the staging host (human action, never run by the staging script):
+#   sudo cp deploy/nginx/niuren-staging.conf.example /etc/nginx/sites-available/niuren-staging.conf
+#   sudo ln -s /etc/nginx/sites-available/niuren-staging.conf /etc/nginx/sites-enabled/niuren-staging.conf
+#   sudo nginx -t
+#   sudo systemctl reload nginx
+#
+# Prerequisites on the host:
+#   - /etc/nginx/conf.d/00-rate-limit.conf defining niuren_per_ip / niuren_conn_per_ip
+#     (see deploy/nginx/rate-limit.conf)
+#   - /etc/nginx/snippets/cloudflare-real-ip.conf (see DEPLOYMENT.md section 8)
+#   - a Cloudflare Origin Certificate for app-staging.niu123.net at the paths below
+
+upstream niuren_staging_nextjs {
+    server 127.0.0.1:3101;
+    keepalive 32;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name app-staging.niu123.net;
+
+    # Use a Cloudflare Origin Certificate scoped to the staging host name.
+    ssl_certificate     /etc/nginx/ssl/niuren-staging-origin.pem;
+    ssl_certificate_key /etc/nginx/ssl/niuren-staging-origin-key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    include /etc/nginx/snippets/cloudflare-real-ip.conf;
+    real_ip_header CF-Connecting-IP;
+    real_ip_recursive on;
+
+    client_max_body_size 32k;
+    client_body_timeout 10s;
+    client_header_timeout 10s;
+    keepalive_timeout 30s;
+    send_timeout 20s;
+
+    limit_conn niuren_conn_per_ip 20;
+    limit_req zone=niuren_per_ip burst=30 nodelay;
+
+    location = /health {
+        proxy_pass http://niuren_staging_nextjs;
+        proxy_set_header Host $host;
+        proxy_cache_bypass 1;
+        access_log off;
+    }
+
+    # Better Auth email OTP. Keep no-store so staging login responses are never cached.
+    location ^~ /api/auth/ {
+        client_max_body_size 2k;
+        limit_except POST { deny all; }
+        proxy_pass http://niuren_staging_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    # Staging catch-all.
+    #
+    # Unlike production, staging proxies all methods for the whole site so
+    # rating/comment/prediction/app-bridge flows can be exercised end to end.
+    # The Next.js app still enforces its own same-origin checks, auth and
+    # rate limits. Do NOT relax the production vhost this way.
+    location / {
+        proxy_pass http://niuren_staging_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "private, no-cache, must-revalidate" always;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name app-staging.niu123.net;
+    return 301 https://$host$request_uri;
+}

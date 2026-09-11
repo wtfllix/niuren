@@ -20,6 +20,7 @@
 *.pem
 .env*
 !.env.example
+!.env.staging.example
 
 # deploy artifacts (nginx-served next static, symlinked releases)
 /runtime/
