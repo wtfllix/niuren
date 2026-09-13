@@ -4,6 +4,9 @@ export type PredictionStage = "group" | "quarterfinal" | "semifinal" | "final";
 export type PredictionStageStatus = "upcoming" | "open" | "locked" | "scored";
 export type CoinTier = "none" | "bronze" | "silver" | "gold" | "diamond";
 
+export const SHANGHAI_FINAL_STAGE = "final" as const satisfies PredictionStage;
+export const KNOCKOUT_RESULT_COUNTS = { quarterfinal: 4, semifinal: 2, final: 1 } as const satisfies Record<Exclude<PredictionStage, "group">, number>;
+
 export type PredictionTeam = {
   id: string;
   name: string;

@@ -622,6 +622,30 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/019-champions-coin-thresholds.sql
 ```
 
+`020-account-avatars.sql` 增加由 PostgreSQL 持久化的用户头像数据。已有数据卷升级时应先备份，再执行：
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/020-account-avatars.sql
+```
+
+`021-account-honors.sql` 增加用户已获得荣誉和居住许可展示顺序，并为现有账号补发“正式入住”。日常发布脚本会在迁移前自动备份并执行该文件；手动恢复环境时可执行：
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/021-account-honors.sql
+```
+
+`022-account-checkins.sql` 增加每日打卡事实表；签到日期由服务端按 Asia/Shanghai 计算，不回填历史签到。日常发布脚本会先备份再执行；手动恢复环境时可执行：
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/022-account-checkins.sql
+```
+
+`023-account-resident-status.sql` 为账号增加可选的居民身份展示偏好。`NULL` 表示自动使用累计签到解锁的最高身份；无需回填旧用户。日常发布脚本会先备份再执行；手动恢复环境时可执行：
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/023-account-resident-status.sql
+```
+
 ### 从 v1.0.x 升级到 v1.1.0
 
 已有数据卷不会自动执行 `004-niuren-notes.sql`，按以下顺序升级：

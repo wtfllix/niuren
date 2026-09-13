@@ -373,6 +373,66 @@ if [[ "$champions_coin_thresholds_ready" != "true" && "$champions_coin_threshold
   [[ "$champions_coin_thresholds_ready" == "true" || "$champions_coin_thresholds_ready" == "t" ]] || { echo "019 迁移校验失败。" >&2; exit 1; }
 fi
 
+account_avatars_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.auth_user_avatars') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_user_avatars' AND column_name='image_data'))::text" </dev/null)"
+if [[ "$account_avatars_ready" != "true" && "$account_avatars_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-020-account-avatars-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 020，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/020-account-avatars.sql
+  account_avatars_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.auth_user_avatars') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_user_avatars' AND column_name='image_data'))::text" </dev/null)"
+  [[ "$account_avatars_ready" == "true" || "$account_avatars_ready" == "t" ]] || { echo "020 迁移校验失败。" >&2; exit 1; }
+fi
+
+account_honors_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.user_honors') IS NOT NULL AND to_regclass('public.user_honor_display') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_first_resident_honor' AND NOT tgisinternal) AND EXISTS (SELECT 1 FROM pg_proc WHERE proname='grant_first_resident_honor' AND position(chr(39) || 'first_resident' || chr(39) in pg_get_functiondef(oid)) > 0))::text" </dev/null)"
+if [[ "$account_honors_ready" != "true" && "$account_honors_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-021-account-honors-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 021，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/021-account-honors.sql
+  account_honors_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.user_honors') IS NOT NULL AND to_regclass('public.user_honor_display') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_first_resident_honor' AND NOT tgisinternal) AND EXISTS (SELECT 1 FROM pg_proc WHERE proname='grant_first_resident_honor' AND position(chr(39) || 'first_resident' || chr(39) in pg_get_functiondef(oid)) > 0))::text" </dev/null)"
+  [[ "$account_honors_ready" == "true" || "$account_honors_ready" == "t" ]] || { echo "021 迁移校验失败。" >&2; exit 1; }
+fi
+
+account_checkins_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.user_checkins') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_checkins') AND conname='user_checkins_user_date_key' AND contype='u'))::text" </dev/null)"
+if [[ "$account_checkins_ready" != "true" && "$account_checkins_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-022-account-checkins-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 022，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/022-account-checkins.sql
+  account_checkins_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.user_checkins') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_checkins') AND conname='user_checkins_user_date_key' AND contype='u'))::text" </dev/null)"
+  [[ "$account_checkins_ready" == "true" || "$account_checkins_ready" == "t" ]] || { echo "022 迁移校验失败。" >&2; exit 1; }
+fi
+
+account_resident_status_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_users' AND column_name='selected_resident_status_id' AND data_type='text' AND is_nullable='YES')::text" </dev/null)"
+if [[ "$account_resident_status_ready" != "true" && "$account_resident_status_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-023-account-resident-status-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 023，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/023-account-resident-status.sql
+  account_resident_status_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_users' AND column_name='selected_resident_status_id' AND data_type='text' AND is_nullable='YES')::text" </dev/null)"
+  [[ "$account_resident_status_ready" == "true" || "$account_resident_status_ready" == "t" ]] || { echo "023 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

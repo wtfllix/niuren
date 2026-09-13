@@ -29,6 +29,10 @@ services:
       - ./deploy/postgres/017-champions-prediction-scoring.sql:/docker-entrypoint-initdb.d/017-champions-prediction-scoring.sql:ro
       - ./deploy/postgres/018-champions-group-standings.sql:/docker-entrypoint-initdb.d/018-champions-group-standings.sql:ro
       - ./deploy/postgres/019-champions-coin-thresholds.sql:/docker-entrypoint-initdb.d/019-champions-coin-thresholds.sql:ro
+      - ./deploy/postgres/020-account-avatars.sql:/docker-entrypoint-initdb.d/020-account-avatars.sql:ro
+      - ./deploy/postgres/021-account-honors.sql:/docker-entrypoint-initdb.d/021-account-honors.sql:ro
+      - ./deploy/postgres/022-account-checkins.sql:/docker-entrypoint-initdb.d/022-account-checkins.sql:ro
+      - ./deploy/postgres/023-account-resident-status.sql:/docker-entrypoint-initdb.d/023-account-resident-status.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

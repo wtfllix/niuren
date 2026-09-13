@@ -35,7 +35,7 @@ export async function requireAccount(headers: Headers) {
   return session;
 }
 
-async function lifecycle<T>(session: AccountSession, action: (client: PoolClient, hash: string) => Promise<T>) {
+export async function accountLifecycle<T>(session: AccountSession, action: (client: PoolClient, hash: string) => Promise<T>) {
   const client = await getDatabasePool()!.connect();
   try {
     await client.query("BEGIN");
@@ -80,19 +80,32 @@ export async function pendingImports(userId: string) {
 }
 
 export async function accountProfile(userId: string) {
-  const result = await getDatabasePool()!.query<{ public_number: number; public_number_revealed_at: Date | null }>(
-    "SELECT public_number, public_number_revealed_at FROM auth_users WHERE id=$1",
+  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null }>(
+    "SELECT name, public_number, public_number_revealed_at, selected_resident_status_id FROM auth_users WHERE id=$1",
     [userId],
   );
   if (!result.rowCount) throw new AccountError("账号不存在。", 404);
   return {
+    name: result.rows[0].name,
     publicNumber: result.rows[0].public_number,
     revealNumber: result.rows[0].public_number_revealed_at === null,
+    selectedResidentStatusId: result.rows[0].selected_resident_status_id,
   };
 }
 
+export async function updateAccountName(session: AccountSession, name: string) {
+  return accountLifecycle(session, async (client) => {
+    const result = await client.query<{ name: string; updatedAt: Date }>(
+      `UPDATE auth_users SET name=$1,"updatedAt"=NOW() WHERE id=$2 RETURNING name,"updatedAt"`,
+      [name, session.user.id],
+    );
+    if (!result.rowCount) throw new AccountError("账号不存在。", 404);
+    return { name: result.rows[0].name, updatedAt: result.rows[0].updatedAt.toISOString() };
+  });
+}
+
 export async function acknowledgePublicNumber(session: AccountSession) {
-  return lifecycle(session, async (client) => {
+  return accountLifecycle(session, async (client) => {
     const result = await client.query<{ public_number: number }>(
       `UPDATE auth_users SET public_number_revealed_at=COALESCE(public_number_revealed_at,NOW()), "updatedAt"=NOW()
        WHERE id=$1 RETURNING public_number`,
@@ -143,7 +156,7 @@ async function refreshCounts(client: PoolClient, targets: Record<string, string[
 }
 
 export async function mergeAnonymousData(session: AccountSession, source: string) {
-  return lifecycle(session, async (client, target) => {
+  return accountLifecycle(session, async (client, target) => {
     const identity = await client.query<{ kind: string; user_id: string | null }>("SELECT kind, user_id FROM interaction_identities WHERE id=$1", [source]);
     if (identity.rows[0]?.kind === "retired" && identity.rows[0].user_id === session.user.id) return { merged: true };
     const proof = await client.query("SELECT 1 FROM auth_pending_imports WHERE user_id=$1 AND anonymous_hash=$2", [session.user.id, source]);
@@ -195,7 +208,7 @@ export async function accountItems(userId: string, section: AccountSection, page
 
 export async function deleteAccountContent(session: AccountSession, section: AccountSection, id: string) {
   if (accountSections[section].type !== "content") throw new AccountError("请在对应页面修改评分或取消互动。");
-  return lifecycle(session, async (client, hash) => {
+  return accountLifecycle(session, async (client, hash) => {
     const { table } = accountSections[section];
     const result = await client.query(`DELETE FROM ${table} WHERE id=$1 AND device_id_hash=$2`, [id, hash]);
     if (!result.rowCount) throw new AccountError("内容不存在或不属于当前账号。", 404);
@@ -205,7 +218,7 @@ export async function deleteAccountContent(session: AccountSession, section: Acc
 }
 
 export async function deleteAccount(session: AccountSession) {
-  return lifecycle(session, async (client, hash) => {
+  return accountLifecycle(session, async (client, hash) => {
     const targets = await affectedTargets(client, [hash]);
     for (const { table } of Object.values(accountSections)) await client.query(`DELETE FROM ${table} WHERE device_id_hash=$1`, [hash]);
     await refreshCounts(client, targets);
@@ -218,7 +231,7 @@ export async function deleteAccount(session: AccountSession) {
 }
 
 export async function revokeSessions(session: AccountSession, all: boolean) {
-  return lifecycle(session, async (client) => {
+  return accountLifecycle(session, async (client) => {
     await client.query(`DELETE FROM auth_sessions WHERE "userId"=$1 ${all ? "" : "AND id=$2"}`, all ? [session.user.id] : [session.user.id, session.session.id]);
     return { signedOut: true };
   });

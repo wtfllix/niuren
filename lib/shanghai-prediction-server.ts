@@ -5,6 +5,10 @@ import { accountSession, type AccountSession } from "@/lib/account-server";
 import { getDatabasePool } from "@/lib/database";
 import { lockInteractionWrite } from "@/lib/interaction-guard";
 import {
+  evaluateShanghaiPickemFinalHonors,
+  evaluateShanghaiPickemParticipationHonors,
+} from "@/lib/shanghai-pickem-honor-server";
+import {
   groupScoreBreakdowns,
   getCoinTier,
   knockoutScoreBreakdowns,
@@ -24,6 +28,7 @@ import type {
   TournamentMatchStatus,
   TournamentPhase,
 } from "@/lib/shanghai-prediction-types";
+import { KNOCKOUT_RESULT_COUNTS } from "@/lib/shanghai-prediction-types";
 
 export class PredictionError extends Error {
   constructor(message: string, public status = 400, public code?: string) { super(message); }
@@ -60,7 +65,6 @@ type PredictionStatRow = {
 };
 
 const knockoutSelectionCounts = { quarterfinal: 4, semifinal: 2, final: 1 } as const;
-const knockoutResultCounts = { quarterfinal: 4, semifinal: 2, final: 1 } as const;
 const knockoutEligibleCounts = { quarterfinal: 8, semifinal: 4, final: 2 } as const;
 
 type StageRow = {
@@ -74,7 +78,7 @@ type StageRow = {
 };
 
 function stageStatus(row: StageRow): PredictionStageStatus {
-  const expectedResults = row.stage === "group" ? 4 : knockoutResultCounts[row.stage];
+  const expectedResults = row.stage === "group" ? 4 : KNOCKOUT_RESULT_COUNTS[row.stage];
   if (row.result_count === expectedResults) return "scored";
   if (!row.prediction_open_at || !row.prediction_lock_at || row.configured_status === "upcoming") return "upcoming";
   if (row.server_now < row.prediction_open_at) return "upcoming";
@@ -398,9 +402,15 @@ export async function saveGroupPrediction(
        RETURNING group_id,undefeated_team_id,qualified_team_id,updated_at`,
       [session.user.id, current.id, input.groupId, input.undefeatedTeamId, input.qualifiedTeamId],
     );
+    const { newHonors } = await evaluateShanghaiPickemParticipationHonors({
+      client, userId: session.user.id, tournamentId: current.id, stage: "group",
+    });
     await client.query("COMMIT");
     const row = saved.rows[0];
-    return { groupId: row.group_id, undefeatedTeamId: row.undefeated_team_id, qualifiedTeamId: row.qualified_team_id, updatedAt: row.updated_at.toISOString() };
+    return {
+      prediction: { groupId: row.group_id, undefeatedTeamId: row.undefeated_team_id, qualifiedTeamId: row.qualified_team_id, updatedAt: row.updated_at.toISOString() },
+      newHonors,
+    };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -666,8 +676,11 @@ export async function saveKnockoutPrediction(
         [session.user.id, tournament.id, stage, index + 1, teamId],
       );
     }
+    const { newHonors } = await evaluateShanghaiPickemParticipationHonors({
+      client, userId: session.user.id, tournamentId: tournament.id, stage,
+    });
     await client.query("COMMIT");
-    return { stage, teamIds: canonicalTeamIds };
+    return { prediction: { stage, teamIds: canonicalTeamIds }, newHonors };
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
 }
@@ -704,7 +717,7 @@ async function recalculateUserEventScoreWithClient(client: PoolClient, tournamen
   for (const stage of ["quarterfinal", "semifinal", "final"] as const) {
     const predictions = knockoutPredictionsResult.rows.filter((row) => row.stage === stage).map((row) => row.team_id);
     const results = knockoutResultsResult.rows.filter((row) => row.stage === stage).map((row) => row.team_id);
-    if (results.length === knockoutResultCounts[stage]) breakdowns.push(...knockoutScoreBreakdowns(stage, predictions, results));
+    if (results.length === KNOCKOUT_RESULT_COUNTS[stage]) breakdowns.push(...knockoutScoreBreakdowns(stage, predictions, results));
   }
   for (const item of breakdowns) {
     await client.query(
@@ -732,6 +745,7 @@ async function recalculateUserEventScoreWithClient(client: PoolClient, tournamen
        total_score=EXCLUDED.total_score,coin_tier=EXCLUDED.coin_tier,last_calculated_at=NOW()`,
     [tournamentId, userId, groupScore, quarterfinalScore, semifinalScore, finalScore, totalScore, coinTier],
   );
+  await evaluateShanghaiPickemFinalHonors({ client, userId, tournamentId, totalScore, participated });
   return { groupScore, quarterfinalScore, semifinalScore, finalScore, totalScore, coinTier };
 }
 
@@ -835,7 +849,7 @@ export async function saveKnockoutResults(
   stage: Exclude<PredictionStage, "group">,
   teamIds: string[],
 ) {
-  const expected = knockoutResultCounts[stage];
+  const expected = KNOCKOUT_RESULT_COUNTS[stage];
   if (teamIds.length !== expected || new Set(teamIds).size !== expected) throw new PredictionError("赛果队伍数量无效。");
   const pool = getDatabasePool()!;
   const client = await pool.connect();

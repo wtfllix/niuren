@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import EmbeddedPostgres from "embedded-postgres";
 import { NextRequest } from "next/server";
+import sharp from "sharp";
 import type { Pool } from "pg";
 
 const mail = vi.hoisted(() => new Map<string, string>());
@@ -14,7 +15,12 @@ let postgres: EmbeddedPostgres;
 let pool: Pool;
 let authRoute: typeof import("@/app/api/auth/[...all]/route");
 let accountRoute: typeof import("@/app/api/account/route");
+let avatarRoute: typeof import("@/app/api/account/avatar/route");
+let avatarImageRoute: typeof import("@/app/api/account/avatar/[version]/route");
+let checkinRoute: typeof import("@/app/api/account/check-in/route");
+let checkins: typeof import("@/lib/account-checkin-server");
 let accounts: typeof import("@/lib/account-server");
+let accountHonors: typeof import("@/lib/account-honor-server");
 let auth: typeof import("@/lib/auth");
 let devices: typeof import("@/lib/rating-device");
 let interaction: typeof import("@/lib/interaction-device");
@@ -45,7 +51,12 @@ beforeAll(async () => {
   }
   authRoute = await import("@/app/api/auth/[...all]/route");
   accountRoute = await import("@/app/api/account/route");
+  avatarRoute = await import("@/app/api/account/avatar/route");
+  avatarImageRoute = await import("@/app/api/account/avatar/[version]/route");
+  checkinRoute = await import("@/app/api/account/check-in/route");
+  checkins = await import("@/lib/account-checkin-server");
   accounts = await import("@/lib/account-server");
+  accountHonors = await import("@/lib/account-honor-server");
   auth = await import("@/lib/auth");
   devices = await import("@/lib/rating-device");
   interaction = await import("@/lib/interaction-device");
@@ -56,6 +67,181 @@ beforeEach(async () => {
   await pool.query(`TRUNCATE auth_identity_ids, interaction_identities, auth_audit_events, auth_request_limits,
     auth_rate_limits, auth_verifications, ratings, rating_aggregates, event_ratings, event_rating_aggregates,
     person_comments, event_comments, niuren_notes, danmu_hot_items RESTART IDENTITY CASCADE`);
+});
+
+describe("daily account check-ins", () => {
+  it("creates one record per Shanghai day and is idempotent for repeated API requests", async () => {
+    const account = await login("checkin-repeat@example.com");
+    const path = "/api/account/check-in";
+    const before = await checkinRoute.GET(request(path, undefined, account.cookie));
+    expect(before.headers.get("cache-control")).toBe("private, no-store");
+    expect(await before.json()).toEqual({ ok: true, checkin: { checkedInToday: false, totalDays: 0, lastCheckinDate: null } });
+
+    const first = await checkinRoute.POST(request(path, {}, account.cookie));
+    expect(first.status).toBe(200);
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
+    const firstBody = await first.json();
+    expect(firstBody).toMatchObject({ ok: true, newlyCheckedIn: true, newHonors: [], checkin: { checkedInToday: true, totalDays: 1 } });
+    const second = await checkinRoute.POST(request(path, {}, account.cookie));
+    expect(await second.json()).toEqual({ ...firstBody, newlyCheckedIn: false });
+    expect((await pool.query("SELECT id,checkin_date::text AS date FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toHaveLength(1);
+    expect(await (await checkinRoute.GET(request(path, undefined, account.cookie))).json()).toEqual({ ok: true, checkin: firstBody.checkin });
+  });
+
+  it("keeps users independent and counts nonconsecutive days without streaks", async () => {
+    const a = await login("checkin-a@example.com");
+    const b = await login("checkin-b@example.com");
+    const days = ["2026-09-01T16:10:00Z", "2026-09-03T16:10:00Z", "2026-09-08T16:10:00Z"];
+    for (const date of days) await checkins.checkInUser(a.session.user.id, new Date(date));
+    await checkins.checkInUser(b.session.user.id, new Date(days[0]));
+    expect(await checkins.getUserCheckinStats(a.session.user.id, new Date(days[2]))).toEqual({ checkedInToday: true, totalDays: 3, lastCheckinDate: "2026-09-09" });
+    expect(await checkins.getUserCheckinStats(a.session.user.id, new Date("2026-09-10T16:10:00Z"))).toEqual({ checkedInToday: false, totalDays: 3, lastCheckinDate: "2026-09-09" });
+    expect(await checkins.getUserCheckinStats(b.session.user.id, new Date(days[2]))).toEqual({ checkedInToday: false, totalDays: 1, lastCheckinDate: "2026-09-02" });
+  });
+
+  it.each([
+    { previousDays: 5, expectedHonors: [] },
+    { previousDays: 6, expectedHonors: ["checkin_7"] },
+    { previousDays: 29, expectedHonors: ["checkin_7", "checkin_30"] },
+    { previousDays: 99, expectedHonors: ["checkin_7", "checkin_30", "checkin_100"] },
+    { previousDays: 364, expectedHonors: ["checkin_7", "checkin_30", "checkin_100", "checkin_365"] },
+  ])("grants cumulative check-in honors after $previousDays previous days", async ({ previousDays, expectedHonors }) => {
+    const account = await login(`checkin-milestone-${previousDays}@example.com`);
+    const userId = account.session.user.id;
+    const now = new Date("2026-09-14T04:00:00Z");
+    await pool.query(
+      `INSERT INTO user_checkins (user_id,checkin_date)
+       SELECT $1, $2::date - series.day FROM generate_series(1,$3) AS series(day)`,
+      [userId, "2026-09-14", previousDays],
+    );
+    const first = await checkins.checkInUser(userId, now);
+    expect(first).toMatchObject({ newlyCheckedIn: true, checkin: { checkedInToday: true, totalDays: previousDays + 1 }, newHonors: expectedHonors });
+    const duplicate = await checkins.checkInUser(userId, now);
+    expect(duplicate).toMatchObject({ newlyCheckedIn: false, checkin: first.checkin, newHonors: [] });
+    const honors = await pool.query<{ honor_id: string; source: string; metadata: { totalDays: number } }>(
+      "SELECT honor_id,source,metadata FROM user_honors WHERE user_id=$1 AND honor_id LIKE 'checkin_%' ORDER BY honor_id",
+      [userId],
+    );
+    expect(honors.rows.map((row) => row.honor_id)).toEqual([...expectedHonors].sort());
+    expect(honors.rows.every((row) => row.source === "account_checkin" && row.metadata.totalDays === previousDays + 1)).toBe(true);
+  });
+
+  it("rolls back the seventh check-in when its honor grant fails", async () => {
+    const account = await login("checkin-rollback@example.com");
+    const userId = account.session.user.id;
+    await pool.query(
+      `INSERT INTO user_checkins (user_id,checkin_date)
+       SELECT $1, '2026-09-14'::date - series.day FROM generate_series(1,6) AS series(day)`,
+      [userId],
+    );
+    await pool.query(`CREATE FUNCTION reject_checkin_honor() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.honor_id='checkin_7' THEN RAISE EXCEPTION 'test honor failure'; END IF; RETURN NEW; END $$`);
+    await pool.query("CREATE TRIGGER reject_checkin_honor_trigger BEFORE INSERT ON user_honors FOR EACH ROW EXECUTE FUNCTION reject_checkin_honor()");
+    try {
+      await expect(checkins.checkInUser(userId, new Date("2026-09-14T04:00:00Z"))).rejects.toThrow("test honor failure");
+      expect((await pool.query("SELECT COUNT(*)::integer AS count FROM user_checkins WHERE user_id=$1", [userId])).rows[0].count).toBe(6);
+      expect((await pool.query("SELECT COUNT(*)::integer AS count FROM user_honors WHERE user_id=$1 AND honor_id='checkin_7'", [userId])).rows[0].count).toBe(0);
+    } finally {
+      await pool.query("DROP TRIGGER reject_checkin_honor_trigger ON user_honors");
+      await pool.query("DROP FUNCTION reject_checkin_honor()");
+    }
+  });
+
+  it("registers all four cumulative check-in stickers", async () => {
+    const { getHonorById } = await import("@/lib/account-honors");
+    for (const [days, label, english] of [
+      [7, "常来坐坐", "REGULAR VISITOR"],
+      [30, "牛棚熟客", "FAMILIAR FACE"],
+      [100, "百日相伴", "100 DAYS TOGETHER"],
+      [365, "一年同行", "ONE YEAR TOGETHER"],
+    ] as const) {
+      expect(getHonorById(`checkin_${days}`)).toMatchObject({
+        label, english, type: "sticker", shape: "circle", imageUrl: `/images/account/honors/checkin_${days}.png`,
+      });
+    }
+  });
+
+  it("enforces the unique user/day key and cascades on account deletion", async () => {
+    const account = await login("checkin-constraints@example.com");
+    await checkins.checkInUser(account.session.user.id, new Date("2026-09-13T16:01:00Z"));
+    await expect(pool.query("INSERT INTO user_checkins (user_id,checkin_date) VALUES ($1,$2::date)", [account.session.user.id, "2026-09-14"])).rejects.toMatchObject({ code: "23505" });
+    await pool.query("DELETE FROM auth_users WHERE id=$1", [account.session.user.id]);
+    expect((await pool.query("SELECT id FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toHaveLength(0);
+  });
+
+  it("rejects guests, foreign origins, and all client-supplied identity or date fields", async () => {
+    const path = "/api/account/check-in";
+    expect((await checkinRoute.GET(request(path))).status).toBe(401);
+    expect((await checkinRoute.POST(request(path, {}))).status).toBe(401);
+    const account = await login("checkin-security@example.com");
+    const foreign = request(path, {}, account.cookie);
+    foreign.headers.set("origin", "https://foreign.example");
+    expect((await checkinRoute.POST(foreign)).status).toBe(403);
+    for (const body of [{ userId: account.session.user.id }, { date: "2026-09-14" }, { checkinDate: "2026-09-14" }, { timezone: "UTC" }]) {
+      expect((await checkinRoute.POST(request(path, body, account.cookie))).status).toBe(400);
+    }
+    expect((await checkinRoute.GET(request(`${path}?userId=${account.session.user.id}`, undefined, account.cookie))).status).toBe(400);
+    expect((await checkinRoute.POST(request(`${path}?date=2026-09-14`, {}, account.cookie))).status).toBe(400);
+    expect((await pool.query("SELECT id FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toHaveLength(0);
+  });
+});
+
+describe("resident identity preferences", () => {
+  async function addDays(userId: string, from: number, count: number) {
+    await pool.query(
+      `INSERT INTO user_checkins (user_id, checkin_date)
+       SELECT $1, '2026-09-14'::date - series.day FROM generate_series($2::integer,$3::integer) AS series(day)`,
+      [userId, from, from + count - 1],
+    );
+  }
+
+  it("derives account identity from cumulative days and keeps NULL as auto mode", async () => {
+    const account = await login("resident-auto@example.com");
+    const get = async () => (await accountRoute.GET(request("/api/account", undefined, account.cookie))).json();
+    expect(await get()).toMatchObject({ residentStatus: { selectedId: null, display: { id: "newborn_calf", label: "初生牛犊" }, auto: true, totalCheckinDays: 0, next: { id: "little_calf", remainingDays: 7 } } });
+    await addDays(account.session.user.id, 0, 7);
+    expect(await get()).toMatchObject({ residentStatus: { selectedId: null, display: { id: "little_calf" }, totalCheckinDays: 7 } });
+    await addDays(account.session.user.id, 7, 23);
+    expect(await get()).toMatchObject({ residentStatus: { selectedId: null, display: { id: "resident_calf" }, totalCheckinDays: 30 } });
+    expect((await pool.query("SELECT selected_resident_status_id FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].selected_resident_status_id).toBeNull();
+  });
+
+  it("validates against authoritative check-ins, preserves a manual choice, and restores auto mode", async () => {
+    const account = await login("resident-manual@example.com");
+    const userId = account.session.user.id;
+    await addDays(userId, 0, 150);
+    const save = (selectedResidentStatusId: string | null) => accountRoute.POST(request("/api/account", { action: "update-resident-status", selectedResidentStatusId }, account.cookie));
+    for (const invalid of ["cowshed_old_friend", "unknown_status"]) {
+      const response = await save(invalid);
+      expect(response.status).toBe(400);
+    }
+    expect((await pool.query("SELECT selected_resident_status_id FROM auth_users WHERE id=$1", [userId])).rows[0].selected_resident_status_id).toBeNull();
+
+    const manual = await save("little_calf");
+    expect(manual.status).toBe(200);
+    expect(await manual.json()).toMatchObject({ residentStatus: { selectedId: "little_calf", display: { id: "little_calf" }, auto: false } });
+    await addDays(userId, 150, 215);
+    const afterCheckin = await (await accountRoute.GET(request("/api/account", undefined, account.cookie))).json();
+    expect(afterCheckin.residentStatus).toMatchObject({ selectedId: "little_calf", display: { id: "little_calf" }, totalCheckinDays: 365, next: null });
+
+    const oldFriend = await save("cowshed_old_friend");
+    expect(oldFriend.status).toBe(200);
+    expect(await oldFriend.json()).toMatchObject({ residentStatus: { selectedId: "cowshed_old_friend", display: { id: "cowshed_old_friend" } } });
+    const automatic = await save(null);
+    expect(automatic.status).toBe(200);
+    expect(await automatic.json()).toMatchObject({ residentStatus: { selectedId: null, display: { id: "cowshed_old_friend" }, auto: true } });
+    expect((await pool.query("SELECT selected_resident_status_id FROM auth_users WHERE id=$1", [userId])).rows[0].selected_resident_status_id).toBeNull();
+    expect((await accountHonors.getUserHonors(userId)).map((honor) => honor.id)).toEqual(["first_resident"]);
+  });
+
+  it("falls back safely for anomalous stored IDs without making the account API fail", async () => {
+    const account = await login("resident-corrupt@example.com");
+    await addDays(account.session.user.id, 0, 30);
+    await pool.query("UPDATE auth_users SET selected_resident_status_id='old_status' WHERE id=$1", [account.session.user.id]);
+    const response = await accountRoute.GET(request("/api/account", undefined, account.cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ residentStatus: { selectedId: null, auto: true, display: { id: "resident_calf" } } });
+  });
 });
 
 afterAll(async () => { await pool?.end(); global.niurenDatabasePool = undefined; await new Promise((resolve) => setTimeout(resolve, 100)); await postgres?.stop(); vi.unstubAllEnvs(); }, 30000);
@@ -91,13 +277,23 @@ async function login(email: string, cookie = "") {
 
 function anonymous() { const device = devices.newRatingDevice(); return { ...device, cookie: `niuren_rating_device=${device.cookieValue}` }; }
 
+function avatarRequest(file: File, cookie: string, origin = "http://localhost:3000") {
+  const formData = new FormData();
+  formData.set("file", file);
+  return new NextRequest("http://localhost:3000/api/account/avatar", {
+    method: "POST",
+    headers: { origin, "x-real-ip": "127.0.0.1", cookie },
+    body: formData,
+  });
+}
+
 describe("account lifecycle with PostgreSQL", () => {
   it("preserves the first device ID but leaves history anonymous until confirmation", async () => {
     const source = anonymous();
     await pool.query("INSERT INTO ratings (person_id,device_id_hash,score) VALUES ('person_demo_001',$1,5)", [source.deviceHash]);
     const account = await login("first@example.com", source.cookie);
     expect(account.session.user.id).toBe(source.deviceHash);
-    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ publicNumber: 2600100, revealNumber: true });
+    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null });
     expect((await accounts.accountItems(account.session.user.id, "personRatings", 0)).items).toHaveLength(0);
     expect((await accounts.pendingImports(account.session.user.id))[0].counts.personRatings).toBe(1);
     await accounts.mergeAnonymousData(account.session, source.deviceHash);
@@ -116,8 +312,222 @@ describe("account lifecycle with PostgreSQL", () => {
     expect(await before.json()).toMatchObject({ user: { publicNumber: 2600100 }, revealNumber: true });
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
-    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ publicNumber: 2600100, revealNumber: false });
+    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null });
     await expect(pool.query("UPDATE auth_users SET public_number=2600999 WHERE id=$1", [first.session.user.id])).rejects.toThrow(/cannot be changed/);
+  });
+
+  it("requires a signed-in same-origin request to update the resident name", async () => {
+    const unauthorized = await accountRoute.POST(request("/api/account", { action: "update-name", name: "牛棚居民" }));
+    expect(unauthorized.status).toBe(401);
+
+    const account = await login("name-origin@example.com");
+    const foreign = request("/api/account", { action: "update-name", name: "牛棚居民" }, account.cookie);
+    foreign.headers.set("origin", "https://foreign.example");
+    expect((await accountRoute.POST(foreign)).status).toBe(403);
+    expect((await pool.query("SELECT name FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].name).toBe("");
+  });
+
+  it("rejects invalid account names without changing the stored name", async () => {
+    const account = await login("invalid-names@example.com");
+    const invalidNames = [
+      ["one character", "牛"],
+      ["more than sixteen characters", "一二三四五六七八九十一二三四五六七"],
+      ["only whitespace", "   \t  "],
+      ["a newline", "牛\n棚"],
+      ["a C0 control character", "牛\u0007棚"],
+      ["an invisible format character", "牛\u200B棚"],
+    ];
+    for (const [caseName, name] of invalidNames) {
+      const response = await accountRoute.POST(request("/api/account", { action: "update-name", name }, account.cookie));
+      expect(response.status, caseName).toBe(400);
+      expect((await response.json()).error).toMatch(/昵称/);
+    }
+    expect((await pool.query("SELECT name FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].name).toBe("");
+  });
+
+  it("normalizes and persists a Chinese resident name without changing the NIU ID", async () => {
+    const account = await login("chinese-name@example.com");
+    await pool.query(`UPDATE auth_users SET "updatedAt"=NOW()-INTERVAL '1 day' WHERE id=$1`, [account.session.user.id]);
+    const before = (await pool.query<{ name: string; public_number: number; updatedAt: Date }>(
+      `SELECT name,public_number,"updatedAt" FROM auth_users WHERE id=$1`,
+      [account.session.user.id],
+    )).rows[0];
+
+    const response = await accountRoute.POST(request("/api/account", { action: "update-name", name: "  牛人   天天开心  " }, account.cookie));
+    expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, name: "牛人 天天开心" });
+
+    const after = (await pool.query<{ name: string; public_number: number; updatedAt: Date }>(
+      `SELECT name,public_number,"updatedAt" FROM auth_users WHERE id=$1`,
+      [account.session.user.id],
+    )).rows[0];
+    expect(after.name).toBe("牛人 天天开心");
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    expect(after.public_number).toBe(before.public_number);
+    const profile = await accountRoute.GET(request("/api/account", undefined, account.cookie));
+    expect(await profile.json()).toMatchObject({ user: { name: "牛人 天天开心", publicNumber: before.public_number } });
+  });
+
+  it("accepts English and duplicate resident names", async () => {
+    const english = await login("english-name@example.com");
+    const first = await login("duplicate-name-one@example.com");
+    const second = await login("duplicate-name-two@example.com");
+    expect((await accountRoute.POST(request("/api/account", { action: "update-name", name: "Happy Calf" }, english.cookie))).status).toBe(200);
+    expect((await accountRoute.POST(request("/api/account", { action: "update-name", name: "同名小牛" }, first.cookie))).status).toBe(200);
+    expect((await accountRoute.POST(request("/api/account", { action: "update-name", name: "同名小牛" }, second.cookie))).status).toBe(200);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM auth_users WHERE name='同名小牛'")).rows[0].count).toBe(2);
+  });
+
+  it("grants stable honors idempotently and isolates ownership between accounts", async () => {
+    const first = await login("honor-owner-one@example.com");
+    const second = await login("honor-owner-two@example.com");
+    expect((await accountHonors.getUserHonors(first.session.user.id)).map((honor) => honor.id)).toEqual(["first_resident"]);
+    expect((await accountHonors.getUserHonors(second.session.user.id)).map((honor) => honor.id)).toEqual(["first_resident"]);
+
+    expect(await accountHonors.grantUserHonor({ userId: first.session.user.id, honorId: "chat", source: "integration-test" })).toMatchObject({ granted: true });
+    expect(await accountHonors.grantUserHonor({ userId: first.session.user.id, honorId: "chat", source: "integration-test" })).toMatchObject({ granted: false });
+    expect(await accountHonors.grantUserHonor({ userId: first.session.user.id, honorId: "left_a_mark", source: "integration-test" })).toMatchObject({ granted: true });
+    expect(await accountHonors.grantUserHonor({ userId: first.session.user.id, honorId: "shanghai_pickem_bronze", source: "integration-test" })).toMatchObject({ granted: true });
+    await expect(accountHonors.grantUserHonor({ userId: first.session.user.id, honorId: "unknown-honor", source: "integration-test" })).rejects.toMatchObject({ status: 400 });
+    expect((await accountHonors.getUserHonors(first.session.user.id)).map((honor) => honor.id)).toContain("chat");
+    expect((await accountHonors.getUserHonors(second.session.user.id)).map((honor) => honor.id)).not.toContain("chat");
+
+    await accountHonors.saveUserHonorDisplay(first.session, ["chat", "left_a_mark", "shanghai_pickem_bronze"]);
+    await pool.query("DELETE FROM auth_users WHERE id=$1", [first.session.user.id]);
+    expect((await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1", [first.session.user.id])).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM user_honor_display WHERE user_id=$1", [first.session.user.id])).rowCount).toBe(0);
+  });
+
+  it("preserves legacy residence honor grants and display slots when applying the honor migration", async () => {
+    const account = await login("legacy-resident-honor@example.com");
+    await pool.query(
+      "INSERT INTO user_honors (user_id,honor_id,source) VALUES ($1,'first-resident','legacy-test')",
+      [account.session.user.id],
+    );
+    await pool.query(
+      "INSERT INTO user_honor_display (user_id,honor_id,slot) VALUES ($1,'first-resident',1)",
+      [account.session.user.id],
+    );
+    await pool.query(await readFile("deploy/postgres/021-account-honors.sql", "utf8"));
+    expect(await accountHonors.getUserHonorDisplay(account.session.user.id)).toEqual(["first_resident"]);
+    expect((await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id='first-resident'", [account.session.user.id])).rowCount).toBe(0);
+  });
+
+  it("validates and transactionally preserves honor display order", async () => {
+    const account = await login("honor-display@example.com");
+    const other = await login("honor-display-other@example.com");
+    for (const honorId of ["chat", "predict", "watch", "star", "oracle", "companion", "anniversary", "event", "regular"]) {
+      await accountHonors.grantUserHonor({ userId: account.session.user.id, honorId, source: "integration-test" });
+    }
+
+    expect(await accountHonors.saveUserHonorDisplay(account.session, [])).toEqual([]);
+    expect(await accountHonors.saveUserHonorDisplay(account.session, ["first_resident", "chat", "predict", "watch", "star", "oracle", "companion", "anniversary"])).toEqual(["first_resident", "chat", "predict", "watch", "star", "oracle", "companion", "anniversary"]);
+    expect(await accountHonors.saveUserHonorDisplay(account.session, ["star", "chat", "predict"])).toEqual(["star", "chat", "predict"]);
+    expect(await accountHonors.getUserHonorDisplay(account.session.user.id)).toEqual(["star", "chat", "predict"]);
+    expect((await pool.query("SELECT honor_id,slot FROM user_honor_display WHERE user_id=$1 ORDER BY slot", [account.session.user.id])).rows).toEqual([
+      { honor_id: "star", slot: 1 }, { honor_id: "chat", slot: 2 }, { honor_id: "predict", slot: 3 },
+    ]);
+
+    await expect(accountHonors.saveUserHonorDisplay(account.session, ["chat", "chat"])).rejects.toMatchObject({ status: 400 });
+    await expect(accountHonors.saveUserHonorDisplay(account.session, ["unknown-honor"])).rejects.toMatchObject({ status: 400 });
+    await expect(accountHonors.saveUserHonorDisplay(other.session, ["chat"])).rejects.toMatchObject({ status: 403 });
+    await expect(accountHonors.saveUserHonorDisplay(account.session, ["first_resident", "chat", "predict", "watch", "star", "oracle", "companion", "anniversary", "event"])).rejects.toMatchObject({ status: 400 });
+    expect(await accountHonors.getUserHonorDisplay(account.session.user.id)).toEqual(["star", "chat", "predict"]);
+    expect(await accountHonors.getUserHonorDisplay(other.session.user.id)).toEqual([]);
+
+    expect(await accountHonors.saveUserHonorDisplay(account.session, ["chat"])).toEqual(["chat"]);
+    expect(await accountHonors.getUserHonorDisplay(account.session.user.id)).toEqual(["chat"]);
+    await accountHonors.revokeUserHonor(account.session.user.id, "chat");
+    expect(await accountHonors.getUserHonorDisplay(account.session.user.id)).toEqual([]);
+  });
+
+  it("protects the honor display action and returns persisted honors from GET", async () => {
+    const account = await login("honor-api@example.com");
+    await accountHonors.grantUserHonor({ userId: account.session.user.id, honorId: "chat", source: "integration-test" });
+    await accountHonors.grantUserHonor({ userId: account.session.user.id, honorId: "predict", source: "integration-test" });
+
+    expect((await accountRoute.POST(request("/api/account", { action: "update-honor-display", honorIds: ["chat"] }))).status).toBe(401);
+    const foreign = request("/api/account", { action: "update-honor-display", honorIds: ["chat"] }, account.cookie);
+    foreign.headers.set("origin", "https://foreign.example");
+    expect((await accountRoute.POST(foreign)).status).toBe(403);
+    expect((await accountRoute.POST(request("/api/account", { action: "update-honor-display", honorIds: ["chat", "chat"] }, account.cookie))).status).toBe(400);
+    expect((await accountRoute.POST(request("/api/account", { action: "update-honor-display", honorIds: ["anniversary"] }, account.cookie))).status).toBe(403);
+
+    const saved = await accountRoute.POST(request("/api/account", { action: "update-honor-display", honorIds: ["predict", "chat"] }, account.cookie));
+    expect(saved.status, JSON.stringify(await saved.clone().json())).toBe(200);
+    expect(await saved.json()).toEqual({ ok: true, honorIds: ["predict", "chat"] });
+    const profile = await accountRoute.GET(request("/api/account", undefined, account.cookie));
+    expect(await profile.json()).toMatchObject({
+      honors: {
+        owned: expect.arrayContaining([expect.objectContaining({ id: "first_resident" }), expect.objectContaining({ id: "chat" }), expect.objectContaining({ id: "predict" })]),
+        display: ["predict", "chat"],
+      },
+    });
+
+    const attemptedOtherUser = await accountRoute.POST(request("/api/account", { action: "update-honor-display", honorIds: [], userId: "someone-else" }, account.cookie));
+    expect(attemptedOtherUser.status).toBe(400);
+  });
+
+  it("returns owned and locked public honors without creating locked ownership rows", async () => {
+    const account = await login("honor-collection@example.com");
+    const owned = (await accountHonors.getUserHonors(account.session.user.id))[0];
+    const response = await accountRoute.GET(request("/api/account", undefined, account.cookie));
+    const data = await response.json();
+    expect(data.honors.collection).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "first_resident", owned: true, unlockedAt: owned.unlockedAt }),
+      expect.objectContaining({ id: "shanghai_pickem_bronze", owned: false, unlockDescription: "参与 2026 上海冠军赛竞猜" }),
+      expect.objectContaining({ id: "checkin_30", owned: false, unlockDescription: "累计打卡 30 天", progress: { current: 0, target: 30, unit: "天" } }),
+    ]));
+    expect(data.honors.collection.some((honor: { id: string }) => honor.id === "left_a_mark")).toBe(false);
+    expect((await pool.query("SELECT honor_id FROM user_honors WHERE user_id=$1", [account.session.user.id])).rows.map((row) => row.honor_id)).toEqual(["first_resident"]);
+  });
+
+  it("uses actual ownership for 18-day check-in progress", async () => {
+    const account = await login("honor-progress@example.com");
+    const userId = account.session.user.id;
+    await pool.query("INSERT INTO user_checkins (user_id,checkin_date) SELECT $1,'2026-09-14'::date - series.day FROM generate_series(0,17) AS series(day)", [userId]);
+    await accountHonors.grantUserHonor({ userId, honorId: "checkin_7", source: "integration-test" });
+    const data = await (await accountRoute.GET(request("/api/account", undefined, account.cookie))).json();
+    const byId = new Map<string, { owned: boolean; progress: unknown }>(data.honors.collection.map((honor: { id: string }) => [honor.id, honor]));
+    expect(byId.get("checkin_7")).toMatchObject({ owned: true, progress: null });
+    expect(byId.get("checkin_30")).toMatchObject({ owned: false, progress: { current: 18, target: 30, unit: "天" } });
+    expect(byId.get("checkin_100")).toMatchObject({ owned: false, progress: { current: 18, target: 100, unit: "天" } });
+    expect(byId.get("checkin_365")).toMatchObject({ owned: false, progress: { current: 18, target: 365, unit: "天" } });
+    await expect(accountHonors.saveUserHonorDisplay(account.session, ["checkin_30"])).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("redacts secret honor definitions before sending a collection to the client", async () => {
+    const secret = { id: "secret-test", label: "真正名称", english: "REAL SECRET", type: "medal", shape: "square", imageUrl: "/secret-image.png", unlockDescription: "真正秘密条件", secret: true } as const;
+    const locked = accountHonors.buildUserHonorCollection([], 0, [secret]);
+    expect(locked).toMatchObject([{ id: "hidden-honor-0", label: "隐藏荣誉", english: "HIDDEN HONOR", unlockDescription: "解锁后揭晓", owned: false }]);
+    expect(locked[0].imageUrl).toBeUndefined();
+    expect(JSON.stringify(locked)).not.toMatch(/secret-test|真正名称|REAL SECRET|secret-image|真正秘密条件/);
+    const owned = accountHonors.buildUserHonorCollection([{ id: "secret-test", unlockedAt: "2026-09-14T00:00:00.000Z", source: "test" }], 0, [secret]);
+    expect(owned).toMatchObject([{ id: "secret-test", label: "真正名称", english: "REAL SECRET", imageUrl: "/secret-image.png", unlockDescription: "真正秘密条件", owned: true }]);
+  });
+
+  it("persists a normalized avatar and serves it from an immutable versioned URL", async () => {
+    const account = await login("avatar@example.com");
+    const source = await sharp({ create: { width: 180, height: 120, channels: 3, background: "#d9824b" } }).png().toBuffer();
+    const uploaded = await avatarRoute.POST(avatarRequest(new File([source], "avatar.png", { type: "image/png" }), account.cookie));
+    expect(uploaded.status, JSON.stringify(await uploaded.clone().json())).toBe(200);
+    const { avatarUrl } = await uploaded.json() as { avatarUrl: string };
+    expect(avatarUrl).toMatch(/^\/api\/account\/avatar\/[a-f0-9]{32}$/);
+
+    const profile = await accountRoute.GET(request("/api/account", undefined, account.cookie));
+    expect(await profile.json()).toMatchObject({ user: { avatarUrl } });
+    const version = avatarUrl.split("/").pop()!;
+    const image = await avatarImageRoute.GET(new Request(`http://localhost:3000${avatarUrl}`), { params: Promise.resolve({ version }) });
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/webp");
+    expect(image.headers.get("cache-control")).toContain("immutable");
+    const metadata = await sharp(Buffer.from(await image.arrayBuffer())).metadata();
+    expect([metadata.width, metadata.height, metadata.format]).toEqual([512, 512, "webp"]);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM auth_user_avatars")).rows[0].count).toBe(1);
+    expect((await pool.query("SELECT action FROM auth_audit_events WHERE user_id=$1", [account.session.user.id])).rows).toContainEqual({ action: "avatar-update" });
+
+    const foreign = await avatarRoute.POST(avatarRequest(new File([source], "avatar.png", { type: "image/png" }), account.cookie, "https://foreign.example"));
+    expect(foreign.status).toBe(403);
   });
 
   it("keeps an unmerged import available for later", async () => {

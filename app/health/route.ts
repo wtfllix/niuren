@@ -70,6 +70,9 @@ export async function GET() {
             AND to_regclass('public.interaction_identities') IS NOT NULL
             AND to_regclass('public.auth_pending_imports') IS NOT NULL
             AND to_regclass('public.auth_audit_events') IS NOT NULL
+            AND to_regclass('public.auth_user_avatars') IS NOT NULL
+            AND to_regclass('public.user_honors') IS NOT NULL
+            AND to_regclass('public.user_honor_display') IS NOT NULL
             AND to_regclass('public.auth_public_number_seq') IS NOT NULL
             AND to_regclass('public.auth_users_public_number_idx') IS NOT NULL
             AND EXISTS (
@@ -80,8 +83,17 @@ export async function GET() {
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'auth_users' AND column_name = 'public_number_revealed_at'
             )
+            AND EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'auth_users' AND column_name = 'selected_resident_status_id'
+            )
             AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_interaction' AND NOT tgisinternal)
             AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_public_number_immutable' AND NOT tgisinternal)
+            AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='auth_user_first_resident_honor' AND NOT tgisinternal)
+            AND EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'auth_user_avatars' AND column_name = 'image_data'
+            )
           )
           ELSE TRUE
         END

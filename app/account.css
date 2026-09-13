@@ -20,6 +20,60 @@
 .account-nav-item > span { display: grid; min-width: 0; gap: 2px; }
 .account-nav-item strong { font-size: 14px; }
 .account-nav-item small { overflow: hidden; color: var(--ink-soft); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.account-permit-editor { display: grid; align-self: start; gap: 13px; min-width: 0; margin: 0; padding: 18px 16px 15px; border-top: 1px dashed rgba(39,51,74,.28); background: rgba(255,250,240,.34); }
+.account-permit-editor > header { display: grid; gap: 3px; }
+.account-permit-editor > header h2 { font: 800 16px/1.2 "Songti SC", "STSong", serif; }
+.account-permit-editor > header small { color: var(--ink-soft); font-size: 8px; letter-spacing: .1em; }
+.account-permit-editor label > span { display: grid; gap: 2px; font-weight: 800; }
+.account-permit-editor label > span small { color: var(--ink-soft); font-size: 8px; letter-spacing: .08em; }
+.account-permit-editor input { font-size: 13px; }
+.account-permit-address { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(111,61,32,.14); }
+.account-permit-address > header > div { display: grid; gap: 2px; }
+.account-permit-address > header strong { font-size: 13px; }
+.account-permit-address > header small { color: var(--ink-soft); font-size: 7px; letter-spacing: .1em; }
+.account-permit-address > output { display: flex; align-items: center; min-height: 38px; padding: 7px 10px; color: #6f3d20; background: rgba(255,249,236,.7); border: 1px solid rgba(111,61,32,.2); border-radius: 5px; font-size: 13px; font-weight: 800; }
+.account-panel .account-permit-address > button { width: 100%; min-height: 36px; padding: 6px 9px; font-size: 11px; }
+.account-permit-address > small { color: var(--ink-soft); font-size: 9px; line-height: 1.45; }
+.account-permit-resident-status { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid rgba(111,61,32,.14); }
+.account-permit-resident-status > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.account-permit-resident-status > header > div { display: grid; gap: 2px; }
+.account-permit-resident-status > header strong { font-size: 13px; }
+.account-permit-resident-status > header small { color: var(--ink-soft); font-size: 7px; letter-spacing: .1em; }
+.account-permit-resident-status > header > span { color: #875127; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.account-resident-options { display: grid; gap: 5px; }
+.account-resident-option { position: relative; display: grid; grid-template-columns: 17px minmax(0,1fr) auto; align-items: center; gap: 8px; min-height: 42px; margin: 0; padding: 7px 8px; color: #6f3d20; background: rgba(255,249,236,.7); border: 1px solid rgba(111,61,32,.18); border-radius: 5px; cursor: pointer; }
+.account-resident-option.is-current { border-color: #9b7035; background: #f8eccf; box-shadow: inset 3px 0 #ad7837; }
+.account-panel .account-resident-option input[type="radio"] { width: 15px; min-width: 15px; height: 15px; min-height: 15px; margin: 0; padding: 0; accent-color: #956528; }
+.account-resident-option > span { display: grid; min-width: 0; gap: 2px; }
+.account-resident-option strong { font-size: 11px; line-height: 1.25; }
+.account-resident-option small { color: #8b796b; font-size: 9px; line-height: 1.3; }
+.account-resident-option em { color: #875127; font-size: 9px; font-style: normal; font-weight: 800; white-space: nowrap; }
+.account-resident-option.is-locked { color: #92887c; background: rgba(247,240,227,.7); border-style: dashed; cursor: default; }
+.account-resident-option.is-locked > svg { color: #a79886; }
+.account-resident-option.is-locked strong { color: #8d8175; }
+.account-resident-option.is-locked small { color: #94887b; }
+.account-resident-option:focus-within { outline: 2px solid #9b7035; outline-offset: 2px; }
+.account-permit-honor-summary { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid rgba(111,61,32,.14); }
+.account-permit-honor-summary > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-permit-honor-summary > header > div { display: grid; gap: 2px; }
+.account-permit-honor-summary > header strong { font-size: 13px; }
+.account-permit-honor-summary > header small { color: var(--ink-soft); font-size: 7px; letter-spacing: .1em; }
+.account-permit-honor-summary > header > span { color: #875127; font-size: 12px; font-weight: 800; }
+.account-permit-honor-summary > ul { display: flex; align-items: center; gap: 6px; min-height: 38px; margin: 0; padding: 0; list-style: none; }
+.account-permit-honor-summary > ul > li { display: grid; place-items: center; width: 34px; aspect-ratio: 1; flex: none; color: #805226; }
+.account-permit-honor-summary > ul > li.is-circle { border-radius: 50%; }
+.account-permit-honor-summary > ul > li.is-square { border-radius: 9px; }
+.account-permit-honor-summary > ul > li.is-medal { border: 1px solid #9a682d; background: radial-gradient(circle at 35% 30%,#f9df9d,#d19a3d 72%); box-shadow: inset 0 0 0 2px #f6d98e; }
+.account-permit-honor-summary > ul > li.is-sticker { color: #a34f40; border: 1px dashed rgba(163,79,64,.55); background: #fae4cf; }
+.account-permit-honor-summary > ul svg { width: 17px; height: 17px; }
+.account-permit-honor-summary > ul > li.account-permit-honor-more { color: #875127; border: 1px dashed rgba(111,61,32,.28); border-radius: 50%; font-size: 10px; font-weight: 800; }
+.account-permit-honor-summary > ul > li.is-empty { color: rgba(111,61,32,.3); border: 1px dashed rgba(111,61,32,.3); border-radius: 50%; }
+.account-panel button.account-permit-honor-manage { width: 100%; min-height: 36px; padding: 6px 9px; font-size: 11px; }
+.account-permit-editor-actions { display: grid; grid-template-columns: 1fr; gap: 7px; }
+.account-panel .account-permit-editor-actions button { width: 100%; min-height: 38px; padding: 7px 9px; font-size: 12px; }
+.account-permit-saved, .account-permit-local, .account-permit-editor .account-error { margin: -3px 0 0; font-size: 12px; text-align: center; }
+.account-permit-saved { color: var(--forest-dark); font-weight: 800; }
+.account-permit-local { color: #875127; font-size: 10px; font-weight: 750; line-height: 1.45; }
 .account-content { min-width: 0; padding: 2px 0 0 40px; }
 .account-view-header { display: flex; align-items: end; justify-content: space-between; gap: 28px; padding-bottom: 22px; border-bottom: 2px solid var(--ink); }
 .account-view-header > div { min-width: 0; }
@@ -38,6 +92,8 @@
 .account-panel button.account-secondary, .account-dialog button.account-secondary { color: #334c42; background: transparent; }
 .account-panel button.account-danger, .account-dialog button.account-danger { color: #a52e36; border-color: #a52e36; background: transparent; }
 .account-panel button.account-icon, .account-dialog button.account-icon { width: 42px; height: 42px; padding: 0; flex-shrink: 0; color: var(--ink); background: transparent; border-color: #aab7ad; }
+.account-panel button.account-avatar { position: relative; display: grid; width: 44px; height: 44px; min-height: 44px; padding: 0; overflow: hidden; color: white; background: var(--forest); border: 1.5px solid var(--ink); border-radius: 50%; box-shadow: 3px 3px 0 var(--brass); }
+.account-avatar > img { object-fit: cover; object-position: center; }
 .account-panel label, .account-dialog label { display: grid; gap: 8px; font-size: 14px; }
 .account-panel select, .account-panel input, .account-dialog input { min-height: 44px; min-width: 0; width: 100%; padding: 10px 12px; border: 1px solid #8a9d91; border-radius: 5px; background: #fff; color: #25352e; }
 .account-dialog { width: min(430px, calc(100% - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 24px; border: 1.5px solid rgba(39,51,74,.66); border-radius: 8px; background: #fffaf0; box-shadow: 8px 9px 0 rgba(39,51,74,.7), 0 24px 70px rgb(20 31 26 / 24%); overflow-y: auto; }
@@ -105,19 +161,233 @@
 .account-pending-imports > header strong { font-size: 15px; }
 .account-pending-imports > header span { color: var(--ink-soft); font-size: 11px; }
 .account-pending-imports > header svg { color: var(--stamp); }
+.account-passport-band { display: grid; grid-template-columns: minmax(210px,240px) minmax(300px,1fr); align-items: start; gap: 32px; min-height: 610px; padding-top: 0; }
+.account-passport-band .account-passport-stage { width: min(75%,380px); }
+.account-passport-experience { --passport-brown: #6f3d20; --passport-gold: #c89745; position: relative; display: grid; align-self: start; justify-items: center; width: 100%; color: #4f321f; font-family: var(--font-sans-cn); }
+.account-passport-stage { position: relative; width: min(60%, 380px); min-width: 300px; aspect-ratio: 90 / 127; perspective: 1600px; perspective-origin: 50% 48%; cursor: pointer; transition: transform .22s ease; }
+.account-passport-stage:focus-visible { outline: 3px solid var(--passport-gold); outline-offset: 7px; border-radius: 9px; }
+.account-passport-stage:hover { transform: translateY(-3px) scale(1.01); }
+.account-passport-experience.is-back .account-passport-stage:hover { transform: translateY(-3px); }
+.account-passport { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: 90 / 127; transform: none; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; will-change: auto; }
+.account-passport-experience.is-flipping .account-passport, .account-passport-experience.is-returning .account-passport { will-change: transform; }
+.account-passport-experience.is-flipping .account-passport { transform: rotateY(180deg); transition: transform 680ms cubic-bezier(.22,.61,.36,1); }
+.account-passport-experience.is-back .account-passport, .account-passport-experience.is-front .account-passport { transform: none; }
+.account-passport-experience.is-returning .account-passport { transform: rotateY(-180deg); transition: transform 680ms cubic-bezier(.22,.61,.36,1); }
+.account-passport-page { position: relative; min-width: 0; aspect-ratio: 90 / 127; padding: 5.5% 6%; overflow: hidden; border: 1px solid rgba(111,61,32,.32); background: linear-gradient(145deg, rgba(255,255,255,.52), transparent 28%), repeating-linear-gradient(0deg, rgba(111,61,32,.018) 0 1px, transparent 1px 4px), #f8eedb; box-shadow: inset 0 0 0 1px rgba(255,255,255,.72), inset 0 0 0 7px rgba(255,255,255,.28); }
+.account-passport-page::before { content: ""; position: absolute; inset: 2.4%; border: 1px solid rgba(200,151,69,.34); border-radius: 3px; pointer-events: none; }
+.account-passport-face { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: box-shadow .22s ease; }
+.account-passport-cover { padding: 0; border: 0; border-radius: 8px 2px 2px 8px; background: transparent; box-shadow: inset -12px 0 18px rgba(92,59,31,.08), 0 14px 22px rgba(69,48,28,.2); }
+.account-passport-cover::before { display: none; }
+.passport-front { z-index: 2; transform: rotateY(0deg) translateZ(.1px); pointer-events: none; }
+.account-passport-experience.is-front .passport-front { pointer-events: auto; }
+.account-passport-experience.is-back .passport-front, .account-passport-experience.is-returning .passport-front { transform: rotateY(180deg) translateZ(.1px); }
+.account-passport-cover-avatar { position: absolute; z-index: 1; left: 26.14%; top: 33.29%; display: grid; place-items: center; width: 47.06%; aspect-ratio: 1 / 1; overflow: hidden; color: #9b856f; border-radius: 50%; background: linear-gradient(145deg, #fffdfa, #eadcc9); }
+.account-passport-cover-avatar svg { width: 42%; height: 42%; stroke-width: 1.35; }
+.account-passport-cover-avatar img, .account-passport-avatar img { object-fit: cover; object-position: center; }
+.account-panel button.account-passport-cover-avatar { min-height: 0; padding: 0; color: #9b856f; border: 0; background: linear-gradient(145deg, #fffdfa, #eadcc9); border-radius: 50%; box-shadow: none; }
+.account-passport-cover-template { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.account-passport-details { z-index: 1; display: grid; grid-template-rows: auto 31% minmax(0,1fr) auto; transform: rotateY(180deg) translateZ(.1px); border-radius: 8px; box-shadow: inset 8px 0 15px rgba(92,59,31,.08), inset 0 0 0 7px rgba(255,255,255,.28), 0 14px 22px rgba(69,48,28,.2); pointer-events: none; }
+.account-passport-experience.is-back .account-passport-details { transform: none; pointer-events: auto; }
+.account-passport-experience.is-returning .account-passport-details { transform: rotateY(0deg) translateZ(.1px); }
+.account-passport-flip-hint { margin: 15px 0 0; color: rgba(79,50,31,.62); font-size: 12px; letter-spacing: .08em; transition: opacity .18s ease; }
+.account-passport-experience.is-flipping .account-passport-flip-hint, .account-passport-experience.is-returning .account-passport-flip-hint { opacity: 0; }
+.account-passport-state { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.account-passport-details::after { content: "牛"; position: absolute; right: -14%; bottom: 13%; color: rgba(200,151,69,.055); font: 800 150px/1 "Songti SC", serif; transform: rotate(-10deg); pointer-events: none; }
+.account-passport-header { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1fr) auto 24px; align-items: center; gap: 7px; padding-bottom: 3%; border-bottom: 1px solid rgba(111,61,32,.22); }
+.account-passport-brand { display: grid; line-height: 1; }
+.account-passport-brand strong { color: var(--passport-brown); font: 850 clamp(12px,1.75vw,18px)/1 "Songti SC", "STSong", serif; letter-spacing: .01em; white-space: nowrap; }
+.account-passport-brand span { margin-top: 5px; font-size: clamp(5px,.8vw,7px); font-weight: 800; letter-spacing: .16em; }
+.account-passport-header > p { display: grid; margin: 0; text-align: right; font: 700 clamp(6px,1vw,9px)/1.3 "KaiTi", "STKaiti", serif; }
+.account-passport-header > p small { margin-top: 3px; font: 600 clamp(3px,.55vw,5px)/1 var(--font-sans-cn); letter-spacing: .08em; }
+.account-passport-header > svg { color: var(--passport-gold); transform: rotate(-18deg); }
+.account-passport-identity { position: relative; z-index: 1; display: grid; grid-template-columns: 34% minmax(0,1fr); grid-template-rows: 1fr; gap: 3% 5%; min-height: 0; padding: 4.5% 0 3%; }
+.account-passport-avatar { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 18%; overflow: hidden; color: #8d847d; border: 4px double #8bc5d2; border-radius: 50%; background: linear-gradient(145deg, #fff, #e7e1d9); box-shadow: 0 0 0 3px rgba(200,151,69,.25); }
+.account-passport-avatar svg { width: 100%; height: 100%; stroke-width: 1.45; }
+.account-panel button.account-passport-avatar { min-height: 0; padding: 18%; color: #8d847d; border: 4px double #8bc5d2; border-radius: 50%; background: linear-gradient(145deg, #fff, #e7e1d9); box-shadow: 0 0 0 3px rgba(200,151,69,.25); }
+.account-avatar-edit-hint { position: absolute; z-index: 3; inset: 0; display: grid; align-content: center; justify-items: center; gap: 5px; color: white; background: rgba(39,51,74,.58); opacity: 0; transition: opacity .16s ease; }
+.account-avatar-edit-hint > svg { width: 18%; height: auto; stroke-width: 2; }
+.account-avatar-edit-hint > span { font-size: clamp(7px,1.3vw,11px); font-weight: 800; }
+.account-avatar-edit-hint.is-compact > span { display: none; }
+.account-avatar-edit-hint.is-compact > svg { width: 32%; }
+.account-passport-cover-avatar:hover .account-avatar-edit-hint, .account-passport-cover-avatar:focus-visible .account-avatar-edit-hint, .account-passport-avatar:hover .account-avatar-edit-hint, .account-passport-avatar:focus-visible .account-avatar-edit-hint { opacity: 1; }
+.account-passport-cover-avatar:focus-visible, .account-passport-avatar:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.account-passport-identity dl { grid-column: 2; grid-row: 1; align-self: stretch; display: grid; grid-template-rows: repeat(6,minmax(0,1fr)); align-content: stretch; gap: 0; min-width: 0; min-height: 0; margin: 0; }
+.account-passport-identity dl > div { box-sizing: border-box; display: grid; grid-template-columns: 41% minmax(0,1fr); align-items: center; min-width: 0; min-height: 0; padding: clamp(1px,.35vw,3px) 0; border-bottom: 1px solid rgba(111,61,32,.12); }
+.account-passport-identity dt { display: grid; align-content: center; font-size: clamp(5px,.9vw,8px); font-weight: 800; line-height: 1.2; }
+.account-passport-identity dt small { color: #8b796b; font-size: 5px; letter-spacing: .06em; }
+.account-passport-identity dd { display: flex; align-items: center; min-width: 0; min-height: 100%; margin: 0; padding-right: 2%; overflow-wrap: anywhere; font-size: clamp(7px,1.3vw,11px); font-weight: 800; line-height: 1.2; }
+.account-passport-identity dd svg { margin-right: 3px; color: var(--passport-gold); vertical-align: -2px; }
+.account-passport h3 { margin: 0 0 2.5%; color: var(--passport-brown); font-size: clamp(7px,1.2vw,11px); }
+.account-passport h3::before { content: "✦"; margin-right: 5px; color: var(--passport-gold); }
+.account-passport h3 small { margin-left: 5px; color: #8b796b; font-size: .52em; letter-spacing: .1em; }
+.account-passport-honors { position: relative; z-index: 1; min-height: 0; padding: 3% 0 2%; border-top: 1px solid rgba(111,61,32,.16); }
+.account-passport-honor-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 4% 4%; height: calc(100% - 20px); padding: 0; margin: 0; list-style: none; }
+.account-passport-honor-grid li { display: grid; grid-template-rows: minmax(0,1fr) auto auto; justify-items: center; align-items: center; min-width: 0; min-height: 0; gap: 1px; text-align: center; }
+.account-passport-honor-mark { display: grid; place-items: center; width: 70%; max-height: 100%; aspect-ratio: 1; color: #805226; }
+.account-passport-honor-mark.is-circle { border-radius: 50%; }
+.account-passport-honor-mark.is-square { border-radius: 10%; }
+.account-passport-honor-mark.is-medal { border: 2px solid #9a682d; background: radial-gradient(circle at 35% 30%, #f9df9d, #d19a3d 70%); box-shadow: inset 0 0 0 3px #f6d98e, 0 2px 5px rgba(83,49,20,.22); }
+.account-passport-honor-mark.is-sticker { color: #a24c3e; border: 1px dashed rgba(162,76,62,.72); background: linear-gradient(145deg,rgba(255,255,255,.52),transparent 45%),#f1cdb3; box-shadow: 0 1px 2px rgba(83,49,20,.12); }
+.account-passport-honor-mark > svg { width: 49%; height: auto; }
+.account-passport-honor-grid li.is-empty { grid-template-rows: minmax(0,1fr); }
+.account-passport-honor-grid li.is-empty .account-passport-honor-mark { color: rgba(111,61,32,.2); border: 1px dashed rgba(111,61,32,.34); background: rgba(255,255,255,.08); }
+.account-passport-honor-mark > span { font: 400 clamp(10px,2vw,15px)/1 var(--font-sans-cn); }
+.account-passport-honor-grid li.is-filled > strong { margin-top: 2px; }
+.account-passport-honor-grid li > strong { max-width: 100%; overflow: hidden; font-size: clamp(6px,1.15vw,9px); line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.account-passport-honor-grid li > small { max-width: 100%; overflow: hidden; color: #8b796b; font-size: clamp(4px,.8vw,6px); line-height: 1; letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; }
+.account-passport-seal { position: relative; top: -3%; left: 3%; display: grid; place-items: center; grid-column: 1; grid-row: 1; width: clamp(42px,10vw,56px); aspect-ratio: 1; color: #cf4f45; border: 3px double currentColor; border-radius: 50%; text-align: center; transform: rotate(-6deg); }
+.account-passport-seal svg { width: 29%; height: auto; }
+.account-passport-seal span { font: 850 clamp(5px,1vw,7px)/1.15 var(--font-sans-cn); }
+.account-passport-footer { position: relative; z-index: 1; display: grid; grid-template-columns: auto minmax(0,1fr) auto; grid-template-rows: auto auto; align-items: end; gap: 2px 10px; padding: 2% 0 3.5%; border-top: 1px solid rgba(111,61,32,.15); }
+.account-passport-footer > p { grid-column: 1 / -1; grid-row: 2; display: grid; margin: 0; color: #655447; font: 700 clamp(8px,1.55vw,12px)/1.3 "KaiTi", "STKaiti", serif; text-align: center; }
+.account-passport-footer > p small { margin-top: 4px; font: 600 6px/1 var(--font-sans-cn); letter-spacing: .13em; }
+.account-passport-qr { display: grid; grid-column: 3; grid-row: 1; justify-items: center; text-align: center; }
+.account-passport-qr svg { width: clamp(32px,7vw,46px); height: auto; }
+.account-passport-qr span { margin-top: 1px; font-size: clamp(5px,.9vw,6px); font-weight: 700; }
+.account-passport-qr small { max-width: 100%; margin-top: 1px; color: #8b796b; font-size: 4px; letter-spacing: .04em; white-space: nowrap; }
+.account-avatar-dialog { width: min(470px, calc(100% - 28px)); }
+.account-avatar-editor { display: grid; justify-items: center; gap: 18px; }
+.account-avatar-crop { width: min(300px, 74vw); aspect-ratio: 1; overflow: hidden; border: 5px solid #fff; border-radius: 50%; background: #f3eadc; box-shadow: 0 0 0 1px rgba(39,51,74,.32), 0 10px 30px rgba(39,51,74,.16); }
+.account-avatar-crop canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.account-avatar-crop canvas:active { cursor: grabbing; }
+.account-avatar-help { margin: -5px 0 0; color: var(--ink-soft); font-size: 12px; }
+.account-dialog label.account-avatar-zoom { display: grid; grid-template-columns: 18px minmax(0,1fr) 18px; align-items: center; width: min(330px,100%); gap: 10px; }
+.account-avatar-zoom input[type="range"] { min-height: 28px; padding: 0; accent-color: var(--forest); }
+.account-avatar-empty { display: grid; justify-items: center; gap: 8px; width: 100%; padding: 45px 20px; color: var(--ink-soft); border: 1px dashed rgba(39,51,74,.34); border-radius: 50% 50% 12px 12px; background: rgba(255,255,255,.42); }
+.account-avatar-empty strong { color: var(--ink); }
+.account-avatar-empty span { font-size: 11px; text-align: center; }
+.account-avatar-editor-actions { display: flex; justify-content: center; gap: 10px; width: 100%; }
+.account-dialog label.account-avatar-file { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 14px; color: var(--forest-dark); border: 1px solid var(--forest); border-radius: 6px; cursor: pointer; }
+.account-avatar-file input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.account-avatar-editor .account-error { width: 100%; margin: 0; text-align: center; }
+.account-honor-dialog { grid-template-rows: auto auto minmax(150px,1fr) auto auto; width: min(920px,calc(100vw - 48px)); max-width: none; max-height: min(760px,calc(100dvh - 48px)); margin: auto; padding: 0; overflow: hidden; color: #573820; background: #fff9ec; border: 1px solid rgba(111,61,32,.24); border-radius: 18px; box-shadow: 0 28px 80px rgba(66,43,24,.3); }
+.account-honor-dialog[open] { display: grid; }
+.account-honor-dialog::backdrop { background: rgba(66,43,24,.28); backdrop-filter: blur(3px); }
+.account-honor-dialog button { font: inherit; cursor: pointer; }
+.account-honor-dialog button:focus-visible { outline: 3px solid rgba(200,151,69,.55); outline-offset: 2px; }
+.account-honor-dialog-header { display: grid; grid-template-columns: minmax(0,1fr) auto 38px; align-items: center; gap: 18px; padding: 20px 24px 15px; border-bottom: 1px solid rgba(111,61,32,.12); }
+.account-honor-dialog-header > div { display: grid; gap: 3px; }
+.account-honor-dialog-header h2 { margin: 0; color: #6f3d20; font: 850 25px/1.15 "Songti SC","STSong",serif; }
+.account-honor-dialog-header small { color: #9a765b; font-size: 8px; letter-spacing: .14em; }
+.account-honor-dialog-header > strong { color: #875127; font-size: 14px; white-space: nowrap; }
+.account-honor-dialog-header > button { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; color: #6f3d20; background: transparent; border: 1px solid rgba(111,61,32,.2); border-radius: 50%; }
+.account-honor-dialog-header > button svg { width: 18px; }
+.account-honor-filters { display: flex; gap: 8px; padding: 14px 24px 10px; }
+.account-honor-filters button { min-width: 68px; padding: 7px 16px; color: #6f3d20; background: transparent; border: 1px solid rgba(111,61,32,.24); border-radius: 999px; font-size: 12px; font-weight: 800; }
+.account-honor-filters button.is-active { color: #fff9ec; background: #875127; border-color: #875127; box-shadow: inset 0 0 0 1px rgba(255,224,165,.28); }
+.account-honor-library-scroll { min-height: 0; padding: 8px 24px 18px; overflow-y: auto; scrollbar-color: rgba(111,61,32,.3) transparent; }
+.account-honor-library-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(130px,1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.account-honor-library-grid > .account-honor-library-empty { grid-column: 1 / -1; padding: 42px 12px; color: var(--ink-soft); text-align: center; }
+.account-honor-library-card { position: relative; display: grid; align-content: start; justify-items: center; width: 100%; min-height: 210px; padding: 26px 10px 12px; color: #654127; background: rgba(255,255,255,.32); border: 1px solid rgba(111,61,32,.15); border-radius: 14px; box-shadow: 0 4px 12px rgba(83,49,20,.06); }
+.account-honor-library-card:hover { border-color: rgba(160,104,43,.45); background: rgba(255,244,217,.72); transform: translateY(-1px); }
+.account-honor-library-card.is-locked { background: rgba(255,249,237,.68); cursor: default; }
+.account-honor-library-card.is-locked:hover { border-color: rgba(111,61,32,.15); background: rgba(255,249,237,.68); transform: none; }
+.account-honor-library-card.is-locked .account-honor-library-mark { filter: grayscale(1) saturate(0); opacity: .42; }
+.account-honor-library-card.is-selected { border-color: #c89745; background: #fff1cb; box-shadow: 0 0 0 2px rgba(200,151,69,.2),0 5px 14px rgba(83,49,20,.1); }
+.account-honor-library-card > strong { margin-top: 8px; font-size: 13px; line-height: 1.25; text-align: center; }
+.account-honor-library-card > small { margin-top: 2px; color: #94765e; font-size: 8px; line-height: 1.25; letter-spacing: .04em; text-align: center; }
+.account-honor-lock-badge { position: absolute; top: 7px; right: 7px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 5px; color: #79553b; background: #f7ebd6; border: 1px solid #ddc8a9; border-radius: 999px; font-size: 9px; font-weight: 800; }
+.account-honor-lock-badge svg, .account-honor-owned-status svg { width: 11px; height: 11px; }
+.account-honor-owned-status { display: inline-flex; align-items: center; gap: 3px; margin-top: 6px; color: #7a572b; font-size: 10px; font-weight: 800; }
+.account-honor-unlocked-at { margin-top: 3px; color: #99795d; font-size: 9px; }
+.account-honor-unlock-description { display: -webkit-box; width: 100%; max-height: 2.8em; margin-top: 6px; overflow: hidden; color: #765943; font-size: 10px; line-height: 1.4; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.account-honor-progress { display: grid; gap: 4px; width: 100%; margin-top: 7px; color: #846443; font-size: 9px; font-weight: 700; text-align: center; }
+.account-honor-progress-track { height: 4px; overflow: hidden; background: #eadac2; border-radius: 999px; }
+.account-honor-progress-track > span { display: block; height: 100%; background: #bc8a48; border-radius: inherit; }
+.account-honor-library-card > em { position: absolute; left: 8px; top: 8px; padding: 2px 5px; color: #a34f40; background: rgba(255,249,236,.84); border: 1px solid rgba(163,79,64,.24); border-radius: 999px; font-size: 8px; font-style: normal; }
+.account-honor-order { position: absolute; z-index: 2; right: 8px; top: 8px; display: grid; place-items: center; width: 25px; aspect-ratio: 1; color: white; background: #875127; border: 2px solid #fff4d8; border-radius: 50%; font-size: 11px; font-weight: 850; }
+.account-honor-library-mark { display: grid; place-items: center; width: 72px; aspect-ratio: 1; align-self: center; }
+.account-honor-library-mark.is-circle { border-radius: 50%; }
+.account-honor-library-mark.is-square { border-radius: 13%; }
+.account-honor-library-mark.is-medal { color: #805226; border: 2px solid #9a682d; background: radial-gradient(circle at 35% 30%,#f9df9d,#d19a3d 70%); box-shadow: inset 0 0 0 4px #f6d98e,0 4px 8px rgba(83,49,20,.2); }
+.account-honor-library-mark.is-sticker { color: #a34f40; border: 2px dashed rgba(163,79,64,.6); background: linear-gradient(145deg,rgba(255,255,255,.7),transparent 45%),#f4d6be; box-shadow: 0 2px 5px rgba(83,49,20,.1); }
+.account-honor-library-grid li:nth-child(3n+2) .account-honor-library-mark.is-sticker { color: #47766c; border-color: rgba(71,118,108,.58); background-color: #dce9d8; }
+.account-honor-library-grid li:nth-child(3n) .account-honor-library-mark.is-sticker { color: #526f8c; border-color: rgba(82,111,140,.55); background-color: #dce5ec; }
+.account-honor-library-mark svg { width: 34px; height: 34px; stroke-width: 1.7; }
+.account-honor-selection { padding: 13px 24px 15px; background: rgba(248,238,219,.6); border-top: 1px solid rgba(111,61,32,.14); }
+.account-honor-selection > header { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 9px; }
+.account-honor-selection h3 { margin: 0; font-size: 13px; }
+.account-honor-selection > header span { min-height: 1em; color: #9b563a; font-size: 11px; font-weight: 800; }
+.account-honor-selection ol { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.account-honor-selection li { position: relative; display: grid; grid-template-columns: 26px minmax(0,1fr); align-items: center; min-height: 50px; min-width: 0; padding: 6px 5px 6px 7px; border: 1px solid rgba(111,61,32,.14); border-radius: 9px; background: rgba(255,255,255,.44); }
+.account-honor-selection li.is-filled { grid-template-columns: 18px 28px minmax(0,1fr); }
+.account-honor-selection li.is-empty { border-style: dashed; border-color: rgba(111,61,32,.25); }
+.account-honor-selection-number { color: #9a765b; font-size: 9px; font-weight: 850; }
+.account-honor-selection-mark { display: grid; place-items: center; width: 27px; aspect-ratio: 1; color: #805226; border: 1px solid currentColor; }
+.account-honor-selection-mark.is-circle { border-radius: 50%; }
+.account-honor-selection-mark.is-square { border-radius: 6px; }
+.account-honor-selection-mark.is-medal { background: #edc972; }
+.account-honor-selection-mark.is-sticker { color: #a34f40; background: #f4d6be; border-style: dashed; }
+.account-honor-selection-mark svg { width: 14px; }
+.account-honor-selection li > strong { min-width: 0; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.account-honor-selection-empty { color: rgba(111,61,32,.25); text-align: center; }
+.account-honor-selection-actions { position: absolute; right: 3px; bottom: 2px; display: flex; gap: 2px; opacity: .55; transition: opacity .15s ease; }
+.account-honor-selection li:hover .account-honor-selection-actions, .account-honor-selection li:focus-within .account-honor-selection-actions { opacity: 1; }
+.account-honor-selection-actions button { display: grid; place-items: center; width: 21px; height: 21px; padding: 0; color: #6f3d20; background: #fff9ec; border: 1px solid rgba(111,61,32,.2); border-radius: 5px; }
+.account-honor-selection-actions button:disabled { opacity: .3; cursor: not-allowed; }
+.account-honor-selection-actions svg { width: 11px; }
+.account-honor-dialog-footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 13px 24px 17px; background: #fff9ec; border-top: 1px solid rgba(111,61,32,.14); }
+.account-honor-dialog-footer button { min-height: 40px; padding: 8px 17px; color: white; background: #6c846f; border: 1px solid #526b59; border-radius: 7px; font-size: 12px; font-weight: 800; }
+.account-honor-dialog-footer button.account-secondary { color: #6f3d20; background: transparent; border-color: rgba(111,61,32,.32); }
+.account-honor-dialog-footer button:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 760px) {
   .account-workspace { display: block; min-height: 0; padding-top: 26px; }
   .account-sidebar { padding: 0 0 18px; border-right: 0; border-bottom: 1px solid rgba(39,51,74,.22); }
   .account-identity { padding: 0 2px 18px; }
-  .account-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .account-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
   .account-panel button.account-nav-item { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-height: 70px; padding: 8px 5px; text-align: center; }
   .account-nav-item > span { display: block; }
   .account-nav-item small { display: none; }
+  .account-permit-editor { width: min(420px,100%); margin: 0 auto; padding: 16px; }
+  .account-permit-editor-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .account-content { padding: 24px 0 0; }
   .account-view-header { align-items: stretch; flex-direction: column; gap: 18px; }
   .account-view-header h2 { font-size: 24px; }
   .account-view-filter { width: 100%; }
   .account-pending-imports .account-imports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-passport-band { grid-template-columns: 1fr; gap: 24px; min-height: 0; }
+  .account-passport-band .account-passport-stage { width: min(calc(100vw - 32px),420px); }
+  .account-passport-stage { width: min(calc(100vw - 32px), 420px); min-width: 0; perspective: 1200px; }
+  .account-passport { width: 100%; }
+  .account-passport-details { padding: 5.5% 6%; box-shadow: inset 7px 0 13px rgba(92,59,31,.1), inset 0 0 0 5px rgba(255,255,255,.28); }
+  .account-passport-brand strong { font-size: clamp(12px, 3.7vw, 17px); }
+  .account-passport-brand span { font-size: clamp(5px, 1.6vw, 7px); }
+  .account-passport-header > p { font-size: clamp(5px, 1.7vw, 7px); }
+  .account-passport-header > p small { font-size: clamp(3px, 1vw, 4px); }
+  .account-passport-identity dt { font-size: clamp(7px, 2.1vw, 9px); }
+  .account-passport-identity dt small { font-size: clamp(4px, 1.2vw, 5px); }
+  .account-passport-identity dd { font-size: clamp(8px, 2.5vw, 11px); }
+  .account-passport h3 { font-size: clamp(8px, 2.5vw, 11px); }
+  .account-passport-honor-grid li > strong { font-size: clamp(6px,1.9vw,8px); }
+  .account-passport-honor-grid li > small { font-size: clamp(4px,1.25vw,5px); }
+  .account-passport-seal span { font-size: clamp(5px, 1.5vw, 6px); }
+  .account-passport-footer > p { font-size: clamp(8px, 2.7vw, 11px); }
+}
+@media (max-width: 640px) {
+  .account-honor-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); border-radius: 16px; }
+  .account-honor-dialog-header { grid-template-columns: minmax(0,1fr) auto 34px; gap: 9px; padding: 16px 14px 12px; }
+  .account-honor-dialog-header h2 { font-size: 21px; }
+  .account-honor-dialog-header > strong { font-size: 11px; }
+  .account-honor-dialog-header > button { width: 34px; height: 34px; }
+  .account-honor-filters { padding: 12px 14px 8px; }
+  .account-honor-filters button { min-width: 60px; padding: 7px 13px; }
+  .account-honor-library-scroll { padding: 7px 14px 14px; }
+  .account-honor-library-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .account-honor-library-card { min-height: 204px; padding-inline: 7px; }
+  .account-honor-library-mark { width: 62px; }
+  .account-honor-selection { padding: 11px 14px 12px; }
+  .account-honor-selection ol { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .account-honor-selection li { min-height: 43px; }
+  .account-honor-selection li.is-filled { grid-template-rows: 26px 19px; min-height: 58px; }
+  .account-honor-selection-actions { position: static; grid-column: 1 / -1; justify-content: flex-end; opacity: 1; }
+  .account-honor-selection-actions button { width: 19px; height: 19px; }
+  .account-honor-dialog-footer { padding: 11px 14px 14px; }
+  .account-honor-dialog-footer button { flex: 1; }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .account-passport-band { grid-template-columns: 1fr; gap: 28px; }
+  .account-passport-band .account-permit-editor { width: min(420px,100%); justify-self: center; }
+  .account-passport-band .account-passport-stage { width: min(75%,380px); }
 }
 @media (max-width: 480px) {
   .account-panel { padding-top: 26px; }
@@ -129,3 +399,48 @@
   .account-empty { padding: 24px 16px; }
   .account-public-number strong { font-size: 38px; }
 }
+@media (max-width: 420px) {
+  .account-passport-page { box-shadow: inset 0 0 0 3px rgba(255,255,255,.28); }
+  .account-passport-cover { padding: 0; box-shadow: inset -6px 0 9px rgba(92,59,31,.08), 0 10px 20px rgba(73,45,22,.2); }
+  .account-avatar-edit-hint { inset: auto 8% 8% auto; width: 23%; aspect-ratio: 1; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; opacity: 1; }
+  .account-avatar-edit-hint > span { display: none; }
+  .account-avatar-edit-hint > svg, .account-avatar-edit-hint.is-compact > svg { width: 50%; }
+  .account-passport-details { box-shadow: inset 6px 0 9px rgba(92,59,31,.08), inset 0 0 0 3px rgba(255,255,255,.28); }
+  .account-passport-header { grid-template-columns: 1fr auto 16px; gap: 5px; padding-bottom: 2.5%; }
+  .account-passport-identity { grid-template-columns: 32% minmax(0,1fr); gap: 3%; padding: 3.5% 0 2.5%; }
+  .account-passport-avatar { border-width: 2px; box-shadow: 0 0 0 1px rgba(200,151,69,.25); }
+  .account-passport-identity dl { gap: 1px; }
+  .account-passport-identity dl > div { grid-template-columns: 43% minmax(0,1fr); }
+  .account-passport-honors { padding: 2.5% 0 2%; }
+  .account-passport-honor-grid { gap: 3% 3%; }
+  .account-passport-honor-mark.is-medal { border-width: 1px; box-shadow: inset 0 0 0 2px #f6d98e, 0 1px 2px rgba(83,49,20,.2); }
+  .account-passport-seal { border-width: 1px; }
+  .account-passport-footer { padding-top: 1.5%; }
+  .account-passport-footer > p small { margin-top: 2px; font-size: 4px; }
+  .account-passport-qr svg { width: 30px; }
+  .account-passport-qr span { font-size: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-passport-stage { transform: none !important; transition: none !important; }
+  .account-passport { animation: none !important; transform: none !important; transition: none !important; }
+  .account-passport-face { animation: none !important; transform: none !important; transition: opacity .18s ease !important; }
+  .passport-front { visibility: visible !important; }
+  .account-passport-details { opacity: 0; pointer-events: none; }
+  .account-passport-experience.is-flipping .passport-front, .account-passport-experience.is-back .passport-front { opacity: 0; }
+  .account-passport-experience.is-flipping .account-passport-details, .account-passport-experience.is-back .account-passport-details { opacity: 1; }
+  .account-passport-experience.is-back .account-passport-details { pointer-events: auto; }
+  .account-passport-flip-hint { transition-duration: .18s !important; }
+}
+
+.account-passport-honor-mark.is-artwork,
+.account-permit-honor-summary > ul > li.is-artwork,
+.account-honor-library-grid li .account-honor-library-mark.is-artwork,
+.account-honor-selection-mark.is-artwork {
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.account-honor-library-grid li .account-honor-library-mark.is-artwork.is-sticker { background: transparent; }
+.account-honor-image { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; aspect-ratio: 1; object-fit: contain; object-position: center; }

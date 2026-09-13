@@ -22,7 +22,8 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ sta
     const stage = stageSchema.parse((await context.params).stage);
     const parsed = JSON.parse(raw);
     const teamIds = stage === "final" ? [championSchema.parse(parsed).teamId] : teamsSchema.parse(parsed).teamIds;
-    return reply({ prediction: await saveKnockoutPrediction("shanghai-2026", session, stage, teamIds) });
+    const { prediction, newHonors } = await saveKnockoutPrediction("shanghai-2026", session, stage, teamIds);
+    return reply({ prediction, newHonors });
   } catch (error) {
     if (error instanceof PredictionError) return reply({ error: error.message, code: error.code }, error.status);
     if (error instanceof AccountError) return reply({ error: error.message }, error.status);

@@ -30,6 +30,94 @@ let groupPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/
 let knockoutPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
 let scoreRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
 let serverApi: typeof import("@/lib/shanghai-prediction-server");
+let honorApi: typeof import("@/lib/shanghai-pickem-honor-server");
+const userId = "a".repeat(64);
+const tournamentId = "champions-shanghai-2026";
+const pickemHonorIds = [
+  "shanghai_pickem_bronze",
+  "shanghai_pickem_silver",
+  "shanghai_pickem_gold",
+  "shanghai_pickem_diamond",
+];
+
+async function ownedPickemHonors() {
+  const result = await pool.query<{ honor_id: string }>(
+    "SELECT honor_id FROM user_honors WHERE user_id=$1 AND honor_id=ANY($2::text[]) ORDER BY honor_id",
+    [userId, pickemHonorIds],
+  );
+  return result.rows.map((row) => row.honor_id).sort();
+}
+
+async function seedFinalScore({
+  groupScore,
+  quarterfinalHits = 0,
+  semifinalHits = 0,
+  championCorrect = false,
+  finalResultComplete = true,
+}: {
+  groupScore: number;
+  quarterfinalHits?: number;
+  semifinalHits?: number;
+  championCorrect?: boolean;
+  finalResultComplete?: boolean;
+}) {
+  let remaining = groupScore;
+  for (const group of groups) {
+    for (const [index, teamId] of group.teamIds.entries()) {
+      await pool.query(
+        "INSERT INTO tournament_group_teams (tournament_id,group_id,team_id,display_order) VALUES ($1,$2,$3,$4)",
+        [tournamentId, group.groupId, teamId, index + 1],
+      );
+    }
+    const points = Math.min(3, remaining);
+    remaining -= points;
+    const [first, second, third, fourth] = group.teamIds;
+    const selected = points === 3 ? [first, second]
+      : points === 2 ? [second, first]
+      : points === 1 ? [third, second] : [third, fourth];
+    await pool.query(
+      "INSERT INTO group_predictions (user_id,tournament_id,group_id,undefeated_team_id,qualified_team_id) VALUES ($1,$2,$3,$4,$5)",
+      [userId, tournamentId, group.groupId, ...selected],
+    );
+    await pool.query(
+      "INSERT INTO group_results (group_id,tournament_id,undefeated_qualified_team_id,second_qualified_team_id,updated_by) VALUES ($1,$2,$3,$4,'test-admin')",
+      [group.groupId, tournamentId, first, second],
+    );
+  }
+
+  const semifinalists = ["nrg", "vit", "prx", "jdg"];
+  const quarterfinalMisses = ["g2", "fut", "ns", "xlg"];
+  const quarterfinalPicks = [...semifinalists.slice(0, quarterfinalHits), ...quarterfinalMisses.slice(0, 4 - quarterfinalHits)];
+  const finalists = ["nrg", "vit"];
+  const semifinalMisses = ["prx", "jdg"];
+  const semifinalPicks = [...finalists.slice(0, semifinalHits), ...semifinalMisses.slice(0, 2 - semifinalHits)];
+  for (const [stage, selected] of [["quarterfinal", quarterfinalPicks], ["semifinal", semifinalPicks]] as const) {
+    for (const [index, teamId] of selected.entries()) {
+      await pool.query(
+        "INSERT INTO knockout_predictions (user_id,tournament_id,stage,slot,team_id) VALUES ($1,$2,$3,$4,$5)",
+        [userId, tournamentId, stage, index + 1, teamId],
+      );
+    }
+  }
+  for (const [stage, selected] of [["quarterfinal", semifinalists], ["semifinal", finalists]] as const) {
+    for (const teamId of selected) {
+      await pool.query(
+        "INSERT INTO knockout_results (tournament_id,stage,team_id,updated_by) VALUES ($1,$2,$3,'test-admin')",
+        [tournamentId, stage, teamId],
+      );
+    }
+  }
+  await pool.query(
+    "INSERT INTO knockout_predictions (user_id,tournament_id,stage,slot,team_id) VALUES ($1,'champions-shanghai-2026','final',1,$2)",
+    [userId, championCorrect ? "nrg" : "vit"],
+  );
+  if (finalResultComplete) {
+    await pool.query(
+      "INSERT INTO knockout_results (tournament_id,stage,team_id,updated_by) VALUES ($1,'final','nrg','test-admin')",
+      [tournamentId],
+    );
+  }
+}
 
 async function unusedPort() {
   const server = createServer();
@@ -72,14 +160,14 @@ beforeAll(async () => {
   knockoutPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
   scoreRoute = await import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
   serverApi = await import("@/lib/shanghai-prediction-server");
+  honorApi = await import("@/lib/shanghai-pickem-honor-server");
 }, 60000);
 
 beforeEach(async () => {
-  await pool.query("TRUNCATE auth_identity_ids, score_breakdowns, user_event_scores, knockout_results, knockout_predictions, group_results, group_predictions, tournament_matches RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE auth_identity_ids, user_honor_display, user_honors, score_breakdowns, user_event_scores, knockout_results, knockout_predictions, group_results, group_predictions, tournament_matches RESTART IDENTITY CASCADE");
   await pool.query("DELETE FROM tournament_group_teams WHERE tournament_id='champions-shanghai-2026'");
   await pool.query("UPDATE tournaments SET status='draft',prediction_lock_at=NULL,updated_by=NULL WHERE id='champions-shanghai-2026'");
   await pool.query("UPDATE prediction_stages SET prediction_open_at=NULL,prediction_lock_at=NULL,status='upcoming' WHERE tournament_id='champions-shanghai-2026'");
-  const userId = "a".repeat(64);
   const interactionHash = createHash("sha256").update(`account:${userId}`).digest("hex");
   await pool.query("INSERT INTO auth_identity_ids (id) VALUES ($1)", [userId]);
   await pool.query(`INSERT INTO auth_users (id,name,email,"emailVerified","interactionHash") VALUES ($1,'Player','player@example.com',TRUE,$2)`, [userId, interactionHash]);
@@ -109,8 +197,13 @@ describe("Champions Shanghai prediction persistence", () => {
     const cookie = "prediction-session=1";
     const first = await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }, cookie));
     expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ newHonors: ["shanghai_pickem_bronze"] });
     const changed = await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "g2", qualifiedTeamId: "nrg" }, cookie));
     expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ newHonors: [] });
+    expect(await ownedPickemHonors()).toEqual(["shanghai_pickem_bronze"]);
+    expect((await pool.query("SELECT source,metadata FROM user_honors WHERE user_id=$1 AND honor_id='shanghai_pickem_bronze'", [userId])).rows[0])
+      .toEqual({ source: "shanghai_2026_pickem", metadata: { tournamentId, firstParticipationStage: "group" } });
     expect((await pool.query("SELECT * FROM group_predictions")).rows).toHaveLength(1);
     const data = await (await publicRoute.GET(request("/api/v1/tournaments/shanghai-2026", undefined, cookie))).json();
     expect(data).toMatchObject({ participantCount: 1, myPredictions: [{ undefeatedTeamId: "g2", qualifiedTeamId: "nrg" }] });
@@ -303,6 +396,7 @@ describe("Champions Shanghai prediction persistence", () => {
     const second = await serverApi.recalculateUserEventScore("champions-shanghai-2026", "a".repeat(64));
     expect(first).toEqual(second);
     expect(second).toEqual({ groupScore: 12, quarterfinalScore: 8, semifinalScore: 6, finalScore: 4, totalScore: 30, coinTier: "diamond" });
+    expect(await ownedPickemHonors()).toEqual([...pickemHonorIds].sort());
     expect((await pool.query("SELECT COUNT(*)::integer AS count FROM score_breakdowns")).rows[0].count).toBe(15);
 
     for (const group of groups) {
@@ -315,5 +409,118 @@ describe("Champions Shanghai prediction persistence", () => {
     const corrected = await (await scoreRoute.GET(request("/api/v1/tournaments/shanghai-2026/score/me", undefined, cookie))).json();
     expect(corrected).toMatchObject({ groupScore: 0, quarterfinalScore: 8, semifinalScore: 6, finalScore: 4, totalScore: 18, coinTier: "gold" });
     expect((await pool.query("SELECT total_score,coin_tier FROM user_event_scores")).rows[0]).toEqual({ total_score: 18, coin_tier: "gold" });
+    expect(await ownedPickemHonors()).toEqual([...pickemHonorIds].sort());
+  });
+
+  it("grants Bronze when the first submission is an eligible knockout prediction", async () => {
+    await openTournament();
+    for (const group of groups) {
+      await pool.query(
+        "INSERT INTO group_results (group_id,tournament_id,undefeated_qualified_team_id,second_qualified_team_id,updated_by) VALUES ($1,$2,$3,$4,'test-admin')",
+        [group.groupId, tournamentId, group.teamIds[0], group.teamIds[1]],
+      );
+    }
+    await serverApi.savePredictionStageWindow("shanghai-2026", "quarterfinal", new Date(Date.now() - 60_000).toISOString(), new Date(Date.now() + 60_000).toISOString());
+    const response = await knockoutPredictionRoute.PUT(
+      request("/api/v1/tournaments/shanghai-2026/predictions/quarterfinal", { teamIds: ["nrg", "vit", "prx", "jdg"] }, "prediction-session=1"),
+      { params: Promise.resolve({ stage: "quarterfinal" }) },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ newHonors: ["shanghai_pickem_bronze"] });
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM knockout_predictions WHERE user_id=$1", [userId])).rows[0].count).toBe(4);
+    expect(await ownedPickemHonors()).toEqual(["shanghai_pickem_bronze"]);
+  });
+
+  it("rolls back the prediction and Bronze together if the honor insert fails", async () => {
+    await openTournament();
+    await pool.query(`CREATE FUNCTION reject_pickem_bronze() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.honor_id = 'shanghai_pickem_bronze' THEN RAISE EXCEPTION 'test honor insert failure'; END IF; RETURN NEW; END $$`);
+    await pool.query("CREATE TRIGGER reject_pickem_bronze_trigger BEFORE INSERT ON user_honors FOR EACH ROW EXECUTE FUNCTION reject_pickem_bronze()");
+    try {
+      const response = await predictionRoute.POST(request(
+        "/api/v1/tournaments/shanghai-2026/predictions",
+        { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" },
+        "prediction-session=1",
+      ));
+      expect(response.status).toBe(503);
+      expect((await pool.query("SELECT COUNT(*)::integer AS count FROM group_predictions WHERE user_id=$1", [userId])).rows[0].count).toBe(0);
+      expect(await ownedPickemHonors()).toEqual([]);
+    } finally {
+      await pool.query("DROP TRIGGER reject_pickem_bronze_trigger ON user_honors");
+      await pool.query("DROP FUNCTION reject_pickem_bronze()");
+    }
+  });
+
+  it("does not grant Shanghai Bronze for another tournament", async () => {
+    await pool.query(`INSERT INTO tournaments (id,slug,name,start_at,end_at,status)
+      VALUES ('other-event','other-event','Other event',NOW()-INTERVAL '1 day',NOW()+INTERVAL '1 day','published')`);
+    await pool.query("INSERT INTO tournament_groups (id,tournament_id,name,display_order) VALUES ('other-group','other-event','A',1)");
+    await pool.query("INSERT INTO tournament_group_teams (tournament_id,group_id,team_id,display_order) VALUES ('other-event','other-group','nrg',1),('other-event','other-group','g2',2)");
+    await pool.query(`INSERT INTO prediction_stages (tournament_id,stage,name,prediction_open_at,prediction_lock_at,status)
+      VALUES ('other-event','group','Group',NOW()-INTERVAL '1 hour',NOW()+INTERVAL '1 hour','open')`);
+    const { requireAccount } = await import("@/lib/account-server");
+    const session = await requireAccount(new Headers({ cookie: "prediction-session=1" }));
+    const saved = await serverApi.saveGroupPrediction("other-event", session, { groupId: "other-group", undefeatedTeamId: "nrg", qualifiedTeamId: "g2" });
+    expect(saved.newHonors).toEqual([]);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM group_predictions WHERE tournament_id='other-event' AND user_id=$1", [userId])).rows[0].count).toBe(1);
+    expect(await ownedPickemHonors()).toEqual([]);
+  });
+
+  it("does not grant score honors before the final result exists, even if earlier points qualify", async () => {
+    await seedFinalScore({ groupScore: 12, quarterfinalHits: 4, semifinalHits: 2, championCorrect: true, finalResultComplete: false });
+    const early = await serverApi.recalculateUserEventScore(tournamentId, userId);
+    expect(early.totalScore).toBe(26);
+    expect(await ownedPickemHonors()).toEqual([]);
+    await pool.query("INSERT INTO knockout_results (tournament_id,stage,team_id,updated_by) VALUES ($1,'final','nrg','test-admin')", [tournamentId]);
+    const final = await serverApi.recalculateUserEventScore(tournamentId, userId);
+    expect(final.totalScore).toBe(30);
+    expect(await ownedPickemHonors()).toEqual([...pickemHonorIds].sort());
+  });
+
+  it.each([
+    { expectedScore: 9, groupScore: 9, quarterfinalHits: 0, semifinalHits: 0, championCorrect: false, expectedHonors: ["shanghai_pickem_bronze"] },
+    { expectedScore: 10, groupScore: 10, quarterfinalHits: 0, semifinalHits: 0, championCorrect: false, expectedHonors: ["shanghai_pickem_bronze", "shanghai_pickem_silver"] },
+    { expectedScore: 17, groupScore: 9, quarterfinalHits: 4, semifinalHits: 0, championCorrect: false, expectedHonors: ["shanghai_pickem_bronze", "shanghai_pickem_silver"] },
+    { expectedScore: 18, groupScore: 10, quarterfinalHits: 4, semifinalHits: 0, championCorrect: false, expectedHonors: ["shanghai_pickem_bronze", "shanghai_pickem_silver", "shanghai_pickem_gold"] },
+    { expectedScore: 26, groupScore: 12, quarterfinalHits: 4, semifinalHits: 2, championCorrect: false, expectedHonors: ["shanghai_pickem_bronze", "shanghai_pickem_silver", "shanghai_pickem_gold"] },
+    { expectedScore: 27, groupScore: 12, quarterfinalHits: 4, semifinalHits: 1, championCorrect: true, expectedHonors: pickemHonorIds },
+    { expectedScore: 30, groupScore: 12, quarterfinalHits: 4, semifinalHits: 2, championCorrect: true, expectedHonors: pickemHonorIds },
+  ])("grants cumulative final honors at $expectedScore points", async ({ expectedScore, expectedHonors, ...input }) => {
+    await seedFinalScore(input);
+    const score = await serverApi.recalculateUserEventScore(tournamentId, userId);
+    expect(score.totalScore).toBe(expectedScore);
+    expect(await ownedPickemHonors()).toEqual([...expectedHonors].sort());
+    await serverApi.recalculateUserEventScore(tournamentId, userId);
+    expect(await ownedPickemHonors()).toEqual([...expectedHonors].sort());
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM user_honors WHERE user_id=$1 AND honor_id=ANY($2::text[])", [userId, pickemHonorIds])).rows[0].count).toBe(expectedHonors.length);
+  });
+
+  it("explicitly rejects Diamond when the real champion prediction is wrong", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("INSERT INTO knockout_results (tournament_id,stage,team_id,updated_by) VALUES ($1,'final','nrg','test-admin')", [tournamentId]);
+      await client.query("INSERT INTO knockout_predictions (user_id,tournament_id,stage,slot,team_id) VALUES ($1,$2,'final',1,'vit')", [userId, tournamentId]);
+      const evaluated = await honorApi.evaluateShanghaiPickemFinalHonors({ client, userId, tournamentId, totalScore: 27, participated: true });
+      expect(evaluated.finalResultComplete).toBe(true);
+      expect(evaluated.championCorrect).toBe(false);
+      expect(evaluated.honorIdsToGrant).toEqual(pickemHonorIds.slice(0, 3));
+      expect(evaluated.newHonors).toEqual(pickemHonorIds.slice(0, 3));
+      await client.query("ROLLBACK");
+    } finally { client.release(); }
+    expect(await ownedPickemHonors()).toEqual([]);
+  });
+
+  it("registers all four Pick'ems honors in the catalog", async () => {
+    const { getHonorById } = await import("@/lib/account-honors");
+    for (const [index, honorId] of pickemHonorIds.entries()) {
+      expect(getHonorById(honorId)).toMatchObject({
+        id: honorId,
+        label: `上海冠军赛竞猜${["铜币", "银币", "金币", "钻石币"][index]}`,
+        english: `PICK'EMS ${["BRONZE", "SILVER", "GOLD", "DIAMOND"][index]}`,
+        type: "medal",
+        shape: "circle",
+      });
+    }
   });
 });

@@ -18,8 +18,8 @@ export async function POST(request: NextRequest) {
     if (Number(request.headers.get("content-length") || 0) > 2048) return reply({ error: "请求过大。" }, 413);
     const raw = await request.text();
     if (Buffer.byteLength(raw) > 2048) return reply({ error: "请求过大。" }, 413);
-    const prediction = await saveGroupPrediction("shanghai-2026", session, schema.parse(JSON.parse(raw)));
-    return reply({ prediction, message: `${prediction.groupId.at(-1)?.toUpperCase()} 组预测已保存` });
+    const { prediction, newHonors } = await saveGroupPrediction("shanghai-2026", session, schema.parse(JSON.parse(raw)));
+    return reply({ prediction, message: `${prediction.groupId.at(-1)?.toUpperCase()} 组预测已保存`, newHonors });
   } catch (error) {
     if (error instanceof PredictionError) return reply({ error: error.message, code: error.code }, error.status);
     if (error instanceof AccountError) return reply({ error: error.message }, error.status);
