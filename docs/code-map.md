@@ -1,0 +1,298 @@
+# Code Map
+
+面向 coding agent 的项目导航。这里记录稳定的入口、归属和数据流，不记录行号或临时实现细节。
+
+## Project Structure
+
+- `app/`: Next.js 16 App Router 页面、布局、元数据和 Route Handlers。
+- `components/`: 前台交互组件、弹窗、管理台组件；带 `"use client"` 的文件通常是交互入口。
+- `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
+- `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
+- `public/`: 图片、视频、音频和静态素材。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `024` 递增。
+- `scripts/`: 内容校验、UI 检查和远程发布脚本。
+- `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
+- `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
+
+## Page Map
+
+| User-facing route | Page entry | Primary component/data |
+| --- | --- | --- |
+| 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts` |
+| 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
+| 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
+| 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |
+| 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
+| 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
+| 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
+| 夯拉榜 / 排行榜 | `app/ranking/page.tsx` | `components/ranking-board.tsx`; `lib/ranking-items.ts`, `lib/visitor-client.ts` |
+| 评分统计 | `app/stats/page.tsx` | `components/rating-stats.tsx`, `components/timeline-event-modal.tsx`; `lib/rating-*`, `lib/event-rating-server.ts` |
+| 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
+| 盲排小游戏 | `app/games/blind/page.tsx` | `components/blind-ranking-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
+| 赛程/淘汰赛小游戏 | `app/games/bracket/page.tsx` | `components/bracket-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
+| 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
+| 隐私页 | `app/privacy/page.tsx` | 页面自身；`lib/copy.ts` |
+
+全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
+
+## Feature Map
+
+### Account, authentication, and profile
+
+Purpose: 邮箱 OTP 登录、匿名互动数据迁移、账号资料和账号内容管理。
+
+Routes:
+
+- `/account` -> `app/account/page.tsx`
+- `/api/auth/[...all]` -> 邮箱 OTP 发送、验证和登出
+- `/api/account` -> 账号读取、昵称、NIU 地址、荣誉展示、居民身份、内容删除、数据合并、登出和删号
+- `/api/account/avatar` and `/api/account/avatar/[version]` -> 头像上传/读取
+- `/api/account/check-in` -> 打卡读取/提交
+
+Primary components:
+
+- `components/account-controls.tsx`: `AccountPanel`、登录对话框、账号侧栏、账号内容列表、资料编辑入口。
+- `components/account-passport.tsx`: 用户“社区通行证/居住许可”正反面、头像、昵称、NIU ID、地址、居民身份、荣誉、二维码、印章和 footer slogan。
+- `components/account-avatar-editor.tsx`: 头像裁剪和上传。
+- `components/account-honor-art.tsx`, `components/account-honor-library-dialog.tsx`: 荣誉图标和荣誉库选择器。
+
+Styles: `app/account.css`，尤其是 `.account-passport-*`、`.account-permit-*`、`.account-avatar-*`、`.account-honor-*`。
+
+Server / business logic:
+
+- `lib/auth.ts`, `lib/auth-config.ts`, `lib/auth-limits.ts`, `lib/auth-mail.ts`: better-auth、OTP、限流和邮件发送。
+- `lib/account-server.ts`: session、账号资料、匿名互动合并、账号内容、登出、删号和封禁。
+- `lib/account-avatar-server.ts`:头像规范化、数据库存储和版本读取。
+- `lib/account-checkin-server.ts`: 每日打卡和连续/累计天数。
+- `lib/account-honor-server.ts`, `lib/account-honors.ts`: 荣誉解锁、展示和荣誉定义。
+- `lib/account-resident-status.ts`, `lib/account-resident-status-server.ts`, `lib/account-residences.ts`: 居民身份和牛棚住址。
+
+Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`。
+
+### Home journey and content
+
+Purpose: 首页时间线、首页精选视频/活动卡、访问人数、首页签到胶囊和通用导航。
+
+Routes: `/` -> `app/page.tsx`。
+
+Primary components: `components/moment-replay.tsx`, `timeline-explorer.tsx`, `timeline-event-modal.tsx`, `timeline-journey-traveler.tsx`, `home-checkin-pill.tsx`, `visitor-banner.tsx`。
+
+Content and loaders: `content/home-moments.json` -> `lib/home-moments.ts`; `content/timeline-events.json` -> `lib/timeline-events.ts`; `content/videos.json` -> `lib/videos.ts`; `content/people.json` -> `lib/content.ts`; common text -> `content/site-copy.json` -> `lib/copy.ts`。
+
+API/data flow:
+
+- 首页精选管理：`components/home-moments-manager.tsx` -> `/api/manage/home-moments`, `/api/manage/home-video`, `/api/manage/images` -> `lib/home-moments.ts`, `lib/local-image-storage.ts` -> `content/home-moments.json` / `public/videos/home` / `public/images/home-videos`。
+- 首页访客数：`components/visitor-banner.tsx` -> `lib/visitor-client.ts` -> `/api/v1/visitors` -> `lib/visitor-server.ts` -> `site_visitors` / `site_visitor_stats`。
+- 首页签到：`components/home-checkin-pill.tsx` -> `/api/account/check-in` -> `lib/account-checkin-server.ts`。
+
+### People, videos, and timeline events
+
+Purpose: 嘉宾档案、视频关联、事件时间线、人物/事件留言和评分。
+
+Routes: `/people`, `/people/[slug]`, `/stats`。
+
+Primary components: `people-directory.tsx`, `person-card.tsx`, `person-modal.tsx`, `person-comments.tsx`, `person-comments-dialog.tsx`, `rating-widget.tsx`, `rating-stats.tsx`, `timeline-event-modal.tsx`。
+
+Content: `content/people.json`, `content/videos.json`, `content/timeline-events.json`; loaders/types: `lib/content.ts`, `lib/videos.ts`, `lib/timeline-events.ts`, `lib/types.ts`, `lib/format.ts`, `lib/search.ts`。
+
+API:
+
+- 人物留言：`app/api/v1/people/[id]/comments/route.ts`。
+- 人物评分：`app/api/v1/people/[id]/rating/route.ts`, 汇总 `app/api/v1/ratings/route.ts`。
+- 事件留言：`app/api/v1/events/[id]/comments/route.ts`。
+- 事件评分：`app/api/v1/events/[id]/rating/route.ts`, 汇总 `app/api/v1/event-ratings/route.ts`。
+- 统一评论审核：`app/api/manage/comments/route.ts` -> `lib/comment-server.ts`, `lib/event-comment-server.ts`, `lib/moderation-server.ts`。
+
+Database: `deploy/postgres/001-ratings.sql`, `003-comments.sql`, `007-event-comments.sql`, `008-event-ratings.sql`。评分设备和匿名身份相关代码在 `lib/rating-device.ts`, `lib/interaction-device.ts`, `lib/interaction-guard.ts`, `lib/rating-security.ts`。
+
+### Notes / comments / moderation
+
+Purpose: “便利贴”、人物留言、事件留言、点赞、置顶和管理员审核。
+
+Public page: `app/say/page.tsx` -> `components/niuren-note-wall.tsx`。
+
+Public API: `app/api/v1/notes/route.ts`, `app/api/v1/notes/[id]/like/route.ts`, `app/api/v1/comments/route.ts`, plus the person/event comment routes above。
+
+Server logic: `lib/niuren-note-server.ts`, `lib/niuren-note-types.ts`, `lib/niuren-note-validation.ts`, `lib/niuren-note-initial.ts`, `lib/niuren-note-demo.ts`, `lib/comment-server.ts`, `lib/comment-feed.ts`, `lib/comment-types.ts`, `lib/comment-validation.ts`, `lib/event-comment-server.ts`。
+
+Admin page/API: `app/manage/comments/page.tsx` -> `components/comment-manager.tsx` -> `app/api/manage/comments/route.ts`。管理员身份由 `lib/comment-admin.ts` 提供。
+
+Database: `deploy/postgres/003-comments.sql`, `004-niuren-notes.sql`, `005-niuren-note-likes.sql`, `006-niuren-note-pins.sql`, `007-event-comments.sql`。
+
+### Danmu live and hot ranking
+
+Purpose: 实时弹幕面板、历史弹幕统计、人工精选热榜，以及点赞/收藏。
+
+Routes: `/danmu` and `/danmu/hot`。
+
+Primary components: `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`, `components/danmu-hot-board.tsx`。
+
+External danmu client: `lib/danmu/client.ts`、`lib/danmu/route.ts`、`lib/danmu/range.ts`、`lib/danmu/schemas.ts`、`lib/danmu/types.ts`、`lib/danmu/content.ts`、`lib/danmu.ts`。
+
+Public API: `app/api/v1/danmu/live/route.ts`, `sessions/route.ts`, `messages/route.ts`, `message-counts/route.ts`, `top-messages/route.ts`, `realtime-top-messages/route.ts`, `hot/route.ts`, `hot/[id]/reaction/route.ts`。
+
+Server logic: `lib/danmu-hot-server.ts`, `lib/danmu-hot-content.ts`, `lib/danmu-hot-types.ts`。
+
+Admin page/API: `app/manage/danmu-hot/page.tsx` -> `components/danmu-hot-manager.tsx` -> `app/api/manage/danmu-hot/route.ts`。运营说明另见 `docs/DANMU_CURATION.md`。
+
+Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-counts.sql`, `012-danmu-hot-windows.sql`。
+
+### Shanghai Champions prediction and coins
+
+Purpose: 2026 上海冠军赛小组/淘汰赛竞猜、赛程、结果、分数、钻石币层级和竞猜荣誉。
+
+Public page: `app/games/shanghai-2026-group/page.tsx` -> `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`。
+
+Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`。
+
+Server logic/types: `lib/shanghai-prediction-server.ts`, `lib/shanghai-prediction-types.ts`, `lib/shanghai-team-profiles.ts`, `lib/prediction-scoring.ts`, `lib/shanghai-pickem-honor-server.ts`; team/roster content is `content/vct-2026-champions-rosters.json`。
+
+Admin page/API: `app/manage/shanghai-2026/page.tsx` -> `components/shanghai-prediction-manager.tsx` -> `app/api/manage/tournaments/shanghai-2026/route.ts`。
+
+Database: `deploy/postgres/014-champions-shanghai-predictions.sql`, `015-tournament-match-undecided-times.sql`, `016-tournament-match-scores.sql`, `017-champions-prediction-scoring.sql`, `018-champions-group-standings.sql`, `019-champions-coin-thresholds.sql`。
+
+Useful search terms: `prediction`, `group_predictions`, `knockout_predictions`, `coinTier`, `newHonors`, `上海冠军赛`。
+
+### Ranking, games, and share posters
+
+Purpose: 夯拉榜、盲排、淘汰赛小游戏和结果海报。
+
+- 夯拉榜：`app/ranking/page.tsx` -> `components/ranking-board.tsx` -> `lib/ranking-items.ts` -> `content/ranking-items.json`；海报生成在 `lib/ranking-poster.ts`。
+- 盲排：`app/games/blind/page.tsx` -> `components/blind-ranking-game.tsx` -> `lib/games.ts`；分享弹窗 `components/game-share-dialog.tsx`。
+- 淘汰赛：`app/games/bracket/page.tsx` -> `components/bracket-game.tsx` -> `lib/games.ts`。
+- 通用海报：`lib/game-posters.ts`、`lib/ranking-poster.ts`；候选图片位于 `public/images/ranking/`。
+
+Admin page/API: `app/manage/ranking/page.tsx` -> `components/ranking-manager.tsx` -> `app/api/manage/ranking/route.ts`, `app/api/manage/images/route.ts`。
+
+### Music and media
+
+Purpose: 全站背景音乐、音频上传/转码、视频资料库和 B 站导入。
+
+- 全局播放器：`app/layout.tsx` -> `components/music-player.tsx` -> `lib/music.ts` -> `content/music.json` / `public/audio/`。
+- 音乐管理：`app/manage/music/page.tsx` -> `components/music-manager.tsx` -> `/api/manage/audio`, `/api/manage/music`。
+- 视频库：`app/manage/videos/page.tsx` -> `components/videos-manager.tsx`, `components/bilibili-importer.tsx` -> `/api/manage/videos`, `/api/manage/bilibili`, `/api/manage/images` -> `lib/videos.ts`, `content/videos.json`。
+- 素材存储：`lib/local-image-storage.ts`；媒体路径配置：`lib/media-sources.ts`, `lib/audio-sources.ts`。
+
+### Local content management and operations
+
+Purpose: 本地开发环境内容维护，以及需要管理员身份的线上运营页面。
+
+Local content pages:
+
+- `/manage` -> `app/manage/page.tsx` -> `components/people-manager.tsx` -> `/api/manage/people`。
+- `/manage/home` -> `components/home-moments-manager.tsx` -> `/api/manage/home-moments`, `/api/manage/home-video`。
+- `/manage/events` -> `components/timeline-events-manager.tsx` -> `/api/manage/timeline-events`。
+- `/manage/music` -> `components/music-manager.tsx` -> `/api/manage/music`, `/api/manage/audio`。
+- `/manage/videos` -> `components/videos-manager.tsx` -> `/api/manage/videos`, `/api/manage/bilibili`。
+- `/manage/ranking` -> `components/ranking-manager.tsx` -> `/api/manage/ranking`。
+
+Admin pages:
+
+- `/manage/comments` -> `components/comment-manager.tsx` -> `/api/manage/comments`。
+- `/manage/danmu-hot` -> `components/danmu-hot-manager.tsx` -> `/api/manage/danmu-hot`。
+- `/manage/shanghai-2026` -> `components/shanghai-prediction-manager.tsx` -> `/api/manage/tournaments/shanghai-2026`。
+- `/manage/users` -> `components/user-manager.tsx` -> `/api/manage/users`。
+
+Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security.ts`（本地同源限制）、`lib/comment-admin.ts`（管理员身份）、`app/api/manage/images/route.ts`（people/events/videos/ranking/home-promotions 图片上传）。
+
+### Runtime, styles, and configuration
+
+- Global layout and style: `app/layout.tsx`, `app/globals.css`, `app/account.css`。
+- Site metadata/copy: `lib/site.ts`, `lib/copy.ts`, `content/site-copy.json`。
+- Runtime feature flags and production validation: `lib/runtime-config.ts`。
+- Database pool: `lib/database.ts`。
+- Shared domain types: `lib/types.ts` and feature-specific `*-types.ts`。
+- Security/rate limiting: `lib/rating-security.ts`, `lib/rating-device.ts`, `lib/interaction-device.ts`, `lib/interaction-guard.ts`, `lib/maintenance-security.ts`。
+- Static metadata routes: `app/robots.ts`, `app/sitemap.ts`, `app/opengraph-image.tsx`, `app/health/route.ts`, `app/not-found.tsx`。
+- Build/lint/typecheck: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`。
+
+## UI Element Map
+
+| User-facing element | Primary source | Style / related source |
+| --- | --- | --- |
+| 顶部品牌、访客数、签到胶囊、导航 | `components/site-header.tsx`, `site-navigation.tsx`, `visitor-banner.tsx`, `home-checkin-pill.tsx` | `app/globals.css`, `lib/visitor-client.ts`, `/api/v1/visitors`, `/api/account/check-in` |
+| 首页 Hero / 首页精选轮播 | `app/page.tsx`, `components/moment-replay.tsx` | `app/globals.css`, `lib/home-moments.ts`, `content/home-moments.json` |
+| 时间线节点、事件卡、事件弹窗 | `components/timeline-explorer.tsx`, `timeline-event-modal.tsx` | `app/globals.css`, `lib/timeline-events.ts` |
+| 账号侧栏、用户信息和账号内容列表 | `components/account-controls.tsx` | `app/account.css`, `/api/account` |
+| 通行证/居住许可封面 | `components/account-passport.tsx` | `app/account.css` 中 `.account-passport-*`；`public/images/account/passport-cover*.png` |
+| 通行证头像 | `components/account-passport.tsx`, `components/account-avatar-editor.tsx` | `.account-passport-*`, `.account-avatar-*`; `/api/account/avatar` |
+| 通行证二维码 | `components/account-passport.tsx` | `.account-passport-qr*`; `public/images/account/qrcode.png` |
+| 通行证印章和 footer slogan | `components/account-passport.tsx` | `.account-passport-seal`, `.account-passport-footer*`; `public/images/account/stamp.png` |
+| 居民身份、牛棚住址 | `components/account-controls.tsx`, `account-passport.tsx` | `.account-permit-*`; `lib/account-resident-status*.ts`, `lib/account-residences.ts` |
+| 荣誉栏 / 荣誉徽章 / 荣誉库 | `components/account-passport.tsx`, `account-honor-art.tsx`, `account-honor-library-dialog.tsx` | `.account-passport-honor-*`, `.account-honor-*`; `public/images/account/honors/` |
+| 登录/邮箱 OTP | `components/account-controls.tsx` | `app/account.css`; `/api/auth/[...all]`, `lib/auth*.ts` |
+| 嘉宾搜索、人物卡片、人物详情 | `components/people-directory.tsx`, `person-card.tsx`, `app/people/[slug]/page.tsx` | `app/globals.css`; `lib/search.ts`, `lib/content.ts` |
+| 人物/事件留言和评分 | `components/person-comments.tsx`, `rating-widget.tsx`, `timeline-event-modal.tsx` | `app/globals.css`; `/api/v1/people/*`, `/api/v1/events/*` |
+| 想对牛人说便利贴墙 | `components/niuren-note-wall.tsx` | `app/globals.css`; `/api/v1/notes*`, `lib/niuren-note-server.ts` |
+| 弹幕墙 / 实时弹幕面板 | `components/danmaku-wall.tsx`, `danmu-dashboard.tsx` | `app/globals.css`; `app/api/v1/danmu/*` |
+| 弹幕热榜、点赞/收藏 | `components/danmu-hot-board.tsx` | `app/globals.css`; `/api/v1/danmu/hot*`, `lib/danmu-hot-server.ts` |
+| 夯拉榜和候选图片 | `components/ranking-board.tsx` | `app/globals.css`; `lib/ranking-items.ts`, `content/ranking-items.json`, `public/images/ranking/` |
+| 上海竞猜分组、分数、钻石币 | `components/shanghai-prediction.tsx`, `shanghai-prediction-summary.tsx` | `app/globals.css`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
+| 盲排/淘汰赛按钮和结果海报 | `components/blind-ranking-game.tsx`, `bracket-game.tsx`, `game-share-dialog.tsx` | `app/globals.css`; `lib/games.ts`, `lib/game-posters.ts` |
+| 全局音乐播放器 | `components/music-player.tsx` | `app/globals.css`, `lib/music.ts`, `public/audio/` |
+| 管理台导航、内容表单、审核列表 | `components/manage-nav.tsx` 及各 `*-manager.tsx` | `app/globals.css`; 对应 `/api/manage/*` |
+
+## API Map
+
+### Account/auth
+
+- `/api/auth/[...all]`: `app/api/auth/[...all]/route.ts` -> `lib/auth.ts`, `lib/auth-limits.ts`, `lib/database.ts`。
+- `/api/account`: `app/api/account/route.ts` -> `lib/account-server.ts`, `lib/account-honor-server.ts`, `lib/account-checkin-server.ts`, `lib/account-resident-status*.ts`。
+- `/api/account/avatar*`: `app/api/account/avatar/route.ts`, `[version]/route.ts` -> `lib/account-avatar-server.ts`。
+- `/api/account/check-in`: `app/api/account/check-in/route.ts` -> `lib/account-checkin-server.ts`。
+
+### Public interaction/data
+
+- `/api/v1/visitors`: `lib/visitor-server.ts`。
+- `/api/v1/people/[id]/comments`, `/api/v1/events/[id]/comments`, `/api/v1/comments`: `lib/comment-server.ts`, `lib/event-comment-server.ts`。
+- `/api/v1/people/[id]/rating`, `/api/v1/ratings`: `lib/rating-server.ts`。
+- `/api/v1/events/[id]/rating`, `/api/v1/event-ratings`: `lib/event-rating-server.ts`。
+- `/api/v1/notes`, `/api/v1/notes/[id]/like`: `lib/niuren-note-server.ts`。
+- `/api/v1/tournaments/shanghai-2026/*`: `lib/shanghai-prediction-server.ts`。
+- `/api/v1/danmu/*`: upstream access in `lib/danmu/client.ts`; hot ranking persistence in `lib/danmu-hot-server.ts`。
+
+### Management
+
+- Content JSON writes: `/api/manage/people` -> `lib/content.ts`; `/api/manage/videos` and `/api/manage/bilibili` -> `lib/videos.ts`; `/api/manage/timeline-events` -> `lib/timeline-events.ts`; `/api/manage/home-moments` -> `lib/home-moments.ts`; `/api/manage/music` -> `lib/music.ts`; `/api/manage/ranking` -> `lib/ranking-items.ts`。
+- Media uploads/transcoding: `/api/manage/images` -> `lib/local-image-storage.ts`; `/api/manage/audio` and `/api/manage/home-video` use `ffmpeg-static` and write under `public/`。
+- Moderation: `/api/manage/comments` -> comment/note moderation libs; `/api/manage/danmu-hot` -> `lib/danmu-hot-server.ts`; `/api/manage/tournaments/shanghai-2026` -> `lib/shanghai-prediction-server.ts`; `/api/manage/users` -> `lib/account-server.ts`。
+
+## Data Flow Shortcuts
+
+- 账号：`AccountPanel` -> `/api/account` -> `account-server` / account feature servers -> `auth_users` and account-related tables。
+- 邮箱登录：`AccountLoginDialog` in `account-controls` -> `/api/auth/[...all]` -> better-auth + Tencent SES -> auth tables/session。
+- 通行证二维码/头像：`AccountPassport` -> static `public/images/account/qrcode.png` or `/api/account/avatar/[version]`; editor writes through `/api/account/avatar` -> `auth_user_avatars`。
+- 签到：`HomeCheckinPill` or account panel -> `/api/account/check-in` -> `account-checkin-server` -> `user_checkins` -> honor evaluation。
+- 便利贴：`NiurenNoteWall` -> `/api/v1/notes` -> `niuren-note-server` -> `niuren_notes`; likes use `/api/v1/notes/[id]/like` -> `niuren_note_likes`。
+- 人物留言/评分：UI modal/widget -> person API route -> `comment-server` / `rating-server` -> PostgreSQL aggregate tables。
+- 事件留言/评分：`TimelineEventModal` -> event API route -> event server -> PostgreSQL event tables。
+- 上海竞猜：`ShanghaiPrediction` -> tournament/prediction/score APIs -> `shanghai-prediction-server` -> prediction tables -> `prediction-scoring` / pick'em honor server。
+- 弹幕热榜：`DanmuHotBoard` -> public hot API -> `danmu-hot-server`; 管理员导入/审核 -> manage API -> daily/window/session count tables and published items。
+- 内容维护：manager component -> local `/api/manage/*` route -> schema parser -> matching `content/*.json` and `public/` asset directory。
+
+## User Language -> First Files
+
+| User wording | Start here |
+| --- | --- |
+| “通行证”“居住许可”“居民身份” | `components/account-passport.tsx`, `components/account-controls.tsx`, `app/account.css` |
+| “二维码” | `components/account-passport.tsx`, `app/account.css` `.account-passport-qr*`, `public/images/account/qrcode.png` |
+| “头像” | `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `app/account.css`, `app/api/account/avatar/route.ts` |
+| “荣誉栏”“勋章” | `components/account-passport.tsx`, `components/account-honor-art.tsx`, `components/account-honor-library-dialog.tsx`, `lib/account-honor-server.ts` |
+| “签到”“成长体系”“累计天数” | `components/home-checkin-pill.tsx`, `components/account-controls.tsx`, `lib/account-checkin-server.ts` |
+| “昵称”“NIU ID”“牛棚住址” | `components/account-controls.tsx`, `components/account-passport.tsx`, `/api/account`, `lib/account-server.ts` |
+| “便利贴”“想对牛人说” | `app/say/page.tsx`, `components/niuren-note-wall.tsx`, `lib/niuren-note-server.ts` |
+| “人物留言”“事件留言” | `components/person-comments.tsx`, `components/timeline-event-modal.tsx`, `lib/comment-server.ts`, `lib/event-comment-server.ts` |
+| “评分”“评分统计” | `components/rating-widget.tsx`, `components/rating-stats.tsx`, `lib/rating-server.ts`, `lib/event-rating-server.ts` |
+| “竞猜”“Pick'em”“钻石币”“上海冠军赛” | `components/shanghai-prediction.tsx`, `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
+| “弹幕”“弹幕热榜” | `components/danmu-dashboard.tsx`, `components/danmu-hot-board.tsx`, `lib/danmu/*`, `lib/danmu-hot-server.ts` |
+| “时间线”“行程节点” | `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `lib/timeline-events.ts` |
+| “夯拉榜”“排行榜” | `components/ranking-board.tsx`, `lib/ranking-items.ts`, `content/ranking-items.json` |
+| “首页轮播”“精选视频” | `components/moment-replay.tsx`, `lib/home-moments.ts`, `content/home-moments.json` |
+| “音乐播放器”“背景音乐” | `components/music-player.tsx`, `lib/music.ts`, `content/music.json` |
+| “管理台”“内容维护” | `app/manage/*/page.tsx`, 对应 `components/*-manager.tsx`, `app/api/manage/*` |
+
+## Verification Notes
+
+- 本地图覆盖稳定的页面、组件、API、业务逻辑、数据库迁移和主要 UI 元素；不试图列出每个文件或每个 CSS selector。
+- 路径均按当前仓库结构核对；内容文件与静态素材的存在性由 `scripts/verify-content.mjs` 及各 `lib` loader 在运行时/构建时校验。
+- 未记录未确认的 middleware、独立 hooks 目录或独立 utilities 目录：当前仓库没有这些目录/入口，通用 helper 分布在 `lib/` 和组件内部。

@@ -9,6 +9,41 @@ When the user asks to publish or deploy this project, read and follow `DEPLOYMEN
 - The script owns release checks, pushing `main`, waiting for GitHub Actions/GHCR, incremental audio sync, exact-SHA VPS deployment, rollback, and health checks.
 - Do not delete VPS audio during the pre-deploy sync. Keep the current and previous Web images available for rollback when cleaning disk space.
 
+## Repository Navigation
+
+### Locate before search
+
+Before changing an existing feature, decide which feature owns the behavior, then read `docs/code-map.md`. Open the mapped page/component first, follow its imports and API calls, and search only within that feature's directories when needed. Expand to `app/`, `components/`, and `lib/` only if the scoped map does not explain the behavior. Repository-wide search is a fallback, never the default discovery step.
+
+### UI changes
+
+For visible changes such as copy, buttons, QR codes, typography, spacing, cards, stamps, hero content, or user information:
+
+1. Use the code map to find the owning component.
+2. Open the component and locate the JSX.
+3. Inspect adjacent `className` values.
+4. Follow the relevant CSS/style file.
+
+Do not begin with `find .` or broad keyword searches when the owning component is already mapped.
+
+### Scoped search
+
+Prefer `rg` with the smallest useful scope. Typical scopes are:
+
+- Frontend: `rg "<term>" app components`
+- API and server logic: `rg "<term>" app/api lib`
+- Styles: `rg "<term>" app components --glob "*.css" --glob "*.tsx"`
+
+Do not search `node_modules` or build output, and do not repeat broad searches for the same term without new evidence.
+
+### Known location first
+
+When `docs/code-map.md` records the page, component, style, API, or database owner, open those paths directly. Re-scan only when the map is stale, a file/import moved, the task crosses into an unmapped module, or the mapped relationship cannot explain the current implementation.
+
+### Maintaining the code map
+
+During normal development, update `docs/code-map.md` only when a stable navigation relationship changes: a major feature file changes, an important page or API is added, a component moves, ownership of CSS/API/database logic changes, or an existing map entry is wrong. Do not update it for ordinary small edits or transient implementation details.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know
