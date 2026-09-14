@@ -448,6 +448,25 @@ if [[ "$account_niu_address_ready" != "true" && "$account_niu_address_ready" != 
   [[ "$account_niu_address_ready" == "true" || "$account_niu_address_ready" == "t" ]] || { echo "024 迁移校验失败。" >&2; exit 1; }
 fi
 
+champions_schedule_data_ready="false"
+champions_schedule_migration_table="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.site_data_migrations') IS NOT NULL)::text" </dev/null)"
+if [[ "$champions_schedule_migration_table" == "true" || "$champions_schedule_migration_table" == "t" ]]; then
+  champions_schedule_data_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='025-champions-shanghai-schedule')::text" </dev/null)"
+fi
+if [[ "$champions_schedule_data_ready" != "true" && "$champions_schedule_data_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-025-champions-shanghai-schedule-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 025，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/025-champions-shanghai-schedule.sql
+  champions_schedule_data_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='025-champions-shanghai-schedule')::text" </dev/null)"
+  [[ "$champions_schedule_data_ready" == "true" || "$champions_schedule_data_ready" == "t" ]] || { echo "025 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

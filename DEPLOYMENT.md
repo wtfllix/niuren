@@ -652,6 +652,12 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/024-account-niu-address.sql
 ```
 
+`025-champions-shanghai-schedule.sql` 将上海冠军赛小组赛开幕赛程替换为 2026 年 9 月 24–27 日的八场 BO3，比分清空、状态设为未开始。迁移通过 `site_data_migrations` 只执行一次，后续人工更新赛程和赛果不会在发布时被重置。日常发布脚本会先备份再执行；手动恢复环境时可执行：
+
+```bash
+docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/025-champions-shanghai-schedule.sql
+```
+
 ### 从 v1.0.x 升级到 v1.1.0
 
 已有数据卷不会自动执行 `004-niuren-notes.sql`，按以下顺序升级：

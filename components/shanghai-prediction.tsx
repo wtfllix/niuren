@@ -63,7 +63,7 @@ function matchTime(value: string | null) {
   if (!value) return { date: "日期待定", time: "时间待定" };
   const date = new Date(value);
   return {
-    date: new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", weekday: "short" }).format(date),
+    date: `${new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit" }).format(date)} ${new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", weekday: "short" }).format(date)}`,
     time: new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hour12: false }).format(date),
   };
 }
@@ -352,8 +352,11 @@ export function ShanghaiPrediction() {
         const hasScore = match.teamAScore !== null && match.teamBScore !== null;
         const showScore = hasScore && (match.status === "live" || match.status === "completed");
         return <article className={`sh-match-card is-${match.status}`} key={match.id}>
-          <span className="sh-match-stage">{match.stage}</span>
-          <header className="sh-match-date"><strong>{starts.date}</strong><small className={`is-${match.status}`}>{matchStatusLabels[match.status]}</small></header>
+          <header className="sh-match-meta">
+            <small className={`sh-match-status is-${match.status}`}>{matchStatusLabels[match.status]}</small>
+            <div className="sh-match-date"><strong>{starts.date}</strong></div>
+            <small className="sh-match-stage">{match.stage}</small>
+          </header>
           <div className="sh-match-versus">{teams.map((team, index) => <div className="sh-match-side" key={team?.id ?? index}>
             {team ? <><TeamMark team={team} size={44} /><strong>{team.shortName}</strong></> : <><span className="sh-match-tbd">?</span><strong>待定</strong></>}
           </div>)}<b className="sh-match-format">BO{match.bestOf}</b></div>

@@ -318,24 +318,27 @@ nav a:hover::after { left: 0; width: 100%; }
 .sh-schedule > header i { font-style: normal; }
 .sh-schedule-wide-hint { display: none; }
 .sh-schedule-track { display: grid; grid-auto-columns: 242px; grid-auto-flow: column; gap: 10px; padding: 3px 3px 12px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity; scrollbar-color: rgba(40,49,40,.35) transparent; }
-.sh-match-card { position: relative; display: grid; grid-template-rows: 23px minmax(0,1fr) 29px; height: 140px; min-height: 140px; padding: 8px 12px 7px; overflow: hidden; background: rgba(255,252,245,.96); border: 1px solid rgba(40,49,40,.31); border-radius: 8px; box-shadow: 0 4px 10px rgba(40,49,40,.11); scroll-snap-align: start; }
+.sh-match-card { position: relative; display: grid; grid-template-rows: 23px minmax(0,1fr) 24px; gap: 2px; height: 140px; min-height: 140px; padding: 9px 12px 8px; overflow: hidden; background: rgba(255,252,245,.96); border: 1px solid rgba(40,49,40,.31); border-radius: 8px; box-shadow: 0 4px 10px rgba(40,49,40,.11); scroll-snap-align: start; }
 .sh-match-card.is-completed::after { position: absolute; z-index: 4; inset: 0; background: rgba(82,86,84,.24); pointer-events: none; content: ""; }
-.sh-match-stage { position: absolute; top: 8px; right: 9px; max-width: 64px; overflow: hidden; padding: 3px 6px; color: var(--forest-dark); background: rgba(226,189,106,.24); border: 1px solid rgba(181,139,66,.32); border-radius: 999px; font-size: 8px; font-weight: 850; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
-.sh-match-date { display: flex; align-items: flex-start; justify-content: center; gap: 6px; padding-top: 1px; text-align: center; }
-.sh-match-date strong { color: var(--stamp); font-size: 14px; font-weight: 950; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.sh-match-date small { padding: 2px 5px; color: var(--ink-soft); background: rgba(40,49,40,.07); border-radius: 4px; font-size: 7px; font-weight: 850; line-height: 1.1; }
-.sh-match-date small.is-live { color: #fff; background: var(--stamp); }
-.sh-match-date small.is-completed { color: #fff; background: var(--forest); }
-.sh-match-date small.is-cancelled { color: #fff; background: #77736a; }
-.sh-match-versus { display: grid; min-height: 0; grid-template-columns: minmax(0,1fr) 36px minmax(0,1fr); align-items: center; gap: 2px; padding: 0 4px; }
-.sh-match-side { display: grid; min-width: 0; justify-items: center; align-content: center; gap: 3px; text-align: center; }
+.sh-match-meta { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 5px; min-width: 0; text-align: center; }
+.sh-match-date strong { color: var(--stamp); font-size: 13px; font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.sh-match-meta > small { max-width: 100%; overflow: hidden; padding: 2px 6px; color: rgba(40,49,40,.62); background: rgba(40,49,40,.055); border-radius: 999px; font-size: 8px; font-weight: 700; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.sh-match-meta > .sh-match-status { justify-self: start; }
+.sh-match-meta > .sh-match-stage { justify-self: end; }
+.sh-match-status.is-live { color: #fff; background: var(--stamp); }
+.sh-match-status.is-completed { color: #fff; background: var(--forest); }
+.sh-match-status.is-cancelled { color: #fff; background: #77736a; }
+.sh-match-meta > .sh-match-stage { background: rgba(181,139,66,.09); }
+.sh-match-versus { display: grid; min-height: 0; grid-template-columns: minmax(0,1fr) 40px minmax(0,1fr); align-items: center; gap: 3px; padding: 0 4px; transform: translateY(8px); }
+.sh-match-side { display: grid; min-width: 0; grid-template-rows: 44px 13px; justify-items: center; align-content: center; gap: 4px; text-align: center; }
 .sh-match-side:first-child { grid-column: 1; }
 .sh-match-side:nth-child(2) { grid-column: 3; }
-.sh-match-side strong { max-width: 100%; overflow: hidden; font-size: 13px; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
-.sh-match-format { grid-column: 2; grid-row: 1; justify-self: center; padding: 4px 6px 3px; color: var(--forest-dark); background: rgba(40,49,40,.075); border: 1px solid rgba(40,49,40,.15); border-radius: 999px; font-size: 9px; font-weight: 900; line-height: 1; }
-.sh-match-clock { align-self: start; justify-self: center; min-width: 78px; padding: 3px 10px 2px; color: var(--forest-dark); text-align: center; font-size: 21px; font-weight: 950; font-variant-numeric: tabular-nums; line-height: 1; }
+.sh-match-side > strong { max-width: 100%; overflow: hidden; color: var(--ink); font-size: 13px; font-weight: 850; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+.sh-match-card .sh-team-mark { background: rgba(245,241,232,.85); border-color: rgba(40,49,40,.09); border-radius: 8px; }
+.sh-match-format { grid-column: 2; grid-row: 1; justify-self: center; color: rgba(40,49,40,.55); font-size: 9px; font-weight: 750; line-height: 1; white-space: nowrap; }
+.sh-match-clock { align-self: center; justify-self: center; min-width: 78px; color: #5b554b; text-align: center; font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
 .sh-match-clock.is-score { color: var(--stamp); }
-.sh-match-tbd { display: grid; width: 44px; height: 44px; place-items: center; color: rgba(40,49,40,.42); background: rgba(40,49,40,.06); border: 1px dashed rgba(40,49,40,.25); border-radius: 5px; font-size: 13px; font-weight: 850; }
+.sh-match-tbd { display: grid; width: 44px; height: 44px; place-items: center; color: rgba(40,49,40,.42); background: rgba(40,49,40,.055); border: 1px dashed rgba(40,49,40,.18); border-radius: 8px; font-size: 13px; font-weight: 850; }
 .sh-workspace { display: flex; width: 100%; min-width: 0; flex-direction: column; }
 .sh-workspace > header { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 5px; margin-bottom: 11px; text-align: center; }
 .sh-workspace > header p { margin: 0; color: var(--stamp); font-size: 9px; font-weight: 900; letter-spacing: 0; }
