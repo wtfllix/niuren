@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, Share2, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
 import { AccountAvatarEditor } from "@/components/account-avatar-editor";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
+import { AccountLiveCheckin } from "@/components/account-live-checkin";
 import { AccountPassport } from "@/components/account-passport";
 import { AccountShareDialog } from "@/components/account-share-dialog";
 import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
@@ -536,6 +537,7 @@ export function AccountPanel() {
       </section>}
 
       {view === "security" && <section className="account-band">
+        <AccountLiveCheckin userId={state.user.id} />
         <h3>登录设备</h3>
         <p>退出当前浏览器，或撤销此账号在所有设备上的登录状态。</p>
         <div className="account-actions"><button disabled={busy} onClick={() => void run({ action: "sign-out", all: false }, true)}><LogOut size={17} />退出当前设备</button><button disabled={busy} className="account-secondary" onClick={() => { if (window.confirm("退出所有设备，包括当前设备？")) void run({ action: "sign-out", all: true }, true); }}>退出全部设备</button></div>

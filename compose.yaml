@@ -33,6 +33,9 @@ services:
       - ./deploy/postgres/021-account-honors.sql:/docker-entrypoint-initdb.d/021-account-honors.sql:ro
       - ./deploy/postgres/022-account-checkins.sql:/docker-entrypoint-initdb.d/022-account-checkins.sql:ro
       - ./deploy/postgres/023-account-resident-status.sql:/docker-entrypoint-initdb.d/023-account-resident-status.sql:ro
+      - ./deploy/postgres/024-account-niu-address.sql:/docker-entrypoint-initdb.d/024-account-niu-address.sql:ro
+      - ./deploy/postgres/025-champions-shanghai-schedule.sql:/docker-entrypoint-initdb.d/025-champions-shanghai-schedule.sql:ro
+      - ./deploy/postgres/026-account-live-checkin.sql:/docker-entrypoint-initdb.d/026-account-live-checkin.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

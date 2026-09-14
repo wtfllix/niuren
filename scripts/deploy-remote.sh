@@ -467,6 +467,21 @@ if [[ "$champions_schedule_data_ready" != "true" && "$champions_schedule_data_re
   [[ "$champions_schedule_data_ready" == "true" || "$champions_schedule_data_ready" == "t" ]] || { echo "025 迁移校验失败。" >&2; exit 1; }
 fi
 
+live_checkin_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.account_live_checkin_tokens') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_checkins' AND column_name='source' AND data_type='text' AND column_default LIKE '%manual%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_checkins') AND conname='user_checkins_source_check' AND contype='c'))::text" </dev/null)"
+if [[ "$live_checkin_schema_ready" != "true" && "$live_checkin_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-026-account-live-checkin-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 026，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/026-account-live-checkin.sql
+  live_checkin_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.account_live_checkin_tokens') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_checkins' AND column_name='source' AND data_type='text' AND column_default LIKE '%manual%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.user_checkins') AND conname='user_checkins_source_check' AND contype='c'))::text" </dev/null)"
+  [[ "$live_checkin_schema_ready" == "true" || "$live_checkin_schema_ready" == "t" ]] || { echo "026 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

@@ -85,6 +85,11 @@
 .account-view-header > div > span { display: block; margin-top: 8px; color: var(--ink-soft); font-size: 13px; }
 .account-view-filter { width: min(238px, 42%); flex: none; }
 .account-band { padding: 26px 0 0; }
+.account-live-checkin { padding: 0 0 26px; margin-bottom: 26px; border-bottom: 1px solid rgba(39,51,74,.22); }
+.account-live-checkin p { color: var(--ink-soft); line-height: 1.7; }
+.account-live-checkin a { overflow-wrap: anywhere; }
+.account-live-token { margin-top: 16px; padding: 16px; background: #fff8e9; border: 1px solid rgba(111,61,32,.28); border-radius: 9px; }
+.account-live-token code { display: block; margin-top: 12px; padding: 10px; overflow-wrap: anywhere; user-select: all; background: #fff; border: 1px solid rgba(111,61,32,.2); }
 .account-band > p { color: var(--ink-soft); line-height: 1.7; }
 .account-toolbar, .account-actions, .account-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .account-toolbar { justify-content: space-between; }

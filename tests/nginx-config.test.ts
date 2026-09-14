@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const config = readFileSync("deploy/nginx/niuren.conf.example", "utf8");
 const deploymentScript = readFileSync("scripts/deploy-remote.sh", "utf8");
+const compose = readFileSync("compose.yaml", "utf8");
 
 function locationBlock(marker: string): string {
   const start = config.indexOf(marker);
@@ -11,7 +12,31 @@ function locationBlock(marker: string): string {
   return config.slice(start, nextLocation === -1 ? config.length : nextLocation);
 }
 
+function matchedLocation(path: string) {
+  const locations = [...config.matchAll(/^\s*location\s+(?:(=|\^~|~|~\*)\s+)?("[^"]+"|\S+)\s*\{/gm)]
+    .map((match) => ({
+      modifier: match[1] ?? "",
+      pattern: match[2].replace(/^"|"$/g, ""),
+      marker: match[0].trim(),
+    }));
+  const exact = locations.find((location) => location.modifier === "=" && location.pattern === path);
+  if (exact) return exact;
+  const prefix = locations
+    .filter((location) => (location.modifier === "" || location.modifier === "^~") && path.startsWith(location.pattern))
+    .sort((a, b) => b.pattern.length - a.pattern.length)[0];
+  if (prefix?.modifier === "^~") return prefix;
+  return locations.find((location) => (location.modifier === "~" || location.modifier === "~*")
+    && new RegExp(location.pattern, location.modifier === "~*" ? "i" : "").test(path)) ?? prefix;
+}
+
 describe("production Nginx cache boundaries", () => {
+  it("initializes new databases and migrates existing databases before starting the new Web image", () => {
+    expect(compose).toContain("./deploy/postgres/026-account-live-checkin.sql:/docker-entrypoint-initdb.d/026-account-live-checkin.sql:ro");
+    expect(deploymentScript).toContain("pre-026-account-live-checkin-");
+    expect(deploymentScript).toContain("< deploy/postgres/026-account-live-checkin.sql");
+    expect(deploymentScript.indexOf("< deploy/postgres/026-account-live-checkin.sql")).toBeLessThan(deploymentScript.lastIndexOf("docker compose up -d web"));
+  });
+
   it("serves retained Next.js assets without caching missing files", () => {
     const block = locationBlock("location /_next/static/");
 
@@ -81,6 +106,56 @@ describe("production Nginx cache boundaries", () => {
     expect(authBlock).toContain('Cache-Control "private, no-store" always');
     expect(accountBlock).toContain("limit_except GET POST");
     expect(accountBlock).toContain('Cache-Control "private, no-store" always');
+  });
+
+  it("routes the new account and Shanghai APIs to Next.js with their required methods", () => {
+    const routes = [
+      ["/api/account/check-in", "GET POST", "2k"],
+      ["/api/account/check-in/live", "POST", "2k"],
+      ["/api/account/live-checkin-token", "GET POST DELETE", "2k"],
+      ["/api/account/avatar", "POST", "6m"],
+      [`/api/account/avatar/${"a".repeat(32)}`, "GET", null],
+      ["/api/v1/tournaments/shanghai-2026", "GET", null],
+      ["/api/v1/tournaments/shanghai-2026/predictions", "POST", "2k"],
+      ["/api/v1/tournaments/shanghai-2026/predictions/groups/champions-shanghai-2026-a", "PUT", "2k"],
+      ["/api/v1/tournaments/shanghai-2026/predictions/quarterfinal", "PUT", "2k"],
+      ["/api/v1/tournaments/shanghai-2026/predictions/semifinal", "PUT", "2k"],
+      ["/api/v1/tournaments/shanghai-2026/predictions/final", "PUT", "2k"],
+      ["/api/v1/tournaments/shanghai-2026/predictions/me", "GET", null],
+      ["/api/v1/tournaments/shanghai-2026/score/me", "GET", null],
+      ["/manage/shanghai-2026", "GET HEAD", null],
+      ["/api/manage/tournaments/shanghai-2026", "GET POST", "64k"],
+    ] as const;
+
+    for (const [path, methods, bodyLimit] of routes) {
+      const location = matchedLocation(path);
+      expect(location, path).toBeDefined();
+      expect(location?.pattern, path).not.toBe("/");
+      const block = locationBlock(location!.marker);
+      expect(block, path).toContain(`limit_except ${methods} { deny all; }`);
+      expect(block, path).toContain("proxy_pass http://niuren_nextjs;");
+      if (bodyLimit) expect(block, path).toContain(`client_max_body_size ${bodyLimit};`);
+      if (!path.startsWith("/api/account/avatar/") || path === "/api/account/avatar") {
+        expect(block, path).toContain('Cache-Control "private, no-store" always');
+      } else {
+        expect(block, path).not.toContain("add_header Cache-Control");
+      }
+    }
+  });
+
+  it("does not route unsupported Shanghai writes through a permissive location", () => {
+    const blocked = [
+      "/api/v1/tournaments/shanghai-2026/predictions/me",
+      "/api/v1/tournaments/shanghai-2026/score/me",
+      "/api/v1/tournaments/shanghai-2026/predictions/unknown-stage",
+      `/api/account/avatar/${"g".repeat(32)}`,
+    ];
+    for (const path of blocked) {
+      const location = matchedLocation(path);
+      expect(location, path).toBeDefined();
+      const block = locationBlock(location!.marker);
+      expect(block, path).toContain("limit_except GET");
+    }
   });
 
   it("opens only the required user management methods", () => {

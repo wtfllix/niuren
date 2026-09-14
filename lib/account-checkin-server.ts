@@ -43,17 +43,19 @@ export function evaluateCheckinHonors(totalDays: number): AccountHonorId[] {
   return checkinMilestones.filter(({ days }) => totalDays >= days).map(({ honorId }) => honorId);
 }
 
-export async function checkInUser(userId: string, now: Date = new Date()) {
+export async function checkInUser(userId: string, options: Date | { now?: Date; source?: "manual" | "live" } = {}) {
+  const now = options instanceof Date ? options : options.now ?? new Date();
+  const source = options instanceof Date ? "manual" : options.source ?? "manual";
   const today = getShanghaiDateString(now);
   const client = await getDatabasePool()!.connect();
   try {
     await client.query("BEGIN");
     const inserted = await client.query(
-      `INSERT INTO user_checkins (user_id, checkin_date)
-       VALUES ($1, $2::date)
+      `INSERT INTO user_checkins (user_id, checkin_date, source)
+       VALUES ($1, $2::date, $3)
        ON CONFLICT (user_id, checkin_date) DO NOTHING
        RETURNING id`,
-      [userId, today],
+      [userId, today, source],
     );
     const newlyCheckedIn = Boolean(inserted.rowCount);
     const checkin = await getStatsForDate(userId, today, client);

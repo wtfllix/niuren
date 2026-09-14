@@ -241,6 +241,169 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
+    location = /api/account/check-in {
+        client_max_body_size 2k;
+        limit_except GET POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/account/check-in/live {
+        client_max_body_size 2k;
+        limit_except POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/account/live-checkin-token {
+        client_max_body_size 2k;
+        limit_except GET POST DELETE { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/account/avatar {
+        client_max_body_size 6m;
+        limit_except POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location ~ "^/api/account/avatar/[a-f0-9]{32}$" {
+        limit_except GET { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_no_cache 1;
+    }
+
+    location = /api/v1/tournaments/shanghai-2026 {
+        limit_except GET { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/v1/tournaments/shanghai-2026/predictions {
+        client_max_body_size 2k;
+        limit_except POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location ~ ^/api/v1/tournaments/shanghai-2026/predictions/groups/[a-z0-9-]+$ {
+        client_max_body_size 2k;
+        limit_except PUT { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location ~ ^/api/v1/tournaments/shanghai-2026/predictions/(quarterfinal|semifinal|final)$ {
+        client_max_body_size 2k;
+        limit_except PUT { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/v1/tournaments/shanghai-2026/predictions/me {
+        limit_except GET { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/v1/tournaments/shanghai-2026/score/me {
+        limit_except GET { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    # 同时在 Cloudflare Access 中保护上海冠军赛管理页面和 API。
+    location = /manage/shanghai-2026 {
+        limit_except GET HEAD { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location = /api/manage/tournaments/shanghai-2026 {
+        client_max_body_size 64k;
+        limit_except GET POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
     # 同时在 Cloudflare Access 中保护留言审核与弹幕热榜的页面和 API。
     location = /manage/comments {
         limit_except GET HEAD { deny all; }

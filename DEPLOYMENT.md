@@ -334,7 +334,7 @@ Compose 的安全边界：
 - 评分、嘉宾留言、行程留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会自动执行 `deploy/postgres/001-ratings.sql` 至 `010-danmu-hot-session-counts.sql`。以后增加迁移文件时，已有数据卷不会自动重新执行，需要先备份再手动迁移。
+首次创建数据库卷时会按编号自动执行 `deploy/postgres/001-ratings.sql` 至 `026-account-live-checkin.sql`。已有数据卷不会自动重跑 initdb；日常发布脚本会检查所需结构，先备份再应用缺失的迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 
@@ -551,7 +551,7 @@ docker image prune -f
 
 发布脚本会在 VPS 的 `runtime/next-static/releases/` 下创建静态资源集合，每个集合同时包含待发布镜像和发布前镜像的 `/.next/static`，再原子切换 `runtime/next-static/current`。Nginx 的 `/_next/static/` 必须按模板从该目录提供文件，才能让发布前已经打开的标签页继续加载上一版本资源。首次启用时应先运行一次新版发布脚本生成目录，再手动合并 Nginx 配置并重载；不要在发布前删除当前或上一 Web 镜像。
 
-如果本次发行新增或修改了 `deploy/postgres/` 迁移，不能只拉取 Web 镜像。应先备份数据库、拉取包含迁移的 Git 代码，在启用对应功能开关和重建 Web 容器前手动执行迁移，并核对迁移结果。
+如果本次发行新增或修改了 `deploy/postgres/` 迁移，不能只拉取 Web 镜像。日常发布应使用第 0 节脚本同步迁移文件，在重建 Web 容器前自动检查结构、备份、执行并核对迁移结果；手动部署时应按同样顺序操作。
 
 人物 JSON、图片、弹幕、文案和音乐配置都会进入 GHCR 镜像，所以这些内容变化必须等待 Actions 生成新镜像，不能只重启容器。实际 MP3 位于 VPS 挂载目录，文件变化无需重建镜像，但 `content/music.json` 变化仍需要新镜像。
 
@@ -656,6 +656,12 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 
 ```bash
 docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/025-champions-shanghai-schedule.sql
+```
+
+`026-account-live-checkin.sql` 为 `user_checkins` 增加首次签到来源（历史记录默认 `manual`），并增加只存 SHA-256 hash 的直播联动码表。日常发布脚本会检查表、字段和约束，备份后执行。手动恢复环境时可执行：
+
+```bash
+docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/026-account-live-checkin.sql
 ```
 
 ### 从 v1.0.x 升级到 v1.1.0

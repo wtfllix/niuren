@@ -18,6 +18,8 @@ let accountRoute: typeof import("@/app/api/account/route");
 let avatarRoute: typeof import("@/app/api/account/avatar/route");
 let avatarImageRoute: typeof import("@/app/api/account/avatar/[version]/route");
 let checkinRoute: typeof import("@/app/api/account/check-in/route");
+let liveCheckinRoute: typeof import("@/app/api/account/check-in/live/route");
+let liveTokenRoute: typeof import("@/app/api/account/live-checkin-token/route");
 let checkins: typeof import("@/lib/account-checkin-server");
 let accounts: typeof import("@/lib/account-server");
 let accountHonors: typeof import("@/lib/account-honor-server");
@@ -54,6 +56,8 @@ beforeAll(async () => {
   avatarRoute = await import("@/app/api/account/avatar/route");
   avatarImageRoute = await import("@/app/api/account/avatar/[version]/route");
   checkinRoute = await import("@/app/api/account/check-in/route");
+  liveCheckinRoute = await import("@/app/api/account/check-in/live/route");
+  liveTokenRoute = await import("@/app/api/account/live-checkin-token/route");
   checkins = await import("@/lib/account-checkin-server");
   accounts = await import("@/lib/account-server");
   accountHonors = await import("@/lib/account-honor-server");
@@ -183,6 +187,102 @@ describe("daily account check-ins", () => {
     expect((await checkinRoute.GET(request(`${path}?userId=${account.session.user.id}`, undefined, account.cookie))).status).toBe(400);
     expect((await checkinRoute.POST(request(`${path}?date=2026-09-14`, {}, account.cookie))).status).toBe(400);
     expect((await pool.query("SELECT id FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toHaveLength(0);
+  });
+});
+
+function liveRequest(token?: string, authorization?: string) {
+  return new NextRequest("http://localhost:3000/api/account/check-in/live", {
+    method: "POST",
+    headers: authorization !== undefined ? { authorization } : token ? { authorization: `Bearer ${token}` } : {},
+  });
+}
+
+function tokenRequest(method: "GET" | "POST" | "DELETE", cookie = "", origin = "http://localhost:3000") {
+  return new NextRequest("http://localhost:3000/api/account/live-checkin-token", { method, headers: { cookie, origin } });
+}
+
+describe("live check-in tokens and first-entry source", () => {
+  it("applies migration 026 twice and retains the source constraints", async () => {
+    const migration = await readFile("deploy/postgres/026-account-live-checkin.sql", "utf8");
+    await pool.query(migration);
+    await pool.query(migration);
+    const account = await login("live-migration@example.com");
+    await pool.query("INSERT INTO user_checkins (user_id, checkin_date) VALUES ($1, '2026-01-01')", [account.session.user.id]);
+    expect((await pool.query("SELECT source FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toEqual([{ source: "manual" }]);
+    await expect(pool.query("INSERT INTO user_checkins (user_id, checkin_date, source) VALUES ($1, '2026-01-02', 'invalid')", [account.session.user.id])).rejects.toThrow();
+  });
+
+  it("requires a site session and origin to manage a token, and never returns its hash", async () => {
+    const account = await login("live-manage@example.com");
+    expect((await liveTokenRoute.GET(tokenRequest("GET"))).status).toBe(401);
+    expect((await liveTokenRoute.POST(tokenRequest("POST", account.cookie, "https://foreign.example"))).status).toBe(403);
+    expect((await liveTokenRoute.DELETE(tokenRequest("DELETE", account.cookie, "https://foreign.example"))).status).toBe(403);
+    expect(await (await liveTokenRoute.GET(tokenRequest("GET", account.cookie))).json()).toEqual({ ok: true, configured: false });
+    const created = await liveTokenRoute.POST(tokenRequest("POST", account.cookie));
+    expect(created.headers.get("cache-control")).toBe("private, no-store");
+    const body = await created.json() as { token: string };
+    expect(body.token).toMatch(/^niu_live_[A-Za-z0-9_-]{43}$/);
+    const stored = (await pool.query("SELECT token_hash FROM account_live_checkin_tokens WHERE user_id=$1", [account.session.user.id])).rows[0].token_hash as string;
+    expect(stored).toMatch(/^[a-f0-9]{64}$/);
+    expect(stored).not.toBe(body.token);
+    const status = await liveTokenRoute.GET(tokenRequest("GET", account.cookie));
+    const statusText = await status.text();
+    expect(JSON.parse(statusText)).toMatchObject({ ok: true, configured: true });
+    expect(statusText).not.toContain(stored);
+  });
+
+  it("rotates and revokes tokens, rejects malformed authorization, and checks banned users", async () => {
+    const account = await login("live-rotate@example.com");
+    expect((await liveCheckinRoute.POST(liveRequest())).status).toBe(401);
+    expect((await liveCheckinRoute.POST(liveRequest(undefined, "Basic x"))).status).toBe(401);
+    expect((await liveCheckinRoute.POST(liveRequest(undefined, "Bearer bad"))).status).toBe(401);
+    const first = (await (await liveTokenRoute.POST(tokenRequest("POST", account.cookie))).json()).token as string;
+    const second = (await (await liveTokenRoute.POST(tokenRequest("POST", account.cookie))).json()).token as string;
+    expect(first).not.toBe(second);
+    expect((await liveCheckinRoute.POST(liveRequest(first))).status).toBe(401);
+    await pool.query("UPDATE auth_users SET banned=TRUE WHERE id=$1", [account.session.user.id]);
+    expect((await liveCheckinRoute.POST(liveRequest(second))).status).toBe(401);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows[0].count).toBe(0);
+    await pool.query("UPDATE auth_users SET banned=FALSE WHERE id=$1", [account.session.user.id]);
+    expect((await liveCheckinRoute.POST(liveRequest(second))).status).toBe(200);
+    expect((await liveTokenRoute.DELETE(tokenRequest("DELETE", account.cookie))).status).toBe(200);
+    expect((await liveCheckinRoute.POST(liveRequest(second))).status).toBe(401);
+  });
+
+  it("cascades token deletion with its user", async () => {
+    const account = await login("live-cascade@example.com");
+    const token = (await (await liveTokenRoute.POST(tokenRequest("POST", account.cookie))).json()).token as string;
+    await pool.query("DELETE FROM auth_users WHERE id=$1", [account.session.user.id]);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM account_live_checkin_tokens")).rows[0].count).toBe(0);
+    expect((await liveCheckinRoute.POST(liveRequest(token))).status).toBe(401);
+  });
+
+  it("signs in with Bearer token and returns an idempotent result", async () => {
+    const account = await login("live-route@example.com");
+    const token = (await (await liveTokenRoute.POST(tokenRequest("POST", account.cookie))).json()).token as string;
+    expect((await liveCheckinRoute.POST(new NextRequest("http://localhost:3000/api/account/check-in/live?userId=other", { method: "POST", headers: { authorization: `Bearer ${token}` } }))).status).toBe(400);
+    expect((await liveCheckinRoute.POST(new NextRequest("http://localhost:3000/api/account/check-in/live", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ userId: "other" }) }))).status).toBe(400);
+    const first = await liveCheckinRoute.POST(liveRequest(token));
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
+    expect(await first.json()).toMatchObject({ ok: true, newlyCheckedIn: true, checkin: { checkedInToday: true, totalDays: 1 }, newHonors: [] });
+    expect(await (await liveCheckinRoute.POST(liveRequest(token))).json()).toMatchObject({ ok: true, newlyCheckedIn: false, newHonors: [] });
+    expect((await pool.query("SELECT source FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toEqual([{ source: "live" }]);
+  });
+
+  it.each(["manual", "live"] as const)("keeps the first %s source on same-day duplicates", async (firstSource) => {
+    const account = await login(`live-source-${firstSource}@example.com`);
+    const now = new Date("2026-09-14T04:00:00Z");
+    expect((await checkins.checkInUser(account.session.user.id, { now, source: firstSource })).newlyCheckedIn).toBe(true);
+    expect((await checkins.checkInUser(account.session.user.id, { now, source: firstSource === "manual" ? "live" : "manual" })).newlyCheckedIn).toBe(false);
+    expect((await pool.query("SELECT source FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toEqual([{ source: firstSource }]);
+  });
+
+  it.each([6, 29, 99, 364])("grants existing honors when live check-in follows %i days", async (previousDays) => {
+    const account = await login(`live-honor-${previousDays}@example.com`);
+    await pool.query("INSERT INTO user_checkins (user_id,checkin_date) SELECT $1, '2026-09-14'::date - day FROM generate_series(1,$2) AS day", [account.session.user.id, previousDays]);
+    const result = await checkins.checkInUser(account.session.user.id, { now: new Date("2026-09-14T04:00:00Z"), source: "live" });
+    expect(result.newHonors).toContain(`checkin_${previousDays + 1}`);
+    expect((await pool.query("SELECT source FROM user_checkins WHERE user_id=$1 AND checkin_date='2026-09-14'", [account.session.user.id])).rows).toEqual([{ source: "live" }]);
   });
 });
 

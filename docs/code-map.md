@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `025` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `026` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -48,10 +48,11 @@ Routes:
 - `/api/account` -> 账号读取、昵称、NIU 地址、荣誉展示、居民身份、内容删除、数据合并、登出和删号
 - `/api/account/avatar` and `/api/account/avatar/[version]` -> 头像上传/读取
 - `/api/account/check-in` -> 打卡读取/提交
+- `/api/account/check-in/live` -> Bearer Token 直播打卡；`/api/account/live-checkin-token` -> 站内联动码管理
 
 Primary components:
 
-- `components/account-controls.tsx`: `AccountPanel`、登录对话框、账号侧栏、账号内容列表、资料编辑入口。
+- `components/account-controls.tsx`: `AccountPanel`、登录对话框、账号侧栏、账号内容列表、资料编辑入口；`components/account-live-checkin.tsx` 管理直播联动码。
 - `components/account-passport.tsx`: 用户“社区通行证/居住许可”正反面、头像、昵称、NIU ID、地址、居民身份、荣誉、二维码、印章和 footer slogan。
 - `components/account-avatar-editor.tsx`: 头像裁剪和上传。
 - `components/account-honor-art.tsx`, `components/account-honor-library-dialog.tsx`: 荣誉图标和荣誉库选择器。
@@ -64,10 +65,11 @@ Server / business logic:
 - `lib/account-server.ts`: session、账号资料、匿名互动合并、账号内容、登出、删号和封禁。
 - `lib/account-avatar-server.ts`:头像规范化、数据库存储和版本读取。
 - `lib/account-checkin-server.ts`: 每日打卡和连续/累计天数。
+- `lib/account-live-checkin-token-server.ts`: 直播联动码生成、轮换、撤销及有效用户解析。
 - `lib/account-honor-server.ts`, `lib/account-honors.ts`: 荣誉解锁、展示和荣誉定义。
 - `lib/account-resident-status.ts`, `lib/account-resident-status-server.ts`, `lib/account-residences.ts`: 居民身份和牛棚住址。
 
-Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`。
+Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`, `026-account-live-checkin.sql`。
 
 ### Home journey and content
 
@@ -240,6 +242,8 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 - `/api/account`: `app/api/account/route.ts` -> `lib/account-server.ts`, `lib/account-honor-server.ts`, `lib/account-checkin-server.ts`, `lib/account-resident-status*.ts`。
 - `/api/account/avatar*`: `app/api/account/avatar/route.ts`, `[version]/route.ts` -> `lib/account-avatar-server.ts`。
 - `/api/account/check-in`: `app/api/account/check-in/route.ts` -> `lib/account-checkin-server.ts`。
+- `/api/account/check-in/live`: `app/api/account/check-in/live/route.ts` -> `lib/account-live-checkin-token-server.ts` -> `lib/account-checkin-server.ts`。
+- `/api/account/live-checkin-token`: `app/api/account/live-checkin-token/route.ts` -> `lib/account-live-checkin-token-server.ts`。
 
 ### Public interaction/data
 
