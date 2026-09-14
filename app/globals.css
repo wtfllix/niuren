@@ -539,7 +539,8 @@ nav a:hover::after { left: 0; width: 100%; }
   .sh-prediction-layout { grid-template-columns: 250px minmax(0,1fr); width: min(1320px,calc(100% - 48px)); gap: 16px; align-items: stretch; }
   .sh-prediction-layout.is-schedule-empty { grid-template-columns: 1fr; width: min(1180px,calc(100% - 48px)); }
   .sh-event-panel { grid-column: 1 / -1; }
-  .sh-event-content { grid-template-columns: minmax(260px,.92fr) minmax(390px,.88fr) 170px 122px; grid-template-areas: "copy countdown guide coin" "stats stats guide coin"; column-gap: 22px; }
+  .sh-event-content { grid-template-columns: minmax(260px,.92fr) minmax(390px,.88fr) 170px; grid-template-areas: "copy countdown guide" "stats stats guide"; column-gap: 22px; }
+  .sh-event-content.has-coin { grid-template-columns: minmax(260px,.92fr) minmax(390px,.88fr) 170px 122px; grid-template-areas: "copy countdown guide coin" "stats stats guide coin"; }
   .sh-coin-guide { grid-area: guide; display: grid; align-content: center; gap: 8px; align-self: stretch; padding: 4px 16px; border-left: 1px solid rgba(255,250,240,.2); }
   .sh-coin-guide > span { color: rgba(255,250,240,.68); font-size: 11px; font-weight: 750; }
   .sh-coin-guide > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px 10px; }
@@ -554,9 +555,8 @@ nav a:hover::after { left: 0; width: 100%; }
   .sh-stage-scores dt { color: rgba(255,250,240,.62); font-size: 8px; white-space: nowrap; }
   .sh-stage-scores dd { margin: 0; color: #fffaf0; font-size: 10px; font-weight: 850; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sh-stage-scores dd small { color: rgba(255,250,240,.48); font-size: 7px; font-weight: 650; }
-  .sh-achievement-coin { position: relative; grid-area: coin; display: grid; width: 110px; aspect-ratio: 1; align-self: center; justify-self: end; place-items: center; color: rgba(226,189,106,.78); background: rgba(226,189,106,.07); border: 1px dashed rgba(226,189,106,.55); border-radius: 50%; box-shadow: inset 0 0 0 7px rgba(226,189,106,.035); }
-  .sh-achievement-coin::before { position: absolute; inset: 12px; border: 1px solid rgba(226,189,106,.28); border-radius: inherit; content: ""; }
-  .sh-achievement-coin span { display: grid; width: 58px; aspect-ratio: 1; place-items: center; background: rgba(13,31,26,.36); border: 1px solid rgba(226,189,106,.34); border-radius: 50%; }
+  .sh-achievement-coin { grid-area: coin; display: block; width: 110px; aspect-ratio: 1; align-self: center; justify-self: end; transform: translateX(-20px); }
+  .sh-achievement-coin img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .sh-schedule { display: flex; width: auto; max-height: 650px; flex-direction: column; margin-left: 30px; }
   .sh-workspace { width: auto; margin-right: 30px; }
   .sh-schedule > header { min-height: 48px; align-items: flex-start; flex-direction: column; gap: 5px; margin-bottom: 10px; }

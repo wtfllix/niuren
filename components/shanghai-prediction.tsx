@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, CalendarDays, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Medal, Save, ShieldCheck, Trophy, Users, XCircle } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
 import { ShanghaiPredictionSummaryPoster } from "@/components/shanghai-prediction-summary";
+import { getHonorById } from "@/lib/account-honors";
 import { shanghaiRosterRoleLabels, shanghaiTeamProfiles } from "@/lib/shanghai-team-profiles";
 import type { GroupPrediction, GroupResult, GroupScore, PredictionGroup, PredictionTeam, TournamentMatch, TournamentPhase } from "@/lib/shanghai-prediction-types";
 
@@ -153,6 +154,9 @@ export function ShanghaiPrediction() {
   const effectiveNow = clock + serverOffset;
   const matches = data?.matches ?? [];
   const currentScore = eventScore?.totalScore;
+  const coinHonor = eventScore?.coinTier && eventScore.coinTier !== "none"
+    ? getHonorById(`shanghai_pickem_${eventScore.coinTier}`)
+    : null;
 
   useEffect(() => {
     if (!data || !data.matches.length) return;
@@ -318,7 +322,7 @@ export function ShanghaiPrediction() {
   return <div className="sh-page">
     <div className={`shell sh-prediction-layout${matches.length ? "" : " is-schedule-empty"}`}>
     <section className="sh-event-panel" aria-labelledby="sh-title">
-      <div className="sh-event-content">
+      <div className={`sh-event-content${coinHonor?.imageUrl ? " has-coin" : ""}`}>
         <div className="sh-event-copy">
           <p>VALORANT CHAMPIONS SHANGHAI</p>
           <h1 id="sh-title">2026 上海冠军赛</h1>
@@ -335,7 +339,9 @@ export function ShanghaiPrediction() {
             <div><dt>决赛</dt><dd>{eventScore?.finalScore ?? "--"}<small>/ 4</small></dd></div>
           </dl>
         </aside>
-        <div className="sh-achievement-coin" aria-hidden="true"><span><Trophy size={30} /></span></div>
+        {coinHonor?.imageUrl && <div className="sh-achievement-coin" role="img" aria-label={`你的竞猜硬币：${coinHonor.label}`}>
+          <Image src={coinHonor.imageUrl} alt="" width={256} height={256} sizes="220px" />
+        </div>}
         <div className="sh-event-stats">
           <div><CalendarDays size={17} /><span>截止时间<b>{dateTime(data.tournament.predictionLockAt)} · 北京时间</b></span></div>
           <div><Users size={17} /><span>参与预测<b>{data.participantCount} 人</b></span></div>
