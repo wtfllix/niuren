@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { Inter, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
 import { useEffect, useState, type KeyboardEvent, type TransitionEvent } from "react";
-import { BadgeCheck, Camera, Plane, QrCode, UserRound } from "lucide-react";
+import { Badge, CalendarDays, Camera, Clock3, House, IdCard, UserRound } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
 import type { Honor } from "@/lib/account-honors";
 
@@ -12,6 +13,9 @@ const PASSPORT_FLIP_MS = 680;
 const PASSPORT_REDUCED_MOTION_MS = 190;
 const DAY_IN_MS = 86_400_000;
 const honorShapes = ["circle", "square", "circle", "square", "square", "circle", "square", "circle"] as const;
+const permitDisplayFont = Noto_Serif_SC({ variable: "--permit-font-display", display: "swap", preload: false });
+const permitUiFont = Noto_Sans_SC({ variable: "--permit-font-ui", display: "swap", preload: false });
+const permitLatinFont = Inter({ variable: "--permit-font-latin", subsets: ["latin"], display: "swap" });
 
 function joinDate(value?: string) {
   if (!value) return "待同步";
@@ -70,6 +74,14 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
   const passportNumber = `NIU-${publicNumber}`;
   const registeredAt = joinDate(joinedAt);
   const daysInNiu123 = daysSinceJoining(joinedAt);
+  const identityFields = [
+    { label: "许可编号", labelEn: "NIU ID", icon: IdCard, value: passportNumber, valueClass: "permit-value-primary permit-value-number" },
+    { label: "居民昵称", labelEn: "NICKNAME", icon: UserRound, value: memberName, valueClass: "permit-value-text" },
+    { label: "入住日期", labelEn: "MOVE-IN DATE", icon: CalendarDays, value: registeredAt, valueClass: "permit-value-secondary permit-value-number" },
+    { label: "居民身份", labelEn: "RESIDENT STATUS", icon: Badge, value: residentStatusLabel, valueClass: "permit-value-text" },
+    { label: "入住时长", labelEn: "DAYS IN NIU123", icon: Clock3, value: `${daysInNiu123} 天`, valueClass: "permit-value-secondary permit-value-number" },
+    { label: "牛棚住址", labelEn: "NIU ADDRESS", icon: House, value: niuAddress, valueClass: "permit-value-text" },
+  ];
   const honorSlots = Array.from({ length: 8 }, (_, index) => ({
     honor: honors[index] ?? null,
     shape: honors[index]?.shape ?? honorShapes[index],
@@ -106,7 +118,7 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
 
   const detailsInteractive = passportState === "back";
 
-  return <article className={`account-passport-experience is-${passportState}`} aria-label="三千牛棚社区通行证">
+  return <article className={`account-passport-experience is-${passportState} ${permitDisplayFont.variable} ${permitUiFont.variable} ${permitLatinFont.variable}`} aria-label="三千牛棚社区通行证">
     <div
       className="passport-card account-passport-stage"
       role="button"
@@ -122,7 +134,7 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
       <header className="account-passport-header">
         <div className="account-passport-brand"><strong>三千牛棚 · 居住许可</strong><span>niu123.net</span></div>
         <p>因热爱而相聚<small>UNITED BY PASSION</small></p>
-        <Plane aria-hidden="true" />
+        <House aria-hidden="true" />
       </header>
 
       <section className="account-passport-identity">
@@ -131,12 +143,13 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
           <AvatarEditHint compact />
         </button>
         <dl>
-          <div><dt>许可编号<small>NIU ID</small></dt><dd>{passportNumber}</dd></div>
-          <div><dt>居民昵称<small>NICKNAME</small></dt><dd>{memberName}</dd></div>
-          <div><dt>入住日期<small>MOVE-IN DATE</small></dt><dd>{registeredAt}</dd></div>
-          <div><dt>居民身份<small>RESIDENT STATUS</small></dt><dd>{residentStatusLabel}</dd></div>
-          <div><dt>入住时长<small>DAYS IN NIU123</small></dt><dd>{daysInNiu123} 天</dd></div>
-          <div><dt>牛棚住址<small>NIU ADDRESS</small></dt><dd>{niuAddress}</dd></div>
+          {identityFields.map(({ label, labelEn, icon: Icon, value, valueClass }) => <div key={label}>
+            <dt className="permit-info-label">
+              <Icon className="permit-info-icon" size={12} strokeWidth={1.6} aria-hidden="true" />
+              <span className="permit-info-label-text"><span>{label}</span><small>{labelEn}</small></span>
+            </dt>
+            <dd className={`permit-value ${valueClass}`}>{value}</dd>
+          </div>)}
         </dl>
       </section>
 
@@ -155,9 +168,9 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
       </section>
 
       <footer className="account-passport-footer">
-        <div className="account-passport-seal" aria-label="三千牛棚社区街道办公章"><BadgeCheck aria-hidden="true" /><span>三千牛棚<br />社区街道办</span></div>
-        <div className="account-passport-qr" aria-label="社区二维码入口"><QrCode aria-hidden="true" /><span>扫码加入牛棚</span><small>SCAN TO JOIN NIU123</small></div>
-        <p>每一份热爱，都值得闪闪发光。<small>COLLECT MOMENTS · GROW TOGETHER</small></p>
+        <div className="account-passport-seal"><Image src="/images/account/stamp.png" alt="三千牛棚社区正式居住徽章" fill sizes="(max-width: 760px) 42px, 56px" /></div>
+        <div className="account-passport-qr"><div className="account-passport-qr-frame"><Image src="/images/account/qrcode.png" alt="加入三千牛棚的二维码" width={400} height={400} unoptimized /></div><span>扫码加入牛棚</span><small>SCAN TO JOIN NIU123</small></div>
+        <p>牛棚有你，更加美好！<small>NiuPeng Is Better with You.</small></p>
       </footer>
         </section>
 

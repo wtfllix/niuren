@@ -3,11 +3,12 @@ import { z } from "zod";
 import { authEnabled } from "@/lib/auth-config";
 import { getAuth } from "@/lib/auth";
 import { AuthLimitError, consumeAuthLimits } from "@/lib/auth-limits";
-import { acknowledgePublicNumber, accountItems, accountProfile, accountSections, accountSession, AccountError, deleteAccount, deleteAccountContent, mergeAnonymousData, pendingImports, requireAccount, revokeSessions, updateAccountName, type AccountSection } from "@/lib/account-server";
+import { acknowledgePublicNumber, accountItems, accountProfile, accountSections, accountSession, AccountError, deleteAccount, deleteAccountContent, mergeAnonymousData, pendingImports, requireAccount, revokeSessions, updateAccountName, updateAccountNiuAddress, type AccountSection } from "@/lib/account-server";
 import { accountDisplayNameSchema } from "@/lib/account-profile-validation";
 import { buildUserHonorCollection, getUserHonorDisplay, getUserHonors, saveUserHonorDisplay } from "@/lib/account-honor-server";
 import { getUserCheckinStats } from "@/lib/account-checkin-server";
 import { buildResidentStatusState } from "@/lib/account-resident-status";
+import { NIU_RESIDENCES } from "@/lib/account-residences";
 import { saveSelectedResidentStatus } from "@/lib/account-resident-status-server";
 import { newRatingDevice, attachRatingCookie } from "@/lib/rating-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
@@ -26,6 +27,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sign-out"), all: z.boolean() }).strict(),
   z.object({ action: z.literal("delete-account"), otp: z.string().regex(/^\d{6}$/) }).strict(),
   z.object({ action: z.literal("update-name"), name: accountDisplayNameSchema }).strict(),
+  z.object({ action: z.literal("update-niu-address"), niuAddress: z.enum(NIU_RESIDENCES) }).strict(),
   z.object({ action: z.literal("update-honor-display"), honorIds: honorDisplaySchema }).strict(),
   z.object({ action: z.literal("update-resident-status"), selectedResidentStatusId: z.string().max(64).nullable() }).strict(),
 ]);
@@ -57,7 +59,7 @@ export async function GET(request: NextRequest) {
     ]);
     return reply({
       enabled: true,
-      user: { id: session.user.id, name: profile.name, email: session.user.email, publicNumber: profile.publicNumber, joinedAt: session.user.createdAt, avatarUrl: session.user.image || undefined },
+      user: { id: session.user.id, name: profile.name, email: session.user.email, publicNumber: profile.publicNumber, joinedAt: session.user.createdAt, avatarUrl: session.user.image || undefined, niuAddress: profile.niuAddress },
       revealNumber: profile.revealNumber,
       pending,
       honors: { owned: ownedHonors, display: displayedHonors, collection: buildUserHonorCollection(ownedHonors, checkin.totalDays) },
@@ -83,6 +85,10 @@ export async function POST(request: NextRequest) {
       if (!allowRatingWrite(`account-name:${session.user.id}`, 10, 60 * 60_000)) return reply({ error: "昵称修改过于频繁，请稍后再试。" }, 429);
       const updated = await updateAccountName(session, body.name);
       return reply({ ok: true, name: updated.name });
+    }
+    if (body.action === "update-niu-address") {
+      if (!allowRatingWrite(`account-niu-address:${session.user.id}`, 30, 60 * 60_000)) return reply({ error: "住址修改过于频繁，请稍后再试。" }, 429);
+      return reply({ ok: true, ...await updateAccountNiuAddress(session, body.niuAddress) });
     }
     if (body.action === "update-honor-display") {
       if (!allowRatingWrite(`account-honor-display:${session.user.id}`, 30, 60 * 60_000)) return reply({ error: "荣誉展示修改过于频繁，请稍后再试。" }, 429);

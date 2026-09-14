@@ -646,6 +646,12 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/p
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/023-account-resident-status.sql
 ```
 
+`024-account-niu-address.sql` 为账号增加可保存的牛棚住址。旧账号保持 `NULL`，用户首次修改住址并保存时写入；日常发布脚本会先备份再执行。手动恢复环境时可执行：
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/024-account-niu-address.sql
+```
+
 ### 从 v1.0.x 升级到 v1.1.0
 
 已有数据卷不会自动执行 `004-niuren-notes.sql`，按以下顺序升级：

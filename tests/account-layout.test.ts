@@ -119,21 +119,21 @@ describe("account workspace", () => {
   });
 
   it("top-aligns the permit editor and preview while preserving the unified save action", () => {
-    expect(component).toContain("保存全部修改");
+    expect(component).toContain("保存所有信息");
     expect(component).not.toContain("保存居住许可");
     expect(css).toMatch(/\.account-passport-band\s*\{[^}]*align-items:\s*start/);
     expect(css).toMatch(/\.account-permit-editor\s*\{[^}]*align-self:\s*start[^}]*margin:\s*0/);
     expect(css).toMatch(/\.account-passport-experience\s*\{[^}]*align-self:\s*start/);
   });
 
-  it("keeps the mock NIU address in the permit draft and previews it without persistence", () => {
+  it("keeps the NIU address in the permit draft and saves it with the account", () => {
     for (const residence of ["海洋公园", "三哥田螺", "杭州出租屋", "海底捞", "芜湖团播基地", "丫海悬城"]) expect(residenceData).toContain(`"${residence}"`);
     expect(residenceData).toContain("residence !== current");
-    expect(component).toContain("initialNiuAddress");
+    expect(component).toContain("savedNiuAddress");
     expect(component).toContain("draftNiuAddress");
     expect(component).toContain("randomNiuResidence(permitName.draftNiuAddress)");
-    expect(component).toContain("draftNiuAddress: permitName.initialNiuAddress");
-    expect(component).toContain("牛棚住址仍为本地预览，尚未写入账号");
+    expect(component).toContain("draftNiuAddress: permitName.savedNiuAddress");
+    expect(component).toContain('action: "update-niu-address"');
     expect(passport).toContain("niuAddress: string");
     expect(passport).toContain("牛棚住址<small>NIU ADDRESS</small>");
     expect(passport).toContain("<dd>{niuAddress}</dd>");

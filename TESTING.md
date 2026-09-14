@@ -35,20 +35,21 @@ npx playwright install chromium
 
 ### 3. 配置本地环境变量
 
-使用团队提供的 PostgreSQL 开发实例。连接信息只保存在本地 `.env.local`，不得提交到仓库或出现在公开截图、日志和文档中。
+开发环境连接 `10.0.0.76:5432` 上的 PostgreSQL `dify` 数据库。账号、密码和完整连接串只保存在本地 `.env.local`，不得提交到仓库或出现在公开截图、日志和文档中。
+评分、访客统计、留言、账号和赛事预测等数据库功能共用这一个 `DATABASE_URL`，不需要分别配置其他数据库连接。
 
 ```text
-host: <测试数据库地址>
+host: 10.0.0.76
 port: 5432
 user: <测试数据库用户>
 password: <测试数据库密码>
-database: <测试数据库名>
+database: dify
 ```
 
 在本地 `.env.local` 中配置：
 
 ```dotenv
-DATABASE_URL=postgresql://<用户>:<密码>@<地址>:5432/<数据库名>
+DATABASE_URL=postgresql://<用户>:<密码>@10.0.0.76:5432/dify
 DATABASE_SSL=false
 AUTH_ENABLED=true
 BETTER_AUTH_URL=http://localhost:3000
@@ -64,7 +65,7 @@ Next.js 开发环境按 `.env.development.local`、`.env.local` 的顺序读取�
 
 ### 4. 检查数据库
 
-预测、账号头像、荣誉、每日打卡与居民身份功能依赖 `auth_users`、`auth_sessions` 以及 Migration 014 至 023。首次使用空的专用测试库时，应按文件名顺序执行 `deploy/postgres/001-*.sql` 至 `023-account-resident-status.sql`。
+预测、账号头像、荣誉、每日打卡、居民身份与牛棚住址功能依赖 `auth_users`、`auth_sessions` 以及 Migration 014 至 024。首次使用空的专用测试库时，应按文件名顺序执行 `deploy/postgres/001-*.sql` 至 `024-account-niu-address.sql`。
 
 如果该数据库已经承载其他应用，执行迁移前必须先确认表名不会冲突并完成备份。不要直接在未知状态的共享数据库中批量执行迁移。
 
@@ -72,10 +73,10 @@ Next.js 开发环境按 `.env.development.local`、`.env.local` 的顺序读取�
 
 ```bash
 PGPASSWORD='<测试数据库密码>' psql \
-  --host=<测试数据库地址> \
+  --host=10.0.0.76 \
   --port=5432 \
   --username=<测试数据库用户> \
-  --dbname=<测试数据库名> \
+  --dbname=dify \
   --command='SELECT current_database(), current_user, NOW();'
 ```
 
@@ -83,14 +84,25 @@ PGPASSWORD='<测试数据库密码>' psql \
 
 ```bash
 PGPASSWORD='<测试数据库密码>' psql \
-  --host=<测试数据库地址> \
+  --host=10.0.0.76 \
   --port=5432 \
   --username=<测试数据库用户> \
-  --dbname=<测试数据库名> \
+  --dbname=dify \
   --command="SELECT to_regclass('public.auth_users'), to_regclass('public.auth_sessions'), to_regclass('public.auth_user_avatars'), to_regclass('public.user_honors'), to_regclass('public.user_honor_display'), to_regclass('public.user_checkins'), to_regclass('public.tournaments'), to_regclass('public.group_predictions'), to_regclass('public.group_results'), to_regclass('public.prediction_stages'), to_regclass('public.user_event_scores'), to_regclass('public.group_standings');"
 ```
 
-查询结果中的表名都不是 `null`，即表示开发所需表已经存在。此时不要重复批量执行迁移。
+查询结果中的表名都不是 `null`，只表示开发所需的表已经存在。还需检查 Migration 023 和 024 增加的账号字段：
+
+```bash
+PGPASSWORD='<测试数据库密码>' psql \
+  --host=10.0.0.76 \
+  --port=5432 \
+  --username=<测试数据库用户> \
+  --dbname=dify \
+  --command="SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_users' AND column_name IN ('selected_resident_status_id', 'niu_address') ORDER BY column_name;"
+```
+
+应返回两行，两个字段的类型均为 `text` 且均允许 `NULL`。表存在但任一字段缺失时，登录后的 `/api/account` 会返回 503，首页也无法显示账号头像。先备份 `auth_users`，再仅执行缺失的迁移；不要重复批量执行迁移。
 
 ## 日常启动
 

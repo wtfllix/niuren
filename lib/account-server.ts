@@ -5,6 +5,7 @@ import { accountInteractionHash, getAuth } from "@/lib/auth";
 import { authEnabled } from "@/lib/auth-config";
 import { people } from "@/lib/content";
 import { timelineEvents } from "@/lib/timeline-events";
+import type { NiuResidence } from "@/lib/account-residences";
 
 export type AccountSession = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>>;
 export class AccountError extends Error {
@@ -80,8 +81,8 @@ export async function pendingImports(userId: string) {
 }
 
 export async function accountProfile(userId: string) {
-  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null }>(
-    "SELECT name, public_number, public_number_revealed_at, selected_resident_status_id FROM auth_users WHERE id=$1",
+  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: NiuResidence | null }>(
+    "SELECT name, public_number, public_number_revealed_at, selected_resident_status_id, niu_address FROM auth_users WHERE id=$1",
     [userId],
   );
   if (!result.rowCount) throw new AccountError("账号不存在。", 404);
@@ -90,7 +91,19 @@ export async function accountProfile(userId: string) {
     publicNumber: result.rows[0].public_number,
     revealNumber: result.rows[0].public_number_revealed_at === null,
     selectedResidentStatusId: result.rows[0].selected_resident_status_id,
+    niuAddress: result.rows[0].niu_address,
   };
+}
+
+export async function updateAccountNiuAddress(session: AccountSession, niuAddress: NiuResidence) {
+  return accountLifecycle(session, async (client) => {
+    const result = await client.query<{ niu_address: NiuResidence }>(
+      'UPDATE auth_users SET niu_address=$1,"updatedAt"=NOW() WHERE id=$2 RETURNING niu_address',
+      [niuAddress, session.user.id],
+    );
+    if (!result.rowCount) throw new AccountError("账号不存在。", 404);
+    return { niuAddress: result.rows[0].niu_address };
+  });
 }
 
 export async function updateAccountName(session: AccountSession, name: string) {

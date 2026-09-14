@@ -4,18 +4,18 @@ import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, ChevronLeft, Cloud, Dices, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
 import { AccountAvatarEditor } from "@/components/account-avatar-editor";
-import { AccountHonorIcon } from "@/components/account-honor-art";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
 import { AccountPassport } from "@/components/account-passport";
 import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
-import type { ResidentStatusState, ResidentStatusId } from "@/lib/account-resident-status";
+import type { ResidentStatusState } from "@/lib/account-resident-status";
 import { randomNiuResidence, type NiuResidence } from "@/lib/account-residences";
+import { getHighestUnlockedResidentStatus, getNextResidentStatus, RESIDENT_STATUSES, type ResidentStatusId } from "@/lib/account-resident-status";
 
 type PendingImport = { id: string; createdAt: string; counts: Record<string, number> };
-type AccountState = { enabled: boolean; user: { id: string; name: string; email: string; publicNumber: number; joinedAt?: string; avatarUrl?: string | null } | null; revealNumber?: boolean; pending?: PendingImport[]; honors?: { owned: { id: string; unlockedAt: string; source: string }[]; display: string[]; collection: AccountHonorCollectionItem[] }; residentStatus?: ResidentStatusState };
-type PermitState = { userId: string; savedName: string; draftName: string; savedHonors: Honor[]; draftHonors: Honor[]; initialNiuAddress: NiuResidence; draftNiuAddress: NiuResidence; savedResidentStatusId: ResidentStatusId | null; draftResidentStatusId: ResidentStatusId | null };
+type AccountState = { enabled: boolean; user: { id: string; name: string; email: string; publicNumber: number; joinedAt?: string; avatarUrl?: string | null; niuAddress?: NiuResidence | null } | null; revealNumber?: boolean; pending?: PendingImport[]; honors?: { owned: { id: string; unlockedAt: string; source: string }[]; display: string[]; collection: AccountHonorCollectionItem[] }; residentStatus?: ResidentStatusState };
+type PermitState = { userId: string; savedName: string; draftName: string; savedHonors: Honor[]; draftHonors: Honor[]; savedNiuAddress: NiuResidence; draftNiuAddress: NiuResidence; savedResidentStatusId: ResidentStatusId | null; draftResidentStatusId: ResidentStatusId | null };
 const ACCOUNT_AVATAR_EVENT = "niuren:account-avatar-changed";
 const sections = { notes: "便利贴", personComments: "人物留言", eventComments: "事件留言", personRatings: "人物评分", eventRatings: "事件评分", noteLikes: "便利贴点赞", danmuLikes: "弹幕点赞", danmuFavorites: "弹幕收藏" };
 type Section = keyof typeof sections;
@@ -53,11 +53,11 @@ function accountDisplayName(name: string | null | undefined, publicNumber: numbe
 
 function initialPermitState(user: NonNullable<AccountState["user"]>, honors: AccountState["honors"], residentStatus?: ResidentStatusState): PermitState {
   const displayName = accountDisplayName(user.name, user.publicNumber);
-  const niuAddress = randomNiuResidence();
+  const niuAddress = user.niuAddress ?? randomNiuResidence();
   const displayedHonors = (honors?.display ?? [])
     .map((id) => honors?.collection?.find((honor) => honor.id === id && honor.owned))
     .filter((honor): honor is AccountHonorCollectionItem => Boolean(honor));
-  return { userId: user.id, savedName: displayName, draftName: displayName, savedHonors: displayedHonors, draftHonors: [...displayedHonors], initialNiuAddress: niuAddress, draftNiuAddress: niuAddress, savedResidentStatusId: residentStatus?.selectedId ?? null, draftResidentStatusId: residentStatus?.selectedId ?? null };
+  return { userId: user.id, savedName: displayName, draftName: displayName, savedHonors: displayedHonors, draftHonors: [...displayedHonors], savedNiuAddress: niuAddress, draftNiuAddress: niuAddress, savedResidentStatusId: residentStatus?.selectedId ?? null, draftResidentStatusId: residentStatus?.selectedId ?? null };
 }
 
 function AccountDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -255,6 +255,74 @@ const accountViews = [
   { id: "security", label: "账号与安全", description: "登录设备与账号注销", icon: ShieldCheck },
 ] satisfies { id: AccountView; label: string; description: string; icon: typeof MessageSquareText }[];
 
+function ResidentStatusPicker({ totalDays, selectedId, disabled, onChange }: {
+  totalDays: number;
+  selectedId: ResidentStatusId | null;
+  disabled: boolean;
+  onChange: (id: ResidentStatusId | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const highest = getHighestUnlockedResidentStatus(totalDays);
+  const next = getNextResidentStatus(totalDays);
+  const displayed = RESIDENT_STATUSES.find((status) => status.id === selectedId && totalDays >= status.unlockDays) ?? highest;
+
+  function choose(id: ResidentStatusId | null) {
+    onChange(id);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function closeOnOutside(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  return <div ref={rootRef} className="account-resident-picker">
+    <button ref={triggerRef} type="button" className={`account-resident-trigger${open ? " is-open" : ""}`} aria-haspopup="dialog" aria-expanded={open} aria-controls="account-resident-popover" disabled={disabled} onClick={() => setOpen((value) => !value)}>
+      <span>{displayed.label}</span><ChevronDown size={18} aria-hidden="true" />
+    </button>
+    <div id="account-resident-popover" className={`account-resident-popover${open ? " is-open" : ""}`} role="dialog" aria-label="选择居民身份" aria-hidden={!open}>
+      <div className="account-resident-auto-row">
+        <div><strong>自动使用最新身份</strong><small>解锁新身份后自动更新展示身份</small></div>
+        <button type="button" role="switch" className={`account-resident-switch${selectedId === null ? " is-on" : ""}`} aria-label="自动使用最新身份" aria-checked={selectedId === null} disabled={disabled} onClick={() => choose(selectedId === null ? highest.id : null)}><span /></button>
+      </div>
+      <div className="account-resident-list" aria-label="居民身份等级">
+        {RESIDENT_STATUSES.map((status) => {
+          const unlocked = totalDays >= status.unlockDays;
+          const current = displayed.id === status.id;
+          const detail = `${status.unlockDays} 天解锁`;
+          return unlocked
+            ? <button key={status.id} type="button" className={`account-resident-choice${current ? " is-current" : ""}`} aria-current={current ? "true" : undefined} disabled={disabled} onClick={() => choose(status.id)}>
+              <span className="account-resident-choice-mark" aria-hidden="true">{current ? "●" : ""}</span>
+              <span className="account-resident-choice-copy"><strong>{status.label}</strong><small>{detail}</small></span>
+              {current && <em>当前使用</em>}
+            </button>
+            : <div key={status.id} className="account-resident-choice is-locked" aria-disabled="true">
+              <LockKeyhole size={15} aria-hidden="true" />
+              <span className="account-resident-choice-copy"><strong>{status.label}</strong><small>{detail}</small></span>
+              {next?.id === status.id && <em>还差 {next.remainingDays} 天</em>}
+            </div>;
+        })}
+      </div>
+    </div>
+  </div>;
+}
+
 export function AccountPanel() {
   const [state, setState] = useState<AccountState | null>(null);
   const [view, setView] = useState<AccountView>("passport");
@@ -269,7 +337,7 @@ export function AccountPanel() {
   const [deleting, setDeleting] = useState(false);
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [permitNameState, setPermitNameState] = useState<PermitState | null>(null);
-  const [permitSaveStatus, setPermitSaveStatus] = useState<"idle" | "saving" | "saved" | "local" | "error">("idle");
+  const [permitSaveStatus, setPermitSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [permitSaveError, setPermitSaveError] = useState("");
   const [honorLibraryOpen, setHonorLibraryOpen] = useState(false);
   const honorLibraryTriggerRef = useRef<HTMLButtonElement>(null);
@@ -282,7 +350,7 @@ export function AccountPanel() {
     : null;
   const isNameDirty = Boolean(permitName && permitName.draftName !== permitName.savedName);
   const isHonorDirty = Boolean(permitName && (permitName.draftHonors.length !== permitName.savedHonors.length || permitName.draftHonors.some((honor, index) => honor.id !== permitName.savedHonors[index]?.id)));
-  const isAddressDirty = Boolean(permitName && permitName.draftNiuAddress !== permitName.initialNiuAddress);
+  const isAddressDirty = Boolean(permitName && permitName.draftNiuAddress !== permitName.savedNiuAddress);
   const isResidentStatusDirty = Boolean(permitName && permitName.draftResidentStatusId !== permitName.savedResidentStatusId);
   const isPermitDirty = isNameDirty || isHonorDirty || isAddressDirty || isResidentStatusDirty;
   const availableHonors = state?.honors?.collection ?? [];
@@ -324,9 +392,15 @@ export function AccountPanel() {
         setState((current) => current ? { ...current, residentStatus: result.residentStatus } : current);
         setPermitNameState((current) => current?.userId === permitName.userId ? { ...current, savedResidentStatusId, draftResidentStatusId: savedResidentStatusId } : current);
       }
-      // TODO: Persist NIU address when the account residence schema and API are introduced.
-      setPermitNameState({ ...permitName, savedName, draftName: savedName, savedHonors, draftHonors: [...savedHonors], savedResidentStatusId, draftResidentStatusId: savedResidentStatusId });
-      setPermitSaveStatus(isAddressDirty ? "local" : "saved");
+      let savedNiuAddress = permitName.savedNiuAddress;
+      if (isAddressDirty) {
+        const result = await requestJson("/api/account", { action: "update-niu-address", niuAddress: permitName.draftNiuAddress }) as { niuAddress: NiuResidence };
+        savedNiuAddress = result.niuAddress;
+        setState((current) => current?.user ? { ...current, user: { ...current.user, niuAddress: result.niuAddress } } : current);
+        setPermitNameState((current) => current?.userId === permitName.userId ? { ...current, savedNiuAddress: result.niuAddress, draftNiuAddress: result.niuAddress } : current);
+      }
+      setPermitNameState({ ...permitName, savedName, draftName: savedName, savedHonors, draftHonors: [...savedHonors], savedNiuAddress, draftNiuAddress: savedNiuAddress, savedResidentStatusId, draftResidentStatusId: savedResidentStatusId });
+      setPermitSaveStatus("saved");
     } catch (error) {
       setPermitSaveError(errorMessage(error));
       setPermitSaveStatus("error");
@@ -416,7 +490,11 @@ export function AccountPanel() {
 
       {view === "passport" && permitName && <section className="account-band account-passport-band">
         <section className="account-permit-editor" aria-labelledby="account-permit-editor-title">
-          <header><h2 id="account-permit-editor-title">编辑居住许可</h2><small>EDIT RESIDENCE PERMIT</small></header>
+          <header><small>EDIT RESIDENCE PERMIT</small><div className="account-permit-title-row"><h2 id="account-permit-editor-title">编辑居住许可</h2>{isPermitDirty && <button type="button" className="account-permit-reset" disabled={permitSaveStatus === "saving"} onClick={() => {
+            setPermitNameState({ ...permitName, draftName: permitName.savedName, draftHonors: [...permitName.savedHonors], draftNiuAddress: permitName.savedNiuAddress, draftResidentStatusId: permitName.savedResidentStatusId });
+            setPermitSaveStatus("idle");
+            setPermitSaveError("");
+          }}>取消修改</button>}</div><p>修改你的通行证展示信息</p></header>
           <label htmlFor="account-permit-name"><span>居民昵称<small>NICKNAME</small></span><input id="account-permit-name" value={permitName.draftName} maxLength={32} disabled={permitSaveStatus === "saving"} onChange={(event) => {
             setPermitNameState({ ...permitName, draftName: event.target.value });
             setPermitSaveStatus("idle");
@@ -424,62 +502,34 @@ export function AccountPanel() {
           }} /></label>
           <section className="account-permit-address" aria-labelledby="account-permit-address-title">
             <header><div><strong id="account-permit-address-title">牛棚住址</strong><small>NIU ADDRESS</small></div></header>
-            <output>{permitName.draftNiuAddress}</output>
-            <button type="button" className="account-secondary" onClick={() => {
-              setPermitNameState({ ...permitName, draftNiuAddress: randomNiuResidence(permitName.draftNiuAddress) });
-              setPermitSaveStatus("idle");
-              setPermitSaveError("");
-            }}><Dices size={16} aria-hidden="true" />换一个住址</button>
-            <small>当前仅用于实时预览，暂不写入账号。</small>
+            <div className="account-permit-address-field">
+              <output>{permitName.draftNiuAddress}</output>
+              <button type="button" aria-label="随机换一个牛棚住址" disabled={permitSaveStatus === "saving"} onClick={() => {
+                setPermitNameState({ ...permitName, draftNiuAddress: randomNiuResidence(permitName.draftNiuAddress) });
+                setPermitSaveStatus("idle");
+                setPermitSaveError("");
+              }}><Shuffle size={15} aria-hidden="true" />换一个</button>
+            </div>
+            <small>随机生成一个牛棚住址</small>
           </section>
           {residentStatus && <section className="account-permit-resident-status" aria-labelledby="account-permit-resident-status-title">
             <header><div><strong id="account-permit-resident-status-title">居民身份</strong><small>RESIDENT STATUS</small></div><span>累计签到 {residentStatus.totalCheckinDays} 天</span></header>
-            <div className="account-resident-options" role="radiogroup" aria-label="选择居民身份">
-              <label className={`account-resident-option${permitName.draftResidentStatusId === null ? " is-current" : ""}`}>
-                <input type="radio" name="resident-status" checked={permitName.draftResidentStatusId === null} disabled={permitSaveStatus === "saving"} onChange={() => {
-                  setPermitNameState({ ...permitName, draftResidentStatusId: null });
-                  setPermitSaveStatus("idle"); setPermitSaveError("");
-                }} />
-                <span><strong>自动使用最新身份</strong><small>当前自动身份：{residentStatus.unlocked.at(-1)?.label}</small></span>
-                {permitName.draftResidentStatusId === null && <em>自动使用中</em>}
-              </label>
-              {residentStatus.all.map((status) => status.unlocked ? <label key={status.id} className={`account-resident-option${permitName.draftResidentStatusId === status.id ? " is-current" : ""}`}>
-                <input type="radio" name="resident-status" checked={permitName.draftResidentStatusId === status.id} disabled={permitSaveStatus === "saving"} onChange={() => {
-                  setPermitNameState({ ...permitName, draftResidentStatusId: status.id });
-                  setPermitSaveStatus("idle"); setPermitSaveError("");
-                }} />
-                <span><strong>{status.label}</strong><small>已解锁 · 累计签到 {status.unlockDays} 天</small></span>
-                {permitName.draftResidentStatusId === status.id ? <em>当前使用</em> : permitName.draftResidentStatusId === null && residentStatus.unlocked.at(-1)?.id === status.id ? <em>自动使用中</em> : null}
-              </label> : <div key={status.id} className="account-resident-option is-locked" aria-disabled="true">
-                <LockKeyhole size={15} aria-hidden="true" />
-                <span><strong>{status.label}</strong><small>未解锁 · 累计签到 {status.unlockDays} 天解锁</small><small>{residentStatus.totalCheckinDays} / {status.unlockDays} 天</small></span>
-              </div>)}
-            </div>
-          </section>}
-          <section className="account-permit-honor-summary" aria-labelledby="account-permit-honors-title">
-            <header><div><strong id="account-permit-honors-title">牛棚荣誉</strong><small>NIU HONORS</small></div><span>{permitName.draftHonors.length} / 8</span></header>
-            <ul aria-label="当前展示荣誉">
-              {permitName.draftHonors.slice(0, 4).map((honor) => {
-                return <li key={honor.id} className={`is-${honor.type} is-${honor.shape}${honor.imageUrl ? " is-artwork" : ""}`} title={honor.label}><AccountHonorIcon honor={honor} /></li>;
-              })}
-              {permitName.draftHonors.length > 4 && <li className="account-permit-honor-more" aria-label={`另有 ${permitName.draftHonors.length - 4} 个荣誉`}>+{permitName.draftHonors.length - 4}</li>}
-              {!permitName.draftHonors.length && <li className="is-empty" aria-label="尚未选择荣誉">+</li>}
-            </ul>
-            <button ref={honorLibraryTriggerRef} type="button" className="account-secondary account-permit-honor-manage" aria-haspopup="dialog" onClick={() => setHonorLibraryOpen(true)}><Library size={16} aria-hidden="true" />管理荣誉展示</button>
-          </section>
-          <div className="account-permit-editor-actions">
-            <button type="button" className="account-secondary" disabled={!isPermitDirty || permitSaveStatus === "saving"} onClick={() => {
-              setPermitNameState({ ...permitName, draftName: permitName.savedName, draftHonors: [...permitName.savedHonors], draftNiuAddress: permitName.initialNiuAddress, draftResidentStatusId: permitName.savedResidentStatusId });
+            <ResidentStatusPicker totalDays={residentStatus.totalCheckinDays} selectedId={permitName.draftResidentStatusId} disabled={permitSaveStatus === "saving"} onChange={(id) => {
+              setPermitNameState({ ...permitName, draftResidentStatusId: id });
               setPermitSaveStatus("idle");
               setPermitSaveError("");
-            }}>取消修改</button>
-            <button type="button" disabled={!isPermitDirty || permitSaveStatus === "saving"} onClick={() => void savePermit()}>{permitSaveStatus === "saving" ? "正在保存…" : "保存全部修改"}</button>
+            }} />
+          </section>}
+          <div className="account-permit-editor-actions">
+            <button ref={honorLibraryTriggerRef} type="button" className="account-secondary account-permit-honor-manage" aria-haspopup="dialog" onClick={() => setHonorLibraryOpen(true)}><Library size={16} aria-hidden="true" />管理荣誉展示 <span>{permitName.draftHonors.length} / 8</span></button>
+            <button type="button" className="account-permit-save" disabled={!isPermitDirty || permitSaveStatus === "saving"} onClick={() => void savePermit()}>{permitSaveStatus === "saving" ? "正在保存…" : "保存所有信息"}</button>
           </div>
           {permitSaveStatus === "saved" && <p className="account-permit-saved" role="status">已保存</p>}
-          {permitSaveStatus === "local" && <p className="account-permit-local" role="status">牛棚住址仍为本地预览，尚未写入账号</p>}
           {permitSaveError && <p className="account-error" role="alert">{permitSaveError}</p>}
         </section>
-        <AccountPassport email={state.user.email} memberName={permitName.draftName} niuAddress={permitName.draftNiuAddress} honors={permitName.draftHonors} publicNumber={state.user.publicNumber} joinedAt={state.user.joinedAt} residentStatusLabel={draftResidentStatusLabel ?? ""} avatarUrl={state.user.avatarUrl || undefined} onAvatarClick={() => setEditingAvatar(true)} />
+        <div className="account-passport-preview">
+          <AccountPassport email={state.user.email} memberName={permitName.draftName} niuAddress={permitName.draftNiuAddress} honors={permitName.draftHonors} publicNumber={state.user.publicNumber} joinedAt={state.user.joinedAt} residentStatusLabel={draftResidentStatusLabel ?? ""} avatarUrl={state.user.avatarUrl || undefined} onAvatarClick={() => setEditingAvatar(true)} />
+        </div>
       </section>}
 
       {view === "security" && <section className="account-band">

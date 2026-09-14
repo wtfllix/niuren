@@ -516,7 +516,7 @@ describe("Champions Shanghai prediction persistence", () => {
     for (const [index, honorId] of pickemHonorIds.entries()) {
       expect(getHonorById(honorId)).toMatchObject({
         id: honorId,
-        label: `上海冠军赛竞猜${["铜币", "银币", "金币", "钻石币"][index]}`,
+        label: `上海冠军赛${["铜币", "银币", "金币", "钻石币"][index]}`,
         english: `PICK'EMS ${["BRONZE", "SILVER", "GOLD", "DIAMOND"][index]}`,
         type: "medal",
         shape: "circle",

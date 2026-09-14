@@ -293,7 +293,7 @@ describe("account lifecycle with PostgreSQL", () => {
     await pool.query("INSERT INTO ratings (person_id,device_id_hash,score) VALUES ('person_demo_001',$1,5)", [source.deviceHash]);
     const account = await login("first@example.com", source.cookie);
     expect(account.session.user.id).toBe(source.deviceHash);
-    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null });
+    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null, niuAddress: null });
     expect((await accounts.accountItems(account.session.user.id, "personRatings", 0)).items).toHaveLength(0);
     expect((await accounts.pendingImports(account.session.user.id))[0].counts.personRatings).toBe(1);
     await accounts.mergeAnonymousData(account.session, source.deviceHash);
@@ -312,7 +312,7 @@ describe("account lifecycle with PostgreSQL", () => {
     expect(await before.json()).toMatchObject({ user: { publicNumber: 2600100 }, revealNumber: true });
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
-    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null });
+    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null, niuAddress: null });
     await expect(pool.query("UPDATE auth_users SET public_number=2600999 WHERE id=$1", [first.session.user.id])).rejects.toThrow(/cannot be changed/);
   });
 
@@ -325,6 +325,18 @@ describe("account lifecycle with PostgreSQL", () => {
     foreign.headers.set("origin", "https://foreign.example");
     expect((await accountRoute.POST(foreign)).status).toBe(403);
     expect((await pool.query("SELECT name FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].name).toBe("");
+  });
+
+  it("validates and persists the NIU address through the account API", async () => {
+    const account = await login("niu-address@example.com");
+    const path = "/api/account";
+    expect((await accountRoute.POST(request(path, { action: "update-niu-address", niuAddress: "芜湖团播基地" }))).status).toBe(401);
+    expect((await accountRoute.POST(request(path, { action: "update-niu-address", niuAddress: "未知住址" }, account.cookie))).status).toBe(400);
+    const saved = await accountRoute.POST(request(path, { action: "update-niu-address", niuAddress: "芜湖团播基地" }, account.cookie));
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ ok: true, niuAddress: "芜湖团播基地" });
+    expect((await pool.query("SELECT niu_address FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].niu_address).toBe("芜湖团播基地");
+    expect(await (await accountRoute.GET(request(path, undefined, account.cookie))).json()).toMatchObject({ user: { niuAddress: "芜湖团播基地" } });
   });
 
   it("rejects invalid account names without changing the stored name", async () => {

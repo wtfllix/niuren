@@ -17,6 +17,7 @@ try {
     let numberAcknowledged = false;
     let avatarUrl;
     let residentName = "";
+    let residentAddress = null;
     let selectedResidentStatusId = null;
     const residentStatuses = [
       { id: "newborn_calf", label: "初生牛犊", unlockDays: 0 },
@@ -39,7 +40,7 @@ try {
       watch: ["追剧达人", "WATCH", "medal", "circle"], star: ["社区之星", "STAR", "medal", "square"],
       oracle: ["神预测", "ORACLE", "medal", "circle"], companion: ["陪伴达人", "COMPANION", "medal", "square"],
       first_resident: ["正式入住", "RESIDENT", "sticker", "square"], left_a_mark: ["留下足迹", "FOOTPRINT", "sticker", "circle"],
-      shanghai_pickem_bronze: ["上海冠军赛竞猜铜币", "PICK'EMS BRONZE", "medal", "circle"],
+      shanghai_pickem_bronze: ["上海冠军赛铜币", "PICK'EMS BRONZE", "medal", "circle"],
       anniversary: ["周年纪念", "ANNIVERSARY", "sticker", "circle"], event: ["活动参与", "EVENT", "sticker", "square"],
       regular: ["牛棚常驻", "REGULAR", "sticker", "circle"], special: ["特别纪念", "SPECIAL", "sticker", "square"],
       "shanghai-champion": ["上海冠军赛", "SHANGHAI", "sticker", "circle"],
@@ -51,7 +52,7 @@ try {
         return { id, label, english, type, shape, imageUrl, owned: true, unlockedAt: "2026-09-10T06:00:00.000Z", unlockDescription: "已获得", secret: false, progress: null };
       }),
       { id: "checkin_30", label: "牛棚熟客", english: "FAMILIAR FACE", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/checkin_30.png", owned: false, unlockedAt: null, unlockDescription: "累计打卡 30 天", secret: false, progress: { current: 18, target: 30, unit: "天" } },
-      { id: "shanghai_pickem_gold", label: "上海冠军赛竞猜金币", english: "PICK'EMS GOLD", type: "medal", shape: "circle", imageUrl: "/images/account/honors/shanghai_pickem_gold.png", owned: false, unlockedAt: null, unlockDescription: "上海冠军赛竞猜最终得分达到 18 分", secret: false, progress: null },
+      { id: "shanghai_pickem_gold", label: "上海冠军赛金币", english: "PICK'EMS GOLD", type: "medal", shape: "circle", imageUrl: "/images/account/honors/shanghai_pickem_gold.png", owned: false, unlockedAt: null, unlockDescription: "上海冠军赛竞猜最终得分达到 18 分", secret: false, progress: null },
       { id: "hidden-honor-16", label: "隐藏荣誉", english: "HIDDEN HONOR", type: "sticker", shape: "circle", owned: false, unlockedAt: null, unlockDescription: "解锁后揭晓", secret: true, progress: null },
     ];
     let displayedHonorIds = ["chat", "predict", "watch", "star"];
@@ -75,6 +76,11 @@ try {
           await route.fulfill({ json: { ok: true, name: residentName } });
           return;
         }
+        if (body.action === "update-niu-address") {
+          residentAddress = body.niuAddress;
+          await route.fulfill({ json: { ok: true, niuAddress: residentAddress } });
+          return;
+        }
         if (body.action === "update-honor-display") {
           displayedHonorIds = [...body.honorIds];
           await route.fulfill({ json: { ok: true, honorIds: displayedHonorIds } });
@@ -92,7 +98,7 @@ try {
       } else if (url.searchParams.has("section")) {
         await route.fulfill({ json: { items: deleted ? [] : [{ id: "1", nickname: "旧昵称", content: "历史便利贴内容保持原样。", createdAt: "2026-09-06T09:00:00Z", status: "pending" }], hasMore: false } });
       } else {
-        await route.fulfill({ json: { enabled: true, user: loggedIn ? { id: "b".repeat(64), name: residentName, email: "a.long.email.address.for.mobile.check@example.com", publicNumber: 2600100, joinedAt: "2026-09-10T06:00:00.000Z", avatarUrl } : null, revealNumber: loggedIn && !numberAcknowledged, pending: merged ? [] : pending, honors: loggedIn ? { owned: ownedHonorIds.map((id) => ({ id, unlockedAt: "2026-09-10T06:00:00.000Z", source: "ui-test" })), display: displayedHonorIds, collection } : undefined, residentStatus: loggedIn ? mockResidentStatus() : undefined } });
+        await route.fulfill({ json: { enabled: true, user: loggedIn ? { id: "b".repeat(64), name: residentName, email: "a.long.email.address.for.mobile.check@example.com", publicNumber: 2600100, joinedAt: "2026-09-10T06:00:00.000Z", avatarUrl, niuAddress: residentAddress } : null, revealNumber: loggedIn && !numberAcknowledged, pending: merged ? [] : pending, honors: loggedIn ? { owned: ownedHonorIds.map((id) => ({ id, unlockedAt: "2026-09-10T06:00:00.000Z", source: "ui-test" })), display: displayedHonorIds, collection } : undefined, residentStatus: loggedIn ? mockResidentStatus() : undefined } });
       }
     });
     await page.route("**/api/auth/**", async (route) => {
@@ -160,12 +166,35 @@ try {
     await expect(residentStatusRow).toHaveText("常住牛崽");
     const residentEditor = page.locator(".account-permit-resident-status");
     await expect(residentEditor).toContainText("累计签到 43 天");
-    await expect(residentEditor).toContainText("43 / 100 天");
-    await expect(residentEditor).toContainText("43 / 365 天");
-    await expect(residentEditor.locator(".account-resident-option.is-locked")).toHaveCount(2);
-    await expect(residentEditor.locator(".account-resident-option.is-locked input")).toHaveCount(0);
-    await residentEditor.getByRole("radio", { name: /小牛崽/ }).check();
+    const statusTrigger = residentEditor.locator(".account-resident-trigger");
+    const statusPopover = residentEditor.getByRole("dialog", { name: "选择居民身份" });
+    await expect(statusPopover).not.toBeVisible();
+    const saveButton = page.getByRole("button", { name: "保存所有信息" });
+    const saveYBefore = await saveButton.evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
+    await statusTrigger.click();
+    await expect(statusPopover).toBeVisible();
+    await expect(statusTrigger).toHaveAttribute("aria-expanded", "true");
+    const saveYOpen = await saveButton.evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
+    expect(Math.abs(saveYOpen - saveYBefore)).toBeLessThan(1);
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: `${output}/resident-popover-${viewport.width}.png`, fullPage: true });
+    await expect(statusPopover.locator(".account-resident-choice.is-locked")).toHaveCount(2);
+    await expect(statusPopover).toContainText("还差 57 天");
+    await expect(statusPopover.getByText("还差 57 天")).toHaveCount(1);
+    await expect(statusPopover.getByText(/还差 322 天/)).toHaveCount(0);
+    await expect(statusPopover.getByRole("switch", { name: "自动使用最新身份" })).toHaveAttribute("aria-checked", "true");
+    await statusPopover.getByRole("button", { name: /小牛崽/ }).click();
+    await expect(statusPopover).not.toBeVisible();
+    await expect(statusTrigger).toBeFocused();
     await expect(residentStatusRow).toHaveText("小牛崽");
+    await statusTrigger.click();
+    await expect(statusPopover.getByRole("switch", { name: "自动使用最新身份" })).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await expect(statusPopover).not.toBeVisible();
+    await expect(statusTrigger).toBeFocused();
+    await statusTrigger.click();
+    await page.getByRole("heading", { name: "编辑居住许可" }).click();
+    await expect(statusPopover).not.toBeVisible();
     await page.getByRole("button", { name: "取消修改" }).click();
     await expect(residentStatusRow).toHaveText("常住牛崽");
     await expect(passport.getByRole("heading", { name: "牛棚荣誉 NIU HONORS" })).toBeVisible();
@@ -182,26 +211,27 @@ try {
     const initialAddress = (await addressOutput.textContent()).trim();
     expect(addressPool).toContain(initialAddress);
     await expect(passport.getByText(initialAddress, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "换一个住址" }).click();
+    await page.getByRole("button", { name: "随机换一个牛棚住址" }).click();
     const changedAddress = (await addressOutput.textContent()).trim();
     expect(addressPool).toContain(changedAddress);
     expect(changedAddress).not.toBe(initialAddress);
     await expect(passport.getByText(changedAddress, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "保存全部修改" }).click();
-    await expect(page.locator(".account-permit-local")).toHaveText("牛棚住址仍为本地预览，尚未写入账号");
-    await expect(page.getByRole("button", { name: "保存全部修改" })).toBeEnabled();
-    await page.getByRole("button", { name: "取消修改" }).click();
-    await expect(addressOutput).toHaveText(initialAddress);
-    await expect(passport.getByText(initialAddress, { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "保存全部修改" })).toBeDisabled();
-    const manageHonors = page.getByRole("button", { name: "管理荣誉展示" });
+    await saveButton.click();
+    await expect(page.locator(".account-permit-saved")).toHaveText("已保存");
+    await expect(saveButton).toBeDisabled();
+    await page.reload();
+    await expect(addressOutput).toHaveText(changedAddress);
+    await passportCard.click();
+    await expect(passport.getByRole("status")).toHaveText("通行证背面已显示");
+    await expect(passport.getByText(changedAddress, { exact: true })).toBeVisible();
+    const manageHonors = page.getByRole("button", { name: /管理荣誉展示/ });
     await manageHonors.click();
     const honorDialog = page.getByRole("dialog", { name: "牛棚荣誉库" });
     await expect(honorDialog).toBeVisible();
     await expect(honorDialog.getByText("已选 4 / 8", { exact: true })).toBeVisible();
     await expect(honorDialog.locator(".account-honor-library-card.is-selected")).toHaveCount(4);
     await expect(honorDialog.locator(".account-honor-library-card.is-locked")).toHaveCount(3);
-    const lockedGold = honorDialog.locator(".account-honor-library-card").filter({ hasText: "上海冠军赛竞猜金币" });
+    const lockedGold = honorDialog.locator(".account-honor-library-card").filter({ hasText: "上海冠军赛金币" });
     const lockedCheckin = honorDialog.locator(".account-honor-library-card").filter({ hasText: "牛棚熟客" });
     await expect(lockedGold).toBeDisabled();
     await expect(lockedGold).toContainText("未解锁");
@@ -252,7 +282,7 @@ try {
     await expect(passport.locator(".account-passport-honor-grid > li.is-filled")).toHaveCount(5);
     await expect(passport.getByText("周年纪念", { exact: true })).toBeVisible();
     await expect(passport.locator(".account-passport-honor-grid > li").nth(3)).toContainText("周年纪念");
-    await expect(page.getByRole("button", { name: "保存全部修改" })).toBeEnabled();
+    await expect(saveButton).toBeEnabled();
     await page.getByRole("button", { name: "取消修改" }).click();
     await expect(passport.locator(".account-passport-honor-grid > li.is-filled")).toHaveCount(4);
 
@@ -265,8 +295,9 @@ try {
     await expect(passport.getByText("小牛崽100", { exact: true })).toBeVisible();
     await residentNameInput.fill("  牛人   天天开心  ");
     await expect(passport.getByText("牛人   天天开心", { exact: true })).toBeVisible();
-    await residentEditor.getByRole("radio", { name: /小牛崽/ }).check();
-    await page.getByRole("button", { name: "保存全部修改" }).click();
+    await statusTrigger.click();
+    await statusPopover.getByRole("button", { name: /小牛崽/ }).click();
+    await saveButton.click();
     await expect(page.locator(".account-permit-saved")).toHaveText("已保存");
     await expect(residentNameInput).toHaveValue("牛人 天天开心");
     await expect(residentStatusRow).toHaveText("小牛崽");
@@ -282,9 +313,10 @@ try {
     await passportCard.click();
     await expect(passport.getByRole("status")).toHaveText("通行证背面已显示");
     await expect(passport.getByText("牛人 天天开心", { exact: true })).toBeVisible();
-    await page.locator(".account-permit-resident-status").getByRole("radio", { name: /自动使用最新身份/ }).check();
+    await page.locator(".account-permit-resident-status").getByRole("button", { name: "小牛崽" }).click();
+    await page.getByRole("switch", { name: "自动使用最新身份" }).click();
     await expect(page.locator(".account-passport-identity dl > div").nth(3).locator("dd")).toHaveText("常住牛崽");
-    await page.getByRole("button", { name: "保存全部修改" }).click();
+    await page.getByRole("button", { name: "保存所有信息" }).click();
     await expect(page.locator(".account-permit-saved")).toHaveText("已保存");
     const coverAvatar = passport.getByRole("button", { name: "更换头像" }).first();
     await coverAvatar.hover();
