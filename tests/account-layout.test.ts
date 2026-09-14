@@ -71,7 +71,7 @@ describe("account workspace", () => {
     expect(component).toContain('savedName, draftName: savedName');
     expect(component).toContain('draftName: permitName.savedName');
     expect(passport).toContain("memberName: string");
-    expect(passport).toContain("<dd>{memberName}</dd>");
+    expect(passport).toContain('value: memberName');
     expect(passport).not.toContain("String(publicNumber).slice(-3)");
   });
 
@@ -81,7 +81,7 @@ describe("account workspace", () => {
     expect(component).toContain('action: "update-resident-status"');
     expect(component).toContain("draftResidentStatusId: permitName.savedResidentStatusId");
     expect(component).toContain("residentStatusLabel={draftResidentStatusLabel");
-    expect(passport).toContain("<dd>{residentStatusLabel}</dd>");
+    expect(passport).toContain('value: residentStatusLabel');
     expect(passport).not.toContain("<dd>小牛崽</dd>");
     expect(passport).toContain("const daysInNiu123 = daysSinceJoining(joinedAt)");
     expect(component).toContain('return `小牛崽${String(publicNumber).slice(-3)}`');
@@ -135,9 +135,38 @@ describe("account workspace", () => {
     expect(component).toContain("draftNiuAddress: permitName.savedNiuAddress");
     expect(component).toContain('action: "update-niu-address"');
     expect(passport).toContain("niuAddress: string");
-    expect(passport).toContain("牛棚住址<small>NIU ADDRESS</small>");
-    expect(passport).toContain("<dd>{niuAddress}</dd>");
-    expect(passport).toContain("三千牛棚社区街道办公章");
+    expect(passport).toContain('{ label: "牛棚住址", icon: House');
+    expect(passport).not.toContain("NIU ADDRESS");
+    expect(passport).not.toContain("NICKNAME");
+    expect(passport).not.toContain("RESIDENT STATUS");
+    expect(passport).toContain('value: niuAddress');
+  });
+
+  it("shares the current permit draft through the existing passport renderer", () => {
+    const shareDialog = readFileSync("components/account-share-dialog.tsx", "utf8");
+    expect(component).toContain('className="account-permit-share account-secondary"');
+    expect(component).toContain("setShareDialogOpen(true)");
+    expect(component).toContain("memberName={permitName.draftName}");
+    expect(component).toContain("niuAddress={permitName.draftNiuAddress}");
+    expect(component).toContain("honors={permitName.draftHonors}");
+    expect(component).toContain("residentStatusLabel={draftResidentStatusLabel");
+    expect(shareDialog).toContain("<dialog");
+    expect(shareDialog).toContain("staticPages");
+    expect(shareDialog).toContain('exportImage("double")');
+    expect(shareDialog).toContain('exportImage("front")');
+    expect(shareDialog).toContain('exportImage("back")');
+    expect(shareDialog).toContain("toPng(target");
+    expect(shareDialog).toContain("pixelRatio: 3");
+    expect(shareDialog).toContain("sharePreviewRef");
+    expect(shareDialog).toContain("permitPageRef");
+    expect(shareDialog).toContain("coverPageRef");
+    expect(shareDialog).toContain("includeQueryParams: true");
+    expect(shareDialog).not.toContain("width:");
+    expect(shareDialog).not.toContain("height:");
+    expect(css).toContain(".account-share-preview-canvas");
+    expect(css).not.toContain("account-share-export");
+    expect(css).not.toMatch(/\.account-passport-experience\.is-static-page(?:[ .{])/);
+    expect(css).toContain("grid-template-columns: repeat(2, 380px)");
   });
 
   it("connects every account avatar to the persistent crop-and-upload flow", () => {

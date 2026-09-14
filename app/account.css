@@ -20,7 +20,7 @@
 .account-nav-item > span { display: grid; min-width: 0; gap: 2px; }
 .account-nav-item strong { font-size: 14px; }
 .account-nav-item small { overflow: hidden; color: var(--ink-soft); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.account-permit-editor { --permit-control-height: 48px; position: relative; z-index: 2; display: grid; align-self: start; gap: 16px; width: min(100%,224px); min-width: 0; margin: 0; padding: 20px 16px 16px; color: var(--ink); background: rgba(255,250,240,.45); border: 1px solid rgba(111,61,32,.12); border-radius: 10px; }
+.account-permit-editor { --permit-control-height: 41px; position: relative; z-index: 2; display: grid; align-self: start; gap: 16px; width: min(100%,224px); min-width: 0; margin: 0; padding: 20px 16px 16px; color: var(--ink); background: rgba(255,250,240,.45); border: 1px solid rgba(111,61,32,.12); border-radius: 10px; }
 .account-permit-editor > header { display: grid; gap: 5px; margin-bottom: 2px; }
 .account-permit-editor > header small { color: #9b806b; font-size: 9px; font-weight: 750; letter-spacing: .12em; }
 .account-permit-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -30,17 +30,17 @@
 .account-permit-editor > header p { margin: 1px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.45; }
 .account-permit-editor label > span, .account-permit-address > header > div, .account-permit-resident-status > header > div { display: grid; gap: 3px; font-size: 13px; font-weight: 800; }
 .account-permit-editor label > span small, .account-permit-address > header small, .account-permit-resident-status > header small { color: #9b806b; font-size: 8px; font-weight: 700; letter-spacing: .1em; }
-.account-panel .account-permit-editor input { height: var(--permit-control-height); min-height: var(--permit-control-height); padding: 0 12px; color: var(--ink); background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 8px; font-size: 14px; }
+.account-panel .account-permit-editor input { height: var(--permit-control-height); min-height: var(--permit-control-height); padding: 0 14px; color: var(--ink); background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 9px; font-size: 15px; }
 .account-permit-address, .account-permit-resident-status { display: grid; gap: 9px; min-width: 0; }
-.account-permit-address-field { display: flex; align-items: center; gap: 4px; height: var(--permit-control-height); min-width: 0; padding: 4px 5px 4px 12px; background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 8px; }
+.account-permit-address-field { display: flex; align-items: center; gap: 4px; height: var(--permit-control-height); min-height: var(--permit-control-height); min-width: 0; padding: 4px 8px; background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 9px; }
 .account-permit-address-field > output { min-width: 0; flex: 1; overflow: hidden; color: #6f3d20; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.account-panel .account-permit-address-field > button { flex: none; min-height: 36px; padding: 0 7px; color: #875127; background: #f8edd9; border: 1px solid rgba(111,61,32,.16); border-radius: 6px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.account-panel .account-permit-address-field > button { flex: none; height: 31px; min-height: 31px; padding: 0 12px; color: #875127; background: #f8edd9; border: 1px solid rgba(111,61,32,.16); border-radius: 8px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .account-panel .account-permit-address-field > button:hover { background: #f2dfbd; }
 .account-permit-address > small { color: var(--ink-soft); font-size: 10px; line-height: 1.4; }
 .account-permit-resident-status > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .account-permit-resident-status > header > span { color: #875127; font-size: 10px; font-weight: 800; white-space: nowrap; }
 .account-resident-picker { position: relative; min-width: 0; }
-.account-panel .account-resident-trigger { display: flex; justify-content: space-between; width: 100%; height: var(--permit-control-height); min-height: var(--permit-control-height); padding: 0 12px; color: var(--ink); background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 8px; font-size: 14px; font-weight: 800; text-align: left; }
+.account-panel .account-resident-trigger { display: flex; justify-content: space-between; width: 100%; height: var(--permit-control-height); min-height: var(--permit-control-height); padding: 0 14px; color: var(--ink); background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 9px; font-size: 15px; font-weight: 800; text-align: left; }
 .account-resident-trigger > svg { color: #875127; transition: transform .18s ease; }
 .account-resident-trigger.is-open > svg { transform: rotate(180deg); }
 .account-panel .account-resident-trigger:hover, .account-panel .account-resident-trigger.is-open { border-color: #a8793f; background: #fff8e9; }
@@ -70,6 +70,8 @@
 .account-permit-editor-actions { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(111,61,32,.14); }
 .account-panel .account-permit-editor-actions .account-permit-save { width: 100%; min-height: 42px; padding: 8px; color: #fffaf0; background: #875127; border-color: #70401e; border-radius: 8px; font-size: 12px; font-weight: 800; }
 .account-panel .account-permit-editor-actions .account-permit-save:hover:not(:disabled) { background: #75411c; }
+.account-panel .account-permit-editor-actions .account-permit-share { width: 100%; min-height: 38px; padding: 7px 8px; color: #6f3d20; background: #fff9ec; border-color: rgba(111,61,32,.24); font-size: 11px; font-weight: 800; }
+.account-panel .account-permit-editor-actions .account-permit-share:hover:not(:disabled) { background: #f8edd9; border-color: rgba(111,61,32,.4); }
 .account-passport-preview { display: grid; justify-items: center; align-content: start; gap: 16px; min-width: 0; }
 .account-panel button.account-permit-honor-manage { width: 100%; min-height: 38px; padding: 7px 10px; color: #6f3d20; background: #fff9ec; border: 1px solid rgba(111,61,32,.24); border-radius: 8px; font-size: 11px; font-weight: 800; }
 .account-permit-honor-manage > span { color: #9b806b; font-size: 10px; }
@@ -113,6 +115,21 @@
 .account-email-choice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-dialog button.account-guest { min-height: 40px; padding: 7px 12px; color: var(--forest-dark); background: rgba(63,116,108,.07); border: 1px solid rgba(63,116,108,.25); box-shadow: none; font-size: 12px; }
 .account-dialog button.account-guest:hover { background: rgba(63,116,108,.13); border-color: rgba(63,116,108,.4); }
+.account-share-dialog { width: min(1000px,92vw); max-width: none; max-height: 90vh; padding: 0; overflow: hidden; }
+.account-share-dialog[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto auto; }
+.account-share-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px 24px 15px; border-bottom: 1px solid rgba(111,61,32,.12); }
+.account-share-dialog-header > div { display: grid; gap: 4px; }
+.account-share-dialog-header h2 { color: #6f3d20; font: 850 25px/1.15 "Songti SC","STSong",serif; }
+.account-share-dialog-header p { margin: 0; color: #9a765b; font-size: 11px; }
+.account-share-dialog-header > button { margin: -6px -2px -6px 0; }
+.account-share-dialog-note { margin: 0; padding: 13px 24px 0; color: #9a765b; font-size: 11px; }
+.account-share-preview { display: grid; place-items: start center; min-height: 0; padding: 18px 24px 24px; overflow: hidden; background: rgba(248,238,219,.62); }
+.account-share-preview-content { width: max-content; min-width: 0; transform-origin: top center; }
+.account-share-preview-canvas { display: inline-block; width: max-content; padding: 24px; background: #fffaf0; }
+.account-share-dialog-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 15px 24px 18px; background: #fffaf0; border-top: 1px solid rgba(111,61,32,.14); }
+.account-share-dialog-footer button:first-child { color: #fffaf0; background: #875127; border-color: #70401e; }
+.account-share-dialog-footer button:first-child:hover:not(:disabled) { background: #75411c; }
+.account-share-dialog-error { margin: 0; padding: 0 24px 12px; font-size: 12px; }
 .account-login-flow form > button, .account-imports section > button { width: 100%; }
 .account-login-flow form > button { box-shadow: 0 3px 0 rgba(39,51,74,.34); transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease; }
 .account-login-flow form > button:hover:not(:disabled) { background: #2f5949; box-shadow: 0 4px 0 rgba(39,51,74,.4); transform: translateY(-1px); }
@@ -190,6 +207,19 @@
 .account-passport-details { z-index: 1; display: grid; grid-template-rows: auto 31% minmax(0,1fr) auto; transform: rotateY(180deg) translateZ(.1px); border-radius: 8px; box-shadow: inset 8px 0 15px rgba(92,59,31,.08), inset 0 0 0 7px rgba(255,255,255,.28), 0 14px 22px rgba(69,48,28,.2); pointer-events: none; }
 .account-passport-experience.is-back .account-passport-details { transform: none; pointer-events: auto; }
 .account-passport-experience.is-returning .account-passport-details { transform: rotateY(0deg) translateZ(.1px); }
+.account-passport-experience.is-static-pages { width: 100%; }
+.account-passport-experience.is-static-pages .account-passport-stage { display: block; width: 100%; min-width: 0; aspect-ratio: auto; perspective: none; cursor: default; }
+.account-passport-experience.is-static-pages .account-passport-stage:hover { transform: none; }
+.account-passport-experience.is-static-pages .account-passport { position: static; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; width: 100%; height: auto; aspect-ratio: auto; transform: none; }
+.account-passport-experience.is-static-pages .account-passport-face { position: relative; inset: auto; width: 100%; height: auto; transform: none; pointer-events: none; }
+.account-passport-experience.is-static-pages .passport-front { grid-column: 1; grid-row: 1; }
+.account-passport-experience.is-static-pages .account-passport-details { grid-column: 2; grid-row: 1; }
+.account-passport-experience.is-static-pages .account-passport-details { transform: none; }
+.account-passport-experience.is-static-pages .account-avatar-edit-hint { display: none; }
+.account-share-preview-canvas .account-passport-experience.is-static-pages { width: max-content; }
+.account-share-preview-canvas .account-passport-experience.is-static-pages .account-passport-stage { width: max-content; }
+.account-share-preview-canvas .account-passport-experience.is-static-pages .account-passport { grid-template-columns: repeat(2, 380px); width: max-content; }
+.account-share-preview-canvas .account-passport-experience.is-static-pages .account-passport-face { width: 380px; }
 .account-passport-flip-hint { margin: 15px 0 0; color: rgba(79,50,31,.62); font-size: 12px; letter-spacing: .08em; transition: opacity .18s ease; }
 .account-passport-experience.is-flipping .account-passport-flip-hint, .account-passport-experience.is-returning .account-passport-flip-hint { opacity: 0; }
 .account-passport-state { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -344,6 +374,8 @@
   .account-nav-item > span { display: block; }
   .account-nav-item small { display: none; }
   .account-permit-editor { width: min(340px,100%); margin: 0 auto; padding: 16px; }
+  .account-permit-editor { --permit-control-height: 44px; }
+  .account-panel .account-permit-address-field > button { height: 36px; min-height: 36px; }
   .account-content { padding: 24px 0 0; }
   .account-view-header { align-items: stretch; flex-direction: column; gap: 18px; }
   .account-view-header h2 { font-size: 24px; }
@@ -369,6 +401,15 @@
   .account-passport-footer > p { font-size: clamp(9.5px, 2.8vw, 11.5px); }
 }
 @media (max-width: 640px) {
+  .account-share-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .account-share-dialog-header { padding: 16px 14px 12px; }
+  .account-share-dialog-header h2 { font-size: 21px; }
+  .account-share-dialog-note { padding: 11px 14px 0; }
+  .account-share-preview { padding: 14px; }
+  .account-share-preview-canvas { padding: 18px; }
+  .account-share-dialog-footer { padding: 11px 14px 14px; }
+  .account-share-dialog-footer button:first-child { width: 100%; }
+  .account-share-dialog-footer button:not(:first-child) { flex: 1; min-width: 0; padding-inline: 8px; font-size: 12px; }
   .account-honor-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); border-radius: 16px; }
   .account-honor-dialog-header { grid-template-columns: minmax(0,1fr) auto 34px; gap: 9px; padding: 16px 14px 12px; }
   .account-honor-dialog-header h2 { font-size: 21px; }
@@ -438,6 +479,8 @@
 .account-passport-honor-mark.is-artwork,
 .account-honor-library-grid li .account-honor-library-mark.is-artwork,
 .account-honor-selection-mark.is-artwork {
+  position: relative;
+  overflow: hidden;
   grid-template-columns: minmax(0,1fr);
   grid-template-rows: minmax(0,1fr);
   border: 0;
@@ -445,4 +488,4 @@
   box-shadow: none;
 }
 .account-honor-library-grid li .account-honor-library-mark.is-artwork.is-sticker { background: transparent; }
-.account-honor-image { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; aspect-ratio: 1; object-fit: contain; object-position: center; }
+.account-honor-image { position: static; display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; aspect-ratio: 1; object-fit: contain; object-position: center; }

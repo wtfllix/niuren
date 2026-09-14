@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Inter, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
-import { useEffect, useState, type KeyboardEvent, type TransitionEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type Ref, type TransitionEvent } from "react";
 import { Badge, CalendarDays, Camera, Clock3, House, IdCard, UserRound } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
 import type { Honor } from "@/lib/account-honors";
@@ -57,6 +57,9 @@ type AccountPassportProps = {
   residentStatusLabel: string;
   avatarUrl?: string;
   onAvatarClick: () => void;
+  staticPages?: boolean;
+  frontPageRef?: Ref<HTMLDivElement>;
+  backPageRef?: Ref<HTMLElement>;
 };
 
 function PassportAvatar({ avatarUrl, sizes }: { avatarUrl?: string; sizes: string }) {
@@ -69,18 +72,19 @@ function AvatarEditHint({ compact = false }: { compact?: boolean }) {
   return <span className={`account-avatar-edit-hint${compact ? " is-compact" : ""}`} aria-hidden="true"><Camera /><span>更换头像</span></span>;
 }
 
-export function AccountPassport({ memberName, niuAddress, honors, publicNumber, joinedAt, residentStatusLabel, avatarUrl, onAvatarClick }: AccountPassportProps) {
+export function AccountPassport({ memberName, niuAddress, honors, publicNumber, joinedAt, residentStatusLabel, avatarUrl, onAvatarClick, staticPages = false, frontPageRef, backPageRef }: AccountPassportProps) {
   const [passportState, setPassportState] = useState<PassportState>("front");
+  const honorsTitleId = `passport-honors-title-${useId()}`;
   const passportNumber = `NIU-${publicNumber}`;
   const registeredAt = joinDate(joinedAt);
   const daysInNiu123 = daysSinceJoining(joinedAt);
   const identityFields = [
     { label: "许可编号", labelEn: "NIU ID", icon: IdCard, value: passportNumber, valueClass: "permit-value-primary permit-value-number" },
-    { label: "居民昵称", labelEn: "NICKNAME", icon: UserRound, value: memberName, valueClass: "permit-value-text" },
+    { label: "居民昵称", icon: UserRound, value: memberName, valueClass: "permit-value-text" },
     { label: "入住日期", labelEn: "MOVE-IN DATE", icon: CalendarDays, value: registeredAt, valueClass: "permit-value-secondary permit-value-number" },
-    { label: "居民身份", labelEn: "RESIDENT STATUS", icon: Badge, value: residentStatusLabel, valueClass: "permit-value-text" },
+    { label: "居民身份", icon: Badge, value: residentStatusLabel, valueClass: "permit-value-text" },
     { label: "入住时长", labelEn: "DAYS IN NIU123", icon: Clock3, value: `${daysInNiu123} 天`, valueClass: "permit-value-secondary permit-value-number" },
-    { label: "牛棚住址", labelEn: "NIU ADDRESS", icon: House, value: niuAddress, valueClass: "permit-value-text" },
+    { label: "牛棚住址", icon: House, value: niuAddress, valueClass: "permit-value-text" },
   ];
   const honorSlots = Array.from({ length: 8 }, (_, index) => ({
     honor: honors[index] ?? null,
@@ -118,18 +122,20 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
 
   const detailsInteractive = passportState === "back";
 
-  return <article className={`account-passport-experience is-${passportState} ${permitDisplayFont.variable} ${permitUiFont.variable} ${permitLatinFont.variable}`} aria-label="三千牛棚社区通行证">
+  return <article className={`account-passport-experience${staticPages ? " is-static-pages" : ` is-${passportState}`} ${permitDisplayFont.variable} ${permitUiFont.variable} ${permitLatinFont.variable}`} aria-label="三千牛棚社区通行证">
     <div
       className="passport-card account-passport-stage"
-      role="button"
-      tabIndex={0}
-      aria-label={detailsInteractive ? "返回三千牛棚通行证封面" : "查看我的三千牛棚通行证详情"}
-      aria-disabled={passportState === "flipping" || passportState === "returning"}
-      onClick={flipPassport}
-      onKeyDown={handlePassportKeyDown}
+      {...(staticPages ? {} : {
+        role: "button",
+        tabIndex: 0,
+        "aria-label": detailsInteractive ? "返回三千牛棚通行证封面" : "查看我的三千牛棚通行证详情",
+        "aria-disabled": passportState === "flipping" || passportState === "returning",
+        onClick: flipPassport,
+        onKeyDown: handlePassportKeyDown,
+      })}
     >
       <div className="passport-card-inner account-passport account-passport-sheet" onTransitionEnd={finishFlip}>
-        <section className="passport-back account-passport-page account-passport-face account-passport-details" aria-label="通行证背面内容页" aria-hidden={!detailsInteractive}>
+        <section ref={backPageRef} data-permit-page={staticPages ? "true" : undefined} className="passport-back account-passport-page account-passport-face account-passport-details" aria-label="通行证背面内容页" aria-hidden={staticPages ? false : !detailsInteractive}>
 
       <header className="account-passport-header">
         <div className="account-passport-brand"><strong>三千牛棚 · 居住许可</strong><span>niu123.net</span></div>
@@ -146,15 +152,15 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
           {identityFields.map(({ label, labelEn, icon: Icon, value, valueClass }) => <div key={label}>
             <dt className="permit-info-label">
               <Icon className="permit-info-icon" size={12} strokeWidth={1.6} aria-hidden="true" />
-              <span className="permit-info-label-text"><span>{label}</span><small>{labelEn}</small></span>
+              <span className="permit-info-label-text"><span>{label}</span>{labelEn ? <small>{labelEn}</small> : null}</span>
             </dt>
             <dd className={`permit-value ${valueClass}`}>{value}</dd>
           </div>)}
         </dl>
       </section>
 
-      <section className="account-passport-honors" aria-labelledby="passport-honors-title">
-        <h3 id="passport-honors-title">牛棚荣誉 <small>NIU HONORS</small></h3>
+      <section className="account-passport-honors" aria-labelledby={honorsTitleId}>
+        <h3 id={honorsTitleId}>牛棚荣誉 <small>NIU HONORS</small></h3>
         <ul className="account-passport-honor-grid">
           {honorSlots.map(({ honor, shape }, index) => {
             return <li key={honor?.id ?? `empty-honor-${index}`} className={honor ? "is-filled" : "is-empty"}>
@@ -174,7 +180,7 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
       </footer>
         </section>
 
-        <div className="passport-front account-passport-page account-passport-face account-passport-cover" aria-hidden={passportState === "back"}>
+        <div ref={frontPageRef} data-cover-page={staticPages ? "true" : undefined} className="passport-front account-passport-page account-passport-face account-passport-cover" aria-hidden={passportState === "back"}>
           <span className="account-passport-cover-avatar" aria-hidden="true">
             <PassportAvatar avatarUrl={avatarUrl} sizes="(max-width: 760px) 47vw, 210px" />
           </span>
@@ -191,11 +197,11 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
       </div>
     </div>
 
-    <p className="account-passport-flip-hint" aria-hidden={passportState === "flipping" || passportState === "returning"}>
+    {!staticPages && <p className="account-passport-flip-hint" aria-hidden={passportState === "flipping" || passportState === "returning"}>
       {passportState === "back" || passportState === "returning" ? "点击返回通行证封面" : "点击翻面查看通行证详情"}
-    </p>
-    <span className="account-passport-state" role="status" aria-live="polite">
+    </p>}
+    {!staticPages && <span className="account-passport-state" role="status" aria-live="polite">
       {passportState === "flipping" ? "正在翻到通行证背面" : passportState === "returning" ? "正在翻回通行证封面" : passportState === "back" ? "通行证背面已显示" : "通行证封面已显示"}
-    </span>
+    </span>}
   </article>;
 }

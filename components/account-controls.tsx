@@ -4,10 +4,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, Share2, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
 import { AccountAvatarEditor } from "@/components/account-avatar-editor";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
 import { AccountPassport } from "@/components/account-passport";
+import { AccountShareDialog } from "@/components/account-share-dialog";
 import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
 import type { ResidentStatusState } from "@/lib/account-resident-status";
 import { randomNiuResidence, type NiuResidence } from "@/lib/account-residences";
@@ -340,6 +341,7 @@ export function AccountPanel() {
   const [permitSaveStatus, setPermitSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [permitSaveError, setPermitSaveError] = useState("");
   const [honorLibraryOpen, setHonorLibraryOpen] = useState(false);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const honorLibraryTriggerRef = useRef<HTMLButtonElement>(null);
   const [otp, setOtp] = useState("");
   const [revision, setRevision] = useState(0);
@@ -495,13 +497,13 @@ export function AccountPanel() {
             setPermitSaveStatus("idle");
             setPermitSaveError("");
           }}>取消修改</button>}</div><p>修改你的通行证展示信息</p></header>
-          <label htmlFor="account-permit-name"><span>居民昵称<small>NICKNAME</small></span><input id="account-permit-name" value={permitName.draftName} maxLength={32} disabled={permitSaveStatus === "saving"} onChange={(event) => {
+          <label htmlFor="account-permit-name"><span>居民昵称</span><input id="account-permit-name" value={permitName.draftName} maxLength={32} disabled={permitSaveStatus === "saving"} onChange={(event) => {
             setPermitNameState({ ...permitName, draftName: event.target.value });
             setPermitSaveStatus("idle");
             setPermitSaveError("");
           }} /></label>
           <section className="account-permit-address" aria-labelledby="account-permit-address-title">
-            <header><div><strong id="account-permit-address-title">牛棚住址</strong><small>NIU ADDRESS</small></div></header>
+            <header><div><strong id="account-permit-address-title">牛棚住址</strong></div></header>
             <div className="account-permit-address-field">
               <output>{permitName.draftNiuAddress}</output>
               <button type="button" aria-label="随机换一个牛棚住址" disabled={permitSaveStatus === "saving"} onClick={() => {
@@ -513,7 +515,7 @@ export function AccountPanel() {
             <small>随机生成一个牛棚住址</small>
           </section>
           {residentStatus && <section className="account-permit-resident-status" aria-labelledby="account-permit-resident-status-title">
-            <header><div><strong id="account-permit-resident-status-title">居民身份</strong><small>RESIDENT STATUS</small></div><span>累计签到 {residentStatus.totalCheckinDays} 天</span></header>
+            <header><div><strong id="account-permit-resident-status-title">居民身份</strong></div><span>累计签到 {residentStatus.totalCheckinDays} 天</span></header>
             <ResidentStatusPicker totalDays={residentStatus.totalCheckinDays} selectedId={permitName.draftResidentStatusId} disabled={permitSaveStatus === "saving"} onChange={(id) => {
               setPermitNameState({ ...permitName, draftResidentStatusId: id });
               setPermitSaveStatus("idle");
@@ -523,6 +525,7 @@ export function AccountPanel() {
           <div className="account-permit-editor-actions">
             <button ref={honorLibraryTriggerRef} type="button" className="account-secondary account-permit-honor-manage" aria-haspopup="dialog" onClick={() => setHonorLibraryOpen(true)}><Library size={16} aria-hidden="true" />管理荣誉展示 <span>{permitName.draftHonors.length} / 8</span></button>
             <button type="button" className="account-permit-save" disabled={!isPermitDirty || permitSaveStatus === "saving"} onClick={() => void savePermit()}>{permitSaveStatus === "saving" ? "正在保存…" : "保存所有信息"}</button>
+            <button type="button" className="account-permit-share account-secondary" onClick={() => setShareDialogOpen(true)}><Share2 size={15} aria-hidden="true" />分享我的居住许可</button>
           </div>
           {permitSaveStatus === "saved" && <p className="account-permit-saved" role="status">已保存</p>}
           {permitSaveError && <p className="account-error" role="alert">{permitSaveError}</p>}
@@ -550,5 +553,6 @@ export function AccountPanel() {
       setPermitSaveError("");
       setHonorLibraryOpen(false);
     }} />}
+    {shareDialogOpen && permitName && <AccountShareDialog email={state.user.email} memberName={permitName.draftName} niuAddress={permitName.draftNiuAddress} honors={permitName.draftHonors} publicNumber={state.user.publicNumber} joinedAt={state.user.joinedAt} residentStatusLabel={draftResidentStatusLabel ?? ""} avatarUrl={state.user.avatarUrl || undefined} onAvatarClick={() => setEditingAvatar(true)} onClose={() => setShareDialogOpen(false)} />}
   </div>;
 }

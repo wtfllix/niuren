@@ -216,6 +216,40 @@ try {
     expect(addressPool).toContain(changedAddress);
     expect(changedAddress).not.toBe(initialAddress);
     await expect(passport.getByText(changedAddress, { exact: true })).toBeVisible();
+    const shareButton = page.getByRole("button", { name: "分享我的居住许可", exact: true });
+    await shareButton.click();
+    const shareDialog = page.getByRole("dialog", { name: "分享我的居住许可" });
+    await expect(shareDialog).toBeVisible();
+    await expect(shareDialog.getByText("分享图将根据当前预览生成", { exact: true })).toBeVisible();
+    const sharePages = shareDialog.locator(".account-share-preview-content .account-passport-page");
+    await expect(sharePages).toHaveCount(2);
+    await expect(shareDialog.locator(".account-share-preview-content").getByText(changedAddress, { exact: true })).toBeVisible();
+    const shareCanvas = shareDialog.locator("[data-share-preview-canvas]");
+    await expect(shareCanvas).toHaveCount(1);
+    const permitPage = shareCanvas.locator('[data-permit-page="true"]');
+    const coverPage = shareCanvas.locator('[data-cover-page="true"]');
+    await expect(permitPage).toHaveCount(1);
+    await expect(coverPage).toHaveCount(1);
+    if (viewport.width === 1365) {
+      const frontBox = await sharePages.nth(0).boundingBox();
+      const backBox = await sharePages.nth(1).boundingBox();
+      expect(frontBox.width).toBeGreaterThan(0);
+      expect(Math.abs(frontBox.y - backBox.y)).toBeLessThanOrEqual(2);
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const downloadPromise = page.waitForEvent("download");
+        await shareDialog.getByRole("button", { name: "下载信息页", exact: true }).click();
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toContain("信息页");
+        await download.saveAs(`${output}/permit-${viewport.width}-${attempt + 1}.png`);
+      }
+      const downloadPromise = page.waitForEvent("download");
+      await shareDialog.getByRole("button", { name: "下载双页分享图", exact: true }).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toContain("双页分享图");
+      await download.saveAs(`${output}/share-${viewport.width}.png`);
+    }
+    await shareDialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(shareDialog).toHaveCount(0);
     await saveButton.click();
     await expect(page.locator(".account-permit-saved")).toHaveText("已保存");
     await expect(saveButton).toBeDisabled();
