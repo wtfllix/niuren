@@ -493,6 +493,21 @@ if [[ "$live_checkin_schema_ready" != "true" && "$live_checkin_schema_ready" != 
   [[ "$live_checkin_schema_ready" == "true" || "$live_checkin_schema_ready" == "t" ]] || { echo "026 迁移校验失败。" >&2; exit 1; }
 fi
 
+champions_group_assignments_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT ((SELECT COUNT(*) FROM tournament_group_teams WHERE tournament_id='champions-shanghai-2026')=16 AND (SELECT COUNT(*) FROM (VALUES ('champions-shanghai-2026-a','100t',1),('champions-shanghai-2026-a','t1',2),('champions-shanghai-2026-a','jdg',3),('champions-shanghai-2026-a','fut',4),('champions-shanghai-2026-b','ge',1),('champions-shanghai-2026-b','vit',2),('champions-shanghai-2026-b','loud',3),('champions-shanghai-2026-b','edg',4),('champions-shanghai-2026-c','tl',1),('champions-shanghai-2026-c','prx',2),('champions-shanghai-2026-c','tyl',3),('champions-shanghai-2026-c','g2',4),('champions-shanghai-2026-d','ns',1),('champions-shanghai-2026-d','nrg',2),('champions-shanghai-2026-d','kc',3),('champions-shanghai-2026-d','xlg',4)) AS expected(group_id,team_id,display_order) JOIN tournament_group_teams actual ON actual.tournament_id='champions-shanghai-2026' AND actual.group_id=expected.group_id AND actual.team_id=expected.team_id AND actual.display_order=expected.display_order)=16)::text" </dev/null)"
+if [[ "$champions_group_assignments_ready" != "true" && "$champions_group_assignments_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-027-champions-shanghai-groups-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未补齐上海冠军赛分组，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/027-champions-shanghai-groups.sql
+  champions_group_assignments_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT ((SELECT COUNT(*) FROM tournament_group_teams WHERE tournament_id='champions-shanghai-2026')=16 AND (SELECT COUNT(*) FROM (VALUES ('champions-shanghai-2026-a','100t',1),('champions-shanghai-2026-a','t1',2),('champions-shanghai-2026-a','jdg',3),('champions-shanghai-2026-a','fut',4),('champions-shanghai-2026-b','ge',1),('champions-shanghai-2026-b','vit',2),('champions-shanghai-2026-b','loud',3),('champions-shanghai-2026-b','edg',4),('champions-shanghai-2026-c','tl',1),('champions-shanghai-2026-c','prx',2),('champions-shanghai-2026-c','tyl',3),('champions-shanghai-2026-c','g2',4),('champions-shanghai-2026-d','ns',1),('champions-shanghai-2026-d','nrg',2),('champions-shanghai-2026-d','kc',3),('champions-shanghai-2026-d','xlg',4)) AS expected(group_id,team_id,display_order) JOIN tournament_group_teams actual ON actual.tournament_id='champions-shanghai-2026' AND actual.group_id=expected.group_id AND actual.team_id=expected.team_id AND actual.display_order=expected.display_order)=16)::text" </dev/null)"
+  [[ "$champions_group_assignments_ready" == "true" || "$champions_group_assignments_ready" == "t" ]] || { echo "027 迁移校验失败。" >&2; exit 1; }
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2

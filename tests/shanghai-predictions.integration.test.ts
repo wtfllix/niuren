@@ -260,6 +260,27 @@ describe("Champions Shanghai prediction persistence", () => {
     expect((await pool.query("SELECT to_regclass('public.group_standings') AS table_name")).rows[0].table_name).toBe("group_standings");
   });
 
+  it("backfills the announced groups once and remains idempotent", async () => {
+    const migration = await readFile("deploy/postgres/027-champions-shanghai-groups.sql", "utf8");
+    await pool.query("DELETE FROM site_data_migrations WHERE id='027-champions-shanghai-groups'");
+    await pool.query(migration);
+    await pool.query(migration);
+
+    const memberships = await pool.query<{ group_name: string; teams: string[] }>(
+      `SELECT g.name AS group_name,array_agg(gt.team_id ORDER BY gt.display_order) AS teams
+       FROM tournament_groups g
+       JOIN tournament_group_teams gt ON gt.group_id=g.id AND gt.tournament_id=g.tournament_id
+       WHERE g.tournament_id='champions-shanghai-2026'
+       GROUP BY g.name,g.display_order ORDER BY g.display_order`,
+    );
+    expect(memberships.rows).toEqual([
+      { group_name: "A", teams: ["100t", "t1", "jdg", "fut"] },
+      { group_name: "B", teams: ["ge", "vit", "loud", "edg"] },
+      { group_name: "C", teams: ["tl", "prx", "tyl", "g2"] },
+      { group_name: "D", teams: ["ns", "nrg", "kc", "xlg"] },
+    ]);
+  });
+
   it("saves manual match statuses and scores, sorts undecided times last, and supports undecided teams", async () => {
     await serverApi.saveTournamentSchedule("shanghai-2026", "test-admin", [
       { id: "match-later", stage: "B 组首轮", startsAt: "2026-09-24T19:00:00+08:00", status: "live", teamAScore: 1, teamBScore: 1, teamAId: "vit", teamBId: "fut", bestOf: 3 },
