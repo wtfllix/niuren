@@ -21,12 +21,23 @@ if [[ -z "$deploy_target" ]]; then
   exit 1
 fi
 
+deploy_port="${NIUREN_SSH_PORT:-}"
+if [[ -z "$deploy_port" && -r "$root_dir/.deploy-target" ]]; then
+  deploy_port="$(sed -n '2p' "$root_dir/.deploy-target" | tr -d '[:space:]')"
+fi
+deploy_port="${deploy_port:-22}"
+if [[ ! "$deploy_port" =~ ^[0-9]+$ ]] || (( deploy_port < 1 || deploy_port > 65535 )); then
+  echo "SSH 端口无效：请使用 1 至 65535 的整数。" >&2
+  exit 1
+fi
+
 remote_dir="${NIUREN_REMOTE_DIR:-/opt/niuren}"
 site_url="${NIUREN_SITE_URL:-https://niu123.net}"
 github_repo="${NIUREN_GITHUB_REPO:-wtfllix/niuren}"
 web_image="${NIUREN_WEB_IMAGE:-ghcr.io/wtfllix/niuren}"
 ssh_key="${NIUREN_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
-ssh_options=(-F /dev/null -i "$ssh_key" -o IdentitiesOnly=yes)
+ssh_options=(-F /dev/null -i "$ssh_key" -o IdentitiesOnly=yes -p "$deploy_port")
+rsync_ssh="ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes -p $deploy_port"
 
 for command in curl rsync ssh npm; do
   command -v "$command" >/dev/null || { echo "缺少命令：$command" >&2; exit 1; }
@@ -72,11 +83,11 @@ done
 }
 
 echo "[4/6] 同步部署文件并增量同步音乐"
-rsync -avh -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
+rsync -avh -e "$rsync_ssh" \
   "$root_dir/compose.yaml" "$deploy_target:$remote_dir/compose.yaml"
-rsync -avh -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
+rsync -avh -e "$rsync_ssh" \
   "$root_dir/deploy/" "$deploy_target:$remote_dir/deploy/"
-rsync -avh --exclude='.gitkeep' -e "ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes" \
+rsync -avh --exclude='.gitkeep' -e "$rsync_ssh" \
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
 
 echo "[5/6] VPS 切换到 sha-$short_sha"

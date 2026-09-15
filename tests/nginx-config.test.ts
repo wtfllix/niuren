@@ -30,6 +30,13 @@ function matchedLocation(path: string) {
 }
 
 describe("production Nginx cache boundaries", () => {
+  it("uses the configured VPS SSH port for SSH and rsync deployment operations", () => {
+    expect(deploymentScript).toContain('deploy_port="${NIUREN_SSH_PORT:-}"');
+    expect(deploymentScript).toContain("sed -n '2p'");
+    expect(deploymentScript).toContain('-p "$deploy_port"');
+    expect(deploymentScript).toContain('-e "$rsync_ssh"');
+  });
+
   it("initializes new databases and migrates existing databases before starting the new Web image", () => {
     expect(compose).toContain("./deploy/postgres/026-account-live-checkin.sql:/docker-entrypoint-initdb.d/026-account-live-checkin.sql:ro");
     expect(deploymentScript).toContain("pre-026-account-live-checkin-");

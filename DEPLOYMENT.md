@@ -19,9 +19,11 @@ Cloudflare → Nginx → 127.0.0.1:3000
 首次在发布电脑上创建本机目标文件（该文件已被 Git 忽略，避免公开 Cloudflare 源站地址）：
 
 ```bash
-printf '%s\n' 'root@YOUR_VPS_IP' > .deploy-target
+printf '%s\n%s\n' 'root@YOUR_VPS_IP' 'YOUR_VPS_SSH_PORT' > .deploy-target
 chmod 600 .deploy-target
 ```
+
+`.deploy-target` 第一行是 `user@host`，第二行是 SSH 端口；第二行留空时默认使用 `22`。
 
 日常发布只执行以下流程：
 
@@ -50,6 +52,7 @@ git commit -m "feat: describe this release"
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `NIUREN_DEPLOY_TARGET` | 读取 `.deploy-target` | 临时覆盖 SSH 目标 |
+| `NIUREN_SSH_PORT` | 读取 `.deploy-target` 第二行，默认 `22` | 临时覆盖 VPS SSH 端口 |
 | `NIUREN_REMOTE_DIR` | `/opt/niuren` | VPS 项目目录 |
 | `NIUREN_SITE_URL` | `https://niu123.net` | 构建及公网健康检查地址 |
 | `NIUREN_SSH_KEY` | `~/.ssh/id_ed25519` | 发布使用的 SSH 私钥 |
