@@ -155,7 +155,7 @@ describe("account workspace", () => {
     expect(shareDialog).toContain('exportImage("front")');
     expect(shareDialog).toContain('exportImage("back")');
     expect(shareDialog).toContain("toPng(target");
-    expect(shareDialog).toContain("pixelRatio: 3");
+    expect(shareDialog).toContain('pixelRatio: kind === "double" ? 2 : 3');
     expect(shareDialog).toContain("sharePreviewRef");
     expect(shareDialog).toContain("permitPageRef");
     expect(shareDialog).toContain("coverPageRef");

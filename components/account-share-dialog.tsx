@@ -95,7 +95,7 @@ export function AccountShareDialog({ onClose, ...passportProps }: AccountShareDi
       if (!target) throw new Error("分享图预览尚未准备好，请稍后再试。");
       await waitForImages(target);
       await waitForPaint();
-      const dataUrl = await toPng(target, { pixelRatio: 3, cacheBust: true, includeQueryParams: true });
+      const dataUrl = await toPng(target, { pixelRatio: kind === "double" ? 2 : 3, cacheBust: true, includeQueryParams: true });
       downloadDataUrl(dataUrl, `三千牛棚-居住许可-${kind === "double" ? "双页分享图" : kind === "front" ? "封面" : "信息页"}`);
     } catch (exportError) {
       setError(exportError instanceof Error ? exportError.message : "图片生成失败，请稍后再试。");
