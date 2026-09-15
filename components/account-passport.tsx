@@ -80,11 +80,11 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
   const daysInNiu123 = daysSinceJoining(joinedAt);
   const identityFields = [
     { label: "许可编号", labelEn: "NIU ID", icon: IdCard, value: passportNumber, valueClass: "permit-value-primary permit-value-number" },
-    { label: "居民昵称", icon: UserRound, value: memberName, valueClass: "permit-value-text" },
+    { label: "居民昵称", labelEn: "NICKNAME", icon: UserRound, value: memberName, valueClass: "permit-value-text" },
     { label: "入住日期", labelEn: "MOVE-IN DATE", icon: CalendarDays, value: registeredAt, valueClass: "permit-value-secondary permit-value-number" },
-    { label: "居民身份", icon: Badge, value: residentStatusLabel, valueClass: "permit-value-text" },
+    { label: "居民身份", labelEn: "RESIDENT STATUS", icon: Badge, value: residentStatusLabel, valueClass: "permit-value-text" },
     { label: "入住时长", labelEn: "DAYS IN NIU123", icon: Clock3, value: `${daysInNiu123} 天`, valueClass: "permit-value-secondary permit-value-number" },
-    { label: "牛棚住址", icon: House, value: niuAddress, valueClass: "permit-value-text" },
+    { label: "牛棚住址", labelEn: "NIU ADDRESS", icon: House, value: niuAddress, valueClass: "permit-value-text" },
   ];
   const honorSlots = Array.from({ length: 8 }, (_, index) => ({
     honor: honors[index] ?? null,

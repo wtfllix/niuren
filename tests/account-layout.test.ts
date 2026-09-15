@@ -135,10 +135,9 @@ describe("account workspace", () => {
     expect(component).toContain("draftNiuAddress: permitName.savedNiuAddress");
     expect(component).toContain('action: "update-niu-address"');
     expect(passport).toContain("niuAddress: string");
-    expect(passport).toContain('{ label: "牛棚住址", icon: House');
-    expect(passport).not.toContain("NIU ADDRESS");
-    expect(passport).not.toContain("NICKNAME");
-    expect(passport).not.toContain("RESIDENT STATUS");
+    expect(passport).toContain('{ label: "牛棚住址", labelEn: "NIU ADDRESS", icon: House');
+    expect(passport).toContain('{ label: "居民昵称", labelEn: "NICKNAME", icon: UserRound');
+    expect(passport).toContain('{ label: "居民身份", labelEn: "RESIDENT STATUS", icon: Badge');
     expect(passport).toContain('value: niuAddress');
   });
 
