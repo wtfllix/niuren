@@ -490,7 +490,7 @@ nav a:hover::after { left: 0; width: 100%; }
 
 @media (min-width: 761px) {
   .sh-event-panel { grid-column: 1 / -1; min-height: 176px; padding: 16px 30px; border-radius: 8px; }
-  .sh-event-panel::before { z-index: 0; display: block; background: url("/images/shanghai-2026/hero.avif") center center / cover no-repeat; opacity: .52; }
+  .sh-event-panel::before { z-index: 0; display: block; background: url("/images/shanghai-2026/hero-v1.avif") center center / cover no-repeat; opacity: .52; }
   .sh-event-panel::after { z-index: 1; display: block; background: linear-gradient(180deg,rgba(13,31,26,.5) 0%,rgba(13,31,26,.68) 48%,rgba(13,31,26,.94) 100%); }
   .sh-event-content { display: grid; grid-template-columns: minmax(280px,1.1fr) minmax(230px,.8fr); grid-template-areas: "copy countdown" "stats stats"; column-gap: 34px; align-items: center; }
   .sh-event-copy { grid-area: copy; }

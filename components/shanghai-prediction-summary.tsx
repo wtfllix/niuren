@@ -6,7 +6,7 @@ import type { GroupPrediction, PredictionGroup, PredictionTeam } from "@/lib/sha
 
 const posterWidth = 1086;
 const posterHeight = 1448;
-const templateUrl = "/images/shanghai-2026/summary-template.png";
+const templateUrl = "/images/shanghai-2026/summary-template-v1.webp";
 const posterFilename = "champions-shanghai-2026-group-picks.png";
 
 const columns = [
