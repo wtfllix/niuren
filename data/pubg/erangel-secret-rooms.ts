@@ -1,0 +1,16 @@
+export const erangelSecretRooms = [
+  { name: "Stalber 西北", x: 62.58, y: 8.15 },
+  { name: "Georgopol 西北", x: 16.83, y: 22.12 },
+  { name: "Kameshki 南侧", x: 79.66, y: 25.38 },
+  { name: "Shooting Range 西南", x: 31.92, y: 26.70 },
+  { name: "Shelter 西北", x: 66.75, y: 41.86 },
+  { name: "Gatka 西北", x: 18.10, y: 43.21 },
+  { name: "Gatka 东北", x: 36.74, y: 45.81 },
+  { name: "Farm 西北", x: 56.93, y: 54.02 },
+  { name: "Mylta 东侧", x: 82.50, y: 59.74 },
+  { name: "中部农田", x: 33.45, y: 62.91 },
+  { name: "Quarry 西南", x: 15.39, y: 67.55 },
+  { name: "Military Base 北侧", x: 53.69, y: 72.26 },
+  { name: "Military Base 西南", x: 40.33, y: 81.86 },
+  { name: "Military Base 东侧", x: 69.31, y: 82.14 },
+];

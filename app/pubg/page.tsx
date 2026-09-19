@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { PubgTool } from "@/components/pubg-tool";
 
 export const metadata: Metadata = {
-  title: "PUBG 工具箱",
-  description: "泰戈密室地图与 PUBG 实用工具。",
+  title: "PUBG 密室位置",
+  description: "查看 PUBG 艾伦格、泰戈与米拉玛地图的密室位置。",
   alternates: { canonical: "/pubg" },
   openGraph: {
-    title: "PUBG 工具箱｜牛棚",
-    description: "泰戈密室地图与 PUBG 实用工具。",
+    title: "PUBG 密室位置｜牛棚",
+    description: "查看 PUBG 艾伦格、泰戈与米拉玛地图的密室位置。",
     url: "/pubg",
   },
 };

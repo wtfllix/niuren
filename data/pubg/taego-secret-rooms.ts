@@ -1,0 +1,17 @@
+export const taegoSecretRooms = [
+  { name: "Wol Song 西北", x: 16.43, y: 13.72 },
+  { name: "Army Base 西南", x: 31.58, y: 15.71 },
+  { name: "Shipyard 西侧", x: 59.17, y: 20.1 },
+  { name: "Yong Cheon 北侧", x: 43.62, y: 23.13 },
+  { name: "东北农田", x: 85.01, y: 24.88 },
+  { name: "Hae Moo Sa 西侧", x: 15.07, y: 32.46 },
+  { name: "西部离岛", x: 12.12, y: 41.07 },
+  { name: "Terminal 东侧", x: 74.32, y: 47.21 },
+  { name: "Kang Neung 东侧", x: 90.99, y: 55.9 },
+  { name: "Ho San 东北", x: 54.47, y: 60.69 },
+  { name: "Ha Po 西南", x: 11.56, y: 64.19 },
+  { name: "Oh Hyang 东北", x: 79.03, y: 68.02 },
+  { name: "Song Am 东北", x: 61, y: 78.63 },
+  { name: "Ho San Prison 东南", x: 29.51, y: 79.11 },
+  { name: "东南海岸", x: 78.55, y: 88.52 },
+];

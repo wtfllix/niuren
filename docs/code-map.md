@@ -25,7 +25,7 @@
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
-| PUBG 工具箱 | `app/pubg/page.tsx` | `components/pubg-tool.tsx`; `public/images/pubg/taego-secret-rooms.webp`; PUBG 工具页样式位于 `app/globals.css` |
+| PUBG 艾伦格、泰戈与米拉玛密室地图 | `app/pubg/page.tsx` | `components/pubg-tool.tsx`; `data/pubg/*-secret-rooms.ts`; `public/images/pubg/erangel-map.webp`（[PUBG 官方底图](https://github.com/pubg/api-assets/blob/master/Assets/Maps/Erangel_Main_High_Res.png)）、`taego-map.png`、`miramar-map.webp`（[PUBG 官方底图](https://github.com/pubg/api-assets/blob/master/Assets/Maps/Miramar_Main_Low_Res.png)）；地图样式位于 `app/globals.css` |
 | 夯拉榜 / 排行榜 | `app/ranking/page.tsx` | `components/ranking-board.tsx`; `lib/ranking-items.ts`, `lib/visitor-client.ts` |
 | 评分统计 | `app/stats/page.tsx` | `components/rating-stats.tsx`, `components/timeline-event-modal.tsx`; `lib/rating-*`, `lib/event-rating-server.ts` |
 | 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
@@ -229,7 +229,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 | 想对牛人说便利贴墙 | `components/niuren-note-wall.tsx` | `app/globals.css`; `/api/v1/notes*`, `lib/niuren-note-server.ts` |
 | 弹幕墙 / 实时弹幕面板 | `components/danmaku-wall.tsx`, `danmu-dashboard.tsx` | `app/globals.css`; `app/api/v1/danmu/*` |
 | 弹幕热榜、点赞/收藏 | `components/danmu-hot-board.tsx` | `app/globals.css`; `/api/v1/danmu/hot*`, `lib/danmu-hot-server.ts` |
-| PUBG 工具栏、泰戈密室地图 | `components/pubg-tool.tsx` | `app/globals.css`; `public/images/pubg/taego-secret-rooms.webp` |
+| PUBG 地图侧栏、艾伦格、泰戈与米拉玛密室点位 | `components/pubg-tool.tsx` | `data/pubg/*-secret-rooms.ts`; `app/globals.css`; `public/images/pubg/erangel-map.webp`、`taego-map.png`、`miramar-map.webp` |
 | 夯拉榜和候选图片 | `components/ranking-board.tsx` | `app/globals.css`; `lib/ranking-items.ts`, `content/ranking-items.json`, `public/images/ranking/` |
 | 上海竞猜分组、分数、钻石币 | `components/shanghai-prediction.tsx`, `shanghai-prediction-summary.tsx` | `app/globals.css`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
 | 盲排/淘汰赛按钮和结果海报 | `components/blind-ranking-game.tsx`, `bracket-game.tsx`, `game-share-dialog.tsx` | `app/globals.css`; `lib/games.ts`, `lib/game-posters.ts` |
