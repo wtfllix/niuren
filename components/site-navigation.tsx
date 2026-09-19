@@ -14,7 +14,7 @@ type NavigationItem = {
   exact?: boolean;
 };
 
-type MenuName = "interaction" | "danmu" | "more";
+type MenuName = "interaction" | "danmu" | "tools" | "more";
 
 const homeItem: NavigationItem = { label: copy.navigation.home, href: "/", kind: "static" };
 const interactionItems: readonly NavigationItem[] = [
@@ -26,6 +26,9 @@ const danmuItems: readonly NavigationItem[] = [
   { label: copy.navigation.danmu, href: "/danmu", kind: "static", exact: true },
   { label: copy.navigation.danmuHot, href: "/danmu/hot", kind: "interactive" },
 ];
+const toolsItems: readonly NavigationItem[] = [
+  { label: "PUBG 工具", href: "/pubg", kind: "static" },
+];
 const moreItems: readonly NavigationItem[] = [
   { label: copy.navigation.stats, href: "/stats", kind: "static" },
   { label: copy.navigation.liveRoom, href: "https://www.huya.com/116864", kind: "external" },
@@ -35,6 +38,7 @@ const moreItems: readonly NavigationItem[] = [
 const menus: ReadonlyArray<{ name: MenuName; label: string; eyebrow: string; title: string; items: readonly NavigationItem[] }> = [
   { name: "interaction", label: "互动", eyebrow: "JOIN IN", title: "一起玩", items: interactionItems },
   { name: "danmu", label: "弹幕", eyebrow: "LIVE CHAT", title: "弹幕现场", items: danmuItems },
+  { name: "tools", label: "工具", eyebrow: "TOOLS", title: "实用工具", items: toolsItems },
   { name: "more", label: "更多", eyebrow: "EXPLORE", title: "更多去处", items: moreItems },
 ];
 
