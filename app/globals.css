@@ -1113,6 +1113,8 @@ body::before { opacity: .08; }
 .rating-stars button.is-active { color: #f2ae3f; text-shadow: 0 1px #9b6623; }
 .rating-stars button:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); }
 .rating-stars button:disabled { cursor: default; opacity: .62; }
+.rating-widget-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; color: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+.rating-widget-summary strong { color: var(--ink); font-size: 16px; }
 .person-comments { margin-top: 17px; padding-top: 15px; border-top: 1px solid rgba(39,51,74,.18); }
 .person-comments > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .person-comments > header > div { display: flex; align-items: baseline; gap: 8px; }
