@@ -26,7 +26,7 @@
 
 ## 音乐播放器
 
-推荐打开 `http://localhost:3000/manage/music` 维护歌曲。后台会把上传的 MP3、M4A、OGG 或 WAV 自动转换为网页兼容的 MP3，并更新 [`music.json`](./music.json)。保存后需要刷新开发页面；正式网站需要重新构建和部署。
+推荐打开 `http://localhost:3000/manage/music` 维护歌曲。后台会把上传的 MP3、M4A、OGG 或 WAV 自动转换为网页兼容的 MP3，并更新 [`music.json`](./music.json)。也可以粘贴网易云音乐“生成外链播放器”得到的 HTTPS 地址，作为播放器内的备用来源。保存后需要刷新开发页面；正式网站需要重新构建和部署。
 
 ## 快速反馈格式
 

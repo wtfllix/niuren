@@ -87,6 +87,12 @@ describe("音乐内容", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("只允许网易云外链播放器地址", () => {
+    expect(musicSchema.safeParse({ ...music, neteaseEmbedUrl: "https://music.163.com/outchain/player?type=0&id=123" }).success).toBe(true);
+    expect(musicSchema.safeParse({ ...music, neteaseEmbedUrl: "https://example.com/outchain/player?type=0&id=123" }).success).toBe(false);
+    expect(musicSchema.safeParse({ ...music, neteaseEmbedUrl: "javascript:alert(1)" }).success).toBe(false);
+  });
 });
 
 describe("首页轮播内容", () => {

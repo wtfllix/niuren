@@ -1,5 +1,5 @@
 export type DanmuScope = "session" | "day" | "7d" | "30d";
-export type DanmuInterval = "5m" | "1h";
+export type DanmuInterval = "1m" | "5m" | "1h";
 
 export type DanmuLiveResponse = {
   enabled: true;

@@ -107,6 +107,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
         ...config,
         buttonLabel: config.buttonLabel.trim(),
         emptyText: config.emptyText.trim(),
+        neteaseEmbedUrl: config.neteaseEmbedUrl.trim(),
         tracks: config.tracks.map((track) => ({
           ...track,
           title: track.title.trim(),
@@ -166,6 +167,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
           <label className="manager-checkbox"><input type="checkbox" checked={config.enabled} onChange={(event) => updateConfig({ enabled: event.target.checked })} /><span>在网站右下角显示播放器</span></label>
           <label><span>按钮文字</span><input value={config.buttonLabel} maxLength={30} onChange={(event) => updateConfig({ buttonLabel: event.target.value })} /></label>
           <label><span>没有歌曲时的文字</span><input value={config.emptyText} maxLength={30} onChange={(event) => updateConfig({ emptyText: event.target.value })} /></label>
+          <label className="manager-field-wide"><span>网易云播放器地址</span><input type="url" value={config.neteaseEmbedUrl} maxLength={500} placeholder="https://music.163.com/outchain/player?..." onChange={(event) => updateConfig({ neteaseEmbedUrl: event.target.value })} /><small>粘贴网易云音乐“生成外链播放器”得到的地址，保存后播放器内会出现网易云切换入口。</small></label>
         </div>
       </section>
 

@@ -2,6 +2,7 @@
   "enabled": true,
   "buttonLabel": "随机听一首",
   "emptyText": "音乐待添加",
+  "neteaseEmbedUrl": "",
   "tracks": [
     {
       "id": "track_mt4k0y4s_54db63",

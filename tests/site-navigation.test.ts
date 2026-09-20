@@ -27,8 +27,8 @@ describe("mobile navigation", () => {
     expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.liveRoom[^]*navigation\.community/);
   });
 
-  it("keeps the account avatar as the fifth mobile navigation item", () => {
+  it("keeps the account avatar as the sixth mobile navigation item", () => {
     expect(navigation).toContain('<AccountEntry variant="avatar" />');
-    expect(css).toMatch(/grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/);
   });
 });

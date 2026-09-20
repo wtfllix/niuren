@@ -15,7 +15,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "connect-src 'self' https://cloudflareinsights.com",
   `media-src 'self' ${audioSources.join(" ")}`,
-  "frame-src 'none'",
+  "frame-src https://music.163.com https://*.music.163.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

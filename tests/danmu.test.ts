@@ -140,7 +140,10 @@ describe("弹幕数据适配", () => {
       to: now,
       interval: "5m",
     });
-    expect(createDanmuRange("7d", now).from.toISOString()).toBe("2026-08-25T16:00:00.000Z");
+    expect(createDanmuRange("7d", now)).toMatchObject({
+      from: new Date("2026-08-25T16:00:00.000Z"),
+      interval: "1m",
+    });
     expect(createDanmuRange("30d", now).interval).toBe("1h");
   });
 

@@ -16,7 +16,8 @@
     "verify:content": "node scripts/verify-content.mjs",
     "test:account-ui": "node scripts/check-account-ui.mjs",
     "test:checkin-ui": "node scripts/check-home-checkin-ui.mjs",
-    "test:prediction-ui": "node scripts/check-shanghai-prediction-ui.mjs"
+    "test:prediction-ui": "node scripts/check-shanghai-prediction-ui.mjs",
+    "test:danmu-hot-ui": "node scripts/check-danmu-hot-ui.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

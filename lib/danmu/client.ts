@@ -212,7 +212,11 @@ export async function getDanmuCounts(scope: DanmuScope): Promise<DanmuCountsResp
     to: range.to.toISOString(),
     interval: range.interval,
   });
-  const upstream = await requestUpstream(`/api/v1/analytics/message-counts?${parameters}`, upstreamCountsSchema);
+  const upstream = await requestUpstream(
+    `/api/v1/analytics/message-counts?${parameters}`,
+    upstreamCountsSchema,
+    range.interval === "1m" ? 25_000 : 8_000,
+  );
   const items = upstream.map((item) => ({
     bucketAt: item.bucket_at,
     messageCount: safeDecimalNumber(item.message_count, "message_count"),

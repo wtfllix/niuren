@@ -13,6 +13,7 @@ type MusicPlayerProps = {
   enabled: boolean;
   buttonLabel: string;
   emptyText: string;
+  neteaseEmbedUrl: string;
   tracks: MusicTrack[];
 };
 
@@ -56,6 +57,19 @@ function formatTime(seconds: number) {
   const minutes = Math.floor(totalSeconds / 60);
   const remainingSeconds = totalSeconds % 60;
   return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function getNeteaseEmbedHeight(embedUrl: string) {
+  try {
+    const url = new URL(embedUrl);
+    const contentHeight = Number(url.searchParams.get("height"));
+    if (Number.isFinite(contentHeight) && contentHeight > 0) {
+      return Math.min(Math.max(contentHeight + 20, 86), 450);
+    }
+    return url.searchParams.get("type") === "2" ? 86 : 450;
+  } catch {
+    return 450;
+  }
 }
 
 function PlayPauseIcon({ playing }: { playing: boolean }) {
@@ -103,7 +117,7 @@ function VolumeIcon() {
   );
 }
 
-export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPlayerProps) {
+export function MusicPlayer({ enabled, buttonLabel, emptyText, neteaseEmbedUrl, tracks }: MusicPlayerProps) {
   const pathname = usePathname();
   const playlistId = useId();
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -125,6 +139,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState("");
+  const [sourceMode, setSourceMode] = useState<"native" | "netease">("native");
   const expanded = viewPreference?.pathname === pathname
     ? viewPreference.expanded
     : false;
@@ -270,6 +285,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   };
 
   const switchToNextRoute = () => {
+    if (sourceMode === "netease") return;
     const audio = audioRef.current;
     const trackIndex = currentTrackIndexRef.current;
     const track = trackIndex === null ? null : tracks[trackIndex];
@@ -317,6 +333,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
 
     setCurrentIndex(trackIndex);
     currentTrackIndexRef.current = trackIndex;
+    setSourceMode("native");
     setExpanded(true);
     setError("");
     setCurrentTime(0);
@@ -334,6 +351,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
   };
 
   const togglePlayback = () => {
+    if (sourceMode === "netease") return;
     if (mobilePlaybackBlocked()) return;
     const audio = audioRef.current;
     if (!audio || currentIndex === null) {
@@ -363,6 +381,28 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
 
   const currentTrack = currentIndex === null ? null : tracks[currentIndex];
   const progressValue = duration > 0 ? Math.min(currentTime, duration) : 0;
+  const neteaseEmbedHeight = getNeteaseEmbedHeight(neteaseEmbedUrl);
+
+  const switchSource = (nextMode: "native" | "netease") => {
+    if (nextMode === sourceMode || (nextMode === "netease" && !neteaseEmbedUrl)) return;
+    if (nextMode === "netease") {
+      shouldPlayRef.current = false;
+      resumeAfterLeavingRef.current = false;
+      clearLoadTimeout();
+      clearStallTimeout();
+      audioRef.current?.pause();
+    }
+    setError("");
+    setSourceMode(nextMode);
+  };
+
+  const openPlayer = () => {
+    if (sourceMode === "netease" && neteaseEmbedUrl) {
+      setExpanded(true);
+      return;
+    }
+    playRandom();
+  };
 
   const seekTo = (value: string) => {
     const audio = audioRef.current;
@@ -408,6 +448,7 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
         onStalled={monitorPlaybackStall}
         onPause={() => setPlaying(false)}
         onEnded={() => {
+          if (sourceMode === "netease") return;
           shouldPlayRef.current = false;
           playRandom();
         }}
@@ -418,116 +459,133 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, tracks }: MusicPl
         <button
           className="music-launcher"
           type="button"
-          onClick={playRandom}
-          disabled={!tracks.length}
-          title={tracks.length ? buttonLabel : emptyText}
+          onClick={openPlayer}
+          disabled={!tracks.length && !neteaseEmbedUrl}
+          title={tracks.length ? buttonLabel : neteaseEmbedUrl ? "打开网易云播放器" : emptyText}
         >
           <span className="music-disc" aria-hidden="true">♫</span>
-          <span>{tracks.length ? buttonLabel : emptyText}</span>
+          <span>{tracks.length ? buttonLabel : neteaseEmbedUrl ? "打开网易云播放器" : emptyText}</span>
         </button>
-      ) : (
-        <div className="music-panel">
+      ) : null}
+      {expanded || (sourceMode === "netease" && !!neteaseEmbedUrl) ? (
+        <div className={`music-panel ${expanded ? "" : "is-collapsed"}`} inert={!expanded} aria-hidden={!expanded}>
           <button className="music-collapse" type="button" onClick={() => setExpanded(false)} aria-label="收起音乐播放器">×</button>
-          <div className={`music-disc large ${playing ? "is-playing" : ""}`} aria-hidden="true">♫</div>
+          <div className={`music-disc large ${playing && sourceMode === "native" ? "is-playing" : ""}`} aria-hidden="true">♫</div>
           <div className="music-now-playing">
             <small>{currentTrack ? "NOW PLAYING" : "牛人电台"}</small>
-            <strong>{currentTrack?.title ?? (tracks.length ? "随机播放" : emptyText)}</strong>
-            {currentTrack?.artist ? <span>{currentTrack.artist}</span> : tracks.length ? <span>点击播放键开始</span> : null}
+            <strong>{sourceMode === "netease" ? "网易云音乐" : currentTrack?.title ?? (tracks.length ? "随机播放" : emptyText)}</strong>
+            {sourceMode === "netease" ? <span>网易云外链播放器</span> : currentTrack?.artist ? <span>{currentTrack.artist}</span> : tracks.length ? <span>点击播放键开始</span> : null}
           </div>
-          <div className="music-controls">
-            <button className="music-play-button" type="button" onClick={togglePlayback} aria-label={playing ? "暂停" : "播放"}>
-              <PlayPauseIcon playing={playing} />
-            </button>
-            <button className="music-next-button" type="button" onClick={playRandom} aria-label="随机切换下一首">
-              <NextTrackIcon />
-            </button>
-            <button
-              className={`music-playlist-button ${playlistOpen ? "is-active" : ""}`}
-              type="button"
-              onClick={() => setPlaylistOpen((open) => !open)}
-              aria-label={playlistOpen ? "收起播放列表" : "打开播放列表"}
-              aria-expanded={playlistOpen}
-              aria-controls={playlistId}
-              disabled={!tracks.length}
-            >
-              <PlaylistIcon />
-            </button>
-          </div>
-          <label className="music-progress">
-            <output>{formatTime(progressValue)}</output>
-            <input
-              type="range"
-              min="0"
-              max={duration > 0 ? duration : 1}
-              step="0.1"
-              value={progressValue}
-              disabled={!currentTrack || duration <= 0}
-              aria-label={`播放进度 ${formatTime(progressValue)} / ${formatTime(duration)}`}
-              onChange={(event) => seekTo(event.target.value)}
-            />
-            <output>{formatTime(duration)}</output>
-          </label>
-          <label className="music-volume">
-            <span aria-hidden="true"><VolumeIcon /></span>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={volume}
-              aria-label={`音量 ${Math.round(volume * 100)}%`}
-              onChange={(event) => {
-                const nextVolume = Number(event.target.value);
-                setVolume(nextVolume);
-              }}
-            />
-            <output>{Math.round(volume * 100)}%</output>
-          </label>
-          <button
-            className={`music-continue-when-leaving ${continueWhenLeaving ? "is-enabled" : ""}`}
-            type="button"
-            role="switch"
-            aria-checked={continueWhenLeaving}
-            aria-label={`离开页面后继续播放：${continueWhenLeaving ? "开" : "关"}`}
-            onClick={() => setContinueWhenLeavingPreference(!continueWhenLeaving)}
-          >
-            <span>离开页面后继续播放</span>
-            <span className="music-switch" aria-hidden="true"><span /></span>
-          </button>
-          {playlistOpen && tracks.length ? (
-            <section id={playlistId} className="music-playlist" aria-label="播放列表">
-              <header>
-                <strong>播放列表</strong>
-                <span>{tracks.length} 首</span>
-              </header>
-              <ol>
-                {tracks.map((track, index) => {
-                  const active = currentIndex === index;
-                  return (
-                    <li key={track.id}>
-                      <button
-                        className={`music-playlist-track ${active ? "is-active" : ""}`}
-                        type="button"
-                        onClick={() => playTrack(index)}
-                        aria-current={active ? "true" : undefined}
-                        aria-label={`播放 ${track.title}${track.artist ? `，${track.artist}` : ""}`}
-                      >
-                        <span className="music-playlist-number">{String(index + 1).padStart(2, "0")}</span>
-                        <span className="music-playlist-copy">
-                          <strong>{track.title}</strong>
-                          {track.artist ? <small>{track.artist}</small> : null}
-                        </span>
-                        {active ? <span className="music-playlist-status">{playing ? "播放中" : "已暂停"}</span> : null}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
+          {sourceMode === "native" ? (
+            <div className="music-controls">
+              <button className="music-play-button" type="button" onClick={togglePlayback} aria-label={playing ? "暂停" : "播放"}>
+                <PlayPauseIcon playing={playing} />
+              </button>
+              <button className="music-next-button" type="button" onClick={playRandom} aria-label="随机切换下一首">
+                <NextTrackIcon />
+              </button>
+              <button
+                className={`music-playlist-button ${playlistOpen ? "is-active" : ""}`}
+                type="button"
+                onClick={() => setPlaylistOpen((open) => !open)}
+                aria-label={playlistOpen ? "收起播放列表" : "打开播放列表"}
+                aria-expanded={playlistOpen}
+                aria-controls={playlistId}
+                disabled={!tracks.length}
+              >
+                <PlaylistIcon />
+              </button>
+            </div>
           ) : null}
+          {neteaseEmbedUrl ? (
+            <div className="music-source-switch" aria-label="音乐播放来源">
+              <button className={sourceMode === "native" ? "is-active" : ""} type="button" aria-pressed={sourceMode === "native"} onClick={() => switchSource("native")}>本站音频</button>
+              <button className={sourceMode === "netease" ? "is-active" : ""} type="button" aria-pressed={sourceMode === "netease"} onClick={() => switchSource("netease")}>网易云</button>
+            </div>
+          ) : null}
+          {sourceMode === "netease" && neteaseEmbedUrl ? (
+            <div className="music-netease-embed">
+              <iframe src={neteaseEmbedUrl} title="网易云音乐播放器" loading="lazy" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" style={{ height: `min(${neteaseEmbedHeight}px, 55vh)` }} />
+            </div>
+          ) : (
+            <>
+              <label className="music-progress">
+                <output>{formatTime(progressValue)}</output>
+                <input
+                  type="range"
+                  min="0"
+                  max={duration > 0 ? duration : 1}
+                  step="0.1"
+                  value={progressValue}
+                  disabled={!currentTrack || duration <= 0}
+                  aria-label={`播放进度 ${formatTime(progressValue)} / ${formatTime(duration)}`}
+                  onChange={(event) => seekTo(event.target.value)}
+                />
+                <output>{formatTime(duration)}</output>
+              </label>
+              <label className="music-volume">
+                <span aria-hidden="true"><VolumeIcon /></span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={volume}
+                  aria-label={`音量 ${Math.round(volume * 100)}%`}
+                  onChange={(event) => {
+                    const nextVolume = Number(event.target.value);
+                    setVolume(nextVolume);
+                  }}
+                />
+                <output>{Math.round(volume * 100)}%</output>
+              </label>
+              <button
+                className={`music-continue-when-leaving ${continueWhenLeaving ? "is-enabled" : ""}`}
+                type="button"
+                role="switch"
+                aria-checked={continueWhenLeaving}
+                aria-label={`离开页面后继续播放：${continueWhenLeaving ? "开" : "关"}`}
+                onClick={() => setContinueWhenLeavingPreference(!continueWhenLeaving)}
+              >
+                <span>离开页面后继续播放</span>
+                <span className="music-switch" aria-hidden="true"><span /></span>
+              </button>
+              {playlistOpen && tracks.length ? (
+                <section id={playlistId} className="music-playlist" aria-label="播放列表">
+                  <header>
+                    <strong>播放列表</strong>
+                    <span>{tracks.length} 首</span>
+                  </header>
+                  <ol>
+                    {tracks.map((track, index) => {
+                      const active = currentIndex === index;
+                      return (
+                        <li key={track.id}>
+                          <button
+                            className={`music-playlist-track ${active ? "is-active" : ""}`}
+                            type="button"
+                            onClick={() => playTrack(index)}
+                            aria-current={active ? "true" : undefined}
+                            aria-label={`播放 ${track.title}${track.artist ? `，${track.artist}` : ""}`}
+                          >
+                            <span className="music-playlist-number">{String(index + 1).padStart(2, "0")}</span>
+                            <span className="music-playlist-copy">
+                              <strong>{track.title}</strong>
+                              {track.artist ? <small>{track.artist}</small> : null}
+                            </span>
+                            {active ? <span className="music-playlist-status">{playing ? "播放中" : "已暂停"}</span> : null}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </section>
+              ) : null}
+            </>
+          )}
           {error ? <p role="status">{error}</p> : null}
         </div>
-      )}
+      ) : null}
     </aside>
   );
 }

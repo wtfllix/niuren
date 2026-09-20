@@ -9,6 +9,16 @@ const audioPathSchema = z.string().refine((value) => (
   && /\.(mp3|m4a|ogg|wav)$/i.test(value)
 ), "歌曲必须是 public/audio 中的 MP3、M4A、OGG 或 WAV 文件");
 
+const neteaseEmbedUrlSchema = z.string().max(500).default("").refine((value) => {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && (url.hostname === "music.163.com" || url.hostname.endsWith(".music.163.com")) && url.pathname === "/outchain/player";
+  } catch {
+    return false;
+  }
+}, "网易云播放器地址必须是 music.163.com/outchain/player 的 HTTPS 地址");
+
 const trackSchema = z.object({
   id: z.string().regex(/^[a-z0-9_-]{3,80}$/i),
   title: z.string().min(1).max(100),
@@ -20,6 +30,7 @@ export const musicSchema = z.object({
   enabled: z.boolean().default(true),
   buttonLabel: z.string().min(1).max(30),
   emptyText: z.string().min(1).max(30),
+  neteaseEmbedUrl: neteaseEmbedUrlSchema,
   tracks: z.array(trackSchema).max(100),
 }).superRefine((value, ctx) => {
   const ids = new Set<string>();

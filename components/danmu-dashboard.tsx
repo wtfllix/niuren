@@ -46,34 +46,99 @@ export function danmuTopLabels(scope: DanmuTopMessagesResponse["scope"] | null) 
   };
 }
 
-function VolumeStory({ data }: { data: DanmuCountsResponse }) {
-  const width = 760;
-  const height = 220;
-  const paddingX = 18;
-  const paddingY = 24;
-  const max = Math.max(1, ...data.items.map((item) => item.messageCount));
-  const points = data.items.map((item, index) => ({
-    ...item,
-    x: data.items.length === 1 ? width / 2 : paddingX + index * (width - paddingX * 2) / (data.items.length - 1),
-    y: height - paddingY - item.messageCount / max * (height - paddingY * 2),
-  }));
-  const path = points.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  const peak = points.reduce<(typeof points)[number] | null>((best, point) => !best || point.messageCount > best.messageCount ? point : best, null);
+const minuteHeatmapDateFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  month: "numeric",
+  day: "numeric",
+});
+const minuteHeatmapPartsFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
-  if (!points.length) return <div className="echo-empty">这里还没有留下声音。</div>;
+function getShanghaiBucket(value: string) {
+  const parts = Object.fromEntries(minuteHeatmapPartsFormatter.formatToParts(new Date(value)).map((part) => [part.type, part.value]));
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    minuteOfDay: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+function heatLevel(messageCount: number, maxMessageCount: number) {
+  if (messageCount <= 0 || maxMessageCount <= 0) return 0;
+  const ratio = Math.sqrt(messageCount / maxMessageCount);
+  if (ratio < 0.25) return 1;
+  if (ratio < 0.5) return 2;
+  if (ratio < 0.7) return 3;
+  if (ratio < 0.88) return 4;
+  return 5;
+}
+
+function heatColor(level: number, future: boolean) {
+  if (future) return "rgba(39,51,74,.025)";
+  return ["rgba(39,51,74,.08)", "#d9e7d6", "#b8d5b8", "#f1cf8b", "#eca15e", "#c9544b"][level] ?? "rgba(39,51,74,.08)";
+}
+
+function MinuteHeatmap({ data }: { data: DanmuCountsResponse }) {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const minuteMs = 60 * 1000;
+  const fromMs = new Date(data.from).getTime();
+  const toMs = new Date(data.to).getTime();
+  const dayCount = data.scope === "7d" ? 7 : Math.max(1, Math.ceil((toMs - fromMs) / dayMs));
+  const firstDay = getShanghaiBucket(data.from).date;
+  const countByMinute = new Map<string, number>();
+
+  for (const item of data.items) {
+    const bucketMs = new Date(item.bucketAt).getTime();
+    if (!Number.isFinite(bucketMs) || bucketMs < fromMs || bucketMs >= toMs) continue;
+    const bucket = getShanghaiBucket(item.bucketAt);
+    countByMinute.set(`${bucket.date}:${bucket.minuteOfDay}`, item.messageCount);
+  }
+
+  const days = Array.from({ length: Math.min(7, dayCount) }, (_, index) => {
+    const startMs = fromMs + index * dayMs;
+    const start = new Date(startMs);
+    const date = getShanghaiBucket(start.toISOString()).date;
+    return { date, startMs, label: minuteHeatmapDateFormatter.format(start) };
+  });
+  const maxMessageCount = Math.max(1, ...countByMinute.values());
+
+  if (!data.items.length) return <div className="echo-empty">最近 7 天还没有留下声音。</div>;
 
   return (
-    <div className="echo-volume-story">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="echo-chart-title echo-chart-desc">
-        <title id="echo-chart-title">这段时间的直播间热闹轨迹</title>
-        <desc id="echo-chart-desc">共收到 {numberFormatter.format(data.summary.messageCount)} 条弹幕，峰值时间桶有 {numberFormatter.format(peak?.messageCount ?? 0)} 条。</desc>
-        <defs><linearGradient id="echo-area-gradient" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ec655d" stopOpacity=".3" /><stop offset="1" stopColor="#f4ad43" stopOpacity=".03" /></linearGradient></defs>
-        <path className="echo-chart-baseline" d={`M${paddingX},${height - paddingY} H${width - paddingX}`} />
-        <path className="echo-chart-area" d={`${path} L${points.at(-1)?.x},${height - paddingY} L${points[0]?.x},${height - paddingY} Z`} />
-        <path className="echo-chart-line" d={path} />
-        {peak && peak.messageCount > 0 ? <g className="echo-chart-peak"><circle cx={peak.x} cy={peak.y} r="7" /><text x={peak.x} y={Math.max(14, peak.y - 16)} textAnchor="middle">{formatTime(peak.bucketAt, true)} · {numberFormatter.format(peak.messageCount)} 条</text></g> : null}
-      </svg>
-      <div className="echo-chart-time" aria-hidden="true"><span>{formatTime(data.from)}</span><span>{formatTime(data.to)}</span></div>
+    <div className="echo-minute-heatmap">
+      <div className="echo-heatmap-hours" aria-hidden="true">
+        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+      </div>
+      <div className="echo-heatmap-body">
+        <div className="echo-heatmap-days" aria-hidden="true">
+          {days.map((day) => <span key={day.date}>{day.label}</span>)}
+        </div>
+        <svg className="echo-heatmap-svg" viewBox={`0 0 1440 ${days.length}`} role="img" aria-labelledby="echo-heatmap-title echo-heatmap-desc">
+          <title id="echo-heatmap-title">最近 7 天每分钟弹幕热力图</title>
+          <desc id="echo-heatmap-desc">共收到 {numberFormatter.format(data.summary.messageCount)} 条弹幕，颜色越深表示该分钟弹幕越多。</desc>
+          {days.flatMap((day, dayIndex) => Array.from({ length: 1440 }, (_, minute) => {
+            const bucketMs = day.startMs + minute * minuteMs;
+            const future = bucketMs >= toMs;
+            const count = future ? 0 : countByMinute.get(`${day.date}:${minute}`) ?? 0;
+            const level = heatLevel(count, maxMessageCount);
+            return (
+              <rect key={`${day.date}-${minute}`} x={minute} y={dayIndex + 0.08} width="1" height="0.84" fill={heatColor(level, future)}>
+                <title>{`${day.label} ${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")} · ${future ? "尚未到达" : `${numberFormatter.format(count)} 条弹幕`}`}</title>
+              </rect>
+            );
+          }))}
+        </svg>
+      </div>
+      <div className="echo-heatmap-legend" aria-hidden="true">
+        <span>少</span><i className="is-0" /><i className="is-1" /><i className="is-2" /><i className="is-3" /><i className="is-4" /><i className="is-5" /><span>多</span>
+      </div>
+      <p className="echo-heatmap-range">{firstDay} 起 · 每个色块代表 1 分钟 · 悬停查看具体弹幕数</p>
     </div>
   );
 }
@@ -93,7 +158,7 @@ export function DanmuDashboard() {
   ), []);
 
   const fetchStableStats = useCallback(async (signal?: AbortSignal) => Promise.all([
-    fetchJson<DanmuCountsResponse>("/api/v1/danmu/message-counts?scope=session", signal),
+    fetchJson<DanmuCountsResponse>("/api/v1/danmu/message-counts?scope=7d", signal),
     fetchJson<DanmuTopMessagesResponse>("/api/v1/danmu/top-messages", signal),
   ]), []);
 
@@ -140,7 +205,7 @@ export function DanmuDashboard() {
       void fetchStableStats()
         .then(([nextCounts, nextTopMessages]) => { setCounts(nextCounts); setTopMessages(nextTopMessages); })
         .catch(() => setRefreshWarning("最新直播统计更新慢了一拍，正在保留上一份数据"));
-    }, 30_000);
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, [live, fetchStableStats]);
 
@@ -215,12 +280,12 @@ export function DanmuDashboard() {
       </section>
 
       <section className="echo-section echo-journey" aria-labelledby="echo-journey-title">
-        <header className="echo-section-heading"><div><p>LATEST LIVE</p><h2 id="echo-journey-title">最新一场直播有多热闹？</h2></div><span>按 5 分钟统计</span></header>
-        {counts ? <VolumeStory data={counts} /> : <div className="echo-empty">正在翻找这段时间的热闹……</div>}
-        {peak ? <p className="echo-peak-story">最热闹的是 <b>{formatTime(peak.bucketAt)}</b>，一个时间桶里冒出了 <b>{numberFormatter.format(peak.messageCount)}</b> 条弹幕。</p> : null}
+        <header className="echo-section-heading"><div><p>LATEST LIVE</p><h2 id="echo-journey-title">最近 7 天每分钟有多热闹？</h2></div><span>按 1 分钟统计</span></header>
+        {counts ? <MinuteHeatmap data={counts} /> : <div className="echo-empty">正在翻找最近 7 天的热闹……</div>}
+        {peak ? <p className="echo-peak-story">最热闹的是 <b>{formatTime(peak.bucketAt)}</b>，这一分钟冒出了 <b>{numberFormatter.format(peak.messageCount)}</b> 条弹幕。</p> : null}
       </section>
 
-      <details className="echo-data-note"><summary>这些声音和数字是怎么来的？</summary><p>这里展示最新一场直播的实时弹幕与热度轨迹。{topLabels.description} 记录虎牙直播间真实普通文本发言次数，不代表点赞、认可度或本站社区热度。历史弹幕与烂梗会放在另一个独立模块。</p><p>页面生成于 {formatTime(counts?.generatedAt ?? live.generatedAt)}，采集状态：{live.room.collectorStatus === "listening" ? "监听中" : live.room.collectorStatus === "idle" ? "待机" : "连接波动"}。</p></details>
+      <details className="echo-data-note"><summary>这些声音和数字是怎么来的？</summary><p>这里展示最近 7 天、按 1 分钟聚合的弹幕热度轨迹。{topLabels.description} 记录虎牙直播间真实普通文本发言次数，不代表点赞、认可度或本站社区热度。历史弹幕与烂梗会放在另一个独立模块。</p><p>页面生成于 {formatTime(counts?.generatedAt ?? live.generatedAt)}，采集状态：{live.room.collectorStatus === "listening" ? "监听中" : live.room.collectorStatus === "idle" ? "待机" : "连接波动"}。</p></details>
     </div>
   );
 }

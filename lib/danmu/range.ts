@@ -48,7 +48,7 @@ export function createDanmuRange(scope: Exclude<DanmuScope, "session">, now = ne
   return {
     from,
     to: now,
-    interval: (scope === "day" ? "5m" : "1h") as DanmuInterval,
+    interval: (scope === "day" ? "5m" : scope === "7d" ? "1m" : "1h") as DanmuInterval,
   };
 }
 
