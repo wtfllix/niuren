@@ -19,11 +19,7 @@ export function PubgTool() {
   return (
     <main className="pubg-page">
       <div className="pubg-shell">
-        <header className="pubg-heading">
-          <p className="pubg-kicker">PUBG · {activeMap.englishName}</p>
-          <h1>{activeMap.name}密室位置</h1>
-        </header>
-
+        <h1 className="sr-only">{activeMap.name}密室位置</h1>
         <div className="pubg-layout">
           <aside className="pubg-sidebar">
             <div className="pubg-sidebar-heading">
@@ -66,7 +62,7 @@ export function PubgTool() {
                 />
               ))}
             </div>
-            <figcaption>黄色圆点为密室位置</figcaption>
+            <figcaption>密室位置</figcaption>
           </figure>
         </div>
       </div>
