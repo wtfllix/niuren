@@ -130,6 +130,8 @@ Routes: `/danmu` and `/danmu/hot`。
 
 Primary components: `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`, `components/danmu-hot-board.tsx`。
 
+弹幕雷达（最近三天、按活跃时段分段的折线图）的前端日期分组、逐分钟填充、区间识别、绘图降采样与 Y 轴计算位于 `lib/danmu/radar.ts`。
+
 External danmu client: `lib/danmu/client.ts`、`lib/danmu/route.ts`、`lib/danmu/range.ts`、`lib/danmu/schemas.ts`、`lib/danmu/types.ts`、`lib/danmu/content.ts`、`lib/danmu.ts`。
 
 Public API: `app/api/v1/danmu/live/route.ts`, `sessions/route.ts`, `messages/route.ts`, `message-counts/route.ts`, `top-messages/route.ts`, `realtime-top-messages/route.ts`, `hot/route.ts`, `hot/[id]/reaction/route.ts`。

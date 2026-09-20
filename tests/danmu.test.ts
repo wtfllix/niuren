@@ -144,11 +144,17 @@ describe("弹幕数据适配", () => {
       from: new Date("2026-08-25T16:00:00.000Z"),
       interval: "1m",
     });
+    expect(createDanmuRange("3d", now)).toMatchObject({
+      from: new Date("2026-08-29T16:00:00.000Z"),
+      to: now,
+      interval: "1m",
+    });
     expect(createDanmuRange("30d", now).interval).toBe("1h");
   });
 
   it("解析页面范围并校验场次时间", () => {
     expect(parseDanmuScope("session")).toBe("session");
+    expect(parseDanmuScope("3d")).toBe("3d");
     expect(parseDanmuScope("invalid")).toBe("day");
     expect(createSessionRange("2026-09-01T01:02:13.765Z", null, new Date("2026-09-01T02:00:00Z"))).toMatchObject({
       from: new Date("2026-09-01T01:00:00.000Z"),

@@ -1,7 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import {
+  createDanmuRadarDays,
+  downsampleForDisplay,
+  getMinuteAtPointerPosition,
+  getNiceYAxisMax,
+  getYAxisTicks,
+  scaleDanmuCountToY,
+  type DanmuActiveSegment,
+  type DanmuMinuteCount,
+  type DanmuRadarDay,
+} from "@/lib/danmu/radar";
 import type {
   DanmuApiErrorResponse,
   DanmuCountsResponse,
@@ -46,101 +57,89 @@ export function danmuTopLabels(scope: DanmuTopMessagesResponse["scope"] | null) 
   };
 }
 
-const minuteHeatmapDateFormatter = new Intl.DateTimeFormat("zh-CN", {
-  timeZone: "Asia/Shanghai",
-  month: "numeric",
-  day: "numeric",
-});
-const minuteHeatmapPartsFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Shanghai",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+const RADAR_WIDTH = 760;
+const RADAR_HEIGHT = 220;
+const RADAR_LEFT = 60;
+const RADAR_RIGHT = 14;
+const RADAR_TOP = 28;
+const RADAR_BOTTOM = 188;
+const RADAR_PLOT_WIDTH = RADAR_WIDTH - RADAR_LEFT - RADAR_RIGHT;
+const RADAR_PLOT_HEIGHT = RADAR_BOTTOM - RADAR_TOP;
 
-function getShanghaiBucket(value: string) {
-  const parts = Object.fromEntries(minuteHeatmapPartsFormatter.formatToParts(new Date(value)).map((part) => [part.type, part.value]));
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    minuteOfDay: Number(parts.hour) * 60 + Number(parts.minute),
-  };
+function formatRadarMinute(minute: number) {
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
 
-function heatLevel(messageCount: number, maxMessageCount: number) {
-  if (messageCount <= 0 || maxMessageCount <= 0) return 0;
-  const ratio = Math.sqrt(messageCount / maxMessageCount);
-  if (ratio < 0.25) return 1;
-  if (ratio < 0.5) return 2;
-  if (ratio < 0.7) return 3;
-  if (ratio < 0.88) return 4;
-  return 5;
-}
+function DanmuRadarSegmentView({ segment, minutes }: {
+  segment: DanmuActiveSegment;
+  minutes: DanmuMinuteCount[];
+}) {
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [plotWidth, setPlotWidth] = useState(720);
+  const [hoverMinute, setHoverMinute] = useState<number | null>(null);
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!plot) return;
+    const observer = new ResizeObserver(([entry]) => setPlotWidth(Math.round(entry.contentRect.width)));
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, []);
 
-function heatColor(level: number, future: boolean) {
-  if (future) return "rgba(39,51,74,.025)";
-  return ["rgba(39,51,74,.08)", "#d9e7d6", "#b8d5b8", "#f1cf8b", "#eca15e", "#c9544b"][level] ?? "rgba(39,51,74,.08)";
-}
+  const segmentPeak = useMemo(() => Math.max(0, ...minutes.map((minute) => minute.messageCount)), [minutes]);
+  const yMax = getNiceYAxisMax(segmentPeak);
+  const yTicks = useMemo(() => getYAxisTicks(yMax), [yMax]);
+  const displayPoints = useMemo(() => downsampleForDisplay(minutes, Math.max(40, Math.floor(plotWidth * 0.5))), [minutes, plotWidth]);
+  const segmentLength = segment.endMinute - segment.startMinute + 1;
+  const xForMinute = (minute: number) => RADAR_LEFT + (minute - segment.startMinute) / segmentLength * RADAR_PLOT_WIDTH;
+  const linePath = useMemo(() => displayPoints.map((minute, index) => {
+    const x = RADAR_LEFT + (minute.minuteOfDay - segment.startMinute) / segmentLength * RADAR_PLOT_WIDTH;
+    const y = scaleDanmuCountToY(minute.messageCount, yMax, RADAR_TOP, RADAR_BOTTOM);
+    return `${index ? "L" : "M"}${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join(" "), [displayPoints, yMax, segment.startMinute, segmentLength]);
+  const selected = hoverMinute === null ? null : minutes[hoverMinute - segment.startMinute] ?? null;
 
-function MinuteHeatmap({ data }: { data: DanmuCountsResponse }) {
-  const dayMs = 24 * 60 * 60 * 1000;
-  const minuteMs = 60 * 1000;
-  const fromMs = new Date(data.from).getTime();
-  const toMs = new Date(data.to).getTime();
-  const dayCount = data.scope === "7d" ? 7 : Math.max(1, Math.ceil((toMs - fromMs) / dayMs));
-  const firstDay = getShanghaiBucket(data.from).date;
-  const countByMinute = new Map<string, number>();
-
-  for (const item of data.items) {
-    const bucketMs = new Date(item.bucketAt).getTime();
-    if (!Number.isFinite(bucketMs) || bucketMs < fromMs || bucketMs >= toMs) continue;
-    const bucket = getShanghaiBucket(item.bucketAt);
-    countByMinute.set(`${bucket.date}:${bucket.minuteOfDay}`, item.messageCount);
+  function inspectMinute(clientX: number, left: number, width: number) {
+    const minute = getMinuteAtPointerPosition(minutes, clientX, left, width);
+    if (minute) setHoverMinute(minute.minuteOfDay);
   }
 
-  const days = Array.from({ length: Math.min(7, dayCount) }, (_, index) => {
-    const startMs = fromMs + index * dayMs;
-    const start = new Date(startMs);
-    const date = getShanghaiBucket(start.toISOString()).date;
-    return { date, startMs, label: minuteHeatmapDateFormatter.format(start) };
-  });
-  const maxMessageCount = Math.max(1, ...countByMinute.values());
-
-  if (!data.items.length) return <div className="echo-empty">最近 7 天还没有留下声音。</div>;
-
-  return (
-    <div className="echo-minute-heatmap">
-      <div className="echo-heatmap-hours" aria-hidden="true">
-        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
-      </div>
-      <div className="echo-heatmap-body">
-        <div className="echo-heatmap-days" aria-hidden="true">
-          {days.map((day) => <span key={day.date}>{day.label}</span>)}
-        </div>
-        <svg className="echo-heatmap-svg" viewBox={`0 0 1440 ${days.length}`} role="img" aria-labelledby="echo-heatmap-title echo-heatmap-desc">
-          <title id="echo-heatmap-title">最近 7 天每分钟弹幕热力图</title>
-          <desc id="echo-heatmap-desc">共收到 {numberFormatter.format(data.summary.messageCount)} 条弹幕，颜色越深表示该分钟弹幕越多。</desc>
-          {days.flatMap((day, dayIndex) => Array.from({ length: 1440 }, (_, minute) => {
-            const bucketMs = day.startMs + minute * minuteMs;
-            const future = bucketMs >= toMs;
-            const count = future ? 0 : countByMinute.get(`${day.date}:${minute}`) ?? 0;
-            const level = heatLevel(count, maxMessageCount);
-            return (
-              <rect key={`${day.date}-${minute}`} x={minute} y={dayIndex + 0.08} width="1" height="0.84" fill={heatColor(level, future)}>
-                <title>{`${day.label} ${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")} · ${future ? "尚未到达" : `${numberFormatter.format(count)} 条弹幕`}`}</title>
-              </rect>
-            );
-          }))}
-        </svg>
-      </div>
-      <div className="echo-heatmap-legend" aria-hidden="true">
-        <span>少</span><i className="is-0" /><i className="is-1" /><i className="is-2" /><i className="is-3" /><i className="is-4" /><i className="is-5" /><span>多</span>
-      </div>
-      <p className="echo-heatmap-range">{firstDay} 起 · 每个色块代表 1 分钟 · 悬停查看具体弹幕数</p>
+  return <article className="echo-radar-segment">
+    <div className="echo-radar-segment-heading"><strong>{formatRadarMinute(segment.startMinute)} – {formatRadarMinute(segment.endMinute)}</strong><span>弹幕活跃时段 · {numberFormatter.format(segment.totalCount)} 条</span></div>
+    <div className="echo-radar-plot" ref={plotRef}>
+      <svg className="echo-radar-svg" viewBox={`0 0 ${RADAR_WIDTH} ${RADAR_HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={`${formatRadarMinute(segment.startMinute)} 到 ${formatRadarMinute(segment.endMinute)}的弹幕折线图`}>
+        <text className="echo-radar-unit" x={4} y={16}>弹幕 / 分钟</text>
+        {yTicks.map((tick) => {
+          const y = scaleDanmuCountToY(tick, yMax, RADAR_TOP, RADAR_BOTTOM);
+          return <g key={tick}><line className={`echo-radar-grid${tick === 0 ? " is-zero" : ""}`} x1={RADAR_LEFT} x2={RADAR_WIDTH - RADAR_RIGHT} y1={y} y2={y} /><text className="echo-radar-y-tick" x={RADAR_LEFT - 9} y={y + 3} textAnchor="end">{numberFormatter.format(tick)}</text></g>;
+        })}
+        {linePath ? <path className="echo-radar-line" d={linePath} /> : null}
+        {selected ? <g className="echo-radar-focus"><line x1={xForMinute(selected.minuteOfDay)} x2={xForMinute(selected.minuteOfDay)} y1={RADAR_TOP} y2={RADAR_BOTTOM} /><circle cx={xForMinute(selected.minuteOfDay)} cy={scaleDanmuCountToY(selected.messageCount, yMax, RADAR_TOP, RADAR_BOTTOM)} r="5" /></g> : null}
+        <text className="echo-radar-hour" x={RADAR_LEFT} y={211} textAnchor="start">{formatRadarMinute(segment.startMinute)}</text>
+        <text className="echo-radar-hour" x={RADAR_WIDTH - RADAR_RIGHT} y={211} textAnchor="end">{formatRadarMinute(segment.endMinute)}</text>
+        <rect className="echo-radar-hit-area" x={RADAR_LEFT} y={RADAR_TOP} width={RADAR_PLOT_WIDTH} height={RADAR_PLOT_HEIGHT}
+          onPointerDown={(event) => { const bounds = event.currentTarget.getBoundingClientRect(); inspectMinute(event.clientX, bounds.left, bounds.width); }}
+          onPointerMove={(event) => { const bounds = event.currentTarget.getBoundingClientRect(); inspectMinute(event.clientX, bounds.left, bounds.width); }}
+          onPointerLeave={(event) => { if (event.pointerType === "mouse") setHoverMinute(null); }} />
+      </svg>
+      <p className="echo-radar-readout" aria-live="polite">{selected ? `${formatRadarMinute(selected.minuteOfDay)} · ${numberFormatter.format(selected.messageCount)} 条弹幕` : "移动或点按折线，查看具体分钟"}</p>
     </div>
-  );
+  </article>;
+}
+
+function DanmuRadarDayView({ day, label }: { day: DanmuRadarDay; label: string }) {
+  return <section className="echo-radar-day" aria-label={`${label}弹幕雷达`}>
+    <div className="echo-radar-day-heading"><h3>{label} <span>· {day.dateKey.slice(5).replace("-", "/")}</span></h3>{day.segments.length ? <span>{day.segments.length} 段弹幕活跃时段</span> : null}</div>
+    {day.segments.length ? <div className="echo-radar-segments">{day.segments.map((segment) => <DanmuRadarSegmentView
+      key={`${segment.startMinute}-${segment.endMinute}`}
+      segment={segment}
+      minutes={day.minutes.slice(segment.startMinute, segment.endMinute + 1)}
+    />)}</div> : <p className="echo-radar-no-data">暂无已采集弹幕数据</p>}
+  </section>;
+}
+
+function DanmuRadar({ data }: { data: DanmuCountsResponse }) {
+  const days = useMemo(() => createDanmuRadarDays(data), [data]);
+  return <div className="echo-radar-days">{days.map((day, index) => <DanmuRadarDayView key={day.dateKey} day={day} label={["今天", "昨天", "前天"][index] ?? day.dateKey} />)}</div>;
 }
 
 export function DanmuDashboard() {
@@ -158,7 +157,7 @@ export function DanmuDashboard() {
   ), []);
 
   const fetchStableStats = useCallback(async (signal?: AbortSignal) => Promise.all([
-    fetchJson<DanmuCountsResponse>("/api/v1/danmu/message-counts?scope=7d", signal),
+    fetchJson<DanmuCountsResponse>("/api/v1/danmu/message-counts?scope=3d", signal),
     fetchJson<DanmuTopMessagesResponse>("/api/v1/danmu/top-messages", signal),
   ]), []);
 
@@ -220,7 +219,6 @@ export function DanmuDashboard() {
     return () => window.clearInterval(timer);
   }, [live, fetchRealtimeTopMessages]);
 
-  const peak = counts?.summary.peak ?? null;
   const topLabels = danmuTopLabels(topMessages?.scope ?? null);
 
   const topRangeLabel = topMessages?.session
@@ -280,12 +278,12 @@ export function DanmuDashboard() {
       </section>
 
       <section className="echo-section echo-journey" aria-labelledby="echo-journey-title">
-        <header className="echo-section-heading"><div><p>LATEST LIVE</p><h2 id="echo-journey-title">最近 7 天每分钟有多热闹？</h2></div><span>按 1 分钟统计</span></header>
-        {counts ? <MinuteHeatmap data={counts} /> : <div className="echo-empty">正在翻找最近 7 天的热闹……</div>}
-        {peak ? <p className="echo-peak-story">最热闹的是 <b>{formatTime(peak.bucketAt)}</b>，这一分钟冒出了 <b>{numberFormatter.format(peak.messageCount)}</b> 条弹幕。</p> : null}
+        <header className="echo-section-heading"><div><p>CLIP RADAR</p><h2 id="echo-journey-title">弹幕雷达</h2><p className="echo-radar-intro">通过弹幕活跃度，快速定位可能值得剪辑的直播片段。</p></div><span>最近 3 天 · 每分钟更新</span></header>
+        {counts ? <DanmuRadar data={counts} /> : <div className="echo-empty">正在寻找值得回看的片段……</div>}
+        <p className="echo-radar-source-note">统计基于当前已采集弹幕数据。</p>
       </section>
 
-      <details className="echo-data-note"><summary>这些声音和数字是怎么来的？</summary><p>这里展示最近 7 天、按 1 分钟聚合的弹幕热度轨迹。{topLabels.description} 记录虎牙直播间真实普通文本发言次数，不代表点赞、认可度或本站社区热度。历史弹幕与烂梗会放在另一个独立模块。</p><p>页面生成于 {formatTime(counts?.generatedAt ?? live.generatedAt)}，采集状态：{live.room.collectorStatus === "listening" ? "监听中" : live.room.collectorStatus === "idle" ? "待机" : "连接波动"}。</p></details>
+      <details className="echo-data-note"><summary>这些声音和数字是怎么来的？</summary><p>弹幕雷达展示今天、昨天和前天已采集到的逐分钟弹幕数，并将长时间没有已采集弹幕的部分收起。统计基于当前已采集弹幕数据。{topLabels.description} 数字不代表点赞或认可度。</p><p>页面生成于 {formatTime(counts?.generatedAt ?? live.generatedAt)}，采集状态：{live.room.collectorStatus === "listening" ? "监听中" : live.room.collectorStatus === "idle" ? "待机" : "连接波动"}。</p></details>
     </div>
   );
 }

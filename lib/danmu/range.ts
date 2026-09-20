@@ -37,18 +37,18 @@ export function danmuDayWindows(date: string, now = new Date()) {
 }
 
 export function parseDanmuScope(value: string | null): DanmuScope {
-  if (value === "session" || value === "7d" || value === "30d") return value;
+  if (value === "session" || value === "3d" || value === "7d" || value === "30d") return value;
   return "day";
 }
 
 export function createDanmuRange(scope: Exclude<DanmuScope, "session">, now = new Date()) {
   const today = shanghaiDayStart(now);
-  const days = scope === "30d" ? 30 : scope === "7d" ? 7 : 1;
+  const days = scope === "30d" ? 30 : scope === "7d" ? 7 : scope === "3d" ? 3 : 1;
   const from = new Date(today.getTime() - (days - 1) * DAY_MS);
   return {
     from,
     to: now,
-    interval: (scope === "day" ? "5m" : scope === "7d" ? "1m" : "1h") as DanmuInterval,
+    interval: (scope === "day" ? "5m" : scope === "3d" || scope === "7d" ? "1m" : "1h") as DanmuInterval,
   };
 }
 
