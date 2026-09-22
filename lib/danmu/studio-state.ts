@@ -19,6 +19,7 @@ export type StudioState = {
   feed: StudioFeedItem[];
   pending: StudioEvent[];
   paidMessages: StudioPaidMessage[];
+  acknowledgedPaidMessageIds: string[];
   priorityGifts: StudioGiftPriorityItem[];
   seenKeys: string[];
   paused: boolean;
@@ -32,6 +33,7 @@ export type StudioAction =
   | { type: "connection"; state: StudioConnectionState }
   | { type: "event"; event: StudioEvent; receivedAt: number }
   | { type: "paid_snapshot"; items: StudioPaidMessage[]; receivedAt: number }
+  | { type: "acknowledge_paid"; sourceMessageId: string }
   | { type: "reset"; at: number }
   | { type: "resync_complete" }
   | { type: "bootstrap"; value: StudioBootstrapResponse }
@@ -46,6 +48,7 @@ export const initialStudioState: StudioState = {
   feed: [],
   pending: [],
   paidMessages: [],
+  acknowledgedPaidMessageIds: [],
   priorityGifts: [],
   seenKeys: [],
   paused: false,
@@ -89,6 +92,17 @@ function appendSeen(seen: string[], event: StudioEvent) {
   return [...seen, ...eventKeys(event)].slice(-STUDIO_DEDUPE_CAP);
 }
 
+function paidPublishedAt(item: StudioPaidMessage) {
+  return Date.parse(item.display.expireAt) - item.display.totalSec * 1_000;
+}
+
+function sortPaidMessages(items: StudioPaidMessage[]) {
+  return [...items].sort((left, right) => {
+    const timeDifference = paidPublishedAt(left) - paidPublishedAt(right);
+    return timeDifference || left.sourceMessageId.localeCompare(right.sourceMessageId);
+  });
+}
+
 function addEvent(state: StudioState, event: StudioEvent, receivedAt: number): StudioState {
   const keys = eventKeys(event);
   if (keys.some((key) => state.seenKeys.includes(key))
@@ -124,11 +138,25 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       return { ...state, connection: action.state };
     case "event":
       return addEvent(state, action.event, action.receivedAt);
-    case "paid_snapshot":
+    case "paid_snapshot": {
+      const activeIds = new Set(action.items.map((item) => item.sourceMessageId));
+      const acknowledgedPaidMessageIds = state.acknowledgedPaidMessageIds
+        .filter((sourceMessageId) => activeIds.has(sourceMessageId));
+      const acknowledged = new Set(acknowledgedPaidMessageIds);
       return {
         ...state,
-        paidMessages: action.items,
+        paidMessages: sortPaidMessages(action.items.filter((item) => !acknowledged.has(item.sourceMessageId))),
+        acknowledgedPaidMessageIds,
         lastBusinessEventAt: action.items.length ? action.receivedAt : state.lastBusinessEventAt,
+      };
+    }
+    case "acknowledge_paid":
+      return {
+        ...state,
+        paidMessages: state.paidMessages.filter((item) => item.sourceMessageId !== action.sourceMessageId),
+        acknowledgedPaidMessageIds: state.acknowledgedPaidMessageIds.includes(action.sourceMessageId)
+          ? state.acknowledgedPaidMessageIds
+          : [...state.acknowledgedPaidMessageIds, action.sourceMessageId],
       };
     case "reset": {
       const separator: StudioSystemEvent = {

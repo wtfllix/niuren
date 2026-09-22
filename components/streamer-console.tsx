@@ -75,12 +75,22 @@ function connectionDescription(connection: StudioConnectionState) {
   return null;
 }
 
-function PaidCard({ item, now }: { item: StudioPaidMessage; now: number }) {
-  return <article className="studio-paid-card">
-    <header><strong>上头条</strong><span><CircleDollarSign size={16} aria-hidden="true" />{item.payment.huyaCoin.toLocaleString("zh-CN")} 虎牙币</span></header>
-    <p>{item.content}</p>
-    <footer><span>{item.sender.name}</span><b>{paidSecondsLeft(item, now)}s</b></footer>
-  </article>;
+function PaidCard({ item, now, onAcknowledge }: {
+  item: StudioPaidMessage;
+  now: number;
+  onAcknowledge(): void;
+}) {
+  return <button
+    type="button"
+    className="studio-paid-card"
+    onClick={onAcknowledge}
+    aria-label={`标记已回复：${item.sender.name}的上头条`}
+    title="标记已回复"
+  >
+    <span className="studio-paid-head"><strong>上头条</strong><span><CircleDollarSign size={16} aria-hidden="true" />{item.payment.huyaCoin.toLocaleString("zh-CN")} 虎牙币</span></span>
+    <span className="studio-paid-content">{item.content}</span>
+    <span className="studio-paid-foot"><span>{item.sender.name}</span><b>{paidSecondsLeft(item, now)}s</b></span>
+  </button>;
 }
 
 function GiftCard({ event, compact = false }: { event: StudioGiftEvent; compact?: boolean }) {
@@ -358,7 +368,12 @@ export function StreamerConsole() {
     {wakeStatus === "unsupported" ? <p className="studio-capability-alert">当前浏览器不支持屏幕常亮。</p> : null}
 
     {(visiblePaid.length > 0 || latestGift) ? <section className="studio-priority-area" aria-label="优先事件">
-      {visiblePaid.map((item) => <PaidCard key={item.sourceMessageId} item={item} now={now} />)}
+      {visiblePaid.map((item) => <PaidCard
+        key={item.sourceMessageId}
+        item={item}
+        now={now}
+        onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
+      />)}
       {!paidExpanded && state.paidMessages.length > 3 ? <button type="button" className="studio-more-paid" onClick={() => setPaidExpanded(true)}>还有 {state.paidMessages.length - 3} 条上头条 <ChevronDown size={17} /></button> : null}
       {paidExpanded && state.paidMessages.length > 3 ? <button type="button" className="studio-more-paid" onClick={() => setPaidExpanded(false)}>收起</button> : null}
       {latestGift ? <GiftCard event={latestGift} /> : null}

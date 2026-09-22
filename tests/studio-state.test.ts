@@ -24,11 +24,11 @@ function gift(id: string): StudioGiftEvent {
   };
 }
 
-function paid(id: string, expireAt: string): StudioPaidMessage {
+function paid(id: string, expireAt: string, totalSec = 30): StudioPaidMessage {
   return {
     sourceMessageId: id, sender: { uid: id, name: "付费用户", avatar: null }, target: null,
     content: "上头条", payment: { huyaCoin: 500 },
-    display: { level: 1, totalSec: 30, remainingSec: 30, expireAt }, priority: "critical",
+    display: { level: 1, totalSec, remainingSec: 30, expireAt }, priority: "critical",
   };
 }
 
@@ -88,6 +88,27 @@ describe("studio realtime state", () => {
     });
     expect(current.connection).toBe("resyncing");
     expect(current.paidMessages.map((item) => item.sourceMessageId)).toEqual(["current"]);
+  });
+
+  it("sorts paid messages by publish time and keeps acknowledged items hidden", () => {
+    const first = paid("first", "2026-09-22T12:02:00.000Z", 120);
+    const second = paid("second", "2026-09-22T12:02:00.000Z", 60);
+    const snapshot = studioReducer(initialStudioState, {
+      type: "paid_snapshot", items: [second, first], receivedAt: 1,
+    });
+    expect(snapshot.paidMessages.map((item) => item.sourceMessageId)).toEqual(["first", "second"]);
+
+    const acknowledged = studioReducer(snapshot, { type: "acknowledge_paid", sourceMessageId: "first" });
+    expect(acknowledged.paidMessages.map((item) => item.sourceMessageId)).toEqual(["second"]);
+
+    const repeated = studioReducer(acknowledged, {
+      type: "paid_snapshot", items: [second, first], receivedAt: 2,
+    });
+    expect(repeated.paidMessages.map((item) => item.sourceMessageId)).toEqual(["second"]);
+
+    const cleared = studioReducer(repeated, { type: "paid_snapshot", items: [], receivedAt: 3 });
+    const returned = studioReducer(cleared, { type: "paid_snapshot", items: [first], receivedAt: 4 });
+    expect(returned.paidMessages.map((item) => item.sourceMessageId)).toEqual(["first"]);
   });
 
   it("buffers while reading history and merges pending on demand", () => {

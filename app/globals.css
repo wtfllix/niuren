@@ -2574,13 +2574,16 @@ body:has(.site-main.is-studio-workspace)::before { display: none; }
 .studio-status-banner button, .studio-detail-action { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 750; white-space: nowrap; }
 .studio-capability-alert { margin: 0; padding: 7px 14px; color: #6b1e1d; background: #ffe9e6; border-bottom: 1px solid #e7bab6; font-size: 13px; }
 .studio-priority-area { position: sticky; z-index: 100; top: 58px; display: grid; gap: 6px; padding: 8px; background: #eef2ed; border-bottom: 1px solid #bcc7be; }
-.studio-paid-card { padding: 11px 12px 10px; color: #260c0c; background: #fff2ee; border: 3px solid #b93737; border-radius: 10px; }
-.studio-paid-card header, .studio-paid-card footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.studio-paid-card header strong { padding: 3px 8px; color: #fff; background: #a52323; border-radius: 4px; font-size: 13px; }
-.studio-paid-card header span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 850; }
-.studio-paid-card p { margin: 8px 0; font-size: 18px; font-weight: 800; line-height: 1.42; overflow-wrap: anywhere; }
-.studio-paid-card footer { font-size: 13px; }
-.studio-paid-card footer b { color: #922020; font-size: 15px; font-variant-numeric: tabular-nums; }
+.studio-paid-card { display: block; width: 100%; padding: 11px 12px 10px; color: #260c0c; background: #fff2ee; border: 3px solid #b93737; border-radius: 8px; cursor: pointer; font: inherit; text-align: left; }
+.studio-paid-card:hover { background: #ffe7e1; border-color: #982626; }
+.studio-paid-card:focus-visible { outline: 3px solid #173e2b; outline-offset: 2px; }
+.studio-paid-card:active { transform: translateY(1px); }
+.studio-paid-head, .studio-paid-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.studio-paid-head strong { padding: 3px 8px; color: #fff; background: #a52323; border-radius: 4px; font-size: 13px; }
+.studio-paid-head > span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 850; }
+.studio-paid-content { display: block; margin: 8px 0; font-size: 18px; font-weight: 800; line-height: 1.42; overflow-wrap: anywhere; }
+.studio-paid-foot { font-size: 13px; }
+.studio-paid-foot b { color: #922020; font-size: 15px; font-variant-numeric: tabular-nums; }
 .studio-gift-card { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-width: 0; padding: 10px 12px; color: #342300; background: #fff4c9; border: 2px solid #b88618; border-radius: 9px; }
 .studio-gift-card > svg { color: #9a6600; }
 .studio-gift-card div { min-width: 0; }
@@ -2627,7 +2630,7 @@ body:has(.site-main.is-studio-workspace)::before { display: none; }
   .studio-topbar { padding-inline: 8px 6px; }
   .studio-controls { gap: 0; }
   .studio-feed-row { padding-inline: 14px; }
-  .studio-paid-card p { font-size: 17px; }
+  .studio-paid-content { font-size: 17px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
