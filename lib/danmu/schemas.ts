@@ -107,6 +107,20 @@ export const upstreamMessageSchema = z.object({
 
 export const upstreamMessagesSchema = z.array(upstreamMessageSchema);
 
+export const upstreamStudioMessageSchema = z.object({
+  ingest_id: z.string().min(1),
+  room_id: z.string().min(1),
+  session_id: z.string().min(1).nullable(),
+  occurred_at: z.string().datetime({ offset: true }),
+  sender_uid: z.string().min(1).nullable(),
+  sender_name: z.string().min(1),
+  content: z.string().max(1_000),
+  source_message_id: z.string().min(1).nullable().optional(),
+  source_push_message_id: z.string().min(1).nullable().optional(),
+});
+
+export const upstreamStudioMessagesSchema = z.array(upstreamStudioMessageSchema);
+
 export type UpstreamRoom = z.infer<typeof upstreamRoomSchema>;
 export type UpstreamCountItem = z.infer<typeof upstreamCountItemSchema>;
 export type UpstreamTopMessage = z.infer<typeof upstreamTopMessageSchema>;

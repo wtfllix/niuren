@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const layout = readFileSync("app/layout.tsx", "utf8");
+const shell = readFileSync("components/site-shell.tsx", "utf8");
 const home = readFileSync("app/page.tsx", "utf8");
 const component = readFileSync("components/site-doodles.tsx", "utf8");
 const css = readFileSync("app/globals.css", "utf8");
@@ -9,7 +10,9 @@ const css = readFileSync("app/globals.css", "utf8");
 describe("shared site decoration", () => {
   it("mounts once in the root main, not in the homepage", () => {
     expect(layout.match(/<SiteDoodles\s*\/>/g)).toHaveLength(1);
-    expect(layout).toMatch(/<main[^>]*className="site-main">\s*<SiteDoodles\s*\/>\s*\{children\}/);
+    expect(layout).toContain("decorations={<SiteDoodles />}");
+    expect(shell).toMatch(/<main[^>]*className=\{`site-main/);
+    expect(shell).toContain("{studioMode ? null : decorations}");
     expect(home).not.toMatch(/HomeDoodles|SiteDoodles/);
   });
 
