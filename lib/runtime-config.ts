@@ -10,6 +10,10 @@ export function runtimeConfigurationErrors() {
   const niurenNotesEnabled = process.env.NIUREN_NOTES_ENABLED === "true";
   const danmuHotEnabled = process.env.DANMU_HOT_RANKING_ENABLED === "true";
   const authEnabled = process.env.AUTH_ENABLED === "true";
+  const studioEnabled = Boolean(
+    process.env.DANMU_API_BASE_URL?.trim()
+    && process.env.DANMU_EXTERNAL_ROOM_ID?.trim(),
+  );
   const databaseRequired = ratingsEnabled || visitorsEnabled || commentsEnabled || niurenNotesEnabled || danmuHotEnabled || authEnabled;
   const databaseUrl = process.env.DATABASE_URL?.trim();
   const cookieSecret = process.env.RATING_COOKIE_SECRET?.trim();
@@ -72,6 +76,19 @@ export function runtimeConfigurationErrors() {
     }
     const template = Number(process.env.TENCENT_SES_TEMPLATE_ID);
     if (!Number.isSafeInteger(template) || template <= 0) errors.push("邮箱登录需要有效的 TENCENT_SES_TEMPLATE_ID。");
+  }
+  if (studioEnabled) {
+    const studioPassword = process.env.DANMU_STUDIO_PASSWORD?.trim() ?? "";
+    const studioSecret = (
+      process.env.DANMU_STUDIO_SESSION_SECRET
+      ?? process.env.BETTER_AUTH_SECRET
+      ?? process.env.RATING_COOKIE_SECRET
+      ?? ""
+    ).trim();
+    if (!studioPassword) errors.push("启用主播工作台时必须设置 DANMU_STUDIO_PASSWORD。");
+    if (studioSecret.length < 32 || studioSecret.includes("replace-with")) {
+      errors.push("主播工作台会话签名密钥必须至少为 32 个字符。");
+    }
   }
   return errors;
 }

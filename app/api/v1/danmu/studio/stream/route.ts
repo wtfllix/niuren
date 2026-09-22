@@ -1,5 +1,5 @@
-import { getCommentAdminIdentity } from "@/lib/comment-admin";
 import { DanmuApiError } from "@/lib/danmu/client";
+import { hasStudioSession } from "@/lib/danmu/studio-auth";
 import { openDanmuStudioEventStream } from "@/lib/danmu/studio-server";
 
 export const runtime = "nodejs";
@@ -48,7 +48,7 @@ function streamUpstreamBody(body: ReadableStream<Uint8Array>, signal: AbortSigna
 }
 
 export async function GET(request: Request) {
-  if (!await getCommentAdminIdentity(request.headers)) {
+  if (!hasStudioSession(request.headers)) {
     return Response.json(
       { error: { code: "UNAUTHORIZED", message: "没有主播工作台权限" } },
       { status: 401, headers: { "Cache-Control": "private, no-store" } },

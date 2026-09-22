@@ -15,7 +15,7 @@ export function SiteShell({
   music: React.ReactNode;
   footer: React.ReactNode;
 }) {
-  const studioMode = usePathname() === "/danmu/studio";
+  const studioMode = usePathname().startsWith("/danmu/studio");
   return <>
     {studioMode ? null : header}
     <main id="main-content" className={`site-main${studioMode ? " is-studio-workspace" : ""}`}>

@@ -34,6 +34,20 @@ server {
         access_log off;
     }
 
+    # Studio login is the only write endpoint used by the mobile workspace.
+    location = /api/v1/danmu/studio/login {
+        client_max_body_size 1k;
+        limit_except POST { deny all; }
+        proxy_pass http://niuren_nextjs;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_no_cache 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
     # Studio SSE is a single long-lived stream. Keep it out of the ordinary
     # short-request buffering and timeout defaults without changing other APIs.
     location = /api/v1/danmu/studio/stream {

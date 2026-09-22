@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { StreamerConsole } from "@/components/streamer-console";
-import { getCommentAdminIdentity } from "@/lib/comment-admin";
+import { hasStudioSession } from "@/lib/danmu/studio-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,6 @@ export const metadata: Metadata = {
 };
 
 export default async function StreamerStudioPage() {
-  if (!await getCommentAdminIdentity(await headers())) notFound();
+  if (!hasStudioSession(await headers())) redirect("/danmu/studio/login");
   return <div className="studio-page"><StreamerConsole /></div>;
 }

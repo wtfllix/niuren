@@ -1,11 +1,11 @@
-import { getCommentAdminIdentity } from "@/lib/comment-admin";
+import { hasStudioSession } from "@/lib/danmu/studio-auth";
 import { getDanmuStudioBootstrap } from "@/lib/danmu/studio-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!await getCommentAdminIdentity(request.headers)) {
+  if (!hasStudioSession(request.headers)) {
     return Response.json(
       { error: { code: "UNAUTHORIZED", message: "没有主播工作台权限" } },
       { status: 401, headers: { "Cache-Control": "private, no-store" } },

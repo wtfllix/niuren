@@ -9,10 +9,17 @@ const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8")
 describe("studio mobile UI contract", () => {
   it("removes public navigation and omits site chrome in studio mode", () => {
     expect(navigation).not.toContain('href: "/danmu/studio"');
-    expect(shell).toContain('usePathname() === "/danmu/studio"');
+    expect(shell).toContain('usePathname().startsWith("/danmu/studio")');
     expect(shell).toContain("studioMode ? null : header");
     expect(shell).toContain("studioMode ? null : music");
     expect(shell).toContain("studioMode ? null : footer");
+  });
+
+  it("keeps the Studio login form server-posted without putting the password in a URL", () => {
+    const login = readFileSync(new URL("../app/danmu/studio/login/page.tsx", import.meta.url), "utf8");
+    expect(login).toContain('action="/api/v1/danmu/studio/login"');
+    expect(login).toContain('method="post"');
+    expect(login).toContain('type="password"');
   });
 
   it("uses one page scroll container and 44px primary controls", () => {

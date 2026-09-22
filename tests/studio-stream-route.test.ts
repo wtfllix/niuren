@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ identity: vi.fn() }));
-vi.mock("@/lib/comment-admin", () => ({ getCommentAdminIdentity: mocks.identity }));
+const mocks = vi.hoisted(() => ({ authorized: vi.fn() }));
+vi.mock("@/lib/danmu/studio-auth", () => ({ hasStudioSession: mocks.authorized }));
 
 const roomId = "12345678-1234-4234-8234-123456789012";
 const token = "server-only-read-token";
@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.stubEnv("DANMU_API_TOKEN", token);
   vi.stubEnv("ADMIN_API_TOKEN", fallbackToken);
   vi.stubEnv("DANMU_EXTERNAL_ROOM_ID", "studio-room");
-  mocks.identity.mockResolvedValue({ email: "owner@example.com" });
+  mocks.authorized.mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -129,7 +129,7 @@ describe("studio SSE proxy", () => {
   });
 
   it("rejects unauthorized browsers before contacting the listener", async () => {
-    mocks.identity.mockResolvedValueOnce(null);
+    mocks.authorized.mockReturnValueOnce(false);
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     const { GET } = await import("@/app/api/v1/danmu/studio/stream/route");
@@ -141,7 +141,7 @@ describe("studio SSE proxy", () => {
 
 describe("studio bootstrap authorization", () => {
   it("rejects unauthorized browsers before contacting the listener", async () => {
-    mocks.identity.mockResolvedValueOnce(null);
+    mocks.authorized.mockReturnValueOnce(false);
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     const { GET } = await import("@/app/api/v1/danmu/studio/bootstrap/route");
