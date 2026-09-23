@@ -1,0 +1,133 @@
+.niuzai-map-page { padding-block: 48px 96px; }
+.niuzai-map-header { display: flex; justify-content: space-between; align-items: end; gap: 35px; padding: 0 5px 30px; }
+.niuzai-map-eyebrow { color: #98723f; font-size: 10px; font-weight: 800; letter-spacing: .22em; }
+.niuzai-map-heading h1 { margin: 10px 0 8px; font: 700 clamp(43px, 5vw, 69px)/1.1 "Songti SC", "STSong", "Noto Serif CJK SC", serif; letter-spacing: -.065em; }
+.niuzai-map-heading h1 span { position: relative; color: #a86542; }
+.niuzai-map-heading h1 span::after { position: absolute; right: -3px; bottom: -7px; left: 3px; height: 8px; border-top: 3px solid rgba(174, 114, 72, .48); border-radius: 50%; transform: rotate(-3deg); content: ""; }
+.niuzai-map-heading p { margin: 0; color: #5f675c; font-size: 16px; letter-spacing: .03em; }
+.niuzai-map-stats { display: flex; align-items: end; gap: 0; padding: 16px 5px 8px; }
+.niuzai-map-stats div { display: flex; flex-direction: column; min-width: 135px; padding: 0 22px; border-left: 1px solid rgba(88, 93, 70, .2); }
+.niuzai-map-stats strong { color: #4f634b; font: 700 29px/1.2 "Songti SC", "STSong", serif; font-variant-numeric: tabular-nums; }
+.niuzai-map-stats div:last-child strong { color: #ad804b; }
+.niuzai-map-stats span { margin-top: 7px; color: #77796c; font-size: 11px; letter-spacing: .08em; }
+.niuzai-map-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 23px; border: 1px solid rgba(92, 107, 76, .19); border-bottom: 0; border-radius: 24px 24px 0 0; background: rgba(250, 247, 235, .55); color: #777c6a; font-size: 11px; letter-spacing: .04em; }
+.niuzai-map-intro span:first-child { color: #99734c; font-weight: 800; letter-spacing: .12em; white-space: nowrap; }
+.niuzai-map-intro p { margin: 0; }
+.niuzai-map-intro span:last-child { white-space: nowrap; }
+.niuzai-map-board { position: relative; overflow: hidden; min-height: 590px; border: 1px solid rgba(92, 107, 76, .19); border-radius: 0 0 28px 28px; background: radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.58), transparent 70%), linear-gradient(125deg, #f6f1e4, #f9f6ec 56%, #f1eddf); box-shadow: 0 22px 45px rgba(71, 71, 51, .07), inset 0 0 90px rgba(210, 203, 171, .16); }
+.niuzai-map-board::before { position: absolute; inset: 0; background: repeating-linear-gradient(105deg, rgba(135, 107, 60, .018) 0, rgba(135, 107, 60, .018) 1px, transparent 1px, transparent 6px); pointer-events: none; content: ""; }
+.niuzai-map-paper-label { position: absolute; top: 21px; left: 28px; display: flex; flex-direction: column; gap: 3px; color: #8a7b60; font-size: 10px; font-weight: 800; letter-spacing: .13em; transform: rotate(-2deg); pointer-events: none; }
+.niuzai-map-paper-label span { color: #b7ab91; font: 13px "KaiTi", "STKaiti", serif; letter-spacing: .14em; }
+.niuzai-china-svg { display: block; width: 100%; height: auto; min-height: 590px; }
+.niuzai-map-decor { fill: none; stroke: #9caf8e; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .42; }
+.niuzai-map-decor circle { fill: #e9d7a0; stroke: none; opacity: .65; }
+.niuzai-province path { stroke: #83927b; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; cursor: pointer; transition: filter .22s, stroke .22s, stroke-width .22s, opacity .22s; }
+.niuzai-province.is-level-0 path { opacity: .83; }
+.niuzai-province.is-level-1 path { opacity: .87; }
+.niuzai-province.is-level-2 path { opacity: .91; }
+.niuzai-province.is-level-3 path { opacity: .96; }
+.niuzai-province:hover path, .niuzai-province.is-active path { stroke: #5c674b; stroke-width: 2.4; filter: drop-shadow(1px 3px 2px rgba(72, 70, 46, .2)); opacity: 1; }
+.niuzai-province path:focus-visible { outline: none; stroke: #665332; stroke-width: 3.5; filter: drop-shadow(0 2px 3px rgba(70, 59, 36, .3)); }
+.niuzai-province-hit { fill: transparent; cursor: pointer; }
+.niuzai-map-labels { fill: #51634e; font: 15px "KaiTi", "STKaiti", serif; text-anchor: middle; opacity: .86; pointer-events: none; paint-order: stroke; stroke: rgba(247, 244, 232, .75); stroke-width: 2px; }
+.niuzai-map-compass circle { fill: rgba(250, 247, 233, .54); stroke: #acaf93; stroke-width: 1; stroke-dasharray: 2 4; }
+.niuzai-map-compass path { fill: #9d7752; stroke: #9d7752; stroke-width: 1.4; stroke-linecap: round; }
+.niuzai-map-compass text { fill: #968673; font: 11px Georgia, serif; text-anchor: middle; }
+.niuzai-map-seal { position: absolute; right: 37px; bottom: 28px; display: grid; place-content: center; width: 80px; height: 80px; border: 2px solid rgba(162, 105, 78, .46); border-radius: 49% 52% 48% 51%; color: rgba(150, 85, 63, .69); text-align: center; transform: rotate(-11deg); pointer-events: none; }
+.niuzai-map-seal span { font: 700 23px/1 "KaiTi", "STKaiti", serif; }
+.niuzai-map-seal small { margin-top: 6px; font-size: 8px; letter-spacing: .11em; }
+.niuzai-tooltip-position { position: absolute; z-index: 4; width: 268px; max-width: calc(100% - 24px); }
+.niuzai-province-card { width: 100%; padding: 19px 20px 16px; border: 1px solid rgba(112, 113, 80, .35); border-radius: 23px 25px 20px 22px; background: #fffaf0; box-shadow: 0 14px 30px rgba(55, 58, 40, .18), 3px 4px 0 rgba(176, 153, 108, .1); color: #414b3c; }
+.niuzai-province-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #a0835d; font-size: 9px; font-weight: 750; letter-spacing: .13em; }
+.niuzai-province-card-top small { flex: none; padding: 3px 7px; border: 1px solid #d8c69f; border-radius: 10px; color: #8a6d36; background: #f9efcf; font-size: 10px; letter-spacing: 0; }
+.niuzai-province-card h3 { margin: 7px 0 10px; font: 700 27px/1.2 "Songti SC", "STSong", serif; }
+.niuzai-province-main-count { display: flex; align-items: baseline; gap: 7px; color: #6b705e; font-size: 13px; }
+.niuzai-province-main-count > span:first-child { font-size: 20px; }
+.niuzai-province-main-count strong { color: #ad7642; font: 700 31px/1 "Songti SC", "STSong", serif; font-variant-numeric: tabular-nums; }
+.niuzai-province-meta { display: flex; flex-direction: column; gap: 2px; margin-top: 9px; color: #707868; font-size: 11px; }
+.niuzai-province-cities { margin-top: 13px; padding-top: 11px; border-top: 1px dashed rgba(90, 99, 71, .3); }
+.niuzai-province-cities h4 { margin: 0 0 6px; color: #5f6b53; font-size: 11px; letter-spacing: .09em; }
+.niuzai-province-cities ol { margin: 0; padding: 0; list-style: none; counter-reset: cities; }
+.niuzai-province-cities li { display: flex; justify-content: space-between; gap: 15px; padding: 2px 0; color: #5e6557; font-size: 12px; counter-increment: cities; }
+.niuzai-province-cities li span::before { margin-right: 8px; color: #ae9a73; content: counter(cities) "."; }
+.niuzai-province-cities li strong { color: #766a52; font-weight: 650; font-variant-numeric: tabular-nums; }
+.niuzai-province-cities p { margin: 3px 0; color: #878879; font-size: 11px; }
+.niuzai-province-card-link { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 11px; border-top: 1px solid rgba(90, 99, 71, .17); color: #805a35; font-size: 12px; font-weight: 800; }
+.niuzai-province-card-link span { font-size: 18px; line-height: 1; }
+.niuzai-province-card-link:hover { color: #a34838; }
+.niuzai-map-bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-top: 16px; color: #7b7b6b; font-size: 10px; }
+.niuzai-map-bottom p { margin: 0; }
+.niuzai-map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.niuzai-map-legend > span { margin-right: 9px; color: #64745a; font-weight: 750; letter-spacing: .08em; }
+.niuzai-map-legend i { width: 13px; height: 13px; margin-left: 9px; border: 1px solid rgba(101, 112, 84, .42); border-radius: 45% 55% 48% 52%; transform: rotate(-10deg); }
+.niuzai-map-legend i.is-level-0 { background: #dce7cf; }
+.niuzai-map-legend i.is-level-1 { background: #e9dfb8; }
+.niuzai-map-legend i.is-level-2 { background: #edcf8e; }
+.niuzai-map-legend i.is-level-3 { background: #e4be79; }
+.niuzai-location-confirm { display: flex; align-items: center; gap: 14px; margin-top: 33px; padding: 18px 22px; border: 1px solid rgba(134, 143, 107, .28); border-radius: 18px; background: rgba(255, 250, 239, .72); box-shadow: 5px 6px 0 rgba(177, 169, 132, .1); }
+.niuzai-location-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #e4ebd7; color: #809072; font-size: 23px; }
+.niuzai-location-confirm > div:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.niuzai-location-confirm strong { font-size: 14px; }
+.niuzai-location-confirm small { color: #808375; font-size: 10px; }
+.niuzai-location-actions { display: flex; align-items: center; gap: 9px; }
+.niuzai-location-actions button { min-height: 35px; padding: 0 15px; border: 1px solid #bba56e; border-radius: 999px; color: #fffaf0; background: #728168; font-size: 11px; font-weight: 800; cursor: pointer; }
+.niuzai-location-actions button:last-child { color: #69705f; background: transparent; border-color: rgba(101, 112, 84, .3); }
+.niuzai-location-actions button:hover { filter: brightness(.95); }
+.niuzai-location-confirmed { margin: 24px 3px 0; color: #687b5f; font: 16px "KaiTi", "STKaiti", serif; }
+.niuzai-location-dot { pointer-events: none; }
+.niuzai-location-ripple { fill: rgba(231, 196, 104, .34); animation: niuzai-wash 1.8s ease-out both; transform-origin: center; }
+.niuzai-location-ring { fill: #faf1d1; stroke: #d1a854; stroke-width: 2; }
+.niuzai-location-core { fill: #9d6e37; }
+.niuzai-light-message { position: fixed; z-index: 60; right: 24px; bottom: 28px; padding: 13px 20px; border: 1px solid #d0b879; border-radius: 16px; background: #fff9e9; box-shadow: 0 8px 25px rgba(63, 61, 42, .18); color: #715a37; font-size: 14px; }
+@keyframes niuzai-wash { from { opacity: 0; transform: scale(.2); } 55% { opacity: .85; } to { opacity: .3; transform: scale(1.8); } }
+.niuzai-mobile-card { display: none; }
+.niuzai-detail-page { padding-block: 44px 100px; }
+.niuzai-detail-back { display: inline-flex; padding: 9px 0; color: #6c755e; font-size: 13px; font-weight: 750; }
+.niuzai-detail-back:hover { color: #a66243; }
+.niuzai-detail-card { position: relative; overflow: hidden; max-width: 940px; min-height: 540px; margin: 27px auto 0; padding: clamp(32px, 6vw, 70px); border: 1px solid rgba(108, 121, 91, .25); border-radius: 26px; background: radial-gradient(circle at 85% 20%, rgba(225, 234, 210, .8), transparent 40%), #faf6ea; box-shadow: 0 20px 50px rgba(62, 66, 46, .09); }
+.niuzai-detail-card::after { position: absolute; top: 50px; right: 70px; width: 100px; height: 100px; border: 2px solid rgba(170, 105, 70, .18); border-radius: 50%; content: ""; }
+.niuzai-detail-card h1 { margin: 17px 0 10px; font: 700 clamp(42px, 6vw, 68px)/1.1 "Songti SC", "STSong", serif; }
+.niuzai-detail-card > p { margin: 0; color: #727968; font-size: 14px; }
+.niuzai-detail-stats { display: flex; gap: 40px; margin-top: 36px; }
+.niuzai-detail-stats div { display: flex; flex-direction: column; gap: 6px; padding-right: 40px; border-right: 1px solid rgba(89, 103, 76, .23); }
+.niuzai-detail-stats div:last-child { border: 0; }
+.niuzai-detail-stats strong { color: #aa7842; font: 700 37px/1 "Songti SC", "STSong", serif; }
+.niuzai-detail-stats span { color: #6e7568; font-size: 12px; }
+.niuzai-detail-coming { margin-top: 50px; padding-top: 20px; border-top: 1px dashed rgba(106, 115, 85, .25); }
+.niuzai-detail-coming > span { color: #b48c55; font-size: 23px; }
+.niuzai-detail-coming h2 { margin: 4px 0 5px; font: 700 24px "Songti SC", "STSong", serif; }
+.niuzai-detail-coming p { margin: 0; color: #87907d; font-size: 12px; }
+@media (max-width: 900px) {
+  .niuzai-map-header { align-items: start; flex-direction: column; gap: 24px; }
+  .niuzai-map-stats { width: 100%; justify-content: space-between; padding: 0; }
+  .niuzai-map-stats div { flex: 1; min-width: 0; padding: 0 16px; }
+  .niuzai-map-stats div:first-child { padding-left: 0; border: 0; }
+}
+@media (max-width: 760px) {
+  .niuzai-map-page { padding-block: 30px 70px; }
+  .niuzai-map-header { padding-bottom: 24px; }
+  .niuzai-map-heading h1 { font-size: 46px; }
+  .niuzai-map-heading p { font-size: 13px; }
+  .niuzai-map-stats strong { font-size: 25px; }
+  .niuzai-map-stats span { font-size: 9px; }
+  .niuzai-map-intro { padding: 12px 15px; font-size: 10px; }
+  .niuzai-map-intro p { display: none; }
+  .niuzai-map-board { min-height: 475px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; }
+  .niuzai-china-svg { width: 720px; min-width: 720px; min-height: 475px; }
+  .niuzai-map-paper-label { top: 15px; left: 17px; }
+  .niuzai-map-seal { right: 18px; bottom: 16px; width: 60px; height: 60px; }
+  .niuzai-map-seal span { font-size: 17px; }
+  .niuzai-map-seal small { font-size: 6px; }
+  .niuzai-tooltip-position { display: none; }
+  .niuzai-mobile-card { display: block; width: min(100%, 350px); margin: 16px auto 0; }
+  .niuzai-mobile-card .niuzai-province-card { border-radius: 20px; }
+  .niuzai-map-bottom { align-items: start; flex-direction: column; gap: 8px; }
+  .niuzai-location-confirm { align-items: start; flex-wrap: wrap; padding: 15px; }
+  .niuzai-location-actions { width: 100%; padding-left: 55px; }
+  .niuzai-detail-page { padding-block: 26px 70px; }
+  .niuzai-detail-card { min-height: 500px; margin-top: 17px; padding: 32px 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .niuzai-province path { transition: none; }
+  .niuzai-location-ripple { animation: none; }
+}

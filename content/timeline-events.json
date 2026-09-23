@@ -217,7 +217,7 @@
   },
   {
     "id": "event_mu9zait8",
-    "title": "施姐 · 首次线下碰面",
+    "title": "🐑妈 · 首次线下碰面",
     "date": "2026-09-20",
     "location": "苏州",
     "participants": [
@@ -234,6 +234,28 @@
       "video_mu9ziih5_bb3a4f11",
       "video_mu9zitia_ba5031c2",
       "video_mu9ziz1h_debf999f"
+    ],
+    "sources": []
+  },
+  {
+    "id": "event_muep09ry",
+    "title": "🐑妈迷你锅盖 · 烤肉1",
+    "date": "2026-09-22",
+    "location": "苏州",
+    "participants": [
+      "迷你",
+      "锅盖",
+      "🐑妈"
+    ],
+    "summary": "继🌸学之后牛人的一力作--烤肉1",
+    "tags": [
+      "花少"
+    ],
+    "timelinePhoto": "/images/events/event-muep09ry/timeline-1790203926824.png",
+    "videoIds": [
+      "video_muep77xs_1fcd480f",
+      "video_muep7g4k_839a9fd9",
+      "video_muep7rxf_b7a6eb91"
     ],
     "sources": []
   }

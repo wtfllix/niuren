@@ -23,12 +23,15 @@
 | 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
 | 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
+| 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/*`; `data/niuzai-map/china-paths.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
+| 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
 | PUBG 艾伦格、泰戈与米拉玛密室地图 | `app/pubg/page.tsx` | `components/pubg-tool.tsx`; `data/pubg/*-secret-rooms.ts`; `public/images/pubg/erangel-map.webp`（[PUBG 官方底图](https://github.com/pubg/api-assets/blob/master/Assets/Maps/Erangel_Main_High_Res.png)）、`taego-map.png`、`miramar-map.webp`（[PUBG 官方底图](https://github.com/pubg/api-assets/blob/master/Assets/Maps/Miramar_Main_Low_Res.png)）；地图样式位于 `app/globals.css` |
 | 夯拉榜 / 排行榜 | `app/ranking/page.tsx` | `components/ranking-board.tsx`; `lib/ranking-items.ts`, `lib/visitor-client.ts` |
 | 评分统计 | `app/stats/page.tsx` | `components/rating-stats.tsx`, `components/timeline-event-modal.tsx`; `lib/rating-*`, `lib/event-rating-server.ts` |
 | 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
+| 上海冠军赛淘汰赛竞猜 | `app/games/shanghai-2026-playoffs/page.tsx` | `components/shanghai-playoff-prediction.tsx`, `components/shanghai-prediction-shared.tsx`; `lib/shanghai-playoff-bracket.ts`, `lib/shanghai-playoff-server.ts` |
 | 盲排小游戏 | `app/games/blind/page.tsx` | `components/blind-ranking-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
 | 赛程/淘汰赛小游戏 | `app/games/bracket/page.tsx` | `components/bracket-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
@@ -142,11 +145,25 @@ Admin page/API: `app/manage/danmu-hot/page.tsx` -> `components/danmu-hot-manager
 
 Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-counts.sql`, `012-danmu-hot-windows.sql`。
 
+### Streamer mobile studio
+
+Purpose: 主播在手机、户外和移动场景下查看实时弹幕、大额礼物与当前“上头条”状态。
+
+Route: `/danmu/studio` -> `app/danmu/studio/page.tsx` -> `components/streamer-console.tsx`。
+
+Realtime flow: 浏览器 `EventSource` -> `/api/v1/danmu/studio/stream` -> `lib/danmu/studio-server.ts` -> 监听器 `/api/v1/rooms/:id/events`。监听器令牌只在服务端 Authorization Header 中使用；`Last-Event-ID` 由主站原样转发。初次进入及 `reset` 使用 `/api/v1/danmu/studio/bootstrap` 一次性恢复最近 chat 和房间/场次基础信息，不轮询消息。
+
+State and types: `lib/danmu/studio-types.ts`, `lib/danmu/studio-events.ts`, `lib/danmu/studio-state.ts`。`chat` 和 `gift` 进入有上限的 feed；`paid_message_snapshot` 是独立的可替换 active state；阅读锁与暂停只缓冲展示，不关闭 SSE。
+
+Access: `/danmu/studio/login` 将共享密码提交到 `/api/v1/danmu/studio/login`，由 `lib/danmu/studio-auth.ts` 服务端校验并签发 HttpOnly Cookie。页面、stream 和 bootstrap 独立验证该 Cookie；密码与 listener token 均不进入浏览器 URL。主播页通过 `components/site-shell.tsx` 隐藏全站 Header、Footer、音乐和背景装饰。
+
 ### Shanghai Champions prediction and coins
 
 Purpose: 2026 上海冠军赛小组/淘汰赛竞猜、赛程、结果、分数、钻石币层级和竞猜荣誉。
 
 Public page: `app/games/shanghai-2026-group/page.tsx` -> `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`。
+
+Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shanghai-playoff-prediction.tsx`; the Group and Playoffs pages share `components/shanghai-match-schedule.tsx` for match schedule cards, and `components/shanghai-prediction-shared.tsx` for the hero/team marks; fixed double-elimination topology is in `lib/shanghai-playoff-bracket.ts`。
 
 Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`。
 

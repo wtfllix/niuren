@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import {
-  ChevronDown,
+  ChevronRight,
   CircleDollarSign,
   Gift,
   Maximize2,
@@ -33,6 +33,19 @@ import type {
 type WakeLockSentinelLike = EventTarget & { released: boolean; release(): Promise<void> };
 type WakeLockNavigator = Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockSentinelLike> } };
 type WakeStatus = "off" | "on" | "unsupported" | "denied";
+type StudioDrawer = "details" | "paid" | "gift" | null;
+
+const desktopQuery = "(min-width: 1024px)";
+
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getDesktopSnapshot() {
+  return window.matchMedia(desktopQuery).matches;
+}
 
 const connectionLabels: Record<StudioConnectionState, string> = {
   connecting: "连接中",
@@ -75,14 +88,15 @@ function connectionDescription(connection: StudioConnectionState) {
   return null;
 }
 
-function PaidCard({ item, now, onAcknowledge }: {
+function PaidCard({ item, now, compact = false, onAcknowledge }: {
   item: StudioPaidMessage;
   now: number;
+  compact?: boolean;
   onAcknowledge(): void;
 }) {
   return <button
     type="button"
-    className="studio-paid-card"
+    className={`studio-paid-card ${compact ? "is-compact" : "is-full"}`}
     onClick={onAcknowledge}
     aria-label={`标记已回复：${item.sender.name}的上头条`}
     title="标记已回复"
@@ -93,8 +107,8 @@ function PaidCard({ item, now, onAcknowledge }: {
   </button>;
 }
 
-function GiftCard({ event, compact = false }: { event: StudioGiftEvent; compact?: boolean }) {
-  return <article className={`studio-gift-card${compact ? " is-compact" : ""}`}>
+function GiftCard({ event, compact = false, dense = false }: { event: StudioGiftEvent; compact?: boolean; dense?: boolean }) {
+  return <article className={`studio-gift-card${compact ? " is-compact" : ""}${dense ? " is-dense" : ""}`}>
     <Gift size={20} aria-hidden="true" />
     <div><strong>大额礼物 · {event.sender.name}</strong><p>{event.gift.name} × {event.gift.count}</p></div>
     <b>{event.gift.totalHuyaCoin.toLocaleString("zh-CN")} 币</b>
@@ -122,12 +136,12 @@ function FeedRow({ item, now }: { item: StudioFeedItem; now: number }) {
 }
 
 export function StreamerConsole() {
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => false);
   const [state, dispatch] = useReducer(studioReducer, initialStudioState);
   const [now, setNow] = useState(() => Date.now());
   const [retryKey, setRetryKey] = useState(0);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<StudioDrawer>(null);
   const [query, setQuery] = useState("");
-  const [paidExpanded, setPaidExpanded] = useState(false);
   const [wakeStatus, setWakeStatus] = useState<WakeStatus>("off");
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -138,6 +152,7 @@ export function StreamerConsole() {
   const bootstrapControllerRef = useRef<AbortController | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const wakeWantedRef = useRef(false);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
 
   const addDebug = useCallback((line: string) => {
     if (process.env.NODE_ENV !== "development") return;
@@ -300,6 +315,39 @@ export function StreamerConsole() {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
+  useEffect(() => {
+    if (!activeDrawer) return;
+    const body = document.body;
+    const html = document.documentElement;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const scrollY = window.scrollY;
+    const previousBodyPosition = body.style.position;
+    const previousBodyTop = body.style.top;
+    const previousBodyWidth = body.style.width;
+    const previousHtmlOverflow = html.style.overflow;
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.width = "100%";
+    html.style.overflow = "hidden";
+    drawerCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActiveDrawer(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      body.style.position = previousBodyPosition;
+      body.style.top = previousBodyTop;
+      body.style.width = previousBodyWidth;
+      html.style.overflow = previousHtmlOverflow;
+      const previousScrollBehavior = html.style.scrollBehavior;
+      html.style.scrollBehavior = "auto";
+      window.scrollTo(0, scrollY);
+      html.style.scrollBehavior = previousScrollBehavior;
+      previousFocus?.focus();
+    };
+  }, [activeDrawer]);
+
   const filteredFeed = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
     if (!normalized) return state.feed;
@@ -310,9 +358,13 @@ export function StreamerConsole() {
     });
   }, [query, state.feed]);
 
-  const visiblePaid = paidExpanded ? state.paidMessages : state.paidMessages.slice(0, 3);
+  const paidLimit = isDesktop ? 3 : 2;
+  const giftLimit = isDesktop ? 3 : 1;
+  const visiblePaid = state.paidMessages.slice(0, paidLimit);
+  const visibleGifts = state.priorityGifts.slice(0, giftLimit);
   const latestGift = state.priorityGifts[0]?.event ?? null;
   const statusDescription = connectionDescription(state.connection);
+  const desktopPaused = state.connection === "open" && state.paused;
 
   function manualRetry() {
     eventSourceRef.current?.close();
@@ -347,9 +399,13 @@ export function StreamerConsole() {
 
   return <div className="studio-v2" ref={rootRef}>
     <header className="studio-topbar">
-      <div className={`studio-connection is-${state.connection}`} role="status">
+      <div className={`studio-connection is-${state.connection}${desktopPaused ? " is-paused" : ""}`} role="status">
         <span aria-hidden="true" />
-        <div><strong>{connectionLabels[state.connection]}</strong><small>{relativeTime(state.lastBusinessEventAt, now)}</small></div>
+        <div>
+          <strong className="studio-status-mobile">{connectionLabels[state.connection]}</strong>
+          <strong className="studio-status-desktop">{desktopPaused ? "暂停" : connectionLabels[state.connection]}</strong>
+          <small>{relativeTime(state.lastBusinessEventAt, now)}</small>
+        </div>
       </div>
       <div className="studio-controls">
         <button type="button" className={state.paused ? "is-active" : ""} onClick={() => dispatch({ type: "pause", value: !state.paused })} aria-label={state.paused ? "恢复实时展示" : "暂停实时展示"} title={state.paused ? "恢复展示" : "暂停展示"}>
@@ -359,7 +415,7 @@ export function StreamerConsole() {
           <Sun size={20} /><span>{wakeStatus === "on" ? "开" : wakeStatus === "unsupported" ? "×" : wakeStatus === "denied" ? "!" : ""}</span>
         </button>
         {fullscreenSupported ? <button type="button" className={isFullscreen ? "is-active" : ""} onClick={() => void toggleFullscreen()} aria-label={isFullscreen ? "退出全屏" : "进入全屏"} title={isFullscreen ? "退出全屏" : "全屏"}><Maximize2 size={20} /></button> : null}
-        <button type="button" className={detailsOpen ? "is-active" : ""} onClick={() => setDetailsOpen(true)} aria-label="打开工作台详情" title="详情"><MoreHorizontal size={22} /></button>
+        <button type="button" className={activeDrawer === "details" ? "is-active" : ""} onClick={() => setActiveDrawer("details")} aria-label="打开工作台详情" title="详情"><MoreHorizontal size={22} /></button>
       </div>
     </header>
 
@@ -367,47 +423,74 @@ export function StreamerConsole() {
     {wakeStatus === "denied" ? <p className="studio-capability-alert">屏幕常亮申请失败，请检查浏览器权限。</p> : null}
     {wakeStatus === "unsupported" ? <p className="studio-capability-alert">当前浏览器不支持屏幕常亮。</p> : null}
 
-    {(visiblePaid.length > 0 || latestGift) ? <section className="studio-priority-area" aria-label="优先事件">
-      {visiblePaid.map((item) => <PaidCard
-        key={item.sourceMessageId}
-        item={item}
-        now={now}
-        onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
-      />)}
-      {!paidExpanded && state.paidMessages.length > 3 ? <button type="button" className="studio-more-paid" onClick={() => setPaidExpanded(true)}>还有 {state.paidMessages.length - 3} 条上头条 <ChevronDown size={17} /></button> : null}
-      {paidExpanded && state.paidMessages.length > 3 ? <button type="button" className="studio-more-paid" onClick={() => setPaidExpanded(false)}>收起</button> : null}
-      {latestGift ? <GiftCard event={latestGift} /> : null}
+    <div className="studio-workspace-layout">
+    {(isDesktop || visiblePaid.length > 0 || visibleGifts.length > 0) ? <section className="studio-priority-area" aria-label="优先事件">
+      {(isDesktop || visiblePaid.length > 0) ? <section className="studio-priority-group is-paid" aria-label="上头条">
+        {isDesktop ? <h2 className="studio-priority-heading">上头条</h2> : null}
+        {visiblePaid.map((item) => <PaidCard
+          key={item.sourceMessageId}
+          item={item}
+          now={now}
+          compact
+          onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
+        />)}
+        {state.paidMessages.length > paidLimit ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("paid")}>还有 {state.paidMessages.length - paidLimit} 条上头条 <ChevronRight size={15} aria-hidden="true" /></button> : null}
+      </section> : null}
+      {(isDesktop || visibleGifts.length > 0) ? <section className="studio-priority-group is-gift" aria-label="大额礼物">
+        {isDesktop ? <h2 className="studio-priority-heading">大额礼物</h2> : null}
+        {visibleGifts.map(({ event }) => <GiftCard key={event.id} event={event} dense />)}
+        {state.priorityGifts.length > giftLimit ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("gift")}>还有 {state.priorityGifts.length - giftLimit} 个大额礼物 <ChevronRight size={15} aria-hidden="true" /></button> : null}
+      </section> : null}
     </section> : null}
 
-    {(state.paused || state.pending.length > 0) ? <button type="button" className="studio-pending-button" onClick={mergePending}>
-      {state.paused ? "已暂停" : state.readingLocked ? "正在查看历史" : "有新事件"} · {state.pending.length} 条新事件 <span>↑</span>
-    </button> : null}
-
     <main className="studio-feed" aria-label="实时消息">
+      <div className="studio-atmosphere">
+        {isDesktop ? <h2 className="studio-atmosphere-heading">实时弹幕</h2> : null}
+      </div>
       {filteredFeed.length ? filteredFeed.map((item) => <FeedRow key={`${item.eventType}-${item.id}`} item={item} now={now} />) : <div className="studio-empty">
         <MessageCircle size={28} aria-hidden="true" />
         <strong>{query ? "没有匹配的消息" : "等待实时消息"}</strong>
         <span>{state.connection === "open" ? "连接正常，直播间暂时安静" : "正在建立实时连接"}</span>
       </div>}
     </main>
+    </div>
+
+    {(state.paused || state.pending.length > 0) ? <button type="button" className="studio-pending-button" onClick={mergePending}>
+      {state.paused ? "已暂停" : state.readingLocked ? "正在查看历史" : "有新事件"} · {state.pending.length} 条新事件 <span>↑</span>
+    </button> : null}
 
     {state.readingLocked && latestGift ? <div className="studio-gift-toast"><GiftCard event={latestGift} compact /></div> : null}
 
-    {detailsOpen ? <div className="studio-drawer-layer">
-      <button className="studio-drawer-backdrop" type="button" aria-label="关闭详情" onClick={() => setDetailsOpen(false)} />
-      <aside className="studio-drawer" aria-label="工作台详情">
-        <header><strong>工作台详情</strong><button type="button" onClick={() => setDetailsOpen(false)} aria-label="关闭详情"><X size={20} /></button></header>
-        <label className="studio-detail-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索当前消息" /></label>
-        <dl>
-          <div><dt>房间号</dt><dd>{state.bootstrap?.room.roomId ?? "—"}</dd></div>
-          <div><dt>当前场次</dt><dd>{state.bootstrap?.session?.status === "active" ? "进行中" : state.bootstrap?.session ? "已结束" : "—"}</dd></div>
-          <div><dt>本场弹幕</dt><dd>{state.bootstrap?.messageCount?.toLocaleString("zh-CN") ?? "—"}</dd></div>
-          <div><dt>实时连接</dt><dd>{connectionLabels[state.connection]}</dd></div>
-          <div><dt>采集器</dt><dd>{state.bootstrap?.room.collectorStatus ?? "—"}</dd></div>
-          <div><dt>最近事件</dt><dd>{relativeTime(state.lastBusinessEventAt, now)}</dd></div>
-        </dl>
-        {state.bootstrapError ? <p>{state.bootstrapError}</p> : null}
-        <button type="button" className="studio-detail-action" onClick={() => void loadBootstrap()}><RefreshCw size={17} />刷新详情</button>
+    {activeDrawer ? <div className="studio-drawer-layer">
+      <button className="studio-drawer-backdrop" type="button" aria-label="关闭抽屉" onClick={() => setActiveDrawer(null)} />
+      <aside className="studio-drawer" role="dialog" aria-modal="true" aria-label={activeDrawer === "paid" ? "全部上头条" : activeDrawer === "gift" ? "全部大额礼物" : "工作台详情"}>
+        <header><strong>{activeDrawer === "paid" ? "全部上头条" : activeDrawer === "gift" ? "全部大额礼物" : "工作台详情"}</strong><button ref={drawerCloseRef} type="button" onClick={() => setActiveDrawer(null)} aria-label="关闭抽屉"><X size={20} /></button></header>
+        <div className="studio-drawer-body">
+        {activeDrawer === "paid" ? <div className="studio-drawer-list">
+          {state.paidMessages.length ? state.paidMessages.map((item) => <PaidCard
+            key={item.sourceMessageId}
+            item={item}
+            now={now}
+            onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
+          />) : <p className="studio-drawer-empty">当前没有上头条</p>}
+        </div> : null}
+        {activeDrawer === "gift" ? <div className="studio-drawer-list">
+          {state.priorityGifts.length ? state.priorityGifts.map(({ event }) => <GiftCard key={event.id} event={event} />) : <p className="studio-drawer-empty">当前没有大额礼物</p>}
+        </div> : null}
+        {activeDrawer === "details" ? <>
+          <label className="studio-detail-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索当前消息" /></label>
+          <dl>
+            <div><dt>房间号</dt><dd>{state.bootstrap?.room.roomId ?? "—"}</dd></div>
+            <div><dt>当前场次</dt><dd>{state.bootstrap?.session?.status === "active" ? "进行中" : state.bootstrap?.session ? "已结束" : "—"}</dd></div>
+            <div><dt>本场弹幕</dt><dd>{state.bootstrap?.messageCount?.toLocaleString("zh-CN") ?? "—"}</dd></div>
+            <div><dt>实时连接</dt><dd>{connectionLabels[state.connection]}</dd></div>
+            <div><dt>采集器</dt><dd>{state.bootstrap?.room.collectorStatus ?? "—"}</dd></div>
+            <div><dt>最近事件</dt><dd>{relativeTime(state.lastBusinessEventAt, now)}</dd></div>
+          </dl>
+          {state.bootstrapError ? <p>{state.bootstrapError}</p> : null}
+          <button type="button" className="studio-detail-action" onClick={() => void loadBootstrap()}><RefreshCw size={17} />刷新详情</button>
+        </> : null}
+        </div>
       </aside>
     </div> : null}
 

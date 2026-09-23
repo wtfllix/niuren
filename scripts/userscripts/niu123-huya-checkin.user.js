@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三千牛棚 · 虎牙直播间自动打卡
 // @namespace    https://niu123.net/
-// @version      1.3.0
+// @version      1.5.0
 // @description  进入指定虎牙直播间时自动打卡，并查看弹幕实时热榜
 // @match        https://www.huya.com/116864*
 // @match        https://huya.com/116864*
@@ -10,6 +10,7 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_setClipboard
 // @connect      niu123.net
 // @run-at       document-idle
 // ==/UserScript==
@@ -18,14 +19,14 @@
   "use strict";
 
   const API_URL = "https://niu123.net/api/account/check-in/live";
-  const DANMU_LIVE_URL = "https://niu123.net/api/v1/danmu/live";
-  const DANMU_MESSAGES_URL = "https://niu123.net/api/v1/danmu/messages";
   const DANMU_REALTIME_TOP_URL = "https://niu123.net/api/v1/danmu/realtime-top-messages";
   const TOKEN_KEY = "niu_live_checkin_token";
   const LAST_SUCCESS_KEY = "niu_live_checkin_last_success_date";
   const TOAST_ID = "niu-live-checkin-toast";
   const PANEL_ID = "niu-live-danmu-panel";
-  const TOP_WINDOWS = [["1m", "最近 1 分钟"], ["5m", "最近 5 分钟"], ["10m", "最近 10 分钟"]];
+  const PANEL_STYLE_ID = `${PANEL_ID}-styles`;
+  const TOP_WINDOWS = [["15s", "实时"], ["1m", "1 分钟"], ["5m", "5 分钟"], ["10m", "10 分钟"]];
+  const DISPLAY_TOP_WINDOWS = [["1m", "1 分钟"], ["5m", "5 分钟"], ["10m", "10 分钟"]];
   const DEBUG = false;
   let checkinInFlight = false;
   let forcedCheckinPending = false;
@@ -33,15 +34,9 @@
   let lastSeenUrl = location.href;
   let toastTimer;
   let danmuPanel = null;
-  let liveInFlight = false;
-  let messagesInFlight = false;
-  let liveRequestVersion = 0;
-  let messagesRequestVersion = 0;
   let realtimeTopInFlight = false;
   let realtimeTopRequestVersion = 0;
   let realtimeTopInFlightVersion = 0;
-  let liveInFlightVersion = 0;
-  let messagesInFlightVersion = 0;
 
   function debug(message) {
     if (DEBUG) console.info(`[NIU Checkin] ${message}`);
@@ -82,11 +77,112 @@
     toastTimer = setTimeout(() => toast.remove(), 5000);
   }
 
+  function installDanmuPanelStyles() {
+    if (document.getElementById(PANEL_STYLE_ID)) return;
+    const style = document.createElement("style");
+    style.id = PANEL_STYLE_ID;
+    style.textContent = `
+      #${PANEL_ID} {
+        background-color: rgba(35, 72, 58, .82) !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        transition: background-color .18s ease, box-shadow .18s ease !important;
+      }
+      #${PANEL_ID}:hover {
+        background-color: rgba(35, 72, 58, .95) !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, .34) !important;
+      }
+      .niu-danmu-row {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr) minmax(24px, auto) 48px;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 5px 4px;
+        border-top: 1px solid rgba(255, 255, 255, .12);
+        border-radius: 6px;
+        transition: background-color .14s ease;
+      }
+      .niu-danmu-row:hover,
+      .niu-danmu-row:focus-within {
+        background: rgba(255, 255, 255, .06);
+      }
+      .niu-danmu-rank {
+        color: #d8e4d8;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .niu-danmu-content {
+        min-width: 0;
+        margin: 0;
+        padding: 3px 0;
+        overflow-wrap: anywhere;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
+        font: inherit;
+        line-height: 1.4;
+        text-align: left;
+        cursor: pointer;
+      }
+      .niu-danmu-content:hover {
+        color: #fff4cf;
+      }
+      .niu-danmu-content:focus-visible,
+      .niu-danmu-action:focus-visible {
+        outline: 2px solid #f1dfb1;
+        outline-offset: 1px;
+      }
+      .niu-danmu-count {
+        color: #d8e4d8;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .niu-danmu-actions {
+        display: flex;
+        width: 48px;
+        justify-content: flex-end;
+        gap: 3px;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity .14s ease;
+      }
+      .niu-danmu-row:hover .niu-danmu-actions,
+      .niu-danmu-row:focus-within .niu-danmu-actions {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .niu-danmu-action {
+        width: 22px;
+        height: 22px;
+        margin: 0;
+        padding: 0;
+        color: #f8f5ed;
+        background: rgba(255, 255, 255, .08);
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 5px;
+        font: 12px/20px system-ui, sans-serif;
+        text-align: center;
+        cursor: pointer;
+      }
+      .niu-danmu-action:hover {
+        background: rgba(255, 255, 255, .2);
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
   function createDanmuPanel() {
+    if (document.getElementById(PANEL_ID)) return null;
+    installDanmuPanelStyles();
     const panel = document.createElement("aside");
     panel.id = PANEL_ID;
-    panel.setAttribute("aria-label", "三千牛棚弹幕监听");
-    const compactStyle = "all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483646;width:190px;box-sizing:border-box;color:#f8f5ed;background:#23483a;border:1px solid #c7a25a;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);font:13px/1.5 system-ui,sans-serif;";
+    panel.setAttribute("aria-label", "三千牛棚热门弹幕");
+    const compactStyle = "all:initial;position:fixed;right:16px;bottom:16px;z-index:2147483646;width:190px;box-sizing:border-box;color:#f8f5ed;border:1px solid #c7a25a;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);font:13px/1.5 system-ui,sans-serif;";
     panel.style.cssText = compactStyle;
 
     const toggle = document.createElement("button");
@@ -95,63 +191,89 @@
     toggle.setAttribute("aria-controls", `${PANEL_ID}-details`);
     toggle.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;color:inherit;background:transparent;border:0;border-radius:12px;font:inherit;text-align:left;cursor:pointer;";
     const title = document.createElement("span");
-    title.textContent = "🐮 弹幕监听";
+    title.textContent = "🐮 热门弹幕";
     title.style.cssText = "font-weight:700;white-space:nowrap;";
-    const compactStatus = document.createElement("span");
-    compactStatus.textContent = "连接中";
-    compactStatus.style.cssText = "color:#d8e4d8;font-size:11px;white-space:nowrap;";
+    const toggleHint = document.createElement("span");
+    toggleHint.textContent = "›";
+    toggleHint.setAttribute("aria-hidden", "true");
+    toggleHint.style.cssText = "color:#d8e4d8;font-size:18px;line-height:1;white-space:nowrap;";
     toggle.appendChild(title);
-    toggle.appendChild(compactStatus);
+    toggle.appendChild(toggleHint);
 
     const details = document.createElement("div");
     details.id = `${PANEL_ID}-details`;
     details.hidden = true;
-    details.style.cssText = "padding:0 14px 14px;border-top:1px solid rgba(255,255,255,.22);";
-    const status = document.createElement("p");
-    status.textContent = "正在读取监听状态…";
-    status.style.cssText = "margin:12px 0 4px;font-weight:700;";
-    const lastChecked = document.createElement("p");
-    lastChecked.style.cssText = "margin:0 0 10px;color:#d8e4d8;font-size:11px;";
+    details.style.cssText = "padding:12px 14px 14px;border-top:1px solid rgba(255,255,255,.22);";
+    const rankingHeader = document.createElement("div");
+    rankingHeader.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;";
+    const rankingTitle = document.createElement("p");
+    rankingTitle.style.cssText = "margin:0;font-weight:700;";
+    const rankingLabel = document.createElement("span");
+    rankingLabel.textContent = "实时热榜";
+    const rankingUpdatedAt = document.createElement("span");
+    rankingUpdatedAt.style.cssText = "color:#d8e4d8;font-size:10px;font-weight:400;";
+    rankingTitle.appendChild(rankingLabel);
+    rankingTitle.appendChild(rankingUpdatedAt);
     const refresh = document.createElement("button");
     refresh.type = "button";
-    refresh.textContent = "↻ 测试连接";
-    refresh.style.cssText = "display:block;margin:10px 0 0 auto;padding:5px 8px;color:#f8f5ed;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.34);border-radius:7px;font:11px system-ui,sans-serif;cursor:pointer;";
-    const messageTitle = document.createElement("p");
-    messageTitle.textContent = "最近弹幕";
-    messageTitle.style.cssText = "margin:10px 0 6px;font-weight:700;";
-    const messages = document.createElement("ul");
-    messages.style.cssText = "list-style:none;margin:0;padding:0;max-height:min(42vh,260px);overflow-y:auto;font-size:12px;";
-    const rankingTitle = document.createElement("p");
-    rankingTitle.textContent = "实时热榜";
-    rankingTitle.style.cssText = "margin:12px 0 6px;font-weight:700;";
+    refresh.textContent = "↻ 刷新";
+    refresh.style.cssText = "padding:4px 8px;color:#f8f5ed;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.34);border-radius:7px;font:11px system-ui,sans-serif;cursor:pointer;";
+    rankingHeader.appendChild(rankingTitle);
+    rankingHeader.appendChild(refresh);
+
+    const tabs = document.createElement("div");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "弹幕热榜统计时段");
+    tabs.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 10px;padding:3px;background:rgba(0,0,0,.16);border-radius:9px;";
+    const tabButtons = new Map();
+    for (const [windowKey, label] of DISPLAY_TOP_WINDOWS) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.id = `${PANEL_ID}-tab-${windowKey}`;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", `${PANEL_ID}-tabpanel`);
+      tab.textContent = label;
+      tabs.appendChild(tab);
+      tabButtons.set(windowKey, tab);
+    }
+
     const rankings = document.createElement("div");
-    rankings.style.cssText = "display:grid;gap:10px;max-height:min(48vh,320px);overflow-y:auto;";
-    details.appendChild(status);
-    details.appendChild(lastChecked);
-    details.appendChild(refresh);
-    details.appendChild(messageTitle);
-    details.appendChild(messages);
-    details.appendChild(rankingTitle);
+    rankings.id = `${PANEL_ID}-tabpanel`;
+    rankings.setAttribute("role", "tabpanel");
+    rankings.style.cssText = "min-height:42px;max-height:min(55vh,360px);overflow-y:auto;";
+    details.appendChild(rankingHeader);
+    details.appendChild(tabs);
     details.appendChild(rankings);
     panel.appendChild(toggle);
     panel.appendChild(details);
     (document.body || document.documentElement).appendChild(panel);
 
-    const view = { panel, compactStyle, toggle, compactStatus, details, status, lastChecked, refresh, messages, rankings, rankingTitle, expanded: false };
+    const view = {
+      panel, compactStyle, toggle, toggleHint, details, refresh, rankings, rankingUpdatedAt, tabButtons,
+      activeWindow: DISPLAY_TOP_WINDOWS[0][0], realtimeWindows: new Map(), expanded: false,
+    };
+    for (const [windowKey, tab] of tabButtons) {
+      tab.onclick = () => {
+        view.activeWindow = windowKey;
+        renderRealtimeTop(view);
+      };
+    }
+    renderRealtimeTop(view);
     refresh.onclick = () => {
       refresh.disabled = true;
-      refresh.textContent = "连接中…";
-      void Promise.all([refreshDanmuLive(), refreshDanmuMessages(), refreshDanmuRealtimeTop()]).finally(() => {
+      refresh.textContent = "刷新中…";
+      void refreshDanmuRealtimeTop().finally(() => {
         refresh.disabled = false;
-        refresh.textContent = "↻ 测试连接";
+        refresh.textContent = "↻ 刷新";
       });
     };
     toggle.onclick = () => {
       view.expanded = !view.expanded;
       details.hidden = !view.expanded;
       toggle.setAttribute("aria-expanded", String(view.expanded));
+      toggleHint.textContent = view.expanded ? "⌄" : "›";
       panel.style.cssText = `${compactStyle}width:${view.expanded ? "min(340px,calc(100vw - 24px))" : "190px"};`;
-      if (view.expanded) void Promise.all([refreshDanmuMessages(), refreshDanmuRealtimeTop()]);
+      if (view.expanded) void refreshDanmuRealtimeTop();
     };
     return view;
   }
@@ -187,75 +309,166 @@
 
   function listenerErrorMessage(error, fallback) {
     if (error?.status === 429) return "请求过于频繁，请稍后再试";
-    if (error?.status === 503) return "监听器暂时不可用，稍后自动重试";
+    if (error?.status === 503) return "热门弹幕暂时不可用，稍后自动重试";
     return fallback;
   }
 
-  async function refreshDanmuLive() {
-    if (!danmuPanel || !isTargetRoom() || (liveInFlight && liveInFlightVersion === liveRequestVersion)) return false;
-    liveInFlight = true;
-    const requestVersion = ++liveRequestVersion;
-    liveInFlightVersion = requestVersion;
-    try {
-      const data = await requestDanmuJson(DANMU_LIVE_URL);
-      if (requestVersion !== liveRequestVersion || !isTargetRoom()) return false;
-      const room = data?.room;
-      if (!room || !["listening", "idle", "degraded"].includes(room.collectorStatus)) throw new Error("弹幕状态格式暂时不可用");
-      const labels = { listening: "监听中", idle: "待机", degraded: "连接波动" };
-      danmuPanel.compactStatus.textContent = labels[room.collectorStatus];
-      danmuPanel.status.textContent = `采集状态：${labels[room.collectorStatus]}`;
-      danmuPanel.lastChecked.textContent = `服务检查：${formatDanmuTime(room.lastCheckedAt)} · 最近弹幕：${formatDanmuTime(room.lastMessageAt)}`;
-      return true;
-    } catch (error) {
-      if (requestVersion !== liveRequestVersion || !isTargetRoom()) return false;
-      danmuPanel.compactStatus.textContent = "服务不可用";
-      danmuPanel.status.textContent = listenerErrorMessage(error, "弹幕服务暂时不可用，稍后自动重试");
-      danmuPanel.lastChecked.textContent = "";
+  function getHuyaDanmuControls() {
+    return {
+      input: document.querySelector("#player-full-input-txt"),
+      sendButton: document.querySelector("#player-full-input-btn"),
+    };
+  }
+
+  function setHuyaDanmuInputValue(content) {
+    if (typeof content !== "string" || !content.trim()) return null;
+    const { input } = getHuyaDanmuControls();
+    if (!(input instanceof HTMLInputElement)) return null;
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!valueSetter) return null;
+    valueSetter.call(input, content);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return input;
+  }
+
+  function fillHuyaDanmuInput(content) {
+    const input = setHuyaDanmuInputValue(content);
+    if (!input) {
+      showToast("未找到虎牙弹幕输入框");
       return false;
-    } finally {
-      if (liveInFlightVersion === requestVersion) liveInFlight = false;
+    }
+    input.focus();
+    showToast("已填入虎牙输入框");
+    return true;
+  }
+
+  async function copyHuyaDanmu(content) {
+    if (typeof content !== "string" || !content.trim()) {
+      showToast("复制失败");
+      return false;
+    }
+    try {
+      await navigator.clipboard.writeText(content);
+      showToast("已复制");
+      return true;
+    } catch {
+      try {
+        await Promise.resolve(GM_setClipboard(content));
+        showToast("已复制");
+        return true;
+      } catch {
+        showToast("复制失败");
+        return false;
+      }
     }
   }
 
-  async function refreshDanmuMessages() {
-    if (!danmuPanel?.expanded || !isTargetRoom() || (messagesInFlight && messagesInFlightVersion === messagesRequestVersion)) return false;
-    messagesInFlight = true;
-    const requestVersion = ++messagesRequestVersion;
-    messagesInFlightVersion = requestVersion;
-    try {
-      const data = await requestDanmuJson(DANMU_MESSAGES_URL);
-      if (requestVersion !== messagesRequestVersion || !danmuPanel?.expanded || !isTargetRoom()) return false;
-      if (!Array.isArray(data?.items)) throw new Error("弹幕列表格式暂时不可用");
-      danmuPanel.messages.replaceChildren();
-      const recent = data.items.filter((item) => item && typeof item.content === "string" && typeof item.occurredAt === "string").slice(0, 12);
-      if (!recent.length) {
-        const empty = document.createElement("li");
-        empty.textContent = "暂无最近弹幕";
-        danmuPanel.messages.appendChild(empty);
-      }
-      for (const item of recent) {
-        const row = document.createElement("li");
-        row.textContent = `${formatDanmuTime(item.occurredAt)} · ${item.content}`;
-        row.style.cssText = "padding:6px 0;border-top:1px solid rgba(255,255,255,.14);overflow-wrap:anywhere;";
-        danmuPanel.messages.appendChild(row);
-      }
-      return true;
-    } catch (error) {
-      if (requestVersion !== messagesRequestVersion || !danmuPanel?.expanded || !isTargetRoom()) return false;
-      danmuPanel.messages.replaceChildren();
-      const errorRow = document.createElement("li");
-      errorRow.textContent = listenerErrorMessage(error, "最近弹幕暂时无法读取，稍后自动重试");
-      danmuPanel.messages.appendChild(errorRow);
+  async function sendHuyaDanmu(content) {
+    const input = setHuyaDanmuInputValue(content);
+    if (!input) {
+      showToast("未找到虎牙弹幕输入框");
       return false;
-    } finally {
-      if (messagesInFlightVersion === requestVersion) messagesInFlight = false;
     }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const { sendButton } = getHuyaDanmuControls();
+    if (!(sendButton instanceof HTMLElement)) {
+      showToast("未找到虎牙发送按钮");
+      return false;
+    }
+    sendButton.click();
+    showToast("已提交发送");
+    return true;
   }
 
   function validRealtimeTopItem(item) {
     return item && Number.isInteger(item.rank) && item.rank > 0 &&
       typeof item.content === "string" && item.content.trim() &&
       Number.isSafeInteger(item.messageCount) && item.messageCount >= 0;
+  }
+
+  function createRealtimeTopRow(item) {
+    const row = document.createElement("li");
+    row.className = "niu-danmu-row";
+
+    const rank = document.createElement("span");
+    rank.className = "niu-danmu-rank";
+    rank.textContent = String(item.rank);
+
+    const content = document.createElement("button");
+    content.type = "button";
+    content.className = "niu-danmu-content";
+    content.textContent = item.content;
+    content.title = "填入虎牙弹幕输入框";
+    content.setAttribute("aria-label", `填入虎牙弹幕输入框：${item.content}`);
+    content.onclick = () => { fillHuyaDanmuInput(item.content); };
+
+    const count = document.createElement("span");
+    count.className = "niu-danmu-count";
+    count.textContent = new Intl.NumberFormat("zh-CN").format(item.messageCount);
+
+    const actions = document.createElement("span");
+    actions.className = "niu-danmu-actions";
+
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "niu-danmu-action";
+    copy.textContent = "⧉";
+    copy.title = "复制弹幕";
+    copy.setAttribute("aria-label", "复制弹幕");
+    copy.onclick = (event) => {
+      event.stopPropagation();
+      void copyHuyaDanmu(item.content);
+    };
+
+    const send = document.createElement("button");
+    send.type = "button";
+    send.className = "niu-danmu-action";
+    send.textContent = "➤";
+    send.title = "发送弹幕";
+    send.setAttribute("aria-label", "发送弹幕");
+    send.onclick = (event) => {
+      event.stopPropagation();
+      void sendHuyaDanmu(item.content);
+    };
+
+    actions.appendChild(copy);
+    actions.appendChild(send);
+    row.appendChild(rank);
+    row.appendChild(content);
+    row.appendChild(count);
+    row.appendChild(actions);
+    return row;
+  }
+
+  function renderRealtimeTop(view = danmuPanel) {
+    if (!view) return;
+    const activeTabStyle = "padding:6px 4px;color:#23483a;background:#f1dfb1;border:0;border-radius:7px;font:600 12px system-ui,sans-serif;cursor:pointer;";
+    const inactiveTabStyle = "padding:6px 4px;color:#d8e4d8;background:transparent;border:0;border-radius:7px;font:600 12px system-ui,sans-serif;cursor:pointer;";
+    for (const [windowKey, tab] of view.tabButtons) {
+      const selected = windowKey === view.activeWindow;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      tab.style.cssText = selected ? activeTabStyle : inactiveTabStyle;
+    }
+    view.rankings.setAttribute("aria-labelledby", `${PANEL_ID}-tab-${view.activeWindow}`);
+    view.rankings.replaceChildren();
+    const activeWindow = view.realtimeWindows.get(view.activeWindow);
+    const items = Array.isArray(activeWindow?.items)
+      ? activeWindow.items.filter(validRealtimeTopItem).slice(0, 10) : [];
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "该时段暂无弹幕";
+      empty.style.cssText = "margin:8px 0;color:#d8e4d8;font-size:12px;text-align:center;";
+      view.rankings.appendChild(empty);
+      return;
+    }
+    const list = document.createElement("ol");
+    list.style.cssText = "list-style:none;margin:0;padding:0;font-size:12px;";
+    for (const item of items) {
+      list.appendChild(createRealtimeTopRow(item));
+    }
+    view.rankings.appendChild(list);
   }
 
   async function refreshDanmuRealtimeTop() {
@@ -271,38 +484,13 @@
       const windows = new Map(data.windows
         .filter((item) => item && TOP_WINDOWS.some(([key]) => key === item.window))
         .map((item) => [item.window, item]));
-      danmuPanel.rankings.replaceChildren();
-      for (const [windowKey, label] of TOP_WINDOWS) {
-        const section = document.createElement("section");
-        section.style.cssText = "padding:8px 0;border-top:1px solid rgba(255,255,255,.14);";
-        const heading = document.createElement("strong");
-        heading.textContent = label;
-        section.appendChild(heading);
-        const items = Array.isArray(windows.get(windowKey)?.items)
-          ? windows.get(windowKey).items.filter(validRealtimeTopItem).slice(0, 10) : [];
-        if (!items.length) {
-          const empty = document.createElement("p");
-          empty.textContent = "暂无弹幕";
-          empty.style.cssText = "margin:4px 0 0;color:#d8e4d8;font-size:12px;";
-          section.appendChild(empty);
-        } else {
-          const list = document.createElement("ol");
-          list.style.cssText = "margin:4px 0 0;padding-left:22px;font-size:12px;";
-          for (const item of items) {
-            const row = document.createElement("li");
-            row.textContent = `${item.content} · ${new Intl.NumberFormat("zh-CN").format(item.messageCount)} 次`;
-            row.style.cssText = "padding:3px 0;overflow-wrap:anywhere;";
-            list.appendChild(row);
-          }
-          section.appendChild(list);
-        }
-        danmuPanel.rankings.appendChild(section);
-      }
-      danmuPanel.rankingTitle.textContent = `实时热榜 · ${formatDanmuTime(data.asOf || data.generatedAt)}`;
+      danmuPanel.realtimeWindows = windows;
+      danmuPanel.rankingUpdatedAt.textContent = ` · 更新 ${formatDanmuTime(data.asOf || data.generatedAt)}`;
+      renderRealtimeTop();
       return true;
     } catch (error) {
       if (requestVersion !== realtimeTopRequestVersion || !danmuPanel?.expanded || !isTargetRoom()) return false;
-      danmuPanel.rankingTitle.textContent = listenerErrorMessage(error, "实时热榜暂时无法读取，稍后自动重试");
+      danmuPanel.rankingUpdatedAt.textContent = ` · ${listenerErrorMessage(error, "暂时无法读取，稍后自动重试")}`;
       danmuPanel.rankings.replaceChildren();
       return false;
     } finally {
@@ -312,8 +500,6 @@
 
   function syncDanmuPanel() {
     if (!isTargetRoom()) {
-      liveRequestVersion += 1;
-      messagesRequestVersion += 1;
       realtimeTopRequestVersion += 1;
       if (danmuPanel) {
         danmuPanel.panel.hidden = true;
@@ -321,11 +507,13 @@
       }
       return;
     }
-    if (!danmuPanel) danmuPanel = createDanmuPanel();
+    if (!danmuPanel) {
+      const createdPanel = createDanmuPanel();
+      if (!createdPanel) return;
+      danmuPanel = createdPanel;
+    }
     danmuPanel.panel.hidden = false;
     danmuPanel.panel.style.display = "block";
-    void refreshDanmuLive();
-    if (danmuPanel.expanded) void refreshDanmuMessages();
     if (danmuPanel.expanded) void refreshDanmuRealtimeTop();
   }
 
@@ -435,9 +623,9 @@
       runAutoCheckin();
     });
     GM_registerMenuCommand("🔗 测试三千牛棚连接", () => { void runCheckin({ force: true }); });
-    GM_registerMenuCommand("📡 测试弹幕监听连接", () => {
+    GM_registerMenuCommand("🔥 打开并刷新热门弹幕", () => {
       if (!isTargetRoom()) {
-        showToast("请先进入指定虎牙直播间，再测试弹幕监听连接");
+        showToast("请先进入指定虎牙直播间，再打开热门弹幕");
         return;
       }
       if (!danmuPanel) syncDanmuPanel();
@@ -445,6 +633,7 @@
         danmuPanel.expanded = true;
         danmuPanel.details.hidden = false;
         danmuPanel.toggle.setAttribute("aria-expanded", "true");
+        danmuPanel.toggleHint.textContent = "⌄";
         danmuPanel.panel.style.cssText = `${danmuPanel.compactStyle}width:min(340px,calc(100vw - 24px));`;
         danmuPanel.refresh.click();
       }
@@ -467,13 +656,8 @@
       runAutoCheckin();
     }, 1500);
     setInterval(() => {
-      if (!isTargetRoom()) return;
-      void refreshDanmuLive();
-      if (danmuPanel?.expanded) {
-        void refreshDanmuMessages();
-        void refreshDanmuRealtimeTop();
-      }
-    }, 15000);
+      if (isTargetRoom() && danmuPanel?.expanded) void refreshDanmuRealtimeTop();
+    }, 2000);
   }
 
   main();

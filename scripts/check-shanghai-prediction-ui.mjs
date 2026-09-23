@@ -25,7 +25,7 @@ function payload(phase, predictions = []) {
     { id: "match-tbd", stage: "胜者组", startsAt: null, status: "scheduled", teamAScore: null, teamBScore: null, bestOf: 3, teamA: null, teamB: null },
   ];
   return {
-    tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z", predictionLockAt: phase === "open" ? "2099-09-24T04:00:00.000Z" : "2026-09-24T04:00:00.000Z", phase, serverTime: "2026-09-24T02:00:00.000Z" },
+    tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z", predictionLockAt: phase === "open" ? "2026-09-25T04:00:00.000Z" : "2026-09-24T04:00:00.000Z", phase, serverTime: "2026-09-24T02:00:00.000Z" },
     groups,
     predictionStats: groups.map((group) => ({
       groupId: group.id,
@@ -38,9 +38,15 @@ function payload(phase, predictions = []) {
 }
 
 const browser = await chromium.launch({ headless: true });
+async function fixtureContext(viewport) {
+  const context = await browser.newContext({ viewport });
+  await context.route("**/api/v1/visitors", (route) => route.fulfill({ json: { enabled: true, count: 128 } }));
+  return context;
+}
 try {
+  const groupHeroMetrics = new Map();
   for (const viewport of [{ width: 1365, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
-    const context = await browser.newContext({ viewport });
+    const context = await fixtureContext(viewport);
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -56,6 +62,11 @@ try {
     });
     await page.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: payload("open", predictions) }));
     await page.goto(`${baseURL}/games/shanghai-2026-group`);
+    groupHeroMetrics.set(viewport.width, await page.locator(".sh-event-panel").evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return { width: rect.width, height: rect.height, paddingLeft: style.paddingLeft, paddingRight: style.paddingRight, borderRadius: style.borderRadius };
+    }));
     await expect(page.getByRole("heading", { name: "2026 上海冠军赛" })).toBeVisible();
     await expect(page.locator(".sh-countdown strong")).toContainText(/\d+ 秒/);
     await expect(page.locator(".sh-progress, .sh-event-note")).toHaveCount(0);
@@ -241,7 +252,282 @@ try {
     await context.close();
   }
 
-  const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+  const playoffTeams = groups.flatMap((group) => group.teams.slice(0, 2));
+  const playoffSeeds = playoffTeams.map((team, index) => ({ slotKey: `T${index + 1}`, team }));
+  const playoffMatchKeys = ["WB1", "WB2", "WB3", "WB4", "LB1", "LB2", "WB5", "WB6", "LB3", "LB4", "WB7", "LB5", "LB6", "GF"];
+  let completePlayoffPicks = {};
+  for (const viewport of [{ width: 1365, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+    const playoffContext = await fixtureContext(viewport);
+    const playoffPage = await playoffContext.newPage();
+    const errors = [];
+    let savedPicks = {};
+    playoffPage.on("pageerror", (error) => errors.push(error.message));
+    const playoffPayload = () => ({
+      tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", status: "published", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z" },
+      serverTime: new Date().toISOString(),
+      predictionWindow: { openAt: new Date(Date.now() - 60_000).toISOString(), lockAt: new Date(Date.now() + 86_400_000).toISOString(), status: "open", canModify: true },
+      seedStatus: { ready: true, count: 8 }, seeds: playoffSeeds, qualifiedTeams: playoffTeams,
+      matches: playoffMatchKeys.map((matchKey) => ({ matchKey, teamA: null, teamB: null, myPrediction: savedPicks[matchKey] ? playoffTeams.find((team) => team.id === savedPicks[matchKey]) : null, actualTeamA: null, actualTeamB: null, actualWinner: null })),
+      myPredictionComplete: Object.keys(savedPicks).length === 14, myPredictionUpdatedAt: Object.keys(savedPicks).length === 14 ? new Date().toISOString() : null,
+      participantCount: 29, authenticated: true,
+      score: { groupScore: 8, quarterfinalScore: 0, semifinalScore: 0, finalScore: 0, totalScore: 8, coinTier: "bronze" },
+      scoringStatus: { finalFourReady: false, grandFinalistsReady: false, championReady: false },
+    });
+    await playoffPage.route("**/api/v1/tournaments/shanghai-2026/predictions/playoffs", async (route) => {
+      savedPicks = route.request().postDataJSON().picks;
+      await route.fulfill({ json: { saved: true, matchCount: 14 } });
+    });
+    await playoffPage.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: payload("open") }));
+    await playoffPage.route("**/api/v1/tournaments/shanghai-2026/playoffs", (route) => route.fulfill({ json: playoffPayload() }));
+    await playoffPage.goto(`${baseURL}/games/shanghai-2026-playoffs`);
+    expect(await playoffPage.locator(".sh-event-panel").evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return { width: rect.width, height: rect.height, paddingLeft: style.paddingLeft, paddingRight: style.paddingRight, borderRadius: style.borderRadius };
+    })).toEqual(groupHeroMetrics.get(viewport.width));
+    await expect(playoffPage.getByRole("heading", { name: "2026 上海冠军赛" })).toBeVisible();
+    await expect(playoffPage.getByRole("heading", { name: "淘汰赛预测", exact: true })).toBeVisible();
+    await expect(playoffPage.getByText("0 / 14", { exact: true })).toBeVisible();
+    await expect(playoffPage.locator(".sh-schedule .sh-match-card")).toHaveCount(1);
+    const bracketGeometry = await playoffPage.evaluate(() => {
+      const nodes = [...document.querySelectorAll(".sh-playoff-match")];
+      const buttons = [...document.querySelectorAll(".sh-playoff-team-node")];
+      const orbs = [...document.querySelectorAll(".sh-playoff-team-orb")];
+      const viewport = document.querySelector(".sh-playoff-bracket-viewport");
+      return {
+        nodeSizes: [...new Set(nodes.map((node) => `${node.getBoundingClientRect().width}x${node.getBoundingClientRect().height}`))],
+        buttonSizes: [...new Set(buttons.map((button) => `${button.getBoundingClientRect().width}x${button.getBoundingClientRect().height}`))],
+        orbDiameters: [...new Set(orbs.map((orb) => Math.round(orb.getBoundingClientRect().width)))],
+        locallyScrollable: viewport ? viewport.scrollWidth > viewport.clientWidth : true,
+      };
+    });
+    expect(bracketGeometry.nodeSizes).toEqual([viewport.width >= 1200 ? "124x160" : `${viewport.width - 28}x118`]);
+    expect(bracketGeometry.buttonSizes).toEqual([viewport.width >= 1200 ? "76x72" : "88x82"]);
+    expect(bracketGeometry.orbDiameters).toEqual([48]);
+    if (viewport.width >= 1200) expect(bracketGeometry.locallyScrollable).toBe(false);
+    const matchNode = (key) => playoffPage.locator(`[data-match-key="${key}"]`);
+    await expect(matchNode("WB5").locator("button").first()).toBeDisabled();
+    await matchNode("WB1").locator("button").first().focus();
+    await playoffPage.keyboard.press("Enter");
+    await matchNode("WB2").locator("button").first().click();
+    await expect(matchNode("WB1").locator("button").first()).toHaveAttribute("aria-pressed", "true");
+    await expect(playoffPage.locator(".sh-playoff-connectors path[data-from=WB1][data-to=WB5]")).toHaveClass(/is-predicted/);
+    await expect(matchNode("WB5")).toContainText("NRG");
+    await expect(matchNode("LB1")).toContainText("G2");
+    await expect(matchNode("WB5").locator("button").first()).toBeEnabled();
+    for (let index = 0; index < 12; index += 1) {
+      const nextMatch = playoffPage.locator(".sh-playoff-match:not(.is-picked)").filter({ has: playoffPage.locator("button:not([disabled])") }).first();
+      await expect(nextMatch).toBeVisible();
+      await nextMatch.locator("button:not([disabled])").first().click();
+    }
+    await expect(playoffPage.getByText("14 / 14", { exact: true })).toBeVisible();
+    const saveButton = playoffPage.getByRole("button", { name: "保存淘汰赛预测" });
+    await expect(saveButton).toBeEnabled();
+    await matchNode("WB1").locator("button").nth(1).click();
+    await expect(playoffPage.getByText("14 / 14", { exact: true })).toHaveCount(0);
+    for (let index = 0; index < 14; index += 1) {
+      if (await playoffPage.getByText("14 / 14", { exact: true }).count()) break;
+      const nextMatch = playoffPage.locator(".sh-playoff-match:not(.is-picked)").filter({ has: playoffPage.locator("button:not([disabled])") }).first();
+      await nextMatch.locator("button:not([disabled])").first().click();
+    }
+    await playoffPage.getByRole("button", { name: "保存淘汰赛预测" }).click();
+    await expect(playoffPage.getByText("淘汰赛完整预测已保存", { exact: true })).toBeVisible();
+    expect(Object.keys(savedPicks)).toHaveLength(14);
+    completePlayoffPicks = { ...savedPicks };
+    await playoffPage.reload();
+    await expect(playoffPage.getByText("14 / 14", { exact: true })).toBeVisible();
+    await expect(playoffPage.locator(".sh-playoff-match.is-picked")).toHaveCount(14);
+    await expect(playoffPage.getByText(/最后保存：/)).toBeVisible();
+    expect(await playoffPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (viewport.width <= 760) {
+      expect(await playoffPage.locator(".sh-playoff-lane").first().evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      expect(await playoffPage.locator(".sh-playoff-match > button").evaluateAll((buttons) => buttons.every((button) => button.getBoundingClientRect().height >= 44))).toBe(true);
+      expect(await playoffPage.locator(".sh-playoff-lane").evaluateAll((lanes) => lanes.map((lane) => lane.querySelector("h3")?.textContent))).toEqual(["胜者组", "败者组", "总决赛"]);
+    }
+    await playoffPage.screenshot({ path: `${output}/playoffs-${viewport.width}.png`, fullPage: true });
+    expect(errors).toEqual([]);
+    await playoffContext.close();
+  }
+
+  const waitingContext = await fixtureContext({ width: 390, height: 844 });
+  const waitingPage = await waitingContext.newPage();
+  await waitingPage.route("**/api/v1/tournaments/shanghai-2026/playoffs", (route) => route.fulfill({ json: {
+    tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", status: "published", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z" },
+    serverTime: new Date().toISOString(), predictionWindow: { openAt: null, lockAt: null, status: "upcoming", canModify: false },
+    seedStatus: { ready: false, count: 0 }, seeds: [], qualifiedTeams: playoffTeams.slice(0, 2), matches: [], myPredictionComplete: false, myPredictionUpdatedAt: null,
+    participantCount: 0, authenticated: false, score: null, scoringStatus: { finalFourReady: false, grandFinalistsReady: false, championReady: false },
+  } }));
+  await waitingPage.goto(`${baseURL}/games/shanghai-2026-playoffs`);
+  await expect(waitingPage.getByRole("heading", { name: "已有 2 / 8 支战队晋级" })).toBeVisible();
+  await expect(waitingPage.getByText("当前晋级情况：2 / 8")).toBeVisible();
+  expect(await waitingPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await waitingPage.screenshot({ path: `${output}/playoffs-waiting-390.png`, fullPage: true });
+  await waitingContext.close();
+
+  const stateContext = await fixtureContext({ width: 1365, height: 900 });
+  const statePage = await stateContext.newPage();
+  let visualState = "A";
+  const stateDefinitions = {
+    A: { qualified: 0, seedsReady: false, status: "upcoming", picks: {}, saved: false },
+    B: { qualified: 4, seedsReady: false, status: "upcoming", picks: {}, saved: false },
+    C: { qualified: 8, seedsReady: false, status: "upcoming", picks: {}, saved: false },
+    D: { qualified: 8, seedsReady: true, status: "upcoming", picks: {}, saved: false },
+    E: { qualified: 8, seedsReady: true, status: "open", picks: {}, saved: false },
+    F: { qualified: 8, seedsReady: true, status: "open", picks: Object.fromEntries(playoffMatchKeys.slice(0, 6).map((key) => [key, completePlayoffPicks[key]])), saved: false },
+    G: { qualified: 8, seedsReady: true, status: "open", picks: completePlayoffPicks, saved: false },
+    H: { qualified: 8, seedsReady: true, status: "open", picks: completePlayoffPicks, saved: true },
+    I: { qualified: 8, seedsReady: true, status: "locked", picks: completePlayoffPicks, saved: true },
+    J: { qualified: 8, seedsReady: true, status: "locked", picks: completePlayoffPicks, saved: true, actual: "partial" },
+    K: { qualified: 8, seedsReady: true, status: "locked", picks: completePlayoffPicks, saved: true, actual: "partial", finalFour: true },
+    L: { qualified: 8, seedsReady: true, status: "locked", picks: completePlayoffPicks, saved: true, actual: "partial", finalFour: true, grandFinalists: true },
+    M: { qualified: 8, seedsReady: true, status: "locked", picks: completePlayoffPicks, saved: true, actual: "complete", finalFour: true, grandFinalists: true, champion: true },
+  };
+  const statePayload = () => {
+    const state = stateDefinitions[visualState];
+    const open = state.status === "open";
+    const upcoming = state.status === "upcoming";
+    const myPick = (matchKey) => state.picks[matchKey] ? playoffTeams.find((team) => team.id === state.picks[matchKey]) : null;
+    return {
+      tournament: { id: "champions-shanghai-2026", slug: "shanghai-2026", name: "2026 无畏契约上海冠军赛", status: "published", startAt: "2026-09-23T16:00:00.000Z", endAt: "2026-10-18T16:00:00.000Z" },
+      serverTime: new Date().toISOString(),
+      predictionWindow: {
+        openAt: !state.seedsReady ? null : upcoming ? new Date(Date.now() + 86_400_000).toISOString() : new Date(Date.now() - 120_000).toISOString(),
+        lockAt: !state.seedsReady ? null : open || upcoming ? new Date(Date.now() + 172_800_000).toISOString() : new Date(Date.now() - 60_000).toISOString(),
+        status: state.status,
+        canModify: open,
+      },
+      seedStatus: { ready: state.seedsReady, count: state.seedsReady ? 8 : 0 },
+      seeds: state.seedsReady ? playoffSeeds : [],
+      qualifiedTeams: playoffTeams.slice(0, state.qualified),
+      matches: playoffMatchKeys.map((matchKey, index) => {
+        const predicted = myPick(matchKey);
+        const different = playoffTeams.find((team) => team.id !== predicted?.id) ?? null;
+        const hasActual = state.actual === "complete" || state.actual === "partial" && index < 2;
+        const pending = state.actual === "partial" && index === 2;
+        return {
+          matchKey,
+          teamA: null,
+          teamB: null,
+          myPrediction: predicted,
+          actualTeamA: hasActual || pending ? playoffTeams[0] : null,
+          actualTeamB: hasActual || pending ? playoffTeams[1] : null,
+          actualWinner: hasActual ? state.actual === "complete" || index === 0 ? predicted : different : null,
+        };
+      }),
+      myPredictionComplete: state.saved,
+      myPredictionUpdatedAt: state.saved ? "2026-09-30T04:30:00.000Z" : null,
+      participantCount: state.saved ? 31 : 29,
+      authenticated: true,
+      score: {
+        groupScore: 8,
+        quarterfinalScore: state.finalFour ? 8 : 0,
+        semifinalScore: state.grandFinalists ? 6 : 0,
+        finalScore: state.champion ? 4 : 0,
+        totalScore: 8 + (state.finalFour ? 8 : 0) + (state.grandFinalists ? 6 : 0) + (state.champion ? 4 : 0),
+        coinTier: state.champion ? "diamond" : state.finalFour ? "silver" : "bronze",
+      },
+      scoringStatus: { finalFourReady: Boolean(state.finalFour), grandFinalistsReady: Boolean(state.grandFinalists), championReady: Boolean(state.champion) },
+    };
+  };
+  await statePage.route("**/api/v1/tournaments/shanghai-2026/playoffs", (route) => route.fulfill({ json: statePayload() }));
+  for (const state of Object.keys(stateDefinitions)) {
+    visualState = state;
+    await statePage.goto(`${baseURL}/games/shanghai-2026-playoffs`);
+    expect(await statePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (state === "A") await expect(statePage.getByRole("heading", { name: "淘汰赛对阵尚未确定" })).toBeVisible();
+    if (state === "B") await expect(statePage.getByRole("heading", { name: "已有 4 / 8 支战队晋级" })).toBeVisible();
+    if (state === "C") await expect(statePage.getByRole("heading", { name: "8 支晋级战队已确定" })).toBeVisible();
+    if (state === "D") await expect(statePage.getByText(/预测将于.*开放/)).toBeVisible();
+    if (state === "E") {
+      await expect(statePage.getByText("0 / 14", { exact: true })).toBeVisible();
+      await expect(statePage.getByRole("button", { name: "保存淘汰赛预测" })).toBeDisabled();
+    }
+    if (state === "F") await expect(statePage.getByText("6 / 14", { exact: true })).toBeVisible();
+    if (state === "G") {
+      await expect(statePage.getByText("14 / 14", { exact: true })).toBeVisible();
+      await expect(statePage.getByRole("button", { name: "保存淘汰赛预测" })).toBeEnabled();
+    }
+    if (state === "H") await expect(statePage.getByRole("button", { name: "保存全部修改" })).toBeVisible();
+    if (state === "I") await expect(statePage.getByText("预测已锁定 · 等待赛果")).toBeVisible();
+    if (state === "J") {
+      await expect(statePage.getByLabel("预测正确").first()).toBeVisible();
+      await expect(statePage.getByLabel("预测不同").first()).toBeVisible();
+      await expect(statePage.getByLabel("实际赛果待确认").first()).toBeVisible();
+    }
+    if (state === "K") await expect(statePage.getByLabel("各阶段得分")).toContainText("八强8/ 8");
+    if (state === "L") await expect(statePage.getByLabel("各阶段得分")).toContainText("半决赛6/ 6");
+    if (state === "M") {
+      await expect(statePage.getByText(/全部结束/)).toBeVisible();
+      await expect(statePage.getByLabel("各阶段得分")).toContainText("决赛4/ 4");
+      await expect(statePage.locator(".sh-playoff-match.has-result")).toHaveCount(14);
+      await expect(statePage.locator(".sh-playoff-team-node.is-actual")).toHaveCount(14);
+    }
+    await statePage.screenshot({ path: `${output}/playoffs-state-${state}-1365.png`, fullPage: true });
+  }
+  await stateContext.close();
+
+  const adminContext = await fixtureContext({ width: 1365, height: 900 });
+  const adminPage = await adminContext.newPage();
+  const adminResults = {};
+  const seedTeam = (slot) => playoffSeeds.find((seed) => seed.slotKey === slot)?.team ?? null;
+  const firstRoundSides = {
+    WB1: [seedTeam("T1"), seedTeam("T2")], WB2: [seedTeam("T3"), seedTeam("T4")],
+    WB3: [seedTeam("T5"), seedTeam("T6")], WB4: [seedTeam("T7"), seedTeam("T8")],
+  };
+  const loserOf = (matchKey) => firstRoundSides[matchKey]?.find((team) => team?.id !== adminResults[matchKey]?.id) ?? null;
+  const adminMatches = () => playoffMatchKeys.map((matchKey) => {
+    let sides = firstRoundSides[matchKey] ?? [null, null];
+    if (matchKey === "WB5" && adminResults.WB1 && adminResults.WB2) sides = [adminResults.WB1, adminResults.WB2];
+    if (matchKey === "LB1" && adminResults.WB1 && adminResults.WB2) sides = [loserOf("WB1"), loserOf("WB2")];
+    return { matchKey, actualTeamA: sides[0], actualTeamB: sides[1], actualWinner: adminResults[matchKey] ?? null };
+  });
+  const adminPayload = () => ({
+    tournament: { status: "published", phase: "locked", predictionLockAt: "2026-09-24T04:00:00.000Z", updatedBy: "ui@example.com" },
+    groups, matches: [], availableTeams: groups.flatMap((group) => group.teams), results: [], participantCount: 128,
+    playoffs: {
+      predictionWindow: { openAt: "2026-09-30T04:00:00.000Z", lockAt: "2026-10-01T04:00:00.000Z", status: "locked" },
+      seedStatus: { ready: true, count: 8 }, seeds: playoffSeeds, qualifiedTeams: playoffTeams, matches: adminMatches(),
+    },
+  });
+  await adminPage.route("**/api/manage/tournaments/shanghai-2026", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: adminPayload() });
+    const body = route.request().postDataJSON();
+    if (body.action === "playoff-match-result") {
+      const current = adminResults[body.matchKey];
+      if (body.matchKey === "WB1" && current && current.id !== body.winnerTeamId && adminResults.WB5) {
+        return route.fulfill({ status: 409, json: { code: "PLAYOFF_RESULT_ALREADY_CONSUMED", error: "该比赛结果已经影响后续比赛，不能直接修改。" } });
+      }
+      adminResults[body.matchKey] = playoffTeams.find((team) => team.id === body.winnerTeamId);
+      return route.fulfill({ json: { saved: true, unchanged: current?.id === body.winnerTeamId } });
+    }
+    return route.fulfill({ json: { saved: true } });
+  });
+  await adminPage.goto(`${baseURL}/manage/shanghai-2026`);
+  const adminSection = adminPage.locator(".sh-playoff-manager");
+  await expect(adminSection.getByRole("heading", { name: "淘汰赛", exact: true })).toBeVisible();
+  await adminSection.scrollIntoViewIfNeeded();
+  await adminSection.getByRole("button", { name: "确认淘汰赛对阵" }).click();
+  await expect(adminSection.getByText("淘汰赛首轮对阵已确认")).toBeVisible();
+  await adminSection.getByRole("button", { name: "保存预测窗口" }).click();
+  await expect(adminSection.getByText("淘汰赛预测窗口已保存")).toBeVisible();
+  await expect(adminSection.locator(".sh-playoff-manager-results article.is-ready")).toHaveCount(4);
+  await expect(adminSection.locator(".sh-playoff-manager-results article.is-waiting")).toHaveCount(10);
+  const adminMatch = (label) => adminSection.locator(".sh-playoff-manager-results article").filter({ hasText: label });
+  await adminMatch("胜者组第一轮 · 1").locator("button").first().click();
+  await expect(adminMatch("胜者组第一轮 · 1")).toHaveClass(/is-complete/);
+  await adminMatch("胜者组第一轮 · 2").locator("button").first().click();
+  await expect(adminMatch("胜者组半决赛 · 1")).toHaveClass(/is-ready/);
+  await expect(adminMatch("败者组第一轮 · 1")).toHaveClass(/is-ready/);
+  await adminMatch("胜者组半决赛 · 1").locator("button").first().click();
+  await adminMatch("胜者组第一轮 · 1").locator("button").nth(1).click();
+  await expect(adminSection.getByRole("alert")).toContainText("该比赛结果已经影响后续比赛，不能直接修改。");
+  await adminMatch("胜者组半决赛 · 1").locator("button.is-selected").click();
+  await expect(adminSection.getByText("WB5 实际胜者已保存")).toBeVisible();
+  expect(await adminPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await adminSection.screenshot({ path: `${output}/playoffs-admin-1365.png` });
+  await adminContext.close();
+
+  const context = await fixtureContext({ width: 1365, height: 900 });
   const page = await context.newPage();
   const predictions = groups.map((group) => ({ groupId: group.id, undefeatedTeamId: group.teams[0].id, qualifiedTeamId: group.teams[1].id, updatedAt: "2026-09-08T08:00:00.000Z" }));
   await page.route("**/api/account**", (route) => route.fulfill({ json: { enabled: true, user: { id: "a".repeat(64), email: "ui@example.com", publicNumber: 2600100 } } }));
@@ -297,7 +583,7 @@ try {
   await page.screenshot({ path: `${output}/summary-390.png`, fullPage: true });
   await context.close();
 
-  const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const guestContext = await fixtureContext({ width: 390, height: 844 });
   const guestPage = await guestContext.newPage();
   await guestPage.route("**/api/account**", (route) => route.fulfill({ json: { enabled: true, user: null } }));
   await guestPage.route("**/api/v1/tournaments/shanghai-2026", (route) => route.fulfill({ json: { ...payload("open"), authenticated: false } }));

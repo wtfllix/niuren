@@ -338,7 +338,7 @@ export async function getDanmuRealtimeTopMessages(): Promise<DanmuRealtimeTopMes
   const room = await getRoom();
   const parameters = new URLSearchParams({
     room_id: room.id,
-    windows: "1m,5m,10m",
+    windows: "15s,1m,5m,10m",
     limit: "50",
   });
   const upstream = await requestUpstream(

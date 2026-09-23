@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCommentAdminIdentity } from "@/lib/comment-admin";
 import { validRatingOrigin } from "@/lib/rating-security";
+import { SHANGHAI_PLAYOFF_MATCH_KEYS, SHANGHAI_PLAYOFF_SEED_KEYS } from "@/lib/shanghai-playoff-bracket";
+import { getPlayoffAdminState, savePlayoffMatchResult, savePlayoffSeeds } from "@/lib/shanghai-playoff-server";
 import {
   getTournamentAdmin,
   PredictionError,
@@ -53,13 +55,25 @@ const action = z.discriminatedUnion("action", [
     stage: z.enum(["quarterfinal", "semifinal", "final"]),
     teamIds: z.array(id).min(1).max(4),
   }).strict(),
+  z.object({
+    action: z.literal("playoff-seeds"),
+    seeds: z.record(z.enum(SHANGHAI_PLAYOFF_SEED_KEYS), id),
+  }).strict(),
+  z.object({
+    action: z.literal("playoff-match-result"),
+    matchKey: z.enum(SHANGHAI_PLAYOFF_MATCH_KEYS),
+    winnerTeamId: id,
+  }).strict(),
   z.object({ action: z.literal("recalculate"), userId: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
 ]);
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function GET(request: NextRequest) {
   if (!await getCommentAdminIdentity(request.headers)) return reply({ error: "没有管理权限。" }, 401);
-  try { return reply(await getTournamentAdmin("shanghai-2026")); }
+  try {
+    const [data, playoffs] = await Promise.all([getTournamentAdmin("shanghai-2026"), getPlayoffAdminState("shanghai-2026")]);
+    return reply({ ...data, playoffs });
+  }
   catch (error) { return reply({ error: error instanceof PredictionError ? error.message : "赛事配置无法读取。" }, error instanceof PredictionError ? error.status : 503); }
 }
 
@@ -80,6 +94,8 @@ export async function POST(request: NextRequest) {
     if (body.action === "standings") return reply(await saveGroupStandings("shanghai-2026", admin.email, body.groupId, body.teamIds));
     if (body.action === "stage-window") return reply(await savePredictionStageWindow("shanghai-2026", body.stage, body.predictionOpenAt, body.predictionLockAt));
     if (body.action === "knockout-result") return reply(await saveKnockoutResults("shanghai-2026", admin.email, body.stage, body.teamIds));
+    if (body.action === "playoff-seeds") return reply(await savePlayoffSeeds("shanghai-2026", admin.email, body.seeds));
+    if (body.action === "playoff-match-result") return reply(await savePlayoffMatchResult("shanghai-2026", admin.email, body));
     return reply(body.userId
       ? await recalculateUserEventScore("champions-shanghai-2026", body.userId)
       : await recalculateEventScores("champions-shanghai-2026"));

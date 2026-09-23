@@ -44,7 +44,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["10.0.0.110"],
+  allowedDevOrigins: ["127.0.0.1", "10.0.0.110"],
   output: "standalone",
   serverExternalPackages: ["ffmpeg-static", "pg"],
   poweredByHeader: false,

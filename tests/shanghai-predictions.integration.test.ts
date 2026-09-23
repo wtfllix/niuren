@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import EmbeddedPostgres from "embedded-postgres";
 import { NextRequest } from "next/server";
 import type { Pool } from "pg";
+import { resolveBracket, sanitizeBracketPicks, SHANGHAI_PLAYOFF_BRACKET, type PlayoffPicks, type PlayoffSeeds } from "@/lib/shanghai-playoff-bracket";
 
 vi.mock("@/lib/account-server", () => {
   class AccountError extends Error { constructor(message: string, public status = 400) { super(message); } }
@@ -29,7 +30,10 @@ let myPredictionsRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/pr
 let groupPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/groups/[groupId]/route");
 let knockoutPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
 let scoreRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
+let playoffsRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/playoffs/route");
+let playoffPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/playoffs/route");
 let serverApi: typeof import("@/lib/shanghai-prediction-server");
+let playoffServerApi: typeof import("@/lib/shanghai-playoff-server");
 let honorApi: typeof import("@/lib/shanghai-pickem-honor-server");
 const userId = "a".repeat(64);
 const tournamentId = "champions-shanghai-2026";
@@ -135,6 +139,23 @@ function request(path: string, body?: object, cookie = "") {
   });
 }
 
+function putRequest(path: string, body: object, cookie = "") {
+  return new NextRequest(`http://localhost:3000${path}`, {
+    method: "PUT",
+    headers: { origin: "http://localhost:3000", "content-type": "application/json", "x-real-ip": "127.0.0.1", cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+function completePlayoffPicks(seeds: PlayoffSeeds, initial: PlayoffPicks = {}) {
+  let picks = sanitizeBracketPicks({ seeds, picks: initial });
+  for (const definition of SHANGHAI_PLAYOFF_BRACKET) {
+    const match = resolveBracket({ seeds, picks }).find((item) => item.matchKey === definition.matchKey)!;
+    if (!picks[definition.matchKey]) picks = { ...picks, [definition.matchKey]: match.teamA! };
+  }
+  return picks;
+}
+
 const groups = ["a", "b", "c", "d"].map((name, index) => ({
   groupId: `champions-shanghai-2026-${name}`,
   teamIds: ["nrg", "g2", "loud", "100t", "vit", "fut", "tl", "kc", "prx", "ns", "ge", "t1", "jdg", "xlg", "tyl", "edg"].slice(index * 4, index * 4 + 4),
@@ -143,6 +164,42 @@ const groups = ["a", "b", "c", "d"].map((name, index) => ({
 async function openTournament() {
   await serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", "2026-09-24T00:00:00+08:00", groups);
   await serverApi.publishTournament("shanghai-2026", "test-admin");
+}
+
+async function seedPerfectGroupsAndPlayoffSeeds() {
+  const cookie = "prediction-session=1";
+  for (const group of groups) {
+    expect((await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", {
+      groupId: group.groupId,
+      undefeatedTeamId: group.teamIds[0],
+      qualifiedTeamId: group.teamIds[1],
+    }, cookie))).status).toBe(200);
+    await pool.query(
+      `INSERT INTO group_results (group_id,tournament_id,undefeated_qualified_team_id,second_qualified_team_id,updated_by)
+       VALUES ($1,$2,$3,$4,'test-admin')`,
+      [group.groupId, tournamentId, group.teamIds[0], group.teamIds[1]],
+    );
+  }
+  const qualified = groups.flatMap((group) => group.teamIds.slice(0, 2));
+  const playoffSeeds = Object.fromEntries(qualified.map((teamId, index) => [`T${index + 1}`, teamId])) as Record<`T${1|2|3|4|5|6|7|8}`, string>;
+  await playoffServerApi.savePlayoffSeeds("shanghai-2026", "player@example.com", playoffSeeds);
+  return playoffSeeds;
+}
+
+async function prepareLockedPlayoffs() {
+  await openTournament();
+  const playoffSeeds = await seedPerfectGroupsAndPlayoffSeeds();
+  await serverApi.savePredictionStageWindow(
+    "shanghai-2026",
+    "quarterfinal",
+    new Date(Date.now() - 120_000).toISOString(),
+    new Date(Date.now() - 60_000).toISOString(),
+  );
+  return playoffSeeds;
+}
+
+async function saveActualResult(matchKey: keyof PlayoffPicks, winnerTeamId: string) {
+  return playoffServerApi.savePlayoffMatchResult("shanghai-2026", "player@example.com", { matchKey, winnerTeamId });
 }
 
 beforeAll(async () => {
@@ -159,12 +216,15 @@ beforeAll(async () => {
   groupPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/groups/[groupId]/route");
   knockoutPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
   scoreRoute = await import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
+  playoffsRoute = await import("@/app/api/v1/tournaments/shanghai-2026/playoffs/route");
+  playoffPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/playoffs/route");
   serverApi = await import("@/lib/shanghai-prediction-server");
+  playoffServerApi = await import("@/lib/shanghai-playoff-server");
   honorApi = await import("@/lib/shanghai-pickem-honor-server");
 }, 60000);
 
 beforeEach(async () => {
-  await pool.query("TRUNCATE auth_identity_ids, user_honor_display, user_honors, score_breakdowns, user_event_scores, knockout_results, knockout_predictions, group_results, group_predictions, tournament_matches RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE playoff_match_results, playoff_match_predictions, playoff_bracket_seeds, auth_identity_ids, user_honor_display, user_honors, score_breakdowns, user_event_scores, knockout_results, knockout_predictions, group_results, group_predictions, tournament_matches RESTART IDENTITY CASCADE");
   await pool.query("DELETE FROM tournament_group_teams WHERE tournament_id='champions-shanghai-2026'");
   await pool.query("UPDATE tournaments SET status='draft',prediction_lock_at=NULL,updated_by=NULL WHERE id='champions-shanghai-2026'");
   await pool.query("UPDATE prediction_stages SET prediction_open_at=NULL,prediction_lock_at=NULL,status='upcoming' WHERE tournament_id='champions-shanghai-2026'");
@@ -530,6 +590,263 @@ describe("Champions Shanghai prediction persistence", () => {
       await client.query("ROLLBACK");
     } finally { client.release(); }
     expect(await ownedPickemHonors()).toEqual([]);
+  });
+
+  it("serves an unconfigured playoff page state and rejects non-qualified seeds", async () => {
+    await openTournament();
+    const empty = await (await playoffsRoute.GET(request("/api/v1/tournaments/shanghai-2026/playoffs"))).json();
+    expect(empty).toMatchObject({ seedStatus: { ready: false, count: 0 }, qualifiedTeams: [], matches: expect.any(Array) });
+    expect(empty.matches).toHaveLength(14);
+
+    for (const group of groups) {
+      await pool.query(
+        `INSERT INTO group_results (group_id,tournament_id,undefeated_qualified_team_id,second_qualified_team_id,updated_by)
+         VALUES ($1,$2,$3,$4,'test-admin')`,
+        [group.groupId, tournamentId, group.teamIds[0], group.teamIds[1]],
+      );
+    }
+    const invalidSeeds = { T1: "loud", T2: "g2", T3: "vit", T4: "fut", T5: "prx", T6: "ns", T7: "jdg", T8: "xlg" } as const;
+    await expect(playoffServerApi.savePlayoffSeeds("shanghai-2026", "player@example.com", invalidSeeds))
+      .rejects.toMatchObject({ code: "INVALID_PLAYOFF_SEED" });
+  });
+
+  it("allows changing an actual result before any downstream match consumes it", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+
+    await expect(saveActualResult("WB1", playoffSeeds.T2)).resolves.toMatchObject({ saved: true, unchanged: false });
+    expect((await pool.query(
+      "SELECT winner_team_id FROM playoff_match_results WHERE tournament_id=$1 AND match_key='WB1'",
+      [tournamentId],
+    )).rows[0].winner_team_id).toBe(playoffSeeds.T2);
+  });
+
+  it("rejects changing WB1 after WB5 consumes it and preserves result, cache, and score state", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    await saveActualResult("WB2", playoffSeeds.T3);
+    await saveActualResult("WB5", playoffSeeds.T3);
+    const cacheBefore = (await pool.query("SELECT stage,team_id FROM knockout_results WHERE tournament_id=$1 ORDER BY stage,team_id", [tournamentId])).rows;
+    const scoresBefore = (await pool.query("SELECT * FROM user_event_scores WHERE tournament_id=$1 ORDER BY user_id", [tournamentId])).rows;
+
+    await expect(saveActualResult("WB1", playoffSeeds.T2)).rejects.toMatchObject({
+      status: 409,
+      code: "PLAYOFF_RESULT_ALREADY_CONSUMED",
+    });
+    expect((await pool.query(
+      "SELECT match_key,winner_team_id FROM playoff_match_results WHERE tournament_id=$1 AND match_key=ANY($2::text[]) ORDER BY match_key",
+      [tournamentId, ["WB1", "WB5"]],
+    )).rows).toEqual([
+      { match_key: "WB1", winner_team_id: playoffSeeds.T1 },
+      { match_key: "WB5", winner_team_id: playoffSeeds.T3 },
+    ]);
+    expect((await pool.query("SELECT stage,team_id FROM knockout_results WHERE tournament_id=$1 ORDER BY stage,team_id", [tournamentId])).rows).toEqual(cacheBefore);
+    expect((await pool.query("SELECT * FROM user_event_scores WHERE tournament_id=$1 ORDER BY user_id", [tournamentId])).rows).toEqual(scoresBefore);
+  });
+
+  it("rejects changing WB1 after LB1 consumes it", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    await saveActualResult("WB2", playoffSeeds.T3);
+    await saveActualResult("LB1", playoffSeeds.T4);
+
+    await expect(saveActualResult("WB1", playoffSeeds.T2)).rejects.toMatchObject({
+      status: 409,
+      code: "PLAYOFF_RESULT_ALREADY_CONSUMED",
+    });
+  });
+
+  it("rejects a consumed WB1 change even when every saved downstream winner remains structurally valid", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    await saveActualResult("WB2", playoffSeeds.T3);
+    await saveActualResult("WB5", playoffSeeds.T3);
+    await saveActualResult("LB1", playoffSeeds.T4);
+
+    await expect(saveActualResult("WB1", playoffSeeds.T2)).rejects.toMatchObject({
+      status: 409,
+      code: "PLAYOFF_RESULT_ALREADY_CONSUMED",
+      message: expect.stringContaining("WB5"),
+    });
+  });
+
+  it("allows changing WB5 before WB7 or LB4 consumes it", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    await saveActualResult("WB2", playoffSeeds.T3);
+    await saveActualResult("WB5", playoffSeeds.T1);
+
+    await expect(saveActualResult("WB5", playoffSeeds.T3)).resolves.toMatchObject({ saved: true, unchanged: false });
+    expect((await pool.query(
+      "SELECT winner_team_id FROM playoff_match_results WHERE tournament_id=$1 AND match_key='WB5'",
+      [tournamentId],
+    )).rows[0].winner_team_id).toBe(playoffSeeds.T3);
+  });
+
+  it("rejects changing WB5 after LB4 consumes it", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    await saveActualResult("WB2", playoffSeeds.T3);
+    await saveActualResult("WB3", playoffSeeds.T5);
+    await saveActualResult("WB4", playoffSeeds.T7);
+    await saveActualResult("LB2", playoffSeeds.T6);
+    await saveActualResult("WB5", playoffSeeds.T1);
+    await saveActualResult("LB4", playoffSeeds.T6);
+
+    await expect(saveActualResult("WB5", playoffSeeds.T3)).rejects.toMatchObject({
+      status: 409,
+      code: "PLAYOFF_RESULT_ALREADY_CONSUMED",
+    });
+  });
+
+  it("rejects changing WB5 after WB7 consumes it", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    await saveActualResult("WB2", playoffSeeds.T3);
+    await saveActualResult("WB3", playoffSeeds.T5);
+    await saveActualResult("WB4", playoffSeeds.T7);
+    await saveActualResult("WB5", playoffSeeds.T1);
+    await saveActualResult("WB6", playoffSeeds.T5);
+    await saveActualResult("WB7", playoffSeeds.T1);
+
+    await expect(saveActualResult("WB5", playoffSeeds.T3)).rejects.toMatchObject({
+      status: 409,
+      code: "PLAYOFF_RESULT_ALREADY_CONSUMED",
+    });
+  });
+
+  it("replaces the final cache and fully recalculates scores when GF is corrected", async () => {
+    await openTournament();
+    const playoffSeeds = await seedPerfectGroupsAndPlayoffSeeds();
+    await serverApi.savePredictionStageWindow(
+      "shanghai-2026",
+      "quarterfinal",
+      new Date(Date.now() - 60_000).toISOString(),
+      new Date(Date.now() + 60_000).toISOString(),
+    );
+    const actualResults = completePlayoffPicks(playoffSeeds);
+    await playoffServerApi.savePlayoffBracket("shanghai-2026", {
+      user: { id: userId, email: "player@example.com", banned: false },
+      session: { id: "prediction-session" },
+    } as never, actualResults);
+    await pool.query("UPDATE prediction_stages SET prediction_lock_at=NOW()-INTERVAL '1 second' WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId]);
+    for (const definition of SHANGHAI_PLAYOFF_BRACKET) await saveActualResult(definition.matchKey, actualResults[definition.matchKey]!);
+    const gf = resolveBracket({ seeds: playoffSeeds, picks: actualResults }).find((match) => match.matchKey === "GF")!;
+    expect((await pool.query("SELECT final_score,total_score FROM user_event_scores WHERE tournament_id=$1 AND user_id=$2", [tournamentId, userId])).rows[0])
+      .toEqual({ final_score: 4, total_score: 30 });
+
+    await expect(saveActualResult("GF", gf.teamB!)).resolves.toMatchObject({ saved: true, unchanged: false, recalculated: true });
+    expect((await pool.query("SELECT team_id FROM knockout_results WHERE tournament_id=$1 AND stage='final'", [tournamentId])).rows)
+      .toEqual([{ team_id: gf.teamB }]);
+    expect((await pool.query("SELECT final_score,total_score FROM user_event_scores WHERE tournament_id=$1 AND user_id=$2", [tournamentId, userId])).rows[0])
+      .toEqual({ final_score: 0, total_score: 26 });
+  });
+
+  it("treats an identical actual result as a zero-write idempotent save", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", playoffSeeds.T1);
+    const before = (await pool.query(
+      "SELECT updated_at,xmin::text AS xmin FROM playoff_match_results WHERE tournament_id=$1 AND match_key='WB1'",
+      [tournamentId],
+    )).rows[0];
+
+    await expect(saveActualResult("WB1", playoffSeeds.T1)).resolves.toMatchObject({
+      saved: true,
+      unchanged: true,
+      recalculated: false,
+    });
+    expect((await pool.query(
+      "SELECT updated_at,xmin::text AS xmin FROM playoff_match_results WHERE tournament_id=$1 AND match_key='WB1'",
+      [tournamentId],
+    )).rows[0]).toEqual(before);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM knockout_results WHERE tournament_id=$1", [tournamentId])).rows[0].count).toBe(0);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM user_event_scores WHERE tournament_id=$1", [tournamentId])).rows[0].count).toBe(0);
+  });
+
+  it("refreshes the quarterfinal cache when an unconsumed LB4 correction changes the final four", async () => {
+    const playoffSeeds = await prepareLockedPlayoffs();
+    for (const [matchKey, winnerTeamId] of [
+      ["WB1", playoffSeeds.T1], ["WB2", playoffSeeds.T3], ["WB3", playoffSeeds.T5], ["WB4", playoffSeeds.T7],
+      ["LB1", playoffSeeds.T2], ["LB2", playoffSeeds.T6], ["WB5", playoffSeeds.T1], ["WB6", playoffSeeds.T5],
+      ["LB3", playoffSeeds.T2], ["LB4", playoffSeeds.T6],
+    ] as const) await saveActualResult(matchKey, winnerTeamId);
+    expect((await pool.query("SELECT team_id FROM knockout_results WHERE tournament_id=$1 AND stage='quarterfinal' ORDER BY team_id", [tournamentId])).rows.map((row) => row.team_id))
+      .toEqual([playoffSeeds.T1, playoffSeeds.T2, playoffSeeds.T5, playoffSeeds.T6].sort());
+
+    await expect(saveActualResult("LB4", playoffSeeds.T3)).resolves.toMatchObject({ saved: true, unchanged: false, recalculated: true });
+    expect((await pool.query("SELECT team_id FROM knockout_results WHERE tournament_id=$1 AND stage='quarterfinal' ORDER BY team_id", [tournamentId])).rows.map((row) => row.team_id))
+      .toEqual([playoffSeeds.T1, playoffSeeds.T2, playoffSeeds.T3, playoffSeeds.T5].sort());
+  });
+
+  it("atomically saves, restores, overwrites, locks, scores, and freezes a full playoff bracket", async () => {
+    await openTournament();
+    const playoffSeeds = await seedPerfectGroupsAndPlayoffSeeds();
+    const configured = await (await playoffsRoute.GET(request("/api/v1/tournaments/shanghai-2026/playoffs"))).json();
+    expect(configured.seedStatus).toEqual({ ready: true, count: 8 });
+
+    await serverApi.savePredictionStageWindow(
+      "shanghai-2026",
+      "quarterfinal",
+      new Date(Date.now() - 60_000).toISOString(),
+      new Date(Date.now() + 60_000).toISOString(),
+    );
+    const picks = completePlayoffPicks(playoffSeeds);
+    const saved = await playoffPredictionRoute.PUT(putRequest(
+      "/api/v1/tournaments/shanghai-2026/predictions/playoffs",
+      { picks },
+      "prediction-session=1",
+    ));
+    expect(saved.status).toBe(200);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM playoff_match_predictions WHERE user_id=$1", [userId])).rows[0].count).toBe(14);
+    expect((await pool.query("SELECT stage,COUNT(*)::integer AS count FROM knockout_predictions WHERE user_id=$1 GROUP BY stage ORDER BY stage", [userId])).rows)
+      .toEqual([{ stage: "final", count: 1 }, { stage: "quarterfinal", count: 4 }, { stage: "semifinal", count: 2 }]);
+
+    const restored = await (await playoffsRoute.GET(request("/api/v1/tournaments/shanghai-2026/playoffs", undefined, "prediction-session=1"))).json();
+    expect(restored.myPredictionComplete).toBe(true);
+    expect(restored.matches.filter((match: { myPrediction: unknown }) => match.myPrediction)).toHaveLength(14);
+
+    const changed = completePlayoffPicks(playoffSeeds, { ...picks, WB1: playoffSeeds.T2 });
+    expect((await playoffPredictionRoute.PUT(putRequest(
+      "/api/v1/tournaments/shanghai-2026/predictions/playoffs",
+      { picks: changed },
+      "prediction-session=1",
+    ))).status).toBe(200);
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM playoff_match_predictions WHERE user_id=$1", [userId])).rows[0].count).toBe(14);
+    expect((await pool.query("SELECT winner_team_id FROM playoff_match_predictions WHERE user_id=$1 AND match_key='WB1'", [userId])).rows[0].winner_team_id).toBe(playoffSeeds.T2);
+
+    await expect(playoffServerApi.savePlayoffSeeds("shanghai-2026", "player@example.com", { ...playoffSeeds, T1: playoffSeeds.T2, T2: playoffSeeds.T1 }))
+      .rejects.toMatchObject({ status: 409, code: "PLAYOFF_BRACKET_ALREADY_USED" });
+    await expect(playoffServerApi.savePlayoffSeeds("shanghai-2026", "player@example.com", playoffSeeds))
+      .resolves.toMatchObject({ saved: true, unchanged: true });
+
+    await pool.query("UPDATE prediction_stages SET prediction_lock_at=NOW()-INTERVAL '1 second' WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId]);
+    const locked = await playoffPredictionRoute.PUT(putRequest(
+      "/api/v1/tournaments/shanghai-2026/predictions/playoffs",
+      { picks: changed },
+      "prediction-session=1",
+    ));
+    expect(locked.status).toBe(409);
+    expect(await locked.json()).toMatchObject({ code: "PREDICTION_LOCKED" });
+
+    await expect(playoffServerApi.savePlayoffMatchResult("shanghai-2026", "player@example.com", { matchKey: "WB5", winnerTeamId: playoffSeeds.T1 }))
+      .rejects.toMatchObject({ status: 400 });
+
+    for (const definition of SHANGHAI_PLAYOFF_BRACKET) {
+      await playoffServerApi.savePlayoffMatchResult("shanghai-2026", "player@example.com", {
+        matchKey: definition.matchKey,
+        winnerTeamId: changed[definition.matchKey]!,
+      });
+      if (definition.matchKey === "LB4") {
+        expect((await pool.query("SELECT COUNT(*)::integer AS count FROM knockout_results WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0].count).toBe(4);
+      }
+      if (definition.matchKey === "LB6") {
+        expect((await pool.query("SELECT COUNT(*)::integer AS count FROM knockout_results WHERE tournament_id=$1 AND stage='semifinal'", [tournamentId])).rows[0].count).toBe(2);
+      }
+    }
+    expect((await pool.query("SELECT COUNT(*)::integer AS count FROM knockout_results WHERE tournament_id=$1 AND stage='final'", [tournamentId])).rows[0].count).toBe(1);
+    const score = await serverApi.recalculateUserEventScore(tournamentId, userId);
+    expect(score).toEqual({ groupScore: 12, quarterfinalScore: 8, semifinalScore: 6, finalScore: 4, totalScore: 30, coinTier: "diamond" });
+    expect(score.totalScore).toBeLessThanOrEqual(30);
   });
 
   it("registers all four Pick'ems honors in the catalog", async () => {

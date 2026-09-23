@@ -162,5 +162,21 @@
       "video_mtawicdb_d3fe1f40",
       "video_mtawj1d2_e6503a84"
     ]
+  },
+  {
+    "id": "person_mu9mlkn6",
+    "slug": "guest-mu9mlkn6",
+    "name": "小妍",
+    "aliases": [],
+    "summary": "aj传媒",
+    "firstSeen": "2026-09-20",
+    "tags": [
+      "2026"
+    ],
+    "timelinePhoto": "/images/people/guest-mu9mlkn6/timeline-1789897269837.png",
+    "coverImage": "/images/people/guest-mu9mlkn6/cover-1789897272219.png",
+    "socialLinks": [],
+    "sources": [],
+    "videoIds": []
   }
 ]

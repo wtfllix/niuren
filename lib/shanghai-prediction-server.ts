@@ -86,7 +86,7 @@ function stageStatus(row: StageRow): PredictionStageStatus {
   return "open";
 }
 
-async function readStageWindows(client: Pick<PoolClient, "query">, tournamentId: string): Promise<StageWindow[]> {
+export async function readStageWindows(client: Pick<PoolClient, "query">, tournamentId: string): Promise<StageWindow[]> {
   const result = await client.query<StageRow>(
     `SELECT stage.stage,stage.name,stage.prediction_open_at,stage.prediction_lock_at,
        stage.status AS configured_status,NOW() AS server_now,
@@ -341,7 +341,7 @@ export async function saveTournamentSchedule(
   } finally { client.release(); }
 }
 
-async function assertLiveSession(client: PoolClient, session: AccountSession) {
+export async function assertLiveSession(client: PoolClient, session: AccountSession) {
   const valid = await client.query(
     `SELECT 1 FROM auth_users account JOIN auth_sessions session ON session."userId"=account.id
      WHERE account.id=$1 AND session.id=$2 AND session."expiresAt">NOW() AND NOT account.banned`,
@@ -350,7 +350,7 @@ async function assertLiveSession(client: PoolClient, session: AccountSession) {
   if (!valid.rowCount) throw new PredictionError("登录已失效，请重新登录。", 401);
 }
 
-async function assertStageOpen(client: PoolClient, tournamentId: string, stage: PredictionStage) {
+export async function assertStageOpen(client: PoolClient, tournamentId: string, stage: PredictionStage) {
   const result = await client.query<{
     prediction_open_at: Date | null; prediction_lock_at: Date | null; status: PredictionStageStatus; server_now: Date;
   }>(

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CheckCircle2, Clock3, ListOrdered, Plus, Save, Send, Trash2, Trophy } from "lucide-react";
+import { ShanghaiPlayoffManager, type ShanghaiPlayoffAdminData } from "@/components/shanghai-playoff-manager";
 import type { GroupResult, PredictionGroup, PredictionTeam, TournamentMatch, TournamentMatchStatus, TournamentPhase } from "@/lib/shanghai-prediction-types";
 
 type AdminData = {
@@ -11,6 +12,7 @@ type AdminData = {
   availableTeams: PredictionTeam[];
   results: GroupResult[];
   participantCount: number;
+  playoffs: ShanghaiPlayoffAdminData;
 };
 
 type ScheduleDraft = {
@@ -199,6 +201,7 @@ export function ShanghaiPredictionManager() {
         return <fieldset key={group.id} disabled={!canEnterResults || Boolean(busy)}><legend>{group.name} 组</legend><label>2-0 全胜<select value={draft[0]} onChange={(event) => setResultDrafts((current) => ({ ...current, [group.id]: [event.target.value, draft[1]] }))}><option value="">请选择</option>{group.teams.map((team) => <option value={team.id} key={team.id} disabled={draft[1] === team.id}>{team.shortName}</option>)}</select></label><label>另一支晋级<select value={draft[1]} onChange={(event) => setResultDrafts((current) => ({ ...current, [group.id]: [draft[0], event.target.value] }))}><option value="">请选择</option>{group.teams.map((team) => <option value={team.id} key={team.id} disabled={draft[0] === team.id}>{team.shortName}</option>)}</select></label><button type="button" disabled={!canEnterResults || !draft[0] || !draft[1] || Boolean(busy)} onClick={() => void post({ action: "result", groupId: group.id, undefeatedTeamId: draft[0], secondTeamId: draft[1] }, `result-${group.id}`, `${group.name} 组赛果已保存`)}><Save size={15} />保存赛果</button></fieldset>;
       })}</div>
     </section>
+    <ShanghaiPlayoffManager key={JSON.stringify([data.playoffs.seeds, data.playoffs.predictionWindow])} data={data.playoffs} onReload={load} />
     {message && <p className="sh-manager-message"><CheckCircle2 size={17} />{message}</p>}
     {error && <p className="account-error" role="alert">{error}</p>}
   </div>;
