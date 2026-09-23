@@ -196,5 +196,45 @@
       "video_mtenzor6_6c979091"
     ],
     "sources": []
+  },
+  {
+    "id": "event_mu9mfysp",
+    "title": "小妍 · 户外团播",
+    "date": "2026-09-20",
+    "location": "苏州",
+    "participants": [
+      "小妍"
+    ],
+    "summary": "苏州",
+    "tags": [],
+    "timelinePhoto": "/images/events/event-mu9mfysp/timeline-1789897125510.png",
+    "videoIds": [
+      "video_mu9mjqtu_b0e878bb",
+      "video_mu9mk5sz_7d0f3177",
+      "video_mu9mkw2s_a7df7db5"
+    ],
+    "sources": []
+  },
+  {
+    "id": "event_mu9zait8",
+    "title": "施姐 · 首次线下碰面",
+    "date": "2026-09-20",
+    "location": "苏州",
+    "participants": [
+      "锅盖",
+      "十一"
+    ],
+    "summary": "果盘王，欢乐大篷车",
+    "tags": [],
+    "timelinePhoto": "/images/events/event-mu9zait8/timeline-1789920594066.png",
+    "videoIds": [
+      "video_mu9zhsp5_5189b1ee",
+      "video_mu9zhwo4_d013e005",
+      "video_mu9zi0sn_284d85a2",
+      "video_mu9ziih5_bb3a4f11",
+      "video_mu9zitia_ba5031c2",
+      "video_mu9ziz1h_debf999f"
+    ],
+    "sources": []
   }
 ]

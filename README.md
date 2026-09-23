@@ -193,10 +193,15 @@ docker compose stop db
 | `COMMENT_ADMIN_EMAILS` | 启用任一公开留言时必填 | 可审核留言和便利贴的邮箱，多个邮箱用英文逗号分隔 |
 | `DANMU_API_BASE_URL` | 启用弹幕数据时必填 | 监听器 HTTPS API 基址，仅供 Next.js 服务端访问 |
 | `DANMU_API_TOKEN` | 启用弹幕数据时必填 | 监听器独立只读令牌，不得使用管理员令牌或 `NEXT_PUBLIC_` 前缀 |
+| `ADMIN_API_TOKEN` | 主播工作台 SSE 可选 | 监听器实时事件流备用令牌，仅供 Next.js 服务端 Authorization Header 使用；不得进入 URL、SSE data、日志或 `NEXT_PUBLIC_` 变量。未配置 `DANMU_API_TOKEN` 时才使用 |
 | `DANMU_EXTERNAL_ROOM_ID` | 启用弹幕数据时必填 | 当前环境读取的虎牙公开房间号 |
+| `DANMU_STUDIO_PASSWORD` | 启用主播工作台时必填 | 主播工作台共享密码，仅供服务端校验；不得使用 `NEXT_PUBLIC_` 前缀或写入 URL |
+| `DANMU_STUDIO_SESSION_SECRET` | 启用主播工作台时建议独立配置 | 至少 32 字符，用于签名 Studio 的 HttpOnly 会话 Cookie；未配置时依次复用 `BETTER_AUTH_SECRET`、`RATING_COOKIE_SECRET` |
 | `DANMU_TEST_MODE` | 否 | 替身直播间联调时设为 `true`，页面会显示测试数据提示 |
 
 `NEXT_PUBLIC_*` 会进入浏览器构建产物，不能存放密码、API Token 或私钥。`.env` 与 `.env.local` 已被 Git 忽略，不要强制提交。
+
+主播工作台使用 `/danmu/studio/login` 的站内密码页和 HttpOnly Cookie。Cloudflare Access 可以继续保护 `/manage/*`，但不能覆盖 `/danmu/studio*` 与 `/api/v1/danmu/studio/*`，否则请求不会到达站内登录逻辑。
 
 推荐生成密钥：
 

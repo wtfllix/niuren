@@ -14,9 +14,10 @@ type RatingControlProps = {
   endpoint: string;
   label: string;
   ariaLabel: string;
+  showAverage?: boolean;
 };
 
-function RatingControl({ targetId, endpoint, label, ariaLabel }: RatingControlProps) {
+function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = false }: RatingControlProps) {
   const [rating, setRating] = useState(() => emptyRatingSummary(targetId));
   const [hoveredScore, setHoveredScore] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -94,6 +95,12 @@ function RatingControl({ targetId, endpoint, label, ariaLabel }: RatingControlPr
           </button>
         ))}
       </div>
+      {showAverage ? (
+        <div className="rating-widget-summary">
+          <span>平均得分 <strong>{!loading && enabled && rating.count ? rating.average.toFixed(1) : "—"}</strong> / 5</span>
+          <span>评分人数 <strong>{!loading && enabled ? rating.count : "—"}</strong> 人</span>
+        </div>
+      ) : null}
       <p className="sr-only" role="status">
         {loading ? "正在读取默契评分…" : message || (rating.viewerScore ? `你给这组互动评了 ${rating.viewerScore} 星，再次点击可以修改` : "点击星星为互动默契打分")}
       </p>
@@ -116,5 +123,6 @@ export function EventRatingWidget({ eventId, eventTitle }: { eventId: string; ev
     endpoint={`/api/v1/events/${encodeURIComponent(eventId)}/rating`}
     label="给这次行程打分"
     ariaLabel={`为行程“${eventTitle}”评分`}
+    showAverage
   />;
 }

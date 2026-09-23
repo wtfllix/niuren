@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SiteDoodles } from "@/components/site-doodles";
 import { MusicPlayer } from "@/components/music-player";
+import { SiteShell } from "@/components/site-shell";
 import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
 import { music } from "@/lib/music";
@@ -48,13 +49,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="zh-CN">
       <body>
         <a className="skip-link" href="#main-content">{copy.accessibility.skipLink}</a>
-        <SiteHeader />
-        <main id="main-content" className="site-main">
-          <SiteDoodles />
-          {children}
-        </main>
-        <MusicPlayer {...music} />
-        <SiteFooter />
+        <SiteShell
+          header={<SiteHeader />}
+          decorations={<SiteDoodles />}
+          music={<MusicPlayer {...music} />}
+          footer={<SiteFooter />}
+        >{children}</SiteShell>
         <CloudflareAnalytics />
       </body>
     </html>

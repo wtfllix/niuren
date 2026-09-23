@@ -1,0 +1,416 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  ChevronDown,
+  CircleDollarSign,
+  Gift,
+  Maximize2,
+  MessageCircle,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RefreshCw,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
+import {
+  parseSseJson,
+  parseStudioChatEvent,
+  parseStudioGiftEvent,
+  parseStudioPaidSnapshot,
+} from "@/lib/danmu/studio-events";
+import { initialStudioState, studioReducer } from "@/lib/danmu/studio-state";
+import type {
+  StudioBootstrapResponse,
+  StudioConnectionState,
+  StudioFeedItem,
+  StudioGiftEvent,
+  StudioPaidMessage,
+} from "@/lib/danmu/studio-types";
+
+type WakeLockSentinelLike = EventTarget & { released: boolean; release(): Promise<void> };
+type WakeLockNavigator = Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockSentinelLike> } };
+type WakeStatus = "off" | "on" | "unsupported" | "denied";
+
+const connectionLabels: Record<StudioConnectionState, string> = {
+  connecting: "连接中",
+  open: "实时",
+  reconnecting: "重连中",
+  resyncing: "同步中",
+  offline: "离线",
+};
+
+const STUDIO_RECONNECT_DELAY_MS = 3_000;
+
+const timeFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+function relativeTime(value: string | number | null, now: number) {
+  if (value === null) return "暂无消息";
+  const time = typeof value === "number" ? value : Date.parse(value);
+  if (!Number.isFinite(time)) return "时间未知";
+  const seconds = Math.max(0, Math.floor((now - time) / 1_000));
+  if (seconds < 5) return "刚刚";
+  if (seconds < 60) return `${seconds}秒前`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}分钟前`;
+  return timeFormatter.format(new Date(time));
+}
+
+function paidSecondsLeft(item: StudioPaidMessage, now: number) {
+  return Math.max(0, Math.ceil((Date.parse(item.display.expireAt) - now) / 1_000));
+}
+
+function connectionDescription(connection: StudioConnectionState) {
+  if (connection === "reconnecting") return "网络波动，内容会保留并自动重连";
+  if (connection === "resyncing") return "增量可能不完整，正在恢复最新状态";
+  if (connection === "offline") return "实时连接已停止";
+  return null;
+}
+
+function PaidCard({ item, now, onAcknowledge }: {
+  item: StudioPaidMessage;
+  now: number;
+  onAcknowledge(): void;
+}) {
+  return <button
+    type="button"
+    className="studio-paid-card"
+    onClick={onAcknowledge}
+    aria-label={`标记已回复：${item.sender.name}的上头条`}
+    title="标记已回复"
+  >
+    <span className="studio-paid-head"><strong>上头条</strong><span><CircleDollarSign size={16} aria-hidden="true" />{item.payment.huyaCoin.toLocaleString("zh-CN")} 虎牙币</span></span>
+    <span className="studio-paid-content">{item.content}</span>
+    <span className="studio-paid-foot"><span>{item.sender.name}</span><b>{paidSecondsLeft(item, now)}s</b></span>
+  </button>;
+}
+
+function GiftCard({ event, compact = false }: { event: StudioGiftEvent; compact?: boolean }) {
+  return <article className={`studio-gift-card${compact ? " is-compact" : ""}`}>
+    <Gift size={20} aria-hidden="true" />
+    <div><strong>大额礼物 · {event.sender.name}</strong><p>{event.gift.name} × {event.gift.count}</p></div>
+    <b>{event.gift.totalHuyaCoin.toLocaleString("zh-CN")} 币</b>
+  </article>;
+}
+
+function FeedRow({ item, now }: { item: StudioFeedItem; now: number }) {
+  if (item.eventType === "system") {
+    return <div className="studio-system-divider" role="status"><span />{item.content}<span /></div>;
+  }
+  if (item.eventType === "gift") {
+    return <article className="studio-feed-row is-gift">
+      <div className="studio-feed-meta"><strong>{item.sender.name}</strong><span>大额礼物</span><time>{relativeTime(item.occurredAt, now)}</time></div>
+      <p>{item.gift.name} × {item.gift.count} · {item.gift.totalHuyaCoin.toLocaleString("zh-CN")} 虎牙币</p>
+    </article>;
+  }
+  return <article className="studio-feed-row">
+    <div className="studio-feed-meta">
+      <strong>{item.sender.name}</strong>
+      {item.fanBadge ? <span>{item.fanBadge.name} {item.fanBadge.level}</span> : null}
+      <time>{relativeTime(item.occurredAt, now)}</time>
+    </div>
+    <p>{item.content}</p>
+  </article>;
+}
+
+export function StreamerConsole() {
+  const [state, dispatch] = useReducer(studioReducer, initialStudioState);
+  const [now, setNow] = useState(() => Date.now());
+  const [retryKey, setRetryKey] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [paidExpanded, setPaidExpanded] = useState(false);
+  const [wakeStatus, setWakeStatus] = useState<WakeStatus>("off");
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [debugEnabled, setDebugEnabled] = useState(false);
+  const [debugLines, setDebugLines] = useState<string[]>([]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
+  const bootstrapControllerRef = useRef<AbortController | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
+  const wakeWantedRef = useRef(false);
+
+  const addDebug = useCallback((line: string) => {
+    if (process.env.NODE_ENV !== "development") return;
+    setDebugLines((current) => [line, ...current].slice(0, 80));
+  }, []);
+
+  const loadBootstrap = useCallback(async () => {
+    bootstrapControllerRef.current?.abort();
+    const controller = new AbortController();
+    bootstrapControllerRef.current = controller;
+    try {
+      const response = await fetch("/api/v1/danmu/studio/bootstrap", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("基础信息暂时不可用");
+      dispatch({ type: "bootstrap", value: await response.json() as StudioBootstrapResponse });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      dispatch({ type: "bootstrap_error", message: "详情暂时不可用，实时消息不受影响" });
+    } finally {
+      if (bootstrapControllerRef.current === controller) bootstrapControllerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const debugTimer = window.setTimeout(() => setDebugEnabled(process.env.NODE_ENV === "development"
+      && new URLSearchParams(window.location.search).get("studioDebug") === "1"), 0);
+    void loadBootstrap();
+    return () => {
+      window.clearTimeout(debugTimer);
+      bootstrapControllerRef.current?.abort();
+    };
+  }, [loadBootstrap]);
+
+  useEffect(() => {
+    if (typeof EventSource === "undefined") {
+      dispatch({ type: "connection", state: "offline" });
+      return;
+    }
+    dispatch({ type: "connection", state: retryKey === 0 ? "connecting" : "reconnecting" });
+    const source = new EventSource("/api/v1/danmu/studio/stream");
+    let retryTimer: number | null = null;
+    eventSourceRef.current = source;
+
+    source.onopen = () => {
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      dispatch({ type: "connection", state: "open" });
+      addDebug("CONNECTED");
+    };
+    source.onerror = () => {
+      const nextState = source.readyState === EventSource.CLOSED ? "offline" : "reconnecting";
+      dispatch({ type: "connection", state: nextState });
+      addDebug(nextState === "offline" ? "OFFLINE" : "RECONNECTING");
+      if (source.readyState === EventSource.CLOSED && retryTimer === null) {
+        retryTimer = window.setTimeout(() => {
+          retryTimer = null;
+          setRetryKey((value) => value + 1);
+        }, STUDIO_RECONNECT_DELAY_MS);
+      }
+    };
+    source.addEventListener("chat", (raw) => {
+      const message = raw as MessageEvent<string>;
+      const event = parseStudioChatEvent(parseSseJson(message.data), message.lastEventId);
+      if (!event) return addDebug("[chat] INVALID");
+      dispatch({ type: "event", event, receivedAt: Date.now() });
+      addDebug(`[chat] ${event.sender.name}: ${event.content}`);
+    });
+    source.addEventListener("gift", (raw) => {
+      const message = raw as MessageEvent<string>;
+      const event = parseStudioGiftEvent(parseSseJson(message.data), message.lastEventId);
+      if (!event) return addDebug("[gift] INVALID");
+      dispatch({ type: "event", event, receivedAt: Date.now() });
+      addDebug(`[gift] ${event.sender.name}: ${event.gift.name} ${event.gift.totalHuyaCoin}`);
+    });
+    source.addEventListener("paid_message_snapshot", (raw) => {
+      const message = raw as MessageEvent<string>;
+      const items = parseStudioPaidSnapshot(parseSseJson(message.data));
+      if (!items) return addDebug("[paid] INVALID");
+      dispatch({ type: "paid_snapshot", items, receivedAt: Date.now() });
+      addDebug(`[paid] active=${items.length}`);
+    });
+    source.addEventListener("reset", () => {
+      dispatch({ type: "reset", at: Date.now() });
+      addDebug("[reset]");
+      void loadBootstrap().finally(() => dispatch({ type: "resync_complete" }));
+    });
+
+    return () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      source.close();
+      if (eventSourceRef.current === source) eventSourceRef.current = null;
+    };
+  }, [addDebug, loadBootstrap, retryKey]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const nextNow = Date.now();
+      setNow(nextNow);
+      dispatch({ type: "expire", now: nextNow });
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let previous = false;
+    const update = () => {
+      const locked = window.scrollY > 80;
+      if (locked === previous) return;
+      previous = locked;
+      dispatch({ type: "reading_lock", value: locked });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
+  const requestWakeLock = useCallback(async () => {
+    const wakeLock = (navigator as WakeLockNavigator).wakeLock;
+    if (!wakeLock) return setWakeStatus("unsupported");
+    try {
+      const sentinel = await wakeLock.request("screen");
+      wakeLockRef.current = sentinel;
+      setWakeStatus("on");
+      sentinel.addEventListener("release", () => {
+        if (wakeLockRef.current === sentinel) wakeLockRef.current = null;
+        setWakeStatus("off");
+      }, { once: true });
+    } catch {
+      setWakeStatus("denied");
+    }
+  }, []);
+
+  useEffect(() => {
+    const supportTimer = window.setTimeout(() => {
+      if (!(navigator as WakeLockNavigator).wakeLock) setWakeStatus("unsupported");
+    }, 0);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && wakeWantedRef.current && !wakeLockRef.current) {
+        void requestWakeLock();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(supportTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      wakeWantedRef.current = false;
+      void wakeLockRef.current?.release();
+    };
+  }, [requestWakeLock]);
+
+  useEffect(() => {
+    const supported = Boolean(rootRef.current?.requestFullscreen && document.exitFullscreen);
+    setFullscreenSupported(supported);
+    const onChange = () => setIsFullscreen(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const filteredFeed = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase();
+    if (!normalized) return state.feed;
+    return state.feed.filter((item) => {
+      if (item.eventType === "system") return item.content.includes(normalized);
+      if (item.eventType === "gift") return `${item.sender.name} ${item.gift.name}`.toLocaleLowerCase().includes(normalized);
+      return `${item.sender.name} ${item.content}`.toLocaleLowerCase().includes(normalized);
+    });
+  }, [query, state.feed]);
+
+  const visiblePaid = paidExpanded ? state.paidMessages : state.paidMessages.slice(0, 3);
+  const latestGift = state.priorityGifts[0]?.event ?? null;
+  const statusDescription = connectionDescription(state.connection);
+
+  function manualRetry() {
+    eventSourceRef.current?.close();
+    dispatch({ type: "connection", state: "connecting" });
+    setRetryKey((value) => value + 1);
+  }
+
+  function mergePending() {
+    dispatch({ type: "merge_pending" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function toggleWakeLock() {
+    if (wakeWantedRef.current) {
+      wakeWantedRef.current = false;
+      await wakeLockRef.current?.release();
+      wakeLockRef.current = null;
+      setWakeStatus((current) => current === "unsupported" ? current : "off");
+      return;
+    }
+    wakeWantedRef.current = true;
+    await requestWakeLock();
+  }
+
+  async function toggleFullscreen() {
+    if (!fullscreenSupported || !rootRef.current) return;
+    try {
+      if (document.fullscreenElement === rootRef.current) await document.exitFullscreen();
+      else await rootRef.current.requestFullscreen();
+    } catch {}
+  }
+
+  return <div className="studio-v2" ref={rootRef}>
+    <header className="studio-topbar">
+      <div className={`studio-connection is-${state.connection}`} role="status">
+        <span aria-hidden="true" />
+        <div><strong>{connectionLabels[state.connection]}</strong><small>{relativeTime(state.lastBusinessEventAt, now)}</small></div>
+      </div>
+      <div className="studio-controls">
+        <button type="button" className={state.paused ? "is-active" : ""} onClick={() => dispatch({ type: "pause", value: !state.paused })} aria-label={state.paused ? "恢复实时展示" : "暂停实时展示"} title={state.paused ? "恢复展示" : "暂停展示"}>
+          {state.paused ? <Play size={20} /> : <Pause size={20} />}
+        </button>
+        <button type="button" className={wakeStatus === "on" ? "is-active" : wakeStatus === "denied" ? "is-error" : ""} onClick={() => void toggleWakeLock()} disabled={wakeStatus === "unsupported"} aria-label={`屏幕常亮：${wakeStatus === "on" ? "已开启" : wakeStatus === "unsupported" ? "不支持" : wakeStatus === "denied" ? "申请失败" : "未开启"}`} title="保持屏幕常亮">
+          <Sun size={20} /><span>{wakeStatus === "on" ? "开" : wakeStatus === "unsupported" ? "×" : wakeStatus === "denied" ? "!" : ""}</span>
+        </button>
+        {fullscreenSupported ? <button type="button" className={isFullscreen ? "is-active" : ""} onClick={() => void toggleFullscreen()} aria-label={isFullscreen ? "退出全屏" : "进入全屏"} title={isFullscreen ? "退出全屏" : "全屏"}><Maximize2 size={20} /></button> : null}
+        <button type="button" className={detailsOpen ? "is-active" : ""} onClick={() => setDetailsOpen(true)} aria-label="打开工作台详情" title="详情"><MoreHorizontal size={22} /></button>
+      </div>
+    </header>
+
+    {statusDescription ? <div className={`studio-status-banner is-${state.connection}`}><span>{statusDescription}</span><button type="button" onClick={manualRetry}><RefreshCw size={16} />手动重试</button></div> : null}
+    {wakeStatus === "denied" ? <p className="studio-capability-alert">屏幕常亮申请失败，请检查浏览器权限。</p> : null}
+    {wakeStatus === "unsupported" ? <p className="studio-capability-alert">当前浏览器不支持屏幕常亮。</p> : null}
+
+    {(visiblePaid.length > 0 || latestGift) ? <section className="studio-priority-area" aria-label="优先事件">
+      {visiblePaid.map((item) => <PaidCard
+        key={item.sourceMessageId}
+        item={item}
+        now={now}
+        onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
+      />)}
+      {!paidExpanded && state.paidMessages.length > 3 ? <button type="button" className="studio-more-paid" onClick={() => setPaidExpanded(true)}>还有 {state.paidMessages.length - 3} 条上头条 <ChevronDown size={17} /></button> : null}
+      {paidExpanded && state.paidMessages.length > 3 ? <button type="button" className="studio-more-paid" onClick={() => setPaidExpanded(false)}>收起</button> : null}
+      {latestGift ? <GiftCard event={latestGift} /> : null}
+    </section> : null}
+
+    {(state.paused || state.pending.length > 0) ? <button type="button" className="studio-pending-button" onClick={mergePending}>
+      {state.paused ? "已暂停" : state.readingLocked ? "正在查看历史" : "有新事件"} · {state.pending.length} 条新事件 <span>↑</span>
+    </button> : null}
+
+    <main className="studio-feed" aria-label="实时消息">
+      {filteredFeed.length ? filteredFeed.map((item) => <FeedRow key={`${item.eventType}-${item.id}`} item={item} now={now} />) : <div className="studio-empty">
+        <MessageCircle size={28} aria-hidden="true" />
+        <strong>{query ? "没有匹配的消息" : "等待实时消息"}</strong>
+        <span>{state.connection === "open" ? "连接正常，直播间暂时安静" : "正在建立实时连接"}</span>
+      </div>}
+    </main>
+
+    {state.readingLocked && latestGift ? <div className="studio-gift-toast"><GiftCard event={latestGift} compact /></div> : null}
+
+    {detailsOpen ? <div className="studio-drawer-layer">
+      <button className="studio-drawer-backdrop" type="button" aria-label="关闭详情" onClick={() => setDetailsOpen(false)} />
+      <aside className="studio-drawer" aria-label="工作台详情">
+        <header><strong>工作台详情</strong><button type="button" onClick={() => setDetailsOpen(false)} aria-label="关闭详情"><X size={20} /></button></header>
+        <label className="studio-detail-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索当前消息" /></label>
+        <dl>
+          <div><dt>房间号</dt><dd>{state.bootstrap?.room.roomId ?? "—"}</dd></div>
+          <div><dt>当前场次</dt><dd>{state.bootstrap?.session?.status === "active" ? "进行中" : state.bootstrap?.session ? "已结束" : "—"}</dd></div>
+          <div><dt>本场弹幕</dt><dd>{state.bootstrap?.messageCount?.toLocaleString("zh-CN") ?? "—"}</dd></div>
+          <div><dt>实时连接</dt><dd>{connectionLabels[state.connection]}</dd></div>
+          <div><dt>采集器</dt><dd>{state.bootstrap?.room.collectorStatus ?? "—"}</dd></div>
+          <div><dt>最近事件</dt><dd>{relativeTime(state.lastBusinessEventAt, now)}</dd></div>
+        </dl>
+        {state.bootstrapError ? <p>{state.bootstrapError}</p> : null}
+        <button type="button" className="studio-detail-action" onClick={() => void loadBootstrap()}><RefreshCw size={17} />刷新详情</button>
+      </aside>
+    </div> : null}
+
+    {debugEnabled ? <aside className="studio-debug" aria-label="SSE 调试信息"><strong>SSE DEBUG</strong>{debugLines.map((line, index) => <code key={`${line}-${index}`}>{line}</code>)}</aside> : null}
+  </div>;
+}

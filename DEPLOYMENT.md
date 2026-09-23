@@ -217,6 +217,7 @@ cp .env.example .env
 chmod 600 .env
 openssl rand -hex 32
 openssl rand -hex 48
+openssl rand -hex 48
 ```
 
 将第一条随机结果用作数据库密码，第二条用作匿名设备 Cookie 密钥，然后编辑 `.env`：
@@ -228,6 +229,8 @@ NEXT_PUBLIC_CORRECTION_URL=
 DANMU_API_BASE_URL=https://api.niu123.net
 DANMU_API_TOKEN=这里填写网站专用的只读弹幕令牌
 DANMU_EXTERNAL_ROOM_ID=这里填写当前监听的虎牙房间号
+DANMU_STUDIO_PASSWORD=这里填写主播工作台共享密码
+DANMU_STUDIO_SESSION_SECRET=这里填写第三条随机结果
 DANMU_TEST_MODE=false
 DANMU_HOT_RANKING_ENABLED=true
 WEB_IMAGE=ghcr.io/wtfllix/niuren
@@ -253,6 +256,7 @@ COMMENT_ADMIN_EMAILS=
 
 - 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
 - `DANMU_EXTERNAL_ROOM_ID` 使用虎牙公开房间号（例如 `998`），不是监听器数据库内部 UUID。切换监听房间后需同步修改 VPS `.env` 并重建 Web 容器；`DANMU_API_TOKEN` 只放在 VPS，禁止提交到仓库。
+- `DANMU_STUDIO_PASSWORD` 只由 Studio 登录接口在服务端校验；`DANMU_STUDIO_SESSION_SECRET` 至少 32 字符。两者都禁止使用 `NEXT_PUBLIC_` 前缀、写入 URL 或打印到日志。
 - `DANMU_HOT_RANKING_ENABLED=true` 会按直播场次保存 Top 50 快照并开放匿名点赞、收藏；启用前必须应用 `009-danmu-hot-ranking.sql` 和 `010-danmu-hot-session-counts.sql`，管理端继续使用 Cloudflare Access 身份验证。
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
 - `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
@@ -472,6 +476,15 @@ NIUREN_NOTES_ENABLED=true
 ```
 
 两个功能开关可以独立启用，但只要启用其中任意一个，就必须保留完整的 Access 配置。应用会在源站验证 `Cf-Access-Jwt-Assertion` 的签名、签发方、Audience 和管理员邮箱。只检查请求头是否存在是不安全的。配置完成后重建 Web 容器，并分别确认未登录访问审核页会进入 Access 登录页、登录后可以读取待审核列表。
+
+### 主播工作台登录
+
+主播工作台使用站内共享密码和 HttpOnly 会话 Cookie，不再依赖 Cloudflare Access。Cloudflare Access 应继续保护管理后台，但不要拦截以下路径：
+
+- `niu123.net/danmu/studio*`
+- `niu123.net/api/v1/danmu/studio/*`
+
+如果旧 Access 应用曾覆盖这些路径，需要移除对应路径或增加范围严格的 Bypass 策略，否则主播会在看到站内密码页之前先被 Cloudflare 拦截。登录成功后 Cookie 默认有效 30 天；修改 `DANMU_STUDIO_PASSWORD` 或会话签名密钥会使现有登录失效。
 
 ## 11. 上线验收
 

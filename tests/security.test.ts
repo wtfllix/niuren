@@ -172,4 +172,33 @@ describe("生产运行配置", () => {
     vi.stubEnv("COMMENT_ADMIN_EMAILS", "owner@niu123.net");
     expect(runtimeConfigurationErrors()).toEqual([]);
   });
+
+  it("启用主播工作台时要求共享密码和可靠的会话签名密钥", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RATINGS_ENABLED", "false");
+    vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
+    vi.stubEnv("DANMU_HOT_RANKING_ENABLED", "false");
+    vi.stubEnv("DANMU_API_BASE_URL", "https://listener.example.com");
+    vi.stubEnv("DANMU_EXTERNAL_ROOM_ID", "116864");
+    vi.stubEnv("DANMU_STUDIO_PASSWORD", "");
+    vi.stubEnv("DANMU_STUDIO_SESSION_SECRET", "short");
+    vi.stubEnv("BETTER_AUTH_SECRET", "");
+    vi.stubEnv("RATING_COOKIE_SECRET", "");
+    expect(runtimeConfigurationErrors()).toEqual([
+      "启用主播工作台时必须设置 DANMU_STUDIO_PASSWORD。",
+      "主播工作台会话签名密钥必须至少为 32 个字符。",
+    ]);
+  });
+
+  it("接受完整的主播工作台密码配置", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RATINGS_ENABLED", "false");
+    vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
+    vi.stubEnv("DANMU_HOT_RANKING_ENABLED", "false");
+    vi.stubEnv("DANMU_API_BASE_URL", "https://listener.example.com");
+    vi.stubEnv("DANMU_EXTERNAL_ROOM_ID", "116864");
+    vi.stubEnv("DANMU_STUDIO_PASSWORD", "test-studio-password");
+    vi.stubEnv("DANMU_STUDIO_SESSION_SECRET", "studio-session-secret-at-least-32-characters");
+    expect(runtimeConfigurationErrors()).toEqual([]);
+  });
 });
