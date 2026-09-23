@@ -18,7 +18,7 @@ const contentSecurityPolicy = [
   "frame-src https://music.163.com https://*.music.163.com",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://niu123.net https://www.niu123.net",
   "frame-ancestors 'none'",
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
