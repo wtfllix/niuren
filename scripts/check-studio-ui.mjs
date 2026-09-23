@@ -140,7 +140,7 @@ try {
       items: [{ source_message_id: "paid-1", sender: { uid: "55", name: "头条用户" }, target: { uid: "1", name: "主播" }, content: "请看这条上头条", payment: { huya_coin: 500 }, display: { level: 2, total_sec: 30, remaining_sec: 30, expire_at: new Date(Date.now() + 30_000).toISOString() } }],
     });
   });
-  await page.getByText("上头条", { exact: true }).waitFor();
+  await page.locator(".studio-priority-area .studio-paid-head strong").first().waitFor();
   await page.getByText(/大额礼物 · 礼物用户/).first().waitFor();
 
   const wakeButton = page.getByRole("button", { name: /屏幕常亮/ });
@@ -166,7 +166,7 @@ try {
       }));
       window.__studioEventSource.emit("paid_message_snapshot", { items });
     }, { count, longFirst, expiringFirst });
-    await page.waitForFunction((expected) => document.querySelectorAll(".studio-priority-area .studio-paid-card").length === Math.min(expected, 2), count);
+    await page.waitForFunction((expected) => document.querySelectorAll(".studio-priority-area .studio-paid-card").length === Math.min(expected, matchMedia("(min-width: 1024px)").matches ? 3 : 2), count);
   }
 
   await emitPaid(1);
@@ -321,10 +321,20 @@ try {
       const workspace = document.querySelector(".studio-workspace-layout");
       const priority = document.querySelector(".studio-priority-area");
       const feed = document.querySelector(".studio-feed");
+      const atmosphere = feed.querySelector(".studio-atmosphere");
       const topbar = document.querySelector(".studio-topbar");
+      const status = topbar.querySelector(".studio-connection");
+      const mobileStatus = status.querySelector(".studio-status-mobile");
+      const desktopStatus = status.querySelector(".studio-status-desktop");
+      const age = status.querySelector("small");
       const chats = [...feed.querySelectorAll(".studio-feed-row:not(.is-gift)")];
       const priorityRect = priority.getBoundingClientRect();
+      const groups = [...priority.querySelectorAll(".studio-priority-group")];
+      const groupRects = groups.map((group) => group.getBoundingClientRect());
+      const paidCard = priority.querySelector(".studio-paid-card");
+      const giftCard = priority.querySelector(".studio-gift-card");
       const feedRect = feed.getBoundingClientRect();
+      const atmosphereRect = atmosphere.getBoundingClientRect();
       const firstFive = chats.slice(0, 5).map((element) => {
         const rect = element.getBoundingClientRect();
         return { top: Math.round(rect.top), bottom: Math.round(rect.bottom) };
@@ -338,10 +348,43 @@ try {
         rightWidth: Math.round(feedRect.width),
         columnGap: getComputedStyle(workspace).columnGap,
         topbarHeight: Math.round(topbar.getBoundingClientRect().height),
+        mobileStatusVisible: getComputedStyle(mobileStatus).display !== "none",
+        desktopStatusVisible: getComputedStyle(desktopStatus).display !== "none",
+        statusAgeTop: Math.round(age.getBoundingClientRect().top),
+        statusLabelTop: Math.round((getComputedStyle(desktopStatus).display === "none" ? mobileStatus : desktopStatus).getBoundingClientRect().top),
+        controlSizes: [...topbar.querySelectorAll(".studio-controls button")].map((button) => {
+          const rect = button.getBoundingClientRect();
+          return [Math.round(rect.width), Math.round(rect.height)];
+        }),
         priorityPosition: getComputedStyle(priority).position,
         priorityTop: Math.round(priorityRect.top),
         priorityHeight: Math.round(priorityRect.height),
         priorityFits: priority.lastElementChild.getBoundingClientRect().bottom <= priorityRect.bottom + 1,
+        priorityFullyVisible: priorityRect.bottom <= innerHeight,
+        sectionGap: groupRects.length === 2 ? Math.round(groupRects[1].top - groupRects[0].bottom) : null,
+        sectionStyles: groups.map((group) => ({
+          background: getComputedStyle(group).backgroundColor,
+          borderWidth: getComputedStyle(group).borderTopWidth,
+          radius: getComputedStyle(group).borderTopLeftRadius,
+          paddingTop: getComputedStyle(group).paddingTop,
+          headingVisible: getComputedStyle(group.querySelector(".studio-priority-heading")).display !== "none",
+        })),
+        typography: {
+          heading: getComputedStyle(groups[0].querySelector(".studio-priority-heading")).fontSize,
+          paidContent: getComputedStyle(paidCard.querySelector(".studio-paid-content")).fontSize,
+          paidAmount: getComputedStyle(paidCard.querySelector(".studio-paid-head > span")).fontSize,
+          paidAux: getComputedStyle(paidCard.querySelector(".studio-paid-foot")).fontSize,
+          giftContent: getComputedStyle(giftCard.querySelector("p")).fontSize,
+          giftAmount: getComputedStyle(giftCard.querySelector(":scope > b")).fontSize,
+          paidCardHeight: Math.round(paidCard.getBoundingClientRect().height),
+          giftCardHeight: Math.round(giftCard.getBoundingClientRect().height),
+        },
+        paidCards: priority.querySelectorAll(".studio-paid-card").length,
+        giftCards: priority.querySelectorAll(".studio-gift-card").length,
+        atmosphereVisible: getComputedStyle(atmosphere).display !== "none",
+        atmosphereHeight: Math.round(atmosphereRect.height),
+        atmosphereTop: Math.round(atmosphereRect.top),
+        atmosphereBottom: Math.round(atmosphereRect.bottom),
         overlap: priorityRect.right > feedRect.left && priorityRect.left < feedRect.right,
         feedPaddingTop: getComputedStyle(feed).paddingTop,
         feedOverflowY: getComputedStyle(feed).overflowY,
@@ -390,28 +433,179 @@ try {
     await setViewport(width, height);
     const metrics = await inspectResponsiveLayout();
     assert.equal(metrics.horizontalOverflow, false);
-    assert.equal(metrics.topbarHeight, 58);
+    assert.equal(metrics.topbarHeight, width < 1024 ? 58 : 46);
     assert.equal(metrics.feedOverflowY, "visible");
     assert.notEqual(metrics.priorityOverflowY, "auto");
     if (width < 1024) {
+      assert.equal(metrics.atmosphereVisible, false);
+      assert.ok(metrics.sectionStyles.every(({ headingVisible }) => !headingVisible));
+      assert.equal(metrics.typography.paidContent, "14px");
+      assert.equal(metrics.typography.giftContent, "15px");
+      assert.equal(metrics.paidCards, 2);
+      assert.equal(metrics.giftCards, 1);
       assert.equal(metrics.display, "block");
+      assert.equal(metrics.mobileStatusVisible, true);
+      assert.equal(metrics.desktopStatusVisible, false);
+      assert.ok(metrics.statusAgeTop > metrics.statusLabelTop);
+      assert.ok(metrics.controlSizes.every(([buttonWidth, buttonHeight]) => buttonWidth === 44 && buttonHeight === 44));
       assert.equal(metrics.priorityPosition, "static");
       assert.ok(metrics.visibleChatRows >= 4);
     } else {
+      assert.equal(metrics.atmosphereVisible, true);
+      assert.equal(metrics.sectionGap, 16);
+      assert.ok(metrics.sectionStyles.every(({ headingVisible, borderWidth, radius, paddingTop }) => headingVisible && borderWidth === "1px" && radius === "8px" && paddingTop === "8px"));
+      assert.equal(metrics.typography.heading, "15px");
+      assert.equal(metrics.typography.paidContent, "17px");
+      assert.equal(metrics.typography.paidAmount, "15px");
+      assert.equal(metrics.typography.paidAux, "13px");
+      assert.equal(metrics.typography.giftContent, "16px");
+      assert.equal(metrics.typography.giftAmount, "15px");
+      assert.equal(metrics.atmosphereHeight, 60);
+      assert.equal(metrics.firstChatTop - metrics.atmosphereBottom, 24);
       assert.equal(metrics.display, "grid");
+      assert.equal(metrics.mobileStatusVisible, false);
+      assert.equal(metrics.desktopStatusVisible, true);
+      assert.ok(Math.abs(metrics.statusAgeTop - metrics.statusLabelTop) <= 4);
+      assert.ok(metrics.controlSizes.every(([buttonWidth, buttonHeight]) => buttonWidth === 36 && buttonHeight === 36));
       assert.equal(metrics.leftWidth, 340);
       assert.ok(metrics.rightWidth >= 580);
       assert.equal(metrics.priorityPosition, "sticky");
       assert.equal(metrics.overlap, false);
-      assert.ok(metrics.firstChatTop >= height * 0.18);
-      assert.ok(metrics.firstChatTop <= height * 0.4);
-      assert.ok(metrics.recentFiveMidpointRatio >= 40 && metrics.recentFiveMidpointRatio <= 70);
+      assert.ok(metrics.firstChatTop >= height * 0.175);
+      assert.ok(metrics.firstChatTop <= height * 0.22);
+      assert.ok(metrics.recentFiveMidpointRatio >= 30 && metrics.recentFiveMidpointRatio <= 70);
       assert.ok(metrics.rowWidth <= 800);
       assert.ok(metrics.visibleChatRows >= 5);
       assert.ok(metrics.documentScrollHeight > height);
     }
     if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-${width}-normal.png`, animations: "disabled" });
     normalResults.push({ viewport: `${width}x${height}`, ...metrics });
+  }
+
+  await setViewport(1440, 900);
+  const topbarStates = [];
+  async function checkTopbarState(label, showAge) {
+    await page.waitForFunction((expected) => document.querySelector(".studio-status-desktop")?.textContent === expected, label);
+    const result = await page.locator(".studio-topbar").evaluate((element) => ({
+      height: Math.round(element.getBoundingClientRect().height),
+      status: element.querySelector(".studio-status-desktop").textContent,
+      ageVisible: getComputedStyle(element.querySelector(".studio-connection small")).display !== "none",
+    }));
+    assert.equal(result.height, 46, `${label} must keep the desktop topbar at 46px`);
+    assert.equal(result.ageVisible, showAge, `${label} age visibility`);
+    topbarStates.push(result);
+    if (captureDir) await page.screenshot({ path: `${captureDir}/studio-topbar-1440-${topbarStates.length}-${label}.png`, animations: "disabled" });
+  }
+  await checkTopbarState("实时", true);
+  await page.evaluate(() => {
+    window.__studioEventSource.readyState = EventSource.CONNECTING;
+    window.__studioEventSource.onerror?.(new Event("error"));
+  });
+  await checkTopbarState("重连中", false);
+  await page.evaluate(() => {
+    window.__studioEventSource.readyState = EventSource.CLOSED;
+    window.__studioEventSource.onerror?.(new Event("error"));
+  });
+  await checkTopbarState("离线", false);
+  await page.evaluate(() => {
+    window.__studioEventSource.readyState = EventSource.OPEN;
+    window.__studioEventSource.onopen?.(new Event("open"));
+  });
+  await page.locator(".studio-controls button").first().click();
+  await checkTopbarState("暂停", false);
+  await page.locator(".studio-controls button").first().click();
+  await checkTopbarState("实时", true);
+
+  await emitPaid(5, { longFirst: true });
+  await page.waitForFunction(() => document.querySelectorAll(".studio-priority-area .studio-gift-card").length === 0, undefined, { timeout: 20_000 });
+  await page.evaluate(() => {
+    for (let index = 0; index < 6; index += 1) {
+      window.__studioEventSource.emit("gift", {
+        id: `desktop-six-gift-${index}`, occurred_at: new Date().toISOString(),
+        sender: { uid: String(index), name: `礼物用户${index + 1}` },
+        gift: { item_type: 14, name: "金魔法杖", count: 1, total_huya_coin: 300 + index * 100 },
+      });
+    }
+    for (let index = 0; index < 30; index += 1) {
+      window.__studioEventSource.emit("chat", {
+        id: `desktop-thirty-chat-${index}`, room_id: "room-1", session_id: "session-1",
+        source_message_id: `desktop-thirty-source-${index}`, source_push_message_id: null,
+        occurred_at: new Date().toISOString(), sender: { uid: String(index), name: `弹幕用户${index + 1}` },
+        content: `实时弹幕 30-${index + 1}`, fan_badge: null,
+      });
+    }
+  });
+  await page.waitForFunction(() => document.querySelectorAll(".studio-feed-row:not(.is-gift)").length >= 30);
+  const intermediateResults = [];
+  for (const [width, height] of responsiveViewports) {
+    await setViewport(width, height);
+    const metrics = await inspectResponsiveLayout();
+    const desktop = width >= 1024;
+    assert.equal(metrics.paidCards, desktop ? 3 : 2);
+    assert.equal(metrics.giftCards, desktop ? 3 : 1);
+    assert.equal(metrics.sectionGap, desktop ? 16 : 2);
+    assert.ok(metrics.sectionStyles.every(({ headingVisible }) => headingVisible === desktop));
+    assert.equal(metrics.atmosphereVisible, desktop);
+    assert.equal(metrics.priorityFits, true);
+    assert.notEqual(metrics.priorityOverflowY, "auto");
+    assert.equal(await page.getByRole("button", { name: `还有 ${desktop ? 2 : 3} 条上头条` }).count(), 1);
+    assert.equal(await page.getByRole("button", { name: `还有 ${desktop ? 3 : 5} 个大额礼物` }).count(), 1);
+    if (desktop) {
+      assert.equal(metrics.atmosphereHeight, 60);
+      assert.equal(metrics.firstChatTop - metrics.atmosphereBottom, 24);
+      assert.equal(metrics.priorityFullyVisible, true);
+      assert.ok(metrics.firstChatTop >= height * 0.175 && metrics.firstChatTop <= height * 0.22);
+    } else {
+      assert.ok(metrics.visibleChatRows >= 4);
+    }
+    if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-${width}-five-paid-six-gift.png`, animations: "disabled" });
+    intermediateResults.push({ viewport: `${width}x${height}`, ...metrics });
+  }
+  await setViewport(1440, 900);
+  const typographyComparison = await page.evaluate(() => {
+    const sizes = () => ({
+      priority: Math.round(document.querySelector(".studio-priority-area").getBoundingClientRect().height),
+      paid: Math.round(document.querySelector(".studio-priority-area .studio-paid-card").getBoundingClientRect().height),
+      gift: Math.round(document.querySelector(".studio-priority-area .studio-gift-card").getBoundingClientRect().height),
+    });
+    const current = sizes();
+    const baseline = document.createElement("style");
+    baseline.textContent = `
+      .studio-priority-heading { font-size: 12px !important; font-weight: 800 !important; line-height: 16px !important; }
+      .studio-priority-group .studio-paid-card.is-compact .studio-paid-content { font-size: 14px !important; font-weight: 750 !important; line-height: 1.18 !important; }
+      .studio-priority-group .studio-paid-head > span { font-size: 11px !important; font-weight: 850 !important; }
+      .studio-priority-group .studio-paid-card.is-compact .studio-paid-foot { font-size: 11px !important; line-height: 1.2 !important; }
+      .studio-priority-group .studio-paid-card.is-compact .studio-paid-foot b { font-size: 12px !important; }
+      .studio-priority-group .studio-gift-card p { font-size: 15px !important; font-weight: normal !important; line-height: normal !important; }
+      .studio-priority-group .studio-gift-card > b { font-size: 14px !important; }
+    `;
+    document.head.append(baseline);
+    const previous = sizes();
+    baseline.remove();
+    return { current, previous };
+  });
+
+  async function inspectDrawer() {
+    return page.locator(".studio-drawer").evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const body = element.querySelector(".studio-drawer-body");
+      const header = element.querySelector("header");
+      const close = header.querySelector("button");
+      const headerTop = header.getBoundingClientRect().top;
+      body.scrollTop = body.scrollHeight;
+      const closeRect = close.getBoundingClientRect();
+      return {
+        width: Math.round(rect.width), height: Math.round(rect.height),
+        top: Math.round(rect.top), bottom: Math.round(innerHeight - rect.bottom),
+        maxHeight: getComputedStyle(element).maxHeight,
+        modalOverflowY: getComputedStyle(element).overflowY,
+        bodyOverflowY: getComputedStyle(body).overflowY,
+        bodyScrollable: body.scrollHeight > body.clientHeight,
+        headerVisible: Math.abs(header.getBoundingClientRect().top - headerTop) < 1
+          && closeRect.top >= rect.top && closeRect.bottom <= rect.bottom,
+        documentLocked: document.body.style.position === "fixed" && document.documentElement.style.overflow === "hidden",
+      };
+    });
   }
 
   await emitPaid(10, { longFirst: true });
@@ -435,7 +629,7 @@ try {
         });
       }
     }, width);
-    await page.getByRole("button", { name: /还有 9 个大额礼物/ }).waitFor();
+    await page.getByRole("button", { name: `还有 ${width < 1024 ? 9 : 7} 个大额礼物` }).waitFor();
     await page.waitForFunction(() => document.querySelectorAll(".studio-feed-row:not(.is-gift)").length >= 50);
     if (await page.locator(".studio-pending-button").count()) {
       await page.locator(".studio-pending-button").click();
@@ -448,53 +642,79 @@ try {
     assert.equal(metrics.priorityFits, true);
     assert.equal(metrics.feedOverflowY, "visible");
     assert.notEqual(metrics.priorityOverflowY, "auto");
-    assert.equal(await page.locator(".studio-priority-area .studio-paid-card").count(), 2);
-    assert.equal(await page.locator(".studio-priority-area .studio-gift-card").count(), 1);
+    assert.equal(metrics.paidCards, width < 1024 ? 2 : 3);
+    assert.equal(metrics.giftCards, width < 1024 ? 1 : 3);
+    assert.equal(await page.getByRole("button", { name: `还有 ${width < 1024 ? 8 : 7} 条上头条` }).count(), 1);
     if (width < 1024) {
       assert.equal(metrics.priorityPosition, "static");
       assert.ok(metrics.priorityHeight <= height * 0.4);
       assert.ok(metrics.visibleChatRows >= 4);
     } else {
+      assert.equal(metrics.atmosphereVisible, true);
+      assert.equal(metrics.atmosphereHeight, 60);
+      assert.equal(metrics.firstChatTop - metrics.atmosphereBottom, 24);
       assert.equal(metrics.leftWidth, 340);
       assert.equal(metrics.priorityPosition, "sticky");
-      assert.ok(metrics.priorityHeight <= height * 0.7);
+      assert.ok(metrics.priorityHeight <= height - metrics.topbarHeight - 28);
+      assert.equal(metrics.priorityFullyVisible, true);
       assert.equal(metrics.overlap, false);
-      assert.ok(metrics.firstChatTop >= height * 0.18);
-      assert.ok(metrics.recentFiveMidpointRatio >= 40 && metrics.recentFiveMidpointRatio <= 70);
+      assert.ok(metrics.firstChatTop >= height * 0.175);
+      assert.ok(metrics.firstChatTop <= height * 0.22);
+      assert.ok(metrics.recentFiveMidpointRatio >= 30 && metrics.recentFiveMidpointRatio <= 70);
       assert.ok(metrics.visibleChatRows >= 5);
     }
     if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-${width}-extreme.png`, animations: "disabled" });
-    if (width === 1440) {
-      await page.getByRole("button", { name: /还有 8 条上头条/ }).click();
-      const drawer = await page.locator(".studio-drawer").evaluate((element) => ({
-        width: Math.round(element.getBoundingClientRect().width),
-        maxHeight: getComputedStyle(element).maxHeight,
-        scrollable: element.scrollHeight > element.clientHeight,
-        overflowY: getComputedStyle(element).overflowY,
-        documentLocked: document.body.style.position === "fixed",
-      }));
-      assert.equal(drawer.width, 640);
-      assert.equal(drawer.scrollable, true);
-      assert.equal(drawer.overflowY, "auto");
-      assert.equal(drawer.documentLocked, true);
-      if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-1440-paid-drawer.png`, animations: "disabled" });
-      await page.keyboard.press("Escape");
-      await page.locator(".studio-drawer-layer").waitFor({ state: "detached" });
-      await page.getByRole("button", { name: /还有 9 个大额礼物/ }).click();
-      assert.equal(await page.locator(".studio-drawer-list .studio-gift-card").count(), 10);
-      if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-1440-gift-drawer.png`, animations: "disabled" });
-      await page.keyboard.press("Escape");
-      await page.locator(".studio-drawer-layer").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: `还有 ${width < 1024 ? 8 : 7} 条上头条` }).click();
+    assert.equal(await page.locator(".studio-drawer-list .studio-paid-card").count(), 10);
+    const paidDrawerMetrics = await inspectDrawer();
+    assert.equal(paidDrawerMetrics.documentLocked, true);
+    assert.equal(paidDrawerMetrics.headerVisible, true);
+    if (width < 1024) {
+      assert.equal(paidDrawerMetrics.bottom, 0);
+      assert.equal(paidDrawerMetrics.modalOverflowY, "auto");
+    } else {
+      assert.equal(paidDrawerMetrics.width, 680);
+      assert.ok(Math.abs(paidDrawerMetrics.top - paidDrawerMetrics.bottom) <= 1);
+      assert.ok(paidDrawerMetrics.top > 40);
+      assert.ok(paidDrawerMetrics.height <= Math.min(height * 0.78, 760) + 1);
+      assert.equal(paidDrawerMetrics.modalOverflowY, "hidden");
+      assert.equal(paidDrawerMetrics.bodyOverflowY, "auto");
+      assert.equal(paidDrawerMetrics.bodyScrollable, true);
     }
+    if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-${width}-paid-drawer.png`, animations: "disabled" });
+    if (width === 1024) await page.locator(".studio-drawer header button").click();
+    else await page.keyboard.press("Escape");
+    await page.locator(".studio-drawer-layer").waitFor({ state: "detached" });
+
+    await page.getByRole("button", { name: `还有 ${width < 1024 ? 9 : 7} 个大额礼物` }).click();
+    assert.equal(await page.locator(".studio-drawer-list .studio-gift-card").count(), 10);
+    const giftDrawerMetrics = await inspectDrawer();
+    assert.equal(giftDrawerMetrics.documentLocked, true);
+    assert.equal(giftDrawerMetrics.headerVisible, true);
+    if (width < 1024) {
+      assert.equal(giftDrawerMetrics.bottom, 0);
+      assert.equal(giftDrawerMetrics.modalOverflowY, "auto");
+    } else {
+      assert.equal(giftDrawerMetrics.width, paidDrawerMetrics.width);
+      assert.ok(Math.abs(giftDrawerMetrics.top - giftDrawerMetrics.bottom) <= 1);
+      assert.ok(giftDrawerMetrics.top > 40);
+      assert.ok(giftDrawerMetrics.height <= Math.min(height * 0.78, 760) + 1);
+      assert.equal(giftDrawerMetrics.modalOverflowY, "hidden");
+      assert.equal(giftDrawerMetrics.bodyOverflowY, "auto");
+      assert.equal(giftDrawerMetrics.bodyScrollable, true);
+    }
+    if (captureDir) await page.screenshot({ path: `${captureDir}/studio-layout-${width}-gift-drawer.png`, animations: "disabled" });
+    await page.locator(".studio-drawer-backdrop").click({ position: { x: 5, y: 5 } });
+    await page.locator(".studio-drawer-layer").waitFor({ state: "detached" });
     if (width >= 1024) {
       await page.evaluate(() => window.scrollTo({ top: 500, behavior: "instant" }));
       await page.waitForFunction(() => window.scrollY >= 400);
-      assert.equal(await page.locator(".studio-priority-area").evaluate((element) => Math.round(element.getBoundingClientRect().top)), 72);
+      assert.equal(await page.locator(".studio-priority-area").evaluate((element) => Math.round(element.getBoundingClientRect().top)), metrics.topbarHeight + 14);
       assert.equal(await page.locator(".studio-topbar").evaluate((element) => Math.round(element.getBoundingClientRect().top)), 0);
     }
-    extremeResults.push({ viewport: `${width}x${height}`, ...metrics });
+    extremeResults.push({ viewport: `${width}x${height}`, ...metrics, paidDrawer: paidDrawerMetrics, giftDrawer: giftDrawerMetrics });
   }
-  console.log(JSON.stringify({ visibleRows: layout.visibleRows, controls: layout.controls.length, horizontalOverflow: false, chromeHidden: true, visualResults, normalResults, extremeResults }, null, 2));
+  console.log(JSON.stringify({ visibleRows: layout.visibleRows, controls: layout.controls.length, horizontalOverflow: false, chromeHidden: true, visualResults, normalResults, topbarStates, intermediateResults, typographyComparison, extremeResults }, null, 2));
 } finally {
   await browser.close();
 }

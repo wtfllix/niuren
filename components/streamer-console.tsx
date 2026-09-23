@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import {
   ChevronRight,
   CircleDollarSign,
@@ -34,6 +34,18 @@ type WakeLockSentinelLike = EventTarget & { released: boolean; release(): Promis
 type WakeLockNavigator = Navigator & { wakeLock?: { request(type: "screen"): Promise<WakeLockSentinelLike> } };
 type WakeStatus = "off" | "on" | "unsupported" | "denied";
 type StudioDrawer = "details" | "paid" | "gift" | null;
+
+const desktopQuery = "(min-width: 1024px)";
+
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getDesktopSnapshot() {
+  return window.matchMedia(desktopQuery).matches;
+}
 
 const connectionLabels: Record<StudioConnectionState, string> = {
   connecting: "连接中",
@@ -124,6 +136,7 @@ function FeedRow({ item, now }: { item: StudioFeedItem; now: number }) {
 }
 
 export function StreamerConsole() {
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => false);
   const [state, dispatch] = useReducer(studioReducer, initialStudioState);
   const [now, setNow] = useState(() => Date.now());
   const [retryKey, setRetryKey] = useState(0);
@@ -345,9 +358,13 @@ export function StreamerConsole() {
     });
   }, [query, state.feed]);
 
-  const visiblePaid = state.paidMessages.slice(0, 2);
+  const paidLimit = isDesktop ? 3 : 2;
+  const giftLimit = isDesktop ? 3 : 1;
+  const visiblePaid = state.paidMessages.slice(0, paidLimit);
+  const visibleGifts = state.priorityGifts.slice(0, giftLimit);
   const latestGift = state.priorityGifts[0]?.event ?? null;
   const statusDescription = connectionDescription(state.connection);
+  const desktopPaused = state.connection === "open" && state.paused;
 
   function manualRetry() {
     eventSourceRef.current?.close();
@@ -382,9 +399,13 @@ export function StreamerConsole() {
 
   return <div className="studio-v2" ref={rootRef}>
     <header className="studio-topbar">
-      <div className={`studio-connection is-${state.connection}`} role="status">
+      <div className={`studio-connection is-${state.connection}${desktopPaused ? " is-paused" : ""}`} role="status">
         <span aria-hidden="true" />
-        <div><strong>{connectionLabels[state.connection]}</strong><small>{relativeTime(state.lastBusinessEventAt, now)}</small></div>
+        <div>
+          <strong className="studio-status-mobile">{connectionLabels[state.connection]}</strong>
+          <strong className="studio-status-desktop">{desktopPaused ? "暂停" : connectionLabels[state.connection]}</strong>
+          <small>{relativeTime(state.lastBusinessEventAt, now)}</small>
+        </div>
       </div>
       <div className="studio-controls">
         <button type="button" className={state.paused ? "is-active" : ""} onClick={() => dispatch({ type: "pause", value: !state.paused })} aria-label={state.paused ? "恢复实时展示" : "暂停实时展示"} title={state.paused ? "恢复展示" : "暂停展示"}>
@@ -403,20 +424,27 @@ export function StreamerConsole() {
     {wakeStatus === "unsupported" ? <p className="studio-capability-alert">当前浏览器不支持屏幕常亮。</p> : null}
 
     <div className="studio-workspace-layout">
-    {(visiblePaid.length > 0 || latestGift) ? <section className="studio-priority-area" aria-label="优先事件">
-      {visiblePaid.map((item) => <PaidCard
-        key={item.sourceMessageId}
-        item={item}
-        now={now}
-        compact
-        onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
-      />)}
-      {state.paidMessages.length > 2 ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("paid")}>还有 {state.paidMessages.length - 2} 条上头条 <ChevronRight size={15} aria-hidden="true" /></button> : null}
-      {latestGift ? <GiftCard event={latestGift} dense /> : null}
-      {state.priorityGifts.length > 1 ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("gift")}>还有 {state.priorityGifts.length - 1} 个大额礼物 <ChevronRight size={15} aria-hidden="true" /></button> : null}
+    {(visiblePaid.length > 0 || visibleGifts.length > 0) ? <section className="studio-priority-area" aria-label="优先事件">
+      {visiblePaid.length > 0 ? <section className="studio-priority-group is-paid" aria-label="上头条">
+        <h2 className="studio-priority-heading">上头条</h2>
+        {visiblePaid.map((item) => <PaidCard
+          key={item.sourceMessageId}
+          item={item}
+          now={now}
+          compact
+          onAcknowledge={() => dispatch({ type: "acknowledge_paid", sourceMessageId: item.sourceMessageId })}
+        />)}
+        {state.paidMessages.length > paidLimit ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("paid")}>还有 {state.paidMessages.length - paidLimit} 条上头条 <ChevronRight size={15} aria-hidden="true" /></button> : null}
+      </section> : null}
+      {visibleGifts.length > 0 ? <section className="studio-priority-group is-gift" aria-label="大额礼物">
+        <h2 className="studio-priority-heading">大额礼物</h2>
+        {visibleGifts.map(({ event }) => <GiftCard key={event.id} event={event} dense />)}
+        {state.priorityGifts.length > giftLimit ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("gift")}>还有 {state.priorityGifts.length - giftLimit} 个大额礼物 <ChevronRight size={15} aria-hidden="true" /></button> : null}
+      </section> : null}
     </section> : null}
 
     <main className="studio-feed" aria-label="实时消息">
+      <div className="studio-atmosphere" aria-hidden="true" />
       {filteredFeed.length ? filteredFeed.map((item) => <FeedRow key={`${item.eventType}-${item.id}`} item={item} now={now} />) : <div className="studio-empty">
         <MessageCircle size={28} aria-hidden="true" />
         <strong>{query ? "没有匹配的消息" : "等待实时消息"}</strong>
@@ -435,6 +463,7 @@ export function StreamerConsole() {
       <button className="studio-drawer-backdrop" type="button" aria-label="关闭抽屉" onClick={() => setActiveDrawer(null)} />
       <aside className="studio-drawer" role="dialog" aria-modal="true" aria-label={activeDrawer === "paid" ? "全部上头条" : activeDrawer === "gift" ? "全部大额礼物" : "工作台详情"}>
         <header><strong>{activeDrawer === "paid" ? "全部上头条" : activeDrawer === "gift" ? "全部大额礼物" : "工作台详情"}</strong><button ref={drawerCloseRef} type="button" onClick={() => setActiveDrawer(null)} aria-label="关闭抽屉"><X size={20} /></button></header>
+        <div className="studio-drawer-body">
         {activeDrawer === "paid" ? <div className="studio-drawer-list">
           {state.paidMessages.length ? state.paidMessages.map((item) => <PaidCard
             key={item.sourceMessageId}
@@ -459,6 +488,7 @@ export function StreamerConsole() {
           {state.bootstrapError ? <p>{state.bootstrapError}</p> : null}
           <button type="button" className="studio-detail-action" onClick={() => void loadBootstrap()}><RefreshCw size={17} />刷新详情</button>
         </> : null}
+        </div>
       </aside>
     </div> : null}
 
