@@ -29,21 +29,16 @@ export function StudioLoginForm({ configured, initialMessage }: StudioLoginFormP
         method: "POST",
         body: new FormData(event.currentTarget),
         credentials: "same-origin",
-        redirect: "manual",
+        headers: { Accept: "application/json" },
       });
-      const location = response.headers.get("location");
-      if (!location) throw new Error("登录响应缺少跳转地址。");
-      const destination = new URL(location, window.location.href);
-      if (destination.origin !== window.location.origin) throw new Error("登录跳转地址无效。");
-
-      const error = destination.searchParams.get("error");
-      if (error) {
-        setMessage(redirectMessages[error] ?? "登录失败，请重试。");
+      const body = await response.json() as { ok?: boolean; error?: string };
+      if (!response.ok || !body.ok) {
+        setMessage(redirectMessages[body.error ?? ""] ?? "登录失败，请重试。");
         setSubmitting(false);
         return;
       }
 
-      router.replace(`${destination.pathname}${destination.search}${destination.hash}`);
+      router.replace("/danmu/studio");
     } catch {
       setMessage("登录请求失败，请检查网络后重试。");
       setSubmitting(false);

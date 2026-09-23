@@ -96,6 +96,30 @@ describe("Studio login route", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 
+  it("returns a JSON error for the same-origin fetch login flow", async () => {
+    const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
+    const request = loginRequest("wrong");
+    request.headers.set("Accept", "application/json");
+    const response = await POST(request);
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "invalid" });
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("returns JSON success and keeps the session cookie for the fetch login flow", async () => {
+    const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
+    const request = loginRequest(password);
+    request.headers.set("Accept", "application/json");
+    const response = await POST(request);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toContain(`${studioSessionCookieName}=`);
+  });
+
   it("rejects cross-origin password submissions", async () => {
     const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
     const request = loginRequest(password);
