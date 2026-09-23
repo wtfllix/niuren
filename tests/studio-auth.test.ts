@@ -71,6 +71,22 @@ describe("Studio login route", () => {
     expect(cookie).not.toContain(password);
   });
 
+  it("uses the configured public origin when the reverse proxy forwards an internal host", async () => {
+    const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
+    const request = new NextRequest("https://0.0.0.0:3000/api/v1/danmu/studio/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://niu123.net",
+        "X-Real-IP": "198.51.100.11",
+      },
+      body: new URLSearchParams({ password }),
+    });
+    const response = await POST(request);
+
+    expect(response.headers.get("location")).toBe("https://niu123.net/danmu/studio");
+  });
+
   it("rejects a wrong password without creating a session", async () => {
     const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
     const response = await POST(loginRequest("wrong"));

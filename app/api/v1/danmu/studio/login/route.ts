@@ -11,8 +11,17 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function publicOrigin(request: NextRequest) {
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredSiteUrl) {
+    try { return new URL(configuredSiteUrl).origin; }
+    catch { /* Fall through to the request URL if configuration is invalid. */ }
+  }
+  return request.nextUrl.origin;
+}
+
 function loginRedirect(request: NextRequest, error?: "invalid" | "rate" | "unavailable") {
-  const target = new URL("/danmu/studio/login", request.url);
+  const target = new URL("/danmu/studio/login", publicOrigin(request));
   if (error) target.searchParams.set("error", error);
   return NextResponse.redirect(target, 303);
 }
@@ -40,5 +49,5 @@ export async function POST(request: NextRequest) {
   if (typeof password !== "string" || !studioPasswordMatches(password)) {
     return loginRedirect(request, "invalid");
   }
-  return attachStudioSession(NextResponse.redirect(new URL("/danmu/studio", request.url), 303));
+  return attachStudioSession(NextResponse.redirect(new URL("/danmu/studio", publicOrigin(request)), 303));
 }
