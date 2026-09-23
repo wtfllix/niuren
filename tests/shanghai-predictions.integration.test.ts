@@ -162,7 +162,7 @@ const groups = ["a", "b", "c", "d"].map((name, index) => ({
 }));
 
 async function openTournament() {
-  await serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", "2026-09-24T00:00:00+08:00", groups);
+  await serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), groups);
   await serverApi.publishTournament("shanghai-2026", "test-admin");
 }
 

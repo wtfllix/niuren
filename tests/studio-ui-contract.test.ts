@@ -15,11 +15,16 @@ describe("studio mobile UI contract", () => {
     expect(shell).toContain("studioMode ? null : footer");
   });
 
-  it("keeps the Studio login form server-posted without putting the password in a URL", () => {
-    const login = readFileSync(new URL("../app/danmu/studio/login/page.tsx", import.meta.url), "utf8");
-    expect(login).toContain('action="/api/v1/danmu/studio/login"');
-    expect(login).toContain('method="post"');
-    expect(login).toContain('type="password"');
+  it("submits the Studio login form with same-origin fetch without putting the password in a URL", () => {
+    const form = readFileSync(new URL("../app/danmu/studio/login/studio-login-form.tsx", import.meta.url), "utf8");
+    expect(form).toContain('action="/api/v1/danmu/studio/login"');
+    expect(form).toContain('method="post"');
+    expect(form).toContain("new FormData(event.currentTarget)");
+    expect(form).toContain('credentials: "same-origin"');
+    expect(form).toContain('Accept: "application/json"');
+    expect(form).toContain("response.json()");
+    expect(form).toContain("setSubmitting(false)");
+    expect(form).toContain('type="password"');
   });
 
   it("uses one page scroll container and 44px primary controls", () => {

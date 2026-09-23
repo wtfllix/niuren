@@ -71,6 +71,22 @@ describe("Studio login route", () => {
     expect(cookie).not.toContain(password);
   });
 
+  it("uses the configured public origin when the reverse proxy forwards an internal host", async () => {
+    const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
+    const request = new NextRequest("https://0.0.0.0:3000/api/v1/danmu/studio/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Origin: "https://niu123.net",
+        "X-Real-IP": "198.51.100.11",
+      },
+      body: new URLSearchParams({ password }),
+    });
+    const response = await POST(request);
+
+    expect(response.headers.get("location")).toBe("https://niu123.net/danmu/studio");
+  });
+
   it("rejects a wrong password without creating a session", async () => {
     const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
     const response = await POST(loginRequest("wrong"));
@@ -78,6 +94,30 @@ describe("Studio login route", () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("https://niu123.net/danmu/studio/login?error=invalid");
     expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("returns a JSON error for the same-origin fetch login flow", async () => {
+    const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
+    const request = loginRequest("wrong");
+    request.headers.set("Accept", "application/json");
+    const response = await POST(request);
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "invalid" });
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("returns JSON success and keeps the session cookie for the fetch login flow", async () => {
+    const { POST } = await import("@/app/api/v1/danmu/studio/login/route");
+    const request = loginRequest(password);
+    request.headers.set("Accept", "application/json");
+    const response = await POST(request);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toContain(`${studioSessionCookieName}=`);
   });
 
   it("rejects cross-origin password submissions", async () => {
