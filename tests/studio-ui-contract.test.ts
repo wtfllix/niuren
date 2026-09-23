@@ -34,6 +34,34 @@ describe("studio mobile UI contract", () => {
     expect(css).toMatch(/\.studio-feed-row\s*>\s*p\s*\{[^}]*font-size:\s*17px/);
   });
 
+  it("keeps the priority area compact and scrolls only inside the drawer", () => {
+    const priorityRule = css.match(/\.studio-priority-area\s*\{([^}]*)\}/)?.[1] ?? "";
+    const drawerRule = css.match(/\.studio-drawer\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(priorityRule).toContain("max-height: 40svh");
+    expect(priorityRule).toContain("overflow: clip");
+    expect(priorityRule).not.toMatch(/position:\s*(sticky|fixed|absolute)/);
+    expect(priorityRule).not.toContain("overflow-y: auto");
+    expect(drawerRule).toContain("overflow-y: auto");
+    expect(drawerRule).toContain("max-height: min(78svh, 720px)");
+    expect(css).toMatch(/\.studio-paid-card\.is-compact \.studio-paid-content\s*\{[^}]*-webkit-line-clamp:\s*3/);
+    expect(component).toContain("state.paidMessages.slice(0, 2)");
+    expect(component).toContain("state.priorityGifts[0]?.event");
+    expect(component).not.toContain("paidExpanded");
+    expect(component).toContain('type StudioDrawer = "details" | "paid" | "gift" | null');
+  });
+
+  it("uses a desktop-only two-column reading layout without nested feed scrolling", () => {
+    const desktop = css.match(/@media \(min-width: 1024px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(component).toContain('<div className="studio-workspace-layout">');
+    expect(desktop).toMatch(/\.studio-v2\s*\{[^}]*max-width:\s*1240px/);
+    expect(desktop).toMatch(/\.studio-workspace-layout\s*\{[^}]*grid-template-columns:\s*340px minmax\(0,1fr\)/);
+    expect(desktop).toMatch(/\.studio-priority-area\s*\{[^}]*position:\s*sticky[^}]*top:\s*72px[^}]*max-height:\s*70svh/);
+    expect(desktop).toMatch(/\.studio-feed\s*\{[^}]*grid-column:\s*2[^}]*padding-top:\s*clamp\(120px,18vh,220px\)/);
+    expect(desktop).toMatch(/\.studio-feed-row\s*\{[^}]*max-width:\s*800px/);
+    expect(desktop).toMatch(/\.studio-drawer\s*\{[^}]*width:\s*min\(640px,calc\(100vw - 48px\)\)/);
+    expect(desktop).not.toMatch(/\.studio-(?:feed|priority-area)\s*\{[^}]*overflow-y:\s*auto/);
+  });
+
   it("feature-detects wake lock and fullscreen on the studio root", () => {
     expect(component).toContain("(navigator as WakeLockNavigator).wakeLock");
     expect(component).toContain('wakeLock.request("screen")');

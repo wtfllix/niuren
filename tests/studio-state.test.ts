@@ -48,6 +48,20 @@ describe("studio realtime state", () => {
     expect(state.priorityGifts[0]).toMatchObject({ event: { id: "gift-1" }, expiresAt: 16_000 });
   });
 
+  it("keeps the latest ten priority gifts and expires them after fifteen seconds", () => {
+    let state = initialStudioState;
+    for (let index = 0; index < 11; index += 1) {
+      state = studioReducer(state, { type: "event", event: gift(`gift-${index}`), receivedAt: 1_000 + index });
+    }
+    expect(state.priorityGifts).toHaveLength(10);
+    expect(state.priorityGifts[0].event.id).toBe("gift-10");
+    expect(state.priorityGifts.at(-1)?.event.id).toBe("gift-1");
+    const expired = studioReducer(state, { type: "expire", now: 16_005 });
+    expect(expired.priorityGifts.map((item) => item.event.id)).toEqual([
+      "gift-10", "gift-9", "gift-8", "gift-7", "gift-6",
+    ]);
+  });
+
   it("replaces paid snapshot and removes items by expire_at", () => {
     const first = studioReducer(initialStudioState, {
       type: "paid_snapshot",
