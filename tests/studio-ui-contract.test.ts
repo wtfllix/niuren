@@ -21,6 +21,8 @@ describe("studio mobile UI contract", () => {
     expect(form).toContain('method="post"');
     expect(form).toContain("new FormData(event.currentTarget)");
     expect(form).toContain('credentials: "same-origin"');
+    expect(form).toContain('redirect: "manual"');
+    expect(form).toContain("setSubmitting(false)");
     expect(form).toContain('type="password"');
   });
 

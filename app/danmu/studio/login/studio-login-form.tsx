@@ -8,6 +8,12 @@ type StudioLoginFormProps = {
   initialMessage?: string;
 };
 
+const redirectMessages: Record<string, string> = {
+  invalid: "密码不正确，请重新输入。",
+  rate: "尝试次数过多，请 15 分钟后再试。",
+  unavailable: "工作台登录暂时不可用，请联系管理员。",
+};
+
 export function StudioLoginForm({ configured, initialMessage }: StudioLoginFormProps) {
   const router = useRouter();
   const [message, setMessage] = useState(initialMessage);
@@ -23,10 +29,20 @@ export function StudioLoginForm({ configured, initialMessage }: StudioLoginFormP
         method: "POST",
         body: new FormData(event.currentTarget),
         credentials: "same-origin",
-        redirect: "follow",
+        redirect: "manual",
       });
-      const destination = new URL(response.url, window.location.href);
+      const location = response.headers.get("location");
+      if (!location) throw new Error("登录响应缺少跳转地址。");
+      const destination = new URL(location, window.location.href);
       if (destination.origin !== window.location.origin) throw new Error("登录跳转地址无效。");
+
+      const error = destination.searchParams.get("error");
+      if (error) {
+        setMessage(redirectMessages[error] ?? "登录失败，请重试。");
+        setSubmitting(false);
+        return;
+      }
+
       router.replace(`${destination.pathname}${destination.search}${destination.hash}`);
     } catch {
       setMessage("登录请求失败，请检查网络后重试。");
