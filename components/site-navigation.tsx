@@ -19,7 +19,6 @@ type MenuName = "interaction" | "danmu" | "tools" | "more";
 const homeItem: NavigationItem = { label: copy.navigation.home, href: "/", kind: "static" };
 const interactionItems: readonly NavigationItem[] = [
   { label: copy.navigation.say, href: "/say", kind: "interactive" },
-  { label: "牛崽地图", href: "/map", kind: "interactive" },
   { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
   { label: copy.navigation.shanghaiPrediction, href: "/games/shanghai-2026-group", kind: "interactive" },
   { label: "上海淘汰赛预测", href: "/games/shanghai-2026-playoffs", kind: "interactive" },

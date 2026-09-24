@@ -23,6 +23,7 @@ describe("mobile navigation", () => {
 
   it("groups interaction, danmu and secondary destinations", () => {
     expect(navigation).toMatch(/interactionItems[^]*navigation\.say[^]*navigation\.ranking/);
+    expect(navigation).not.toContain('href: "/map"');
     expect(navigation).toMatch(/danmuItems[^]*navigation\.danmu[^]*navigation\.danmuHot/);
     expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.liveRoom[^]*navigation\.community/);
   });
