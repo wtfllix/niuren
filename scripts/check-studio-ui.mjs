@@ -129,6 +129,7 @@ try {
   if (captureDir) await page.screenshot({ path: `${captureDir}/studio-empty-1440.png`, fullPage: false, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForFunction(() => document.querySelectorAll('.studio-priority-heading').length === 0);
   assert.equal(await page.locator('.studio-priority-heading').count(), 0);
   assert.equal(await page.locator('.studio-atmosphere-heading').count(), 0);
 
@@ -158,6 +159,18 @@ try {
   });
   await page.locator(".studio-priority-area .studio-paid-head strong").first().waitFor();
   await page.getByText(/大额礼物 · 礼物用户/).first().waitFor();
+  await page.getByRole("button", { name: "上头条：显示" }).click();
+  assert.equal(await page.locator(".studio-priority-group.is-paid").count(), 0);
+  assert.equal(await page.locator(".studio-priority-group.is-gift").count(), 1);
+  await page.getByRole("button", { name: "礼物：显示" }).click();
+  assert.equal(await page.locator(".studio-priority-area").count(), 0);
+  assert.equal(await page.locator(".studio-feed-row.is-gift").count(), 0);
+  assert.ok(await page.locator(".studio-feed-row:not(.is-gift)").count() > 0);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("studio-visibility-v1"))), { paid: false, gift: false });
+  await page.getByRole("button", { name: "上头条：隐藏" }).click();
+  await page.getByRole("button", { name: "礼物：隐藏" }).click();
+  assert.equal(await page.locator(".studio-priority-group.is-paid .studio-paid-card").count(), 1);
+  assert.equal(await page.locator(".studio-priority-group.is-gift .studio-gift-card").count(), 1);
 
   const wakeButton = page.getByRole("button", { name: /屏幕常亮/ });
   await wakeButton.click();
@@ -183,6 +196,12 @@ try {
       window.__studioEventSource.emit("paid_message_snapshot", { items });
     }, { count, longFirst, expiringFirst });
     await page.waitForFunction((expected) => document.querySelectorAll(".studio-priority-area .studio-paid-card").length === Math.min(expected, matchMedia("(min-width: 1024px)").matches ? 3 : 2), count);
+    if (count) {
+      const firstContent = longFirst
+        ? "这是一条需要完整阅读的上头条消息。".repeat(12).slice(0, 160)
+        : "上头条内容 1";
+      await page.waitForFunction((expected) => document.querySelector(".studio-priority-area .studio-paid-content")?.textContent === expected, firstContent);
+    }
   }
 
   await emitPaid(1);
@@ -427,6 +446,7 @@ try {
 
   async function setViewport(width, height) {
     await page.setViewportSize({ width, height });
+    await page.waitForFunction((desktop) => Boolean(document.querySelector(".studio-priority-heading")) === desktop, width >= 1024);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForFunction(() => window.scrollY === 0);
     await page.evaluate(() => document.activeElement?.blur());
@@ -454,7 +474,7 @@ try {
     await setViewport(width, height);
     const metrics = await inspectResponsiveLayout();
     assert.equal(metrics.horizontalOverflow, false);
-    assert.equal(metrics.topbarHeight, width < 1024 ? 58 : 46);
+    assert.equal(metrics.topbarHeight, width < 1024 ? (width <= 359 ? 102 : 58) : 46);
     assert.equal(metrics.feedOverflowY, "visible");
     assert.notEqual(metrics.priorityOverflowY, "auto");
     if (width < 1024) {

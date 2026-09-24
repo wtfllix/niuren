@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import {
   ChevronRight,
   CircleDollarSign,
+  Eye,
+  EyeOff,
   Gift,
   Maximize2,
   MessageCircle,
@@ -22,8 +24,10 @@ import {
   parseStudioPaidSnapshot,
 } from "@/lib/danmu/studio-events";
 import { initialStudioState, studioReducer } from "@/lib/danmu/studio-state";
+import type { StudioState } from "@/lib/danmu/studio-state";
 import type {
   StudioBootstrapResponse,
+  StudioChatEvent,
   StudioConnectionState,
   StudioFeedItem,
   StudioGiftEvent,
@@ -56,6 +60,9 @@ const connectionLabels: Record<StudioConnectionState, string> = {
 };
 
 const STUDIO_RECONNECT_DELAY_MS = 3_000;
+const STUDIO_VISIBILITY_STORAGE_KEY = "studio-visibility-v1";
+const STUDIO_DEMO_VISIBILITY_STORAGE_KEY = "studio-demo-visibility-v1";
+type StudioVisibility = { paid: boolean; gift: boolean };
 
 const timeFormatter = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai",
@@ -135,10 +142,10 @@ function FeedRow({ item, now }: { item: StudioFeedItem; now: number }) {
   </article>;
 }
 
-export function StreamerConsole() {
+export function StreamerConsole({ demoSeed }: { demoSeed?: StudioState }) {
   const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => false);
-  const [state, dispatch] = useReducer(studioReducer, initialStudioState);
-  const [now, setNow] = useState(() => Date.now());
+  const [state, dispatch] = useReducer(studioReducer, demoSeed ?? initialStudioState);
+  const [now, setNow] = useState(() => demoSeed?.lastBusinessEventAt ?? Date.now());
   const [retryKey, setRetryKey] = useState(0);
   const [activeDrawer, setActiveDrawer] = useState<StudioDrawer>(null);
   const [query, setQuery] = useState("");
@@ -147,19 +154,42 @@ export function StreamerConsole() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [debugLines, setDebugLines] = useState<string[]>([]);
+  const [visibility, setVisibility] = useState<StudioVisibility>({ paid: true, gift: true });
+  const visibilityStorageKey = demoSeed ? STUDIO_DEMO_VISIBILITY_STORAGE_KEY : STUDIO_VISIBILITY_STORAGE_KEY;
   const rootRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
   const bootstrapControllerRef = useRef<AbortController | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const wakeWantedRef = useRef(false);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const demoEventIdRef = useRef(0);
 
   const addDebug = useCallback((line: string) => {
     if (process.env.NODE_ENV !== "development") return;
     setDebugLines((current) => [line, ...current].slice(0, 80));
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(visibilityStorageKey) ?? "null") as Partial<StudioVisibility> | null;
+        if (saved && typeof saved.paid === "boolean" && typeof saved.gift === "boolean") {
+          setVisibility({ paid: saved.paid, gift: saved.gift });
+        }
+      } catch { /* Storage may be unavailable in private browsing. */ }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [visibilityStorageKey]);
+
+  function toggleVisibility(kind: keyof StudioVisibility) {
+    const next = { ...visibility, [kind]: !visibility[kind] };
+    setVisibility(next);
+    try { window.localStorage.setItem(visibilityStorageKey, JSON.stringify(next)); }
+    catch { /* Keep the in-memory choice when storage is unavailable. */ }
+  }
+
   const loadBootstrap = useCallback(async () => {
+    if (demoSeed) return;
     bootstrapControllerRef.current?.abort();
     const controller = new AbortController();
     bootstrapControllerRef.current = controller;
@@ -176,7 +206,7 @@ export function StreamerConsole() {
     } finally {
       if (bootstrapControllerRef.current === controller) bootstrapControllerRef.current = null;
     }
-  }, []);
+  }, [demoSeed]);
 
   useEffect(() => {
     const debugTimer = window.setTimeout(() => setDebugEnabled(process.env.NODE_ENV === "development"
@@ -189,6 +219,7 @@ export function StreamerConsole() {
   }, [loadBootstrap]);
 
   useEffect(() => {
+    if (demoSeed) return;
     if (typeof EventSource === "undefined") {
       dispatch({ type: "connection", state: "offline" });
       return;
@@ -249,7 +280,7 @@ export function StreamerConsole() {
       source.close();
       if (eventSourceRef.current === source) eventSourceRef.current = null;
     };
-  }, [addDebug, loadBootstrap, retryKey]);
+  }, [addDebug, demoSeed, loadBootstrap, retryKey]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -350,19 +381,21 @@ export function StreamerConsole() {
 
   const filteredFeed = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    if (!normalized) return state.feed;
     return state.feed.filter((item) => {
+      if (item.eventType === "gift" && !visibility.gift) return false;
+      if (!normalized) return true;
       if (item.eventType === "system") return item.content.includes(normalized);
       if (item.eventType === "gift") return `${item.sender.name} ${item.gift.name}`.toLocaleLowerCase().includes(normalized);
       return `${item.sender.name} ${item.content}`.toLocaleLowerCase().includes(normalized);
     });
-  }, [query, state.feed]);
+  }, [query, state.feed, visibility.gift]);
 
   const paidLimit = isDesktop ? 3 : 2;
   const giftLimit = isDesktop ? 3 : 1;
   const visiblePaid = state.paidMessages.slice(0, paidLimit);
   const visibleGifts = state.priorityGifts.slice(0, giftLimit);
   const latestGift = state.priorityGifts[0]?.event ?? null;
+  const visiblePendingCount = state.pending.filter((item) => item.eventType !== "gift" || visibility.gift).length;
   const statusDescription = connectionDescription(state.connection);
   const desktopPaused = state.connection === "open" && state.paused;
 
@@ -375,6 +408,59 @@ export function StreamerConsole() {
   function mergePending() {
     dispatch({ type: "merge_pending" });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function addDemoChat() {
+    if (!demoSeed) return;
+    const sequence = ++demoEventIdRef.current;
+    const event: StudioChatEvent = {
+      eventType: "chat", priority: "normal", id: `demo-live-chat-${sequence}`,
+      sourceMessageId: `demo-live-source-${sequence}`, sourcePushMessageId: null,
+      roomId: "116864", sessionId: "demo-session", occurredAt: new Date().toISOString(),
+      sender: { uid: "demo-new-chat", name: "新观众", avatar: null },
+      content: sequence % 2 ? "主播好！这条新弹幕能看到吗？" : "看到了，工作台更新得很及时！",
+      fanBadge: null,
+    };
+    dispatch({ type: "event", event, receivedAt: Date.now() });
+    setActiveDrawer(null);
+  }
+
+  function addDemoGift() {
+    if (!demoSeed) return;
+    const sequence = ++demoEventIdRef.current;
+    const event: StudioGiftEvent = {
+      eventType: "gift", priority: "important", id: `demo-live-gift-${sequence}`,
+      occurredAt: new Date().toISOString(),
+      sender: { uid: "demo-new-gift", name: "热心观众", avatar: null },
+      gift: { itemType: 14, name: "金魔法杖", count: 1, totalHuyaCoin: 1_000 },
+    };
+    dispatch({ type: "event", event, receivedAt: Date.now() });
+    setActiveDrawer(null);
+  }
+
+  function addDemoPaid() {
+    if (!demoSeed) return;
+    const sequence = ++demoEventIdRef.current;
+    const item: StudioPaidMessage = {
+      sourceMessageId: `demo-live-paid-${sequence}`,
+      sender: { uid: "demo-new-paid", name: "热心观众", avatar: null },
+      target: null,
+      content: "主播，请读一下这条新的上头条消息！",
+      payment: { huyaCoin: 1_000 },
+      display: {
+        level: 2, totalSec: 1_800, remainingSec: 1_800,
+        expireAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+      },
+      priority: "critical",
+    };
+    dispatch({ type: "paid_snapshot", items: [...state.paidMessages, item], receivedAt: Date.now() });
+    setActiveDrawer(null);
+  }
+
+  function resetDemo() {
+    try { window.localStorage.removeItem(STUDIO_DEMO_VISIBILITY_STORAGE_KEY); }
+    catch { /* Reload still restores the sample messages. */ }
+    window.location.reload();
   }
 
   async function toggleWakeLock() {
@@ -407,6 +493,14 @@ export function StreamerConsole() {
           <small>{relativeTime(state.lastBusinessEventAt, now)}</small>
         </div>
       </div>
+      <div className="studio-visibility-controls" aria-label="消息显示设置">
+        <button type="button" className={visibility.paid ? "is-on" : "is-off"} aria-pressed={visibility.paid} aria-label={`上头条：${visibility.paid ? "显示" : "隐藏"}`} onClick={() => toggleVisibility("paid")} title={visibility.paid ? "隐藏上头条" : "显示上头条"}>
+          {visibility.paid ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}<span>头条</span>
+        </button>
+        <button type="button" className={visibility.gift ? "is-on" : "is-off"} aria-pressed={visibility.gift} aria-label={`礼物：${visibility.gift ? "显示" : "隐藏"}`} onClick={() => toggleVisibility("gift")} title={visibility.gift ? "隐藏礼物" : "显示礼物"}>
+          {visibility.gift ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}<span>礼物</span>
+        </button>
+      </div>
       <div className="studio-controls">
         <button type="button" className={state.paused ? "is-active" : ""} onClick={() => dispatch({ type: "pause", value: !state.paused })} aria-label={state.paused ? "恢复实时展示" : "暂停实时展示"} title={state.paused ? "恢复展示" : "暂停展示"}>
           {state.paused ? <Play size={20} /> : <Pause size={20} />}
@@ -423,9 +517,9 @@ export function StreamerConsole() {
     {wakeStatus === "denied" ? <p className="studio-capability-alert">屏幕常亮申请失败，请检查浏览器权限。</p> : null}
     {wakeStatus === "unsupported" ? <p className="studio-capability-alert">当前浏览器不支持屏幕常亮。</p> : null}
 
-    <div className="studio-workspace-layout">
-    {(isDesktop || visiblePaid.length > 0 || visibleGifts.length > 0) ? <section className="studio-priority-area" aria-label="优先事件">
-      {(isDesktop || visiblePaid.length > 0) ? <section className="studio-priority-group is-paid" aria-label="上头条">
+    <div className={`studio-workspace-layout${!visibility.paid && !visibility.gift ? " is-feed-only" : ""}`}>
+    {((visibility.paid && (isDesktop || visiblePaid.length > 0)) || (visibility.gift && (isDesktop || visibleGifts.length > 0))) ? <section className="studio-priority-area" aria-label="优先事件">
+      {(visibility.paid && (isDesktop || visiblePaid.length > 0)) ? <section className="studio-priority-group is-paid" aria-label="上头条">
         {isDesktop ? <h2 className="studio-priority-heading">上头条</h2> : null}
         {visiblePaid.map((item) => <PaidCard
           key={item.sourceMessageId}
@@ -436,7 +530,7 @@ export function StreamerConsole() {
         />)}
         {state.paidMessages.length > paidLimit ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("paid")}>还有 {state.paidMessages.length - paidLimit} 条上头条 <ChevronRight size={15} aria-hidden="true" /></button> : null}
       </section> : null}
-      {(isDesktop || visibleGifts.length > 0) ? <section className="studio-priority-group is-gift" aria-label="大额礼物">
+      {(visibility.gift && (isDesktop || visibleGifts.length > 0)) ? <section className="studio-priority-group is-gift" aria-label="大额礼物">
         {isDesktop ? <h2 className="studio-priority-heading">大额礼物</h2> : null}
         {visibleGifts.map(({ event }) => <GiftCard key={event.id} event={event} dense />)}
         {state.priorityGifts.length > giftLimit ? <button type="button" className="studio-more-priority" onClick={() => setActiveDrawer("gift")}>还有 {state.priorityGifts.length - giftLimit} 个大额礼物 <ChevronRight size={15} aria-hidden="true" /></button> : null}
@@ -455,11 +549,11 @@ export function StreamerConsole() {
     </main>
     </div>
 
-    {(state.paused || state.pending.length > 0) ? <button type="button" className="studio-pending-button" onClick={mergePending}>
-      {state.paused ? "已暂停" : state.readingLocked ? "正在查看历史" : "有新事件"} · {state.pending.length} 条新事件 <span>↑</span>
+    {(state.paused || visiblePendingCount > 0) ? <button type="button" className="studio-pending-button" onClick={mergePending}>
+      {state.paused ? "已暂停" : state.readingLocked ? "正在查看历史" : "有新事件"} · {visiblePendingCount} 条新事件 <span>↑</span>
     </button> : null}
 
-    {state.readingLocked && latestGift ? <div className="studio-gift-toast"><GiftCard event={latestGift} compact /></div> : null}
+    {visibility.gift && state.readingLocked && latestGift ? <div className="studio-gift-toast"><GiftCard event={latestGift} compact /></div> : null}
 
     {activeDrawer ? <div className="studio-drawer-layer">
       <button className="studio-drawer-backdrop" type="button" aria-label="关闭抽屉" onClick={() => setActiveDrawer(null)} />
@@ -488,7 +582,13 @@ export function StreamerConsole() {
             <div><dt>最近事件</dt><dd>{relativeTime(state.lastBusinessEventAt, now)}</dd></div>
           </dl>
           {state.bootstrapError ? <p>{state.bootstrapError}</p> : null}
-          <button type="button" className="studio-detail-action" onClick={() => void loadBootstrap()}><RefreshCw size={17} />刷新详情</button>
+          {demoSeed ? <div className="studio-demo-actions" aria-label="演示控制">
+            <strong>演示控制</strong>
+            <button type="button" onClick={addDemoChat}>添加弹幕</button>
+            <button type="button" onClick={addDemoGift}>添加礼物</button>
+            <button type="button" onClick={addDemoPaid}>添加上头条</button>
+            <button type="button" onClick={resetDemo}>重置演示</button>
+          </div> : <button type="button" className="studio-detail-action" onClick={() => void loadBootstrap()}><RefreshCw size={17} />刷新详情</button>}
         </> : null}
         </div>
       </aside>

@@ -27,6 +27,7 @@
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
+| 主播工作台本地演示 | `app/danmu/studio/demo/page.tsx` | `components/streamer-console.tsx`, `lib/danmu/studio-demo.ts`; 操作说明 `docs/STUDIO_DEMO.md` |
 | PUBG 艾伦格、泰戈与米拉玛密室地图 | `app/pubg/page.tsx` | `components/pubg-tool.tsx`; `data/pubg/*-secret-rooms.ts`; `public/images/pubg/erangel-map.webp`（[PUBG 官方底图](https://github.com/pubg/api-assets/blob/master/Assets/Maps/Erangel_Main_High_Res.png)）、`taego-map.png`、`miramar-map.webp`（[PUBG 官方底图](https://github.com/pubg/api-assets/blob/master/Assets/Maps/Miramar_Main_Low_Res.png)）；地图样式位于 `app/globals.css` |
 | 夯拉榜 / 排行榜 | `app/ranking/page.tsx` | `components/ranking-board.tsx`; `lib/ranking-items.ts`, `lib/visitor-client.ts` |
 | 评分统计 | `app/stats/page.tsx` | `components/rating-stats.tsx`, `components/timeline-event-modal.tsx`; `lib/rating-*`, `lib/event-rating-server.ts` |
@@ -150,6 +151,8 @@ Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-co
 Purpose: 主播在手机、户外和移动场景下查看实时弹幕、大额礼物与当前“上头条”状态。
 
 Route: `/danmu/studio` -> `app/danmu/studio/page.tsx` -> `components/streamer-console.tsx`。
+
+Local demo: `/danmu/studio/demo` -> `app/danmu/studio/demo/page.tsx` -> `lib/danmu/studio-demo.ts`。仅开发环境可用，复用工作台组件，不连接实时接口。
 
 Realtime flow: 浏览器 `EventSource` -> `/api/v1/danmu/studio/stream` -> `lib/danmu/studio-server.ts` -> 监听器 `/api/v1/rooms/:id/events`。监听器令牌只在服务端 Authorization Header 中使用；`Last-Event-ID` 由主站原样转发。初次进入及 `reset` 使用 `/api/v1/danmu/studio/bootstrap` 一次性恢复最近 chat 和房间/场次基础信息，不轮询消息。
 
