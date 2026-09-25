@@ -44,7 +44,7 @@ git commit -m "feat: describe this release"
 2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
 3. 推送 `main` 后，从本机 SSH 到 VPS，循环拉取对应提交的 `sha-xxxxxxx` 镜像；精确 SHA 镜像可拉取即表示 GitHub Actions 的 `verify` 与 `publish-image` 已成功完成，不依赖 GitHub API。
 4. 用 `rsync` 同步 Compose、部署模板、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
-5. 若缺少任一增量结构或数据（包括赛事预测 `014` 至 `019`、`025` 和 `027`），先生成可校验的数据库备份再执行迁移。
+5. 若缺少任一增量结构或数据（包括赛事预测 `014` 至 `019`、`025`、`027` 和 `028`），先生成可校验的数据库备份再执行迁移。
 6. 从当前与待发布镜像合并 Next.js 静态资源，把 `.env` 的 `IMAGE_TAG` 固定为本次 `sha-xxxxxxx` 并重建 Web 容器；严格校验运行中的容器确实使用本次精确 SHA 镜像，再检查 VPS 和公网 `/health`，切换失败会自动恢复上一镜像标签。
 
 可选环境变量：
@@ -341,7 +341,7 @@ Compose 的安全边界：
 - 评分、嘉宾留言、行程留言、便利贴和匿名访客数据保存在 Docker 命名卷 `rating-data`
 - 日志自动轮转，避免无限占满磁盘
 
-首次创建数据库卷时会按编号自动执行 `deploy/postgres/001-ratings.sql` 至 `026-account-live-checkin.sql`。已有数据卷不会自动重跑 initdb；日常发布脚本会检查所需结构，先备份再应用缺失的迁移。
+首次创建数据库卷时会按编号自动执行 `deploy/postgres/001-ratings.sql` 至 `028-champions-shanghai-playoffs.sql`。已有数据卷不会自动重跑 initdb；日常发布脚本会检查所需结构，先备份再应用缺失的迁移。
 
 ## 7. 配置 Cloudflare Origin Certificate
 

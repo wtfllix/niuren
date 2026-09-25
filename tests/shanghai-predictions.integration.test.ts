@@ -300,7 +300,7 @@ describe("Champions Shanghai prediction persistence", () => {
     await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }, cookie));
     const changedGroups = groups.map((group) => ({ ...group, teamIds: [...group.teamIds] }));
     [changedGroups[0].teamIds[0], changedGroups[1].teamIds[0]] = [changedGroups[1].teamIds[0], changedGroups[0].teamIds[0]];
-    await expect(serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", "2026-09-25T00:00:00+08:00", changedGroups)).rejects.toMatchObject({ status: 409 });
+    await expect(serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(), changedGroups)).rejects.toMatchObject({ status: 409 });
     await expect(serverApi.saveGroupResult("shanghai-2026", "test-admin", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", secondTeamId: "g2" })).rejects.toMatchObject({ status: 409 });
   });
 
