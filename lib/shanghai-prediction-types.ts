@@ -14,6 +14,15 @@ export type PredictionTeam = {
   logo: string | null;
 };
 
+export type PlayoffPredictionStatItem = { teamId: string; count: number };
+
+export type PlayoffPredictionStats = {
+  participantCount: number;
+  finalFour: PlayoffPredictionStatItem[];
+  grandFinalists: PlayoffPredictionStatItem[];
+  champion: PlayoffPredictionStatItem[];
+};
+
 export type PredictionGroup = {
   id: string;
   name: string;

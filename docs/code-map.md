@@ -166,7 +166,7 @@ Purpose: 2026 上海冠军赛小组/淘汰赛竞猜、赛程、结果、分数�
 
 Public page: `app/games/shanghai-2026-group/page.tsx` -> `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`。
 
-Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shanghai-playoff-prediction.tsx`; the Group and Playoffs pages share `components/shanghai-match-schedule.tsx` for match schedule cards, and `components/shanghai-prediction-shared.tsx` for the hero/team marks; fixed double-elimination topology is in `lib/shanghai-playoff-bracket.ts`。
+Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shanghai-playoff-prediction.tsx`; the summary uses `components/shanghai-playoff-prediction-stats.tsx` for public prediction trends, `components/shanghai-playoff-poster.tsx` for the share poster, and `components/shanghai-playoff-team-badge.tsx` for poster team badges. Public trend data comes from `app/api/v1/tournaments/shanghai-2026/playoffs/stats/route.ts` -> `lib/shanghai-playoff-server.ts`. The Group and Playoffs pages share `components/shanghai-match-schedule.tsx` for match schedule cards, and `components/shanghai-prediction-shared.tsx` for the hero/team marks; fixed double-elimination topology is in `lib/shanghai-playoff-bracket.ts`。
 
 Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`。
 

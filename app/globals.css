@@ -579,7 +579,7 @@ nav a:hover::after { left: 0; width: 100%; }
 @media (min-width: 1200px) {
   .sh-prediction-layout { grid-template-columns: 250px minmax(0,1fr); width: min(1320px,calc(100% - 48px)); gap: 16px; align-items: stretch; }
   .sh-prediction-layout.is-schedule-empty { grid-template-columns: 1fr; width: min(1180px,calc(100% - 48px)); }
-  .sh-playoff-page .sh-prediction-layout.is-schedule-empty { width: min(1320px,calc(100% - 48px)); }
+  .sh-playoff-page .sh-prediction-layout.is-schedule-empty { width: min(1640px,calc(100% - 32px)); }
   .sh-event-panel { grid-column: 1 / -1; }
   .sh-event-content { grid-template-columns: minmax(260px,.92fr) minmax(390px,.88fr) 170px; grid-template-areas: "copy countdown guide" "stats stats guide"; column-gap: 22px; }
   .sh-event-content.has-coin { grid-template-columns: minmax(260px,.92fr) minmax(390px,.88fr) 170px 122px; grid-template-areas: "copy countdown guide coin" "stats stats guide coin"; }
@@ -1493,82 +1493,153 @@ body::before { opacity: .08; }
 .sh-playoff-waiting > ul { display: flex; grid-column: 1/-1; flex-wrap: wrap; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
 .sh-playoff-waiting > ul li { display: flex; align-items: center; gap: 7px; padding: 7px 10px; background: white; border: 1px solid rgba(40,49,40,.17); border-radius: 7px; font-size: 11px; }
 .sh-playoff-waiting > small { grid-column: 1/-1; padding-top: 13px; border-top: 1px dashed rgba(40,49,40,.18); }
-.sh-playoff-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 22px; padding-bottom: 20px; border-bottom: 1px solid rgba(40,49,40,.2); }
-.sh-playoff-toolbar > div { display: flex; align-items: baseline; gap: 9px; }
+.sh-playoff-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 22px; padding-bottom: 20px; border-bottom: 1px solid rgba(40,49,40,.2); }
+.sh-playoff-toolbar > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px; }
 .sh-playoff-toolbar > div span,.sh-playoff-toolbar > div small { color: var(--ink-soft); font-size: 10px; }
 .sh-playoff-toolbar > div strong { color: var(--stamp); font-size: 24px; }
 .sh-playoff-toolbar nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.sh-playoff-toolbar nav a { padding: 8px 11px; color: var(--ink-soft); border: 1px solid rgba(40,49,40,.24); border-radius: 5px; font-size: 10px; font-weight: 800; }
-.sh-playoff-toolbar nav a:hover { color: white; background: var(--forest); border-color: var(--forest); }
+.sh-playoff-toolbar nav button { min-height: 34px; padding: 8px 12px; color: var(--ink-soft); background: transparent; border: 1px solid rgba(40,49,40,.24); border-radius: 5px; cursor: pointer; font-size: 10px; font-weight: 800; }
+.sh-playoff-toolbar nav button:hover,.sh-playoff-toolbar nav button.is-active { color: white; background: var(--forest); border-color: var(--forest); }
 .sh-playoff-state { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 10px; color: var(--stamp); background: rgba(176,78,65,.08); border-radius: 6px; font-size: 11px; font-weight: 800; }
-.sh-playoff-bracket-key { display: grid; width: 936px; grid-template-columns: repeat(6,124px); gap: 24px; margin-inline: auto; padding: 0 0 7px 72px; color: var(--ink-soft); font-size: 10px; font-weight: 800; text-align: center; }
+.sh-playoff-save-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink-soft); font-size: 10px; }
+.sh-playoff-save-bar button,.sh-playoff-poster-actions button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 7px; padding: 8px 15px; color: white; background: var(--forest); border: 1px solid var(--forest-dark); border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 800; }
+.sh-playoff-save-bar button:disabled,.sh-playoff-poster-actions button:disabled { cursor: not-allowed; opacity: .48; }
+.sh-playoff-save-bar > strong { display: inline-flex; align-items: center; gap: 6px; color: var(--stamp); }
+.sh-playoff-bracket-key { display: grid; width: 1242px; min-width: 1242px; grid-template-columns: 192px 192px 164px 148px 150px 130px 110px; gap: 14px; margin-inline: auto; padding: 0 0 7px 72px; color: var(--ink-soft); font-size: 10px; font-weight: 800; text-align: center; }
+.sh-playoff-bracket-key span:first-child { position: relative; left: -22px; }
+.sh-playoff-bracket-key span:nth-child(3) { position: relative; left: 64px; }
+.sh-playoff-bracket-key span:nth-child(6) { position: relative; left: 9px; }
 .sh-playoff-bracket-key span:first-child,.sh-playoff-bracket-key span:nth-child(3) { color: var(--forest); }
 .sh-playoff-bracket-key span:nth-child(4),.sh-playoff-bracket-key span:nth-child(5) { color: var(--stamp); }
-.sh-playoff-bracket-viewport { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-color: rgba(40,49,40,.35) transparent; }
+.sh-playoff-bracket-key span:last-child { color: #926b2b; }
+.sh-playoff-bracket-viewport { width: 100%; max-width: 1242px; min-width: 0; margin-inline: auto; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; scrollbar-color: rgba(40,49,40,.35) transparent; }
 .sh-playoff-bracket-viewport:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
-.sh-playoff-bracket-grid { position: relative; display: grid; width: 936px; height: 980px; grid-template-columns: repeat(6,124px); grid-template-rows: repeat(12,78px); gap: 4px 24px; margin-inline: auto; padding-left: 72px; isolation: isolate; }
-.sh-playoff-bracket-grid::after { position: absolute; top: 652px; left: 72px; width: 864px; border-top: 1px dashed rgba(40,49,40,.14); pointer-events: none; content: ""; }
+.sh-playoff-bracket-grid { position: relative; display: grid; width: 1242px; min-width: 1242px; height: 980px; grid-template-columns: 192px 192px 164px 148px 150px 130px 110px; grid-template-rows: repeat(12,78px); gap: 4px 14px; margin-inline: auto; padding-left: 72px; isolation: isolate; }
+.sh-playoff-bracket-grid::after { position: absolute; top: 652px; left: 72px; width: 1170px; border-top: 1px solid rgba(40,49,40,.08); pointer-events: none; content: ""; }
 .sh-playoff-track-label { position: absolute; left: 0; display: grid; width: 64px; gap: 3px; color: var(--forest); text-align: right; }
 .sh-playoff-track-label.is-winner { top: 6px; }
 .sh-playoff-track-label.is-loser { top: 662px; color: var(--stamp); }
 .sh-playoff-track-label small { font-size: 8px; font-weight: 900; letter-spacing: .05em; }
 .sh-playoff-track-label strong { font-size: 13px; font-weight: 850; }
-.sh-playoff-connectors { position: absolute; z-index: 0; top: 0; left: 72px; width: 864px; height: 980px; overflow: visible; pointer-events: none; }
-.sh-playoff-connectors path { fill: none; stroke: rgba(53,102,92,.32); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; transition: stroke .14s ease,stroke-width .14s ease; }
-.sh-playoff-connectors path.is-loser { stroke: rgba(176,78,65,.28); stroke-dasharray: 3 3; }
-.sh-playoff-connectors path.is-predicted { stroke: var(--forest); stroke-width: 1.65; }
-.sh-playoff-connectors path.is-loser.is-predicted { stroke: var(--forest); }
+.sh-playoff-connectors { position: absolute; z-index: 0; top: 0; left: 72px; width: 1170px; height: 980px; overflow: visible; pointer-events: none; }
+.sh-playoff-connectors path { fill: none; stroke: rgba(53,102,92,.26); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+.sh-playoff-connectors path.is-actual,.sh-playoff-match-lines path.is-actual { stroke: var(--forest); stroke-width: 1.8; }
+.sh-playoff-connectors path.is-predicted,.sh-playoff-match-lines path.is-predicted { stroke: var(--stamp); stroke-width: 1.65; }
+.sh-playoff-connectors path.is-predicted-missed,.sh-playoff-match-lines path.is-predicted-missed { stroke: rgba(176,78,65,.46); stroke-width: 1.25; }
 .sh-playoff-lane { display: contents; }
 .sh-playoff-lane > header { display: none; }
-.sh-playoff-match { position: relative; z-index: 1; display: flex; width: 124px; height: 160px; min-width: 0; flex-direction: column; background: transparent; border: 0; box-shadow: none; scroll-margin: 16px; }
-.sh-playoff-match > header { position: relative; z-index: 2; display: flex; width: 124px; height: 16px; flex: none; align-items: center; justify-content: space-between; gap: 4px; color: var(--stamp); }
-.sh-playoff-match > header b { font-size: 10px; font-weight: 850; letter-spacing: .02em; }
+.sh-playoff-match { position: relative; z-index: 1; display: flex; width: 148px; height: 160px; min-width: 0; flex-direction: column; background: transparent; border: 0; box-shadow: none; scroll-margin: 16px; }
+.sh-playoff-match > header { position: relative; z-index: 2; display: flex; width: 148px; height: 32px; flex: none; flex-direction: column; align-items: flex-start; gap: 2px; color: var(--stamp); }
+.sh-playoff-match-headline { display: flex; width: 100%; min-width: 0; align-items: center; gap: 8px; }
+.sh-playoff-match-headline b { flex: none; font-size: 10px; font-weight: 850; letter-spacing: .02em; }
 .sh-playoff-match-title { display: none; }
-.sh-playoff-result-mark { max-width: 75px; overflow: hidden; padding: 1px 4px; color: #926b2b; background: rgba(181,139,66,.13); border-radius: 3px; font-size: 9px; font-style: normal; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
-.sh-playoff-result-mark.is-wrong { color: var(--stamp); background: rgba(176,78,65,.1); }
+.sh-playoff-source { display: block; max-width: 100%; overflow: hidden; color: var(--ink-soft); font-size: 9px; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.sh-playoff-source span { padding-inline: 2px; color: rgba(40,49,40,.48); font-size: 8px; text-transform: uppercase; }
+.sh-playoff-result-mark { position: absolute; top: 0; right: 0; max-width: 75px; overflow: hidden; padding: 1px 4px; color: var(--forest); background: rgba(53,102,92,.11); border-radius: 3px; font-size: 9px; font-style: normal; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
 .sh-playoff-result-mark.is-pending { color: var(--ink-soft); background: rgba(40,49,40,.06); }
-.sh-playoff-match-lines { position: absolute; z-index: 0; inset: 0; width: 124px; height: 160px; overflow: visible; pointer-events: none; }
-.sh-playoff-match-lines path { fill: none; stroke: rgba(53,102,92,.35); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; transition: stroke .14s ease,stroke-width .14s ease; }
-.sh-playoff-match-lines path.is-incoming-loser { stroke: rgba(176,78,65,.5); stroke-dasharray: 3 3; }
-.sh-playoff-match-lines path.is-incoming,.sh-playoff-match-lines path.is-picked { stroke: var(--forest); stroke-width: 1.65; }
+.sh-playoff-match-lines { position: absolute; z-index: 0; inset: 0; width: 148px; height: 160px; overflow: visible; pointer-events: none; }
+.sh-playoff-match-lines path { fill: none; stroke: rgba(53,102,92,.26); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
 .sh-playoff-vs { display: none; }
-.sh-playoff-team-node { position: relative; z-index: 1; display: flex; width: 76px; height: 72px; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.sh-playoff-team-node { position: relative; z-index: 1; display: flex; width: 88px; height: 64px; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; color: var(--ink); background: none; border: 0; cursor: pointer; }
 .sh-playoff-team-node:disabled { cursor: default; }
-.sh-playoff-team-orb { position: relative; display: grid; width: 48px; height: 48px; flex: none; place-items: center; background: #fffcf5; border: 1px solid rgba(40,49,40,.25); border-radius: 50%; box-shadow: 0 2px 5px rgba(40,49,40,.08); transition: transform .14s ease,border-color .14s ease,box-shadow .14s ease; }
+.sh-playoff-team-orb { position: relative; display: grid; width: 46px; height: 46px; flex: none; place-items: center; background: #fffcf5; border: 1px solid rgba(40,49,40,.25); border-radius: 50%; box-shadow: 0 2px 5px rgba(40,49,40,.08); }
 .sh-playoff-team-orb .sh-team-mark { background: transparent; border: 0; border-radius: 50%; box-shadow: none; }
 .sh-playoff-team-orb .sh-team-mark img { object-fit: contain; }
-.sh-playoff-team-node strong { display: block; max-width: 76px; overflow: hidden; font-size: 11.5px; font-weight: 650; line-height: 1.1; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.sh-playoff-team-node:hover:not(:disabled) .sh-playoff-team-orb,.sh-playoff-team-node:focus-visible .sh-playoff-team-orb { transform: scale(1.04); }
+.sh-playoff-team-node strong { display: block; max-width: 88px; overflow: hidden; font-size: 11.5px; font-weight: 650; line-height: 1.1; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.sh-playoff-team-node:hover:not(:disabled) .sh-playoff-team-orb { filter: brightness(.98); }
 .sh-playoff-team-node:focus-visible { outline: 0; }
 .sh-playoff-team-node:focus-visible .sh-playoff-team-orb { outline: 2px solid var(--stamp); outline-offset: 4px; }
-.sh-playoff-team-node.is-selected .sh-playoff-team-orb { border-color: var(--forest); box-shadow: 0 0 0 2px var(--forest); transform: scale(1.04); }
-.sh-playoff-team-node.is-selected strong { font-weight: 800; }
-.sh-playoff-team-node.is-actual .sh-playoff-team-orb { border-color: #b58b42; box-shadow: 0 0 0 2px #b58b42; }
-.sh-playoff-team-node.is-selected.is-actual .sh-playoff-team-orb { box-shadow: 0 0 0 2px var(--forest),0 0 0 4px #b58b42; }
-.sh-playoff-match.is-picked .sh-playoff-team-node:not(.is-selected):not(.is-actual) { opacity: .7; }
-.sh-playoff-team-node.is-tbd { color: var(--ink-soft); opacity: .55; }
+.sh-playoff-team-node.is-predicted .sh-playoff-team-orb { border: 2px solid var(--stamp); box-shadow: 0 0 0 2px rgba(176,78,65,.12); }
+.sh-playoff-team-node.is-predicted strong { font-weight: 800; }
+.sh-playoff-team-node.is-actual-winner .sh-playoff-team-orb,.sh-playoff-team-node.is-actual-winner-predicted .sh-playoff-team-orb { border: 2px solid var(--forest); box-shadow: 0 0 0 2px rgba(53,102,92,.2); }
+.sh-playoff-team-node.is-actual-winner-predicted .sh-playoff-team-orb { box-shadow: 0 0 0 2px rgba(53,102,92,.2),0 0 0 4px rgba(176,78,65,.58); }
+.sh-playoff-team-node.is-actual-winner strong,.sh-playoff-team-node.is-actual-winner-predicted strong { font-weight: 800; }
+.sh-playoff-team-node.is-actual-loser .sh-team-mark,.sh-playoff-team-node.is-actual-loser-predicted .sh-team-mark,.sh-playoff-team-node.is-actual-loser strong,.sh-playoff-team-node.is-actual-loser-predicted strong { opacity: .62; }
+.sh-playoff-team-node.is-actual-loser-predicted .sh-playoff-team-orb { border-color: rgba(176,78,65,.65); box-shadow: 0 0 0 1px rgba(176,78,65,.5); }
+.sh-playoff-team-node.is-tbd { color: var(--ink-soft); opacity: .65; }
 .sh-playoff-team-node.is-tbd .sh-playoff-team-orb { background: rgba(40,49,40,.04); border-style: dashed; box-shadow: none; }
-.sh-playoff-team-node.is-ready .sh-playoff-team-orb { animation: sh-playoff-node-enter .18s ease-out both; }
-.sh-playoff-team-check,.sh-playoff-team-actual { position: absolute; display: grid; width: 17px; height: 17px; place-items: center; color: white; border: 2px solid #fffcf5; border-radius: 50%; font-size: 8px; font-weight: 900; }
-.sh-playoff-team-check { top: -4px; right: -5px; background: var(--forest); }
-.sh-playoff-team-actual { right: -5px; bottom: -4px; background: #b58b42; }
-@keyframes sh-playoff-node-enter { from { opacity: .45; transform: translateX(-5px); } to { opacity: 1; transform: translateX(0); } }
-@media (prefers-reduced-motion: reduce) { .sh-playoff-team-orb,.sh-playoff-match-lines path,.sh-playoff-connectors path { transition: none; animation: none !important; } }
-.sh-playoff-summary { display: grid; gap: 15px; scroll-margin-top: 90px; padding: 20px; background: rgba(40,49,40,.055); border: 1px solid rgba(40,49,40,.2); border-radius: 8px; }
-.sh-playoff-summary > header { display: flex; align-items: center; justify-content: space-between; }
-.sh-playoff-summary > header p { margin: 0; color: var(--stamp); font-size: 8px; font-weight: 900; }.sh-playoff-summary > header h3 { margin: 3px 0 0; font-size: 22px; }
-.sh-playoff-summary > div { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
-.sh-playoff-summary > div section { padding: 12px; background: rgba(255,252,245,.78); border-radius: 6px; }
-.sh-playoff-summary > div section > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--ink-soft); font-size: 9px; }
-.sh-playoff-summary > div section > span b { color: var(--stamp); font-size: 8px; }
-.sh-playoff-summary ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.sh-playoff-summary li { padding: 5px 7px; color: var(--forest-dark); background: white; border: 1px solid rgba(40,49,40,.14); border-radius: 4px; font-size: 10px; font-weight: 800; }
-.sh-playoff-summary > footer { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-.sh-playoff-summary-meta { display: grid; margin-right: auto; gap: 3px; }
-.sh-playoff-summary-meta strong { color: var(--stamp); font-size: 10px; }
-.sh-playoff-summary-meta span { color: var(--ink-soft); font-size: 8px; }
-.sh-playoff-summary > footer button { display: inline-flex; min-height: 42px; align-items: center; gap: 7px; padding: 8px 15px; color: white; background: var(--forest); border: 1px solid var(--forest-dark); border-radius: 6px; cursor: pointer; font-size: 10px; font-weight: 800; }
-.sh-playoff-summary > footer button:disabled { cursor: not-allowed; opacity: .48; }.sh-playoff-summary > footer > strong { display: flex; align-items: center; gap: 6px; color: var(--stamp); font-size: 10px; }
+.sh-playoff-team-check,.sh-playoff-team-pick { position: absolute; display: grid; width: 17px; height: 17px; place-items: center; color: white; border: 2px solid #fffcf5; border-radius: 50%; font-size: 8px; font-weight: 900; }
+.sh-playoff-team-check { right: -5px; bottom: -4px; background: var(--forest); }
+.sh-playoff-team-pick { top: -4px; right: -5px; background: var(--stamp); }
+.sh-playoff-champion { position: relative; z-index: 1; display: flex; width: 110px; height: 160px; flex-direction: column; align-items: center; padding-top: 49px; color: var(--ink); text-align: center; }
+.sh-playoff-champion small { margin-bottom: 8px; color: var(--ink-soft); font-size: 9px; font-weight: 800; line-height: 16px; white-space: nowrap; }
+.sh-playoff-champion-orb { display: grid; width: 46px; height: 46px; flex: none; place-items: center; color: var(--ink-soft); background: #fffcf5; border: 1px dashed rgba(40,49,40,.3); border-radius: 50%; font-size: 20px; font-weight: 700; }
+.sh-playoff-champion-orb .sh-team-mark { background: transparent; border: 0; border-radius: 50%; box-shadow: none; }
+.sh-playoff-champion-orb .sh-team-mark img { object-fit: contain; }
+.sh-playoff-champion.is-predicted .sh-playoff-champion-orb { border: 2px solid var(--stamp); box-shadow: 0 0 0 3px rgba(176,78,65,.12); }
+.sh-playoff-champion.is-actual .sh-playoff-champion-orb { border: 2px solid var(--forest); box-shadow: 0 0 0 3px rgba(53,102,92,.18); }
+.sh-playoff-champion.is-actual.is-predicted-correct .sh-playoff-champion-orb { box-shadow: 0 0 0 3px rgba(53,102,92,.18),0 0 0 5px rgba(176,78,65,.42); }
+.sh-playoff-champion.is-predicted small { color: var(--stamp); }
+.sh-playoff-champion.is-actual small { color: var(--forest); }
+.sh-playoff-champion strong { max-width: 110px; overflow: hidden; margin-top: 4px; font-size: 11.5px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.sh-playoff-champion-missed-pick { margin-top: 7px; color: var(--stamp); font-size: 9px; white-space: nowrap; }
+.sh-playoff-summary-view { display: grid; gap: 20px; }
+.sh-playoff-summary-view > header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
+.sh-playoff-summary-view > header p { margin: 0; color: var(--stamp); font-size: 8px; font-weight: 900; }
+.sh-playoff-summary-view > header h3 { margin: 3px 0 0; font-size: 22px; }
+.sh-playoff-summary-view > header > strong { color: var(--forest); font-size: 12px; }
+.sh-playoff-summary-layout { display: grid; grid-template-columns: minmax(0,42fr) minmax(0,58fr); align-items: stretch; gap: 24px; }
+.sh-playoff-stats { display: grid; min-width: 0; grid-template-rows: auto minmax(0,1fr); gap: 15px; padding: 20px; background: rgba(40,49,40,.055); border: 1px solid rgba(40,49,40,.2); border-radius: 8px; }
+.sh-playoff-stats > header { display: flex; align-items: center; justify-content: space-between; }
+.sh-playoff-stats > header p { margin: 0; color: var(--stamp); font-size: 8px; font-weight: 900; }
+.sh-playoff-stats > header h3 { margin: 3px 0 0; font-size: 22px; }
+.sh-playoff-stats-message { align-self: center; margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.8; text-align: center; }
+.sh-playoff-stats-message p { margin: 0 0 10px; }
+.sh-playoff-stats-message small { font-size: 10px; }
+.sh-playoff-stats-message button { padding: 6px 14px; color: var(--forest); background: transparent; border: 1px solid rgba(53,102,92,.4); border-radius: 5px; cursor: pointer; font-size: 10px; font-weight: 750; }
+.sh-playoff-stats-body { min-height: 0; max-height: 760px; padding-right: 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(40,49,40,.18) transparent; }
+.sh-playoff-stats-body::-webkit-scrollbar { width: 5px; }
+.sh-playoff-stats-body::-webkit-scrollbar-thumb { background: rgba(40,49,40,.18); border-radius: 5px; }
+.sh-playoff-stats-count { display: block; margin-top: 7px; color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+.sh-playoff-stats-stage { padding: 8px 0 2px; border-top: 1px solid rgba(40,49,40,.12); }
+.sh-playoff-stats-stage h4 { position: sticky; z-index: 2; top: 0; margin: 0 0 7px; padding: 5px 0 6px; color: var(--forest); background: color-mix(in srgb,var(--paper-light) 95%,var(--ink) 5%); font-size: 12px; font-weight: 750; }
+.sh-playoff-stats-stage ol { display: grid; gap: 5px; margin: 0 0 12px; padding: 0; list-style: none; }
+.sh-playoff-stats-stage li { display: grid; min-width: 0; min-height: 36px; grid-template-columns: 32px minmax(0,1fr); align-items: center; gap: 8px; }
+.sh-playoff-stats-orb { display: grid; width: 32px; height: 32px; place-items: center; overflow: hidden; background: #fffcf5; border: 1px solid rgba(40,49,40,.2); border-radius: 50%; font-size: 8px; }
+.sh-playoff-stats-orb .sh-team-mark { background: transparent; border: 0; border-radius: 50%; }
+.sh-playoff-stats-team { display: grid; min-width: 0; gap: 3px; }
+.sh-playoff-stats-team > div { display: flex; min-height: 16px; align-items: center; justify-content: space-between; gap: 8px; }
+.sh-playoff-stats-team strong { overflow: hidden; color: var(--ink); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.sh-playoff-stats-team > div > span { flex: none; color: var(--ink-soft); font-size: 10px; white-space: nowrap; }
+.sh-playoff-stats-team > div > span b { color: var(--forest); font-size: 12px; }
+.sh-playoff-stats-team > div > span small { font-size: 9px; }
+.sh-playoff-stats-bar { display: block; height: 4px; overflow: hidden; background: rgba(53,102,92,.12); border-radius: 9px; }
+.sh-playoff-stats-bar i { display: block; height: 100%; background: var(--forest); border-radius: inherit; }
+.sh-playoff-stats-stage li.is-leading .sh-playoff-stats-orb { border-color: rgba(53,102,92,.45); }
+.sh-playoff-stats-stage li.is-zero { min-height: 28px; opacity: .58; }
+.sh-playoff-stats-stage li.is-zero .sh-playoff-stats-orb { width: 24px; height: 24px; margin-inline: 4px; }
+.sh-playoff-stats-stage li.is-zero .sh-playoff-stats-bar { display: none; }
+.sh-playoff-stats-note { display: block; color: var(--ink-soft); font-size: 9px; }
+.sh-playoff-summary-badge { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 6px; color: var(--forest-dark); text-align: center; }
+.sh-playoff-summary-badge .sh-playoff-team-orb { width: 44px; height: 44px; }
+.sh-playoff-summary-badge.is-finalist .sh-playoff-team-orb { width: 48px; height: 48px; }
+.sh-playoff-summary-badge.is-champion .sh-playoff-team-orb { width: 56px; height: 56px; border: 2px solid #b58b42; box-shadow: 0 0 0 3px rgba(181,139,66,.14),0 0 0 5px rgba(181,139,66,.34); }
+.sh-playoff-summary-badge strong { max-width: 100%; overflow: hidden; font-size: 10px; font-weight: 750; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.sh-playoff-summary-badge.is-champion strong { font-size: 11.5px; font-weight: 850; }
+.sh-playoff-summary-trophy { position: absolute; top: -5px; right: -8px; width: 20px; height: 20px; padding: 2px; color: #fffcf5; background: #b58b42; border: 2px solid #fffcf5; border-radius: 50%; }
+.sh-playoff-poster-section { display: grid; min-width: 0; grid-template-rows: auto minmax(0,1fr) auto; justify-items: center; align-items: center; gap: 16px; padding: 20px; background: rgba(40,49,40,.055); border: 1px solid rgba(40,49,40,.2); border-radius: 8px; }
+.sh-playoff-poster-section-title { width: 100%; align-self: start; }
+.sh-playoff-poster-section-title p { margin: 0; color: var(--stamp); font-size: 8px; font-weight: 900; }
+.sh-playoff-poster-section-title h3 { margin: 3px 0 0; font-size: 22px; }
+.sh-playoff-poster { display: flex; width: min(100%,390px); aspect-ratio: 9 / 16; flex-direction: column; padding: 28px 24px 22px; overflow: hidden; color: #26372f; background: #f8efda; border: 1px solid rgba(40,49,40,.18); border-radius: 8px; }
+.sh-playoff-poster > header { display: grid; gap: 5px; padding-bottom: 18px; border-bottom: 1px solid rgba(40,49,40,.16); }
+.sh-playoff-poster > header small { color: var(--stamp); font-size: 8px; font-weight: 900; letter-spacing: .08em; }
+.sh-playoff-poster > header strong { font-size: 22px; font-weight: 850; line-height: 1.1; }
+.sh-playoff-poster > header span { color: var(--ink-soft); font-size: 12px; font-weight: 750; }
+.sh-playoff-poster-results { display: grid; flex: 1; align-content: space-around; gap: 18px; padding-block: 16px; }
+.sh-playoff-poster-results h4 { margin: 0 0 12px; color: var(--forest); font-size: 11px; font-weight: 850; }
+.sh-playoff-poster ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.sh-playoff-poster ul.is-final-four { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.sh-playoff-poster ul.is-finalist { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.sh-playoff-poster-final { position: relative; }
+.sh-playoff-poster-final > b { position: absolute; top: 15px; left: 50%; color: var(--stamp); font-size: 10px; transform: translateX(-50%); }
+.sh-playoff-poster-results > section.is-champion { text-align: center; }
+.sh-playoff-poster > footer { display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid rgba(40,49,40,.16); font-size: 12px; font-weight: 850; }
+.sh-playoff-poster > footer span { color: var(--ink-soft); font-size: 8px; letter-spacing: .08em; }
+.sh-playoff-poster-actions { display: flex; width: min(100%,390px); flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sh-playoff-poster-actions button { flex: 1; white-space: nowrap; }
+.sh-playoff-poster-actions button.is-secondary { color: var(--forest); background: transparent; border-color: rgba(53,102,92,.4); }
+.sh-playoff-poster-actions p { width: 100%; margin: 0; color: var(--stamp); font-size: 10px; }
 .sh-playoff-manager { gap: 24px; }.sh-playoff-manager > section { display: grid; gap: 12px; padding-top: 18px; border-top: 1px dashed rgba(40,49,40,.2); }
 .sh-playoff-manager > section > header { display: flex; align-items: center; gap: 9px; }.sh-playoff-manager h3 { margin: 0; font-size: 16px; }.sh-playoff-manager > section > header p { margin: 3px 0 0; color: var(--ink-soft); font-size: 10px; }
 .sh-playoff-manager-seeds { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }.sh-playoff-manager-seeds fieldset { grid-template-columns: 1fr 1fr; }.sh-playoff-manager-seeds label,.sh-playoff-manager-window label { display: grid; gap: 5px; color: var(--ink-soft); font-size: 10px; }
@@ -1576,32 +1647,46 @@ body::before { opacity: .08; }
 .sh-playoff-manager-results { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }.sh-playoff-manager-results article { padding: 10px; background: rgba(255,252,245,.66); border: 1px solid rgba(40,49,40,.18); border-radius: 6px; }.sh-playoff-manager-results article.is-complete { border-color: rgba(53,102,92,.55); }.sh-playoff-manager-results article.is-ready { background: rgba(242,211,126,.13); border-color: rgba(176,78,65,.62); box-shadow: 0 0 0 2px rgba(176,78,65,.07); }.sh-playoff-manager-results article.is-waiting { opacity: .58; }.sh-playoff-manager-results article > header { display: flex; align-items: start; justify-content: space-between; gap: 7px; margin-bottom: 8px; font-size: 9px; }.sh-playoff-manager-results article > header > div { display: grid; gap: 2px; }.sh-playoff-manager-results article > header strong { color: var(--ink); }.sh-playoff-manager-results article > header small { color: var(--ink-soft); font-size: 8px; }.sh-playoff-manager-results article > header > span { flex: none; color: var(--ink-soft); font-size: 8px; font-weight: 800; }.sh-playoff-manager-results article.is-ready > header > span { color: var(--stamp); }.sh-playoff-manager-results article.is-complete > header > span { color: var(--forest); }.sh-playoff-manager-results article > p { margin: 12px 0; color: var(--ink-soft); font-size: 9px; }.sh-playoff-manager-results article > div { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }.sh-playoff-manager-results button { min-width: 0; min-height: 44px; gap: 5px; padding: 6px; color: var(--ink); background: white; border-color: rgba(40,49,40,.2); font-size: 9px; }.sh-playoff-manager-results button.is-selected { color: white; background: var(--forest); }
 
 @media (min-width: 1200px) {
-  .sh-playoff-page .sh-workspace { margin-right: 8px; }
-  .sh-playoff-page .sh-playoff-workspace { padding-inline: 14px; }
+  .sh-playoff-page .sh-prediction-layout { width: min(1680px,calc(100% - 48px)); grid-template-columns: 340px minmax(0,1fr); gap: 24px; }
+  .sh-playoff-page .sh-prediction-layout.is-schedule-empty { grid-template-columns: 1fr; }
+  .sh-playoff-page .sh-prediction-layout.is-summary-view { grid-template-columns: minmax(0,1fr); }
+  .sh-playoff-page .sh-schedule { min-width: 320px; max-width: 360px; margin-left: 0; }
+  .sh-playoff-page .sh-workspace { margin-right: 0; }
+  .sh-playoff-page .sh-playoff-workspace { padding-inline: 18px; }
+}
+
+@media (max-width: 1199px) {
+  .sh-playoff-summary-layout { grid-template-columns: minmax(0,1fr); }
+  .sh-playoff-stats-body { max-height: none; overflow: visible; }
 }
 
 @media (max-width: 760px) {
   .sh-playoff-workspace { padding-inline: 14px; }
   .sh-playoff-waiting { min-height: 330px; grid-template-columns: auto minmax(0,1fr); padding: 24px 18px; }.sh-playoff-waiting > strong { grid-column: 1/-1; }.sh-playoff-waiting h2 { font-size: 25px; }
-  .sh-playoff-toolbar { align-items: stretch; flex-direction: column; }.sh-playoff-toolbar > div { flex-wrap: wrap; }.sh-playoff-toolbar > div small { width: 100%; }.sh-playoff-toolbar nav { display: grid; grid-template-columns: repeat(4,1fr); }.sh-playoff-toolbar nav a { padding-inline: 4px; text-align: center; }
+  .sh-playoff-toolbar { align-items: stretch; flex-direction: column; }.sh-playoff-toolbar > div { flex-wrap: wrap; }.sh-playoff-toolbar > div small { width: 100%; }.sh-playoff-toolbar nav { display: grid; grid-template-columns: repeat(2,1fr); }.sh-playoff-toolbar nav button { text-align: center; }
+  .sh-playoff-save-bar { align-items: stretch; flex-direction: column; }
   .sh-playoff-bracket-key { display: none; }
   .sh-playoff-bracket-viewport { overflow: visible; }
-  .sh-playoff-bracket-grid { display: grid; width: 100%; height: auto; grid-template-columns: minmax(0,1fr); grid-template-rows: none; gap: 20px; padding: 0; }
+  .sh-playoff-bracket-grid { display: grid; width: 100%; min-width: 0; height: auto; grid-template-columns: minmax(0,1fr); grid-template-rows: none; gap: 20px; padding: 0; }
   .sh-playoff-bracket-grid::after,.sh-playoff-track-label,.sh-playoff-connectors { display: none; }
   .sh-playoff-lane { display: grid; min-width: 0; grid-template-columns: minmax(0,1fr); gap: 9px; }
   .sh-playoff-lane > header { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(40,49,40,.16); }
   .sh-playoff-lane > header p { margin: 0; color: var(--stamp); font-size: 8px; font-weight: 900; }
   .sh-playoff-lane > header h3 { margin: 2px 0 0; font-size: 19px; }
   .sh-playoff-lane > header > span { color: var(--ink-soft); font-size: 9px; }
-  .sh-playoff-match { display: grid; width: 100%; height: 118px; grid-template-columns: minmax(0,1fr) 28px minmax(0,1fr); grid-template-rows: 22px 88px; align-items: start; border-bottom: 1px solid rgba(40,49,40,.14); grid-column: auto !important; grid-row: auto !important; }
-  .sh-playoff-match > header { width: 100%; height: 22px; grid-column: 1/-1; gap: 6px; }
-  .sh-playoff-match-title { display: inline; overflow: hidden; margin-right: auto; color: var(--ink-soft); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .sh-playoff-match { display: grid; left: 0 !important; width: 100%; height: 134px; grid-template-columns: minmax(0,1fr) 28px minmax(0,1fr); grid-template-rows: 38px 88px; align-items: start; border-bottom: 1px solid rgba(40,49,40,.14); grid-column: auto !important; grid-row: auto !important; }
+  .sh-playoff-match > header { width: 100%; height: 38px; grid-column: 1/-1; gap: 3px; }
+  .sh-playoff-match-headline { padding-right: 62px; }
+  .sh-playoff-match-title { display: inline; min-width: 0; overflow: hidden; color: var(--ink-soft); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
   .sh-playoff-match-lines { display: none; }
   .sh-playoff-match > .sh-playoff-team-node { width: 88px; height: 82px; align-self: center; justify-self: center; }
   .sh-playoff-match > .sh-playoff-team-node:first-of-type { grid-column: 1; grid-row: 2; }
   .sh-playoff-match > .sh-playoff-team-node:last-of-type { grid-column: 3; grid-row: 2; }
   .sh-playoff-vs { display: block; grid-column: 2; grid-row: 2; align-self: center; color: var(--ink-soft); font-size: 10px; font-weight: 850; text-align: center; }
-  .sh-playoff-summary > div { grid-template-columns: 1fr; }.sh-playoff-summary > footer { align-items: stretch; flex-direction: column; }.sh-playoff-summary > footer button { justify-content: center; }.sh-playoff-summary-meta { margin-right: 0; }
+  .sh-playoff-champion { width: 100%; height: 132px; padding-top: 22px; grid-column: auto !important; grid-row: auto !important; }
+  .sh-playoff-champion::before { position: absolute; top: -20px; left: 50%; height: 26px; border-left: 1px solid rgba(53,102,92,.32); content: ""; }
+  .sh-playoff-champion.is-predicted::before { border-color: var(--stamp); }
+  .sh-playoff-champion.is-actual::before { border-color: var(--forest); }
   .sh-playoff-manager-seeds,.sh-playoff-manager-window,.sh-playoff-manager-results { grid-template-columns: 1fr; }
 }
 
