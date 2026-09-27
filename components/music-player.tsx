@@ -397,7 +397,8 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, neteaseEmbedUrl, 
   };
 
   const openPlayer = () => {
-    if (sourceMode === "netease" && neteaseEmbedUrl) {
+    if (neteaseEmbedUrl) {
+      if (sourceMode !== "netease") switchSource("netease");
       setExpanded(true);
       return;
     }
@@ -499,7 +500,10 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, neteaseEmbedUrl, 
           ) : null}
           {neteaseEmbedUrl ? (
             <div className="music-source-switch" aria-label="音乐播放来源">
-              <button className={sourceMode === "native" ? "is-active" : ""} type="button" aria-pressed={sourceMode === "native"} onClick={() => switchSource("native")}>本站音频</button>
+              <button className={sourceMode === "native" ? "is-active" : ""} type="button" aria-pressed={sourceMode === "native"} onClick={() => switchSource("native")}>
+                <span>本站音频</span>
+                <small>卡顿请使用网易云</small>
+              </button>
               <button className={sourceMode === "netease" ? "is-active" : ""} type="button" aria-pressed={sourceMode === "netease"} onClick={() => switchSource("netease")}>网易云</button>
             </div>
           ) : null}
