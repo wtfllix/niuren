@@ -170,6 +170,8 @@ Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shangh
 
 Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`。
 
+Server-rendered playoff share PNG: `app/api/v1/tournaments/shanghai-2026/playoffs/share-poster/route.ts` -> `lib/shanghai-playoff-server.ts` (authenticated saved picks) -> `lib/shanghai-playoff-poster-data.ts` (bracket-derived teams) -> `lib/shanghai-playoff-poster.ts`; coordinates and template version live in `lib/shanghai-playoff-poster-layout.ts`, process cache in `lib/shanghai-playoff-poster-cache.ts`, and the fixed image in `public/images/shanghai-2026/playoff-share-template-clean.png`。The route currently accepts `predictionId=me` because playoff picks have no public share ID.
+
 Server logic/types: `lib/shanghai-prediction-server.ts`, `lib/shanghai-prediction-types.ts`, `lib/shanghai-team-profiles.ts`, `lib/prediction-scoring.ts`, `lib/shanghai-pickem-honor-server.ts`; team/roster content is `content/vct-2026-champions-rosters.json`。
 
 Admin page/API: `app/manage/shanghai-2026/page.tsx` -> `components/shanghai-prediction-manager.tsx` -> `app/api/manage/tournaments/shanghai-2026/route.ts`。

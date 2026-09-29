@@ -20,6 +20,7 @@ import {
   type PlayoffSeeds,
 } from "@/lib/shanghai-playoff-bracket";
 import { evaluateShanghaiPickemParticipationHonors } from "@/lib/shanghai-pickem-honor-server";
+import { derivePosterData, PosterTeamResolutionError } from "@/lib/shanghai-playoff-poster-data";
 import {
   assertLiveSession,
   assertStageOpen,
@@ -239,6 +240,37 @@ export async function getPlayoffPredictionStats(slug: string): Promise<PlayoffPr
     .sort((a, b) => b.count - a.count || (a.teamId < b.teamId ? -1 : a.teamId > b.teamId ? 1 : 0));
   if (participantCount === 0) return empty();
   return { participantCount, finalFour: sorted(counts.finalFour), grandFinalists: sorted(counts.grandFinalists), champion: sorted(counts.champion) };
+}
+
+export async function getMyPlayoffPosterPrediction(slug: string, session: AccountSession) {
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
+  const tournament = await readTournament(pool, slug);
+  const [seedRows, predictionRows] = await Promise.all([
+    readSeeds(pool, tournament.id),
+    readPlayoffPicks(pool, tournament.id, session.user.id),
+  ]);
+  if (!predictionRows.length) throw new PredictionError("淘汰赛预测不存在。", 404);
+  if (predictionRows.length !== SHANGHAI_PLAYOFF_MATCH_KEYS.length) {
+    throw new PredictionError("淘汰赛预测尚未完成。", 400, "INCOMPLETE_BRACKET");
+  }
+  let data;
+  try {
+    data = derivePosterData({
+      seeds: seedMap(seedRows),
+      picks: picksMap(predictionRows),
+      teams: seedRows.map(team),
+    });
+  } catch (error) {
+    if (error instanceof PosterTeamResolutionError) {
+      console.error("上海淘汰赛海报战队数据缺失", { teamId: error.teamId });
+      throw new PredictionError("战队数据暂时无法解析。", 500, "POSTER_TEAM_NOT_FOUND");
+    }
+    if (error instanceof PlayoffBracketValidationError) throw new PredictionError("淘汰赛预测尚未完成。", 400, "INCOMPLETE_BRACKET");
+    throw error;
+  }
+  const updatedAt = predictionRows.reduce<Date>((latest, row) => row.updated_at > latest ? row.updated_at : latest, predictionRows[0].updated_at).toISOString();
+  return { data, updatedAt, predictionId: session.user.id };
 }
 
 export async function savePlayoffBracket(slug: string, session: AccountSession, picks: PlayoffPicks) {

@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, CheckCircle2, Clock3, LockKeyhole, Save } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
 import { ShanghaiMatchSchedule } from "@/components/shanghai-match-schedule";
-import { PlayoffPredictionPoster, type PlayoffPosterData } from "@/components/shanghai-playoff-poster";
+import { PlayoffPredictionPoster } from "@/components/shanghai-playoff-poster";
 import { ShanghaiPlayoffPredictionStats } from "@/components/shanghai-playoff-prediction-stats";
 import { ShanghaiPredictionHero, ShanghaiTeamMark, type ShanghaiEventScore } from "@/components/shanghai-prediction-shared";
 import {
-  deriveScoringSets,
   resolveBracket,
   sanitizeBracketPicks,
   SHANGHAI_PLAYOFF_BRACKET,
@@ -247,12 +246,6 @@ export function ShanghaiPlayoffPrediction() {
   const teamById = useMemo(() => new Map([...(data?.qualifiedTeams ?? []), ...(data?.seeds.map((item) => item.team) ?? [])].map((team) => [team.id, team])), [data]);
   const resolved = useMemo(() => resolveBracket({ seeds, picks }), [seeds, picks]);
   const resolvedByMatch = useMemo(() => new Map(resolved.map((match) => [match.matchKey, match])), [resolved]);
-  const scoringSets = useMemo(() => deriveScoringSets(resolved), [resolved]);
-  const posterData = useMemo<PlayoffPosterData>(() => ({
-    finalFour: scoringSets.finalFour.flatMap((id) => teamById.get(id) ?? []),
-    finalists: scoringSets.grandFinalists.flatMap((id) => teamById.get(id) ?? []),
-    champion: scoringSets.champion[0] ? teamById.get(scoringSets.champion[0]) ?? null : null,
-  }), [scoringSets, teamById]);
   const actualByMatch = useMemo(() => new Map(data?.matches.map((match) => [match.matchKey, match]) ?? []), [data]);
   const effectiveNow = clock + serverOffset;
   const stageStatus = useMemo<"upcoming" | "open" | "locked">(() => {
@@ -292,6 +285,7 @@ export function ShanghaiPlayoffPrediction() {
       if (!response.ok) throw new Error(payload.error || "淘汰赛预测保存失败。");
       await load();
       setToast("淘汰赛完整预测已保存");
+      showSummary();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "淘汰赛预测保存失败。"); }
     finally { setBusy(false); }
   }
@@ -398,7 +392,7 @@ export function ShanghaiPlayoffPrediction() {
             <header><div><p>MY PLAYOFF PICKS</p><h3>我的淘汰赛预测</h3></div><strong>{progress === 14 ? "预测完成 14 / 14" : `还差 ${14 - progress} 场预测`}</strong></header>
             <div className="sh-playoff-summary-layout">
               <ShanghaiPlayoffPredictionStats stats={stats} teams={teamById} loading={statsLoading} error={statsError} onRetry={() => void loadStats()} />
-              <PlayoffPredictionPoster data={posterData} onReturn={() => setActiveView("prediction")} />
+              <PlayoffPredictionPoster onReturn={() => setActiveView("prediction")} />
             </div>
           </section>}
           {error && <p className="sh-error" role="alert">{error}</p>}

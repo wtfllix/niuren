@@ -1628,21 +1628,8 @@ body::before { opacity: .08; }
 .sh-playoff-poster-section-title { width: 100%; align-self: start; }
 .sh-playoff-poster-section-title p { margin: 0; color: var(--stamp); font-size: 8px; font-weight: 900; }
 .sh-playoff-poster-section-title h3 { margin: 3px 0 0; font-size: 22px; }
-.sh-playoff-poster { display: flex; width: min(100%,390px); aspect-ratio: 9 / 16; flex-direction: column; padding: 28px 24px 22px; overflow: hidden; color: #26372f; background: #f8efda; border: 1px solid rgba(40,49,40,.18); border-radius: 8px; }
-.sh-playoff-poster > header { display: grid; gap: 5px; padding-bottom: 18px; border-bottom: 1px solid rgba(40,49,40,.16); }
-.sh-playoff-poster > header small { color: var(--stamp); font-size: 8px; font-weight: 900; letter-spacing: .08em; }
-.sh-playoff-poster > header strong { font-size: 22px; font-weight: 850; line-height: 1.1; }
-.sh-playoff-poster > header span { color: var(--ink-soft); font-size: 12px; font-weight: 750; }
-.sh-playoff-poster-results { display: grid; flex: 1; align-content: space-around; gap: 18px; padding-block: 16px; }
-.sh-playoff-poster-results h4 { margin: 0 0 12px; color: var(--forest); font-size: 11px; font-weight: 850; }
-.sh-playoff-poster ul { display: grid; margin: 0; padding: 0; list-style: none; }
-.sh-playoff-poster ul.is-final-four { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
-.sh-playoff-poster ul.is-finalist { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.sh-playoff-poster-final { position: relative; }
-.sh-playoff-poster-final > b { position: absolute; top: 15px; left: 50%; color: var(--stamp); font-size: 10px; transform: translateX(-50%); }
-.sh-playoff-poster-results > section.is-champion { text-align: center; }
-.sh-playoff-poster > footer { display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid rgba(40,49,40,.16); font-size: 12px; font-weight: 850; }
-.sh-playoff-poster > footer span { color: var(--ink-soft); font-size: 8px; letter-spacing: .08em; }
+.sh-playoff-poster-preview { display: grid; width: min(100%,390px); aspect-ratio: 941 / 1672; place-items: center; overflow: hidden; color: var(--ink-soft); background: #f8efda; border: 1px solid rgba(40,49,40,.18); border-radius: 8px; font-size: 11px; font-weight: 800; }
+.sh-playoff-poster-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .sh-playoff-poster-actions { display: flex; width: min(100%,390px); flex-wrap: wrap; justify-content: center; gap: 8px; }
 .sh-playoff-poster-actions button { flex: 1; white-space: nowrap; }
 .sh-playoff-poster-actions button.is-secondary { color: var(--forest); background: transparent; border-color: rgba(53,102,92,.4); }
