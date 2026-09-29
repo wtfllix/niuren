@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `028` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `029` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -75,6 +75,16 @@ Server / business logic:
 - `lib/account-resident-status.ts`, `lib/account-resident-status-server.ts`, `lib/account-residences.ts`: 居民身份和牛棚住址。
 
 Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`, `026-account-live-checkin.sql`。
+
+### Authenticated announcements
+
+Purpose: 向已登录用户展示必须明确确认的全站公告，并按账号与公告版本持久记录确认状态。
+
+Global UI: `app/layout.tsx` -> `components/announcement-prompt.tsx`。组件只请求 `/api/announcements/current`，并在 `/manage` 与 `/danmu/studio` 下停用；不参与邮箱登录、游客数据合并或 NIU ID 欢迎流程。
+
+Public API and server logic: `app/api/announcements/current/route.ts`, `app/api/announcements/[id]/acknowledge/route.ts` -> `lib/announcement-server.ts`。
+
+Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.tsx` -> `app/api/manage/announcements/route.ts`。Database: `deploy/postgres/029-announcements.sql`。
 
 ### Home journey and content
 

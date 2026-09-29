@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteDoodles } from "@/components/site-doodles";
 import { MusicPlayer } from "@/components/music-player";
 import { SiteShell } from "@/components/site-shell";
+import { AnnouncementPrompt } from "@/components/announcement-prompt";
 import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
 import { music } from "@/lib/music";
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           music={<MusicPlayer {...music} />}
           footer={<SiteFooter />}
         >{children}</SiteShell>
+        <AnnouncementPrompt />
         <CloudflareAnalytics />
       </body>
     </html>
