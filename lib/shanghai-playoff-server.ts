@@ -12,6 +12,7 @@ import {
   SHANGHAI_PLAYOFF_BRACKET,
   SHANGHAI_PLAYOFF_MATCH_KEYS,
   SHANGHAI_PLAYOFF_SEED_KEYS,
+  isPlayoffMatchKey,
   validateCompleteBracket,
   validatePartialResults,
   type PlayoffMatchKey,
@@ -20,6 +21,7 @@ import {
   type PlayoffSeeds,
 } from "@/lib/shanghai-playoff-bracket";
 import { evaluateShanghaiPickemParticipationHonors } from "@/lib/shanghai-pickem-honor-server";
+import { derivePosterData, PosterTeamResolutionError } from "@/lib/shanghai-playoff-poster-data";
 import {
   assertLiveSession,
   assertStageOpen,
@@ -28,7 +30,7 @@ import {
   readStageWindows,
   recalculateEventScores,
 } from "@/lib/shanghai-prediction-server";
-import type { PredictionTeam } from "@/lib/shanghai-prediction-types";
+import type { PlayoffPredictionStatItem, PlayoffPredictionStats, PredictionTeam } from "@/lib/shanghai-prediction-types";
 
 type TournamentRow = {
   id: string;
@@ -43,6 +45,7 @@ type TournamentRow = {
 type SeedRow = { slot_key: PlayoffSeedKey; team_id: string; name: string; short_name: string; logo_path: string | null };
 type PickRow = { match_key: PlayoffMatchKey; winner_team_id: string; updated_at: Date };
 type TeamRow = { id: string; name: string; short_name: string; logo_path: string | null };
+type PredictionStatsPickRow = { user_id: string; match_key: string; winner_team_id: string };
 
 function team(row: TeamRow | SeedRow): PredictionTeam {
   return { id: "id" in row ? row.id : row.team_id, name: row.name, shortName: row.short_name, logo: row.logo_path };
@@ -193,6 +196,82 @@ export async function getPlayoffState(slug: string, headers: Headers) {
       championReady: actualSets.champion.length === 1,
     },
   };
+}
+
+export async function getPlayoffPredictionStats(slug: string): Promise<PlayoffPredictionStats> {
+  const empty = (): PlayoffPredictionStats => ({ participantCount: 0, finalFour: [], grandFinalists: [], champion: [] });
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
+  const tournament = await readTournament(pool, slug);
+  const seedRows = await readSeeds(pool, tournament.id);
+  if (seedRows.length !== 8 || new Set(seedRows.map((row) => row.team_id)).size !== 8) return empty();
+
+  const rows = await pool.query<PredictionStatsPickRow>(
+    `SELECT user_id,match_key,winner_team_id FROM playoff_match_predictions
+     WHERE tournament_id=$1 ORDER BY user_id,match_key`,
+    [tournament.id],
+  );
+  const byUser = new Map<string, { picks: PlayoffPicks; invalid: boolean }>();
+  for (const row of rows.rows) {
+    const entry = byUser.get(row.user_id) ?? { picks: {} as PlayoffPicks, invalid: false };
+    if (isPlayoffMatchKey(row.match_key)) entry.picks[row.match_key] = row.winner_team_id;
+    else entry.invalid = true;
+    byUser.set(row.user_id, entry);
+  }
+
+  const zeroCounts = () => new Map(seedRows.map((row) => [row.team_id, 0]));
+  const counts = { finalFour: zeroCounts(), grandFinalists: zeroCounts(), champion: zeroCounts() };
+  const add = (target: Map<string, number>, teamId: string) => target.set(teamId, (target.get(teamId) ?? 0) + 1);
+  let participantCount = 0;
+  const seeds = seedMap(seedRows);
+  for (const { picks, invalid } of byUser.values()) {
+    if (invalid || Object.keys(picks).length !== SHANGHAI_PLAYOFF_MATCH_KEYS.length) continue;
+    try {
+      const resolved = resolveBracket({ seeds, picks });
+      if (resolved.some((match) => !match.teamA || !match.teamB || !match.winner)) continue;
+      const sets = deriveScoringSets(resolved);
+      if (sets.finalFour.length !== 4 || sets.grandFinalists.length !== 2 || sets.champion.length !== 1) continue;
+      participantCount += 1;
+      for (const teamId of sets.finalFour) add(counts.finalFour, teamId);
+      for (const teamId of sets.grandFinalists) add(counts.grandFinalists, teamId);
+      for (const teamId of sets.champion) add(counts.champion, teamId);
+    } catch { /* Ignore malformed historical predictions without hiding valid participants. */ }
+  }
+  const sorted = (target: Map<string, number>): PlayoffPredictionStatItem[] => [...target].map(([teamId, count]) => ({ teamId, count }))
+    .sort((a, b) => b.count - a.count || (a.teamId < b.teamId ? -1 : a.teamId > b.teamId ? 1 : 0));
+  if (participantCount === 0) return empty();
+  return { participantCount, finalFour: sorted(counts.finalFour), grandFinalists: sorted(counts.grandFinalists), champion: sorted(counts.champion) };
+}
+
+export async function getMyPlayoffPosterPrediction(slug: string, session: AccountSession) {
+  const pool = getDatabasePool();
+  if (!pool) throw new PredictionError("预测服务暂时不可用。", 503);
+  const tournament = await readTournament(pool, slug);
+  const [seedRows, predictionRows] = await Promise.all([
+    readSeeds(pool, tournament.id),
+    readPlayoffPicks(pool, tournament.id, session.user.id),
+  ]);
+  if (!predictionRows.length) throw new PredictionError("淘汰赛预测不存在。", 404);
+  if (predictionRows.length !== SHANGHAI_PLAYOFF_MATCH_KEYS.length) {
+    throw new PredictionError("淘汰赛预测尚未完成。", 400, "INCOMPLETE_BRACKET");
+  }
+  let data;
+  try {
+    data = derivePosterData({
+      seeds: seedMap(seedRows),
+      picks: picksMap(predictionRows),
+      teams: seedRows.map(team),
+    });
+  } catch (error) {
+    if (error instanceof PosterTeamResolutionError) {
+      console.error("上海淘汰赛海报战队数据缺失", { teamId: error.teamId });
+      throw new PredictionError("战队数据暂时无法解析。", 500, "POSTER_TEAM_NOT_FOUND");
+    }
+    if (error instanceof PlayoffBracketValidationError) throw new PredictionError("淘汰赛预测尚未完成。", 400, "INCOMPLETE_BRACKET");
+    throw error;
+  }
+  const updatedAt = predictionRows.reduce<Date>((latest, row) => row.updated_at > latest ? row.updated_at : latest, predictionRows[0].updated_at).toISOString();
+  return { data, updatedAt, predictionId: session.user.id };
 }
 
 export async function savePlayoffBracket(slug: string, session: AccountSession, picks: PlayoffPicks) {

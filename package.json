@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "next dev",
+    "db:local": "node scripts/start-local-db.mjs",
+    "db:demo-playoffs": "node scripts/seed-local-playoff-demo.mjs",
     "build": "npm run verify:content && npm run typecheck && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
@@ -18,7 +20,8 @@
     "test:checkin-ui": "node scripts/check-home-checkin-ui.mjs",
     "test:prediction-ui": "node scripts/check-shanghai-prediction-ui.mjs",
     "test:danmu-hot-ui": "node scripts/check-danmu-hot-ui.mjs",
-    "test:studio-ui": "node scripts/check-studio-ui.mjs"
+    "test:studio-ui": "node scripts/check-studio-ui.mjs",
+    "test:announcement-ui": "node scripts/check-announcement-ui.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

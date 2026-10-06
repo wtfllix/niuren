@@ -14,7 +14,7 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM site_data_migrations WHERE id = '029-champions-shanghai-playoff-deadline'
+    SELECT 1 FROM site_data_migrations WHERE id = '030-champions-shanghai-playoff-deadline'
   ) THEN
     IF EXISTS (
       SELECT 1 FROM playoff_match_results
@@ -36,7 +36,7 @@ BEGIN
       RAISE EXCEPTION 'Champions Shanghai 2026 playoff prediction window is missing';
     END IF;
 
-    INSERT INTO site_data_migrations (id) VALUES ('029-champions-shanghai-playoff-deadline');
+    INSERT INTO site_data_migrations (id) VALUES ('030-champions-shanghai-playoff-deadline');
   END IF;
 END
 $$;

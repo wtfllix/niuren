@@ -13,6 +13,7 @@
 # local
 .DS_Store
 /local-assets/
+/.local/
 /.agents/
 /.codex/
 /.deploy-target

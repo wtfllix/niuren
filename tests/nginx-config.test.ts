@@ -42,6 +42,11 @@ describe("production Nginx cache boundaries", () => {
     expect(deploymentScript).toContain("pre-026-account-live-checkin-");
     expect(deploymentScript).toContain("< deploy/postgres/026-account-live-checkin.sql");
     expect(deploymentScript.indexOf("< deploy/postgres/026-account-live-checkin.sql")).toBeLessThan(deploymentScript.lastIndexOf("docker compose up -d web"));
+    expect(compose).toContain("./deploy/postgres/027-champions-shanghai-groups.sql:/docker-entrypoint-initdb.d/027-champions-shanghai-groups.sql:ro");
+    expect(compose).toContain("./deploy/postgres/028-champions-shanghai-playoffs.sql:/docker-entrypoint-initdb.d/028-champions-shanghai-playoffs.sql:ro");
+    expect(deploymentScript).toContain("pre-028-champions-shanghai-playoffs-");
+    expect(deploymentScript).toContain("< deploy/postgres/028-champions-shanghai-playoffs.sql");
+    expect(deploymentScript.indexOf("< deploy/postgres/028-champions-shanghai-playoffs.sql")).toBeLessThan(deploymentScript.lastIndexOf("docker compose up -d web"));
   });
 
   it("serves retained Next.js assets without caching missing files", () => {

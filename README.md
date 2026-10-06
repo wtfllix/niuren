@@ -93,7 +93,18 @@ npm run dev
 
 ### 本地测试互动默契评分和访客计数
 
-需要 Docker Engine 与 Docker Compose 插件。让 `.env` 和 `.env.local` 使用同一组数据库密码：
+没有 Docker 时，可使用项目已安装的 PostgreSQL 17 测试二进制。在两个终端分别运行：
+
+```bash
+npm run db:local
+npm run dev
+```
+
+`db:local` 首次启动时会创建被 Git 忽略的 `.env.local` 和 `.local/postgres/`，依次执行 `deploy/postgres/` 中的迁移；以后启动会保留数据并只执行新增迁移。数据库只监听 `127.0.0.1:55432`，停止数据库终端不会删除数据。
+
+需要预览完整淘汰赛图时，可运行 `npm run db:demo-playoffs`：脚本只连接上述本地数据库，每组随机抽两支晋级队伍，打乱后填入八个首轮席位，并设置本地预测窗口。已有晋级结果或首轮席位时会拒绝覆盖。
+
+如已安装 Docker Engine 与 Docker Compose 插件，也可以让 `.env` 和 `.env.local` 使用同一组数据库密码：
 
 ```bash
 cp .env.example .env

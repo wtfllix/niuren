@@ -7,6 +7,7 @@ import type { Source, TimelineEvent, Video } from "@/lib/types";
 
 type AvailableVideo = Video & { personName: string };
 type SaveState = "idle" | "saving" | "saved" | "error";
+const VIDEOS_PER_PAGE = 10;
 
 function localDate() {
   const date = new Date();
@@ -79,9 +80,18 @@ export function TimelineEventsManager({ initialEvents, availableVideos: initialV
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const [availableVideos, setAvailableVideos] = useState<AvailableVideo[]>(() => structuredClone(initialVideos));
+  const [videoPage, setVideoPage] = useState(1);
   const selectedIndex = events.findIndex((event) => event.id === selectedId);
   const selected = selectedIndex >= 0 ? events[selectedIndex] : null;
   const sortedEvents = useMemo(() => [...events].sort((a, b) => a.date.localeCompare(b.date)), [events]);
+  const selectedVideoIds = new Set(selected?.videoIds ?? []);
+  const orderedVideos = [
+    ...availableVideos.filter((video) => selectedVideoIds.has(video.id)),
+    ...availableVideos.filter((video) => !selectedVideoIds.has(video.id)),
+  ];
+  const videoPageCount = Math.max(1, Math.ceil(orderedVideos.length / VIDEOS_PER_PAGE));
+  const currentVideoPage = Math.min(videoPage, videoPageCount);
+  const visibleVideos = orderedVideos.slice((currentVideoPage - 1) * VIDEOS_PER_PAGE, currentVideoPage * VIDEOS_PER_PAGE);
 
   const markChanged = () => { setDirty(true); setSaveState("idle"); setMessage(""); };
   const updateEvent = (update: Partial<TimelineEvent>) => {
@@ -93,6 +103,7 @@ export function TimelineEventsManager({ initialEvents, availableVideos: initialV
     const event = createEvent();
     setEvents((current) => [...current, event]);
     setSelectedId(event.id);
+    setVideoPage(1);
     markChanged();
   };
   const removeEvent = () => {
@@ -100,15 +111,18 @@ export function TimelineEventsManager({ initialEvents, availableVideos: initialV
     const remaining = events.filter((event) => event.id !== selected.id);
     setEvents(remaining);
     setSelectedId(remaining[Math.min(selectedIndex, remaining.length - 1)]?.id ?? "");
+    setVideoPage(1);
     markChanged();
   };
   const toggleVideo = (videoId: string) => {
     if (!selected) return;
     updateEvent({ videoIds: selected.videoIds.includes(videoId) ? selected.videoIds.filter((id) => id !== videoId) : [...selected.videoIds, videoId] });
+    setVideoPage(1);
   };
   const appendImportedVideo = (video: Video) => {
     setAvailableVideos((current) => current.some((item) => item.id === video.id) ? current : [...current, { ...video, personName: "未关联嘉宾" }]);
     if (!selected?.videoIds.includes(video.id)) updateEvent({ videoIds: [...(selected?.videoIds ?? []), video.id] });
+    setVideoPage(1);
   };
   const updateSource = (index: number, update: Partial<Source>) => {
     if (!selected) return;
@@ -142,7 +156,7 @@ export function TimelineEventsManager({ initialEvents, availableVideos: initialV
       <aside className="manager-sidebar">
         <div className="manager-sidebar-heading"><strong>行程节点</strong><span>{events.length} 个</span></div>
         <button className="manager-add-person" type="button" onClick={addEvent}>＋ 新增行程</button>
-        <nav aria-label="选择要编辑的行程">{sortedEvents.map((event) => <button key={event.id} type="button" className={event.id === selectedId ? "is-active" : ""} onClick={() => setSelectedId(event.id)}><strong>{event.title}</strong><span>{event.date}</span></button>)}</nav>
+        <nav aria-label="选择要编辑的行程">{sortedEvents.map((event) => <button key={event.id} type="button" className={event.id === selectedId ? "is-active" : ""} onClick={() => { setSelectedId(event.id); setVideoPage(1); }}><strong>{event.title}</strong><span>{event.date}</span></button>)}</nav>
       </aside>
       <section className="manager-editor">
         {selected ? <>
@@ -164,7 +178,11 @@ export function TimelineEventsManager({ initialEvents, availableVideos: initialV
           <section className="manager-form-section">
             <header><span>02</span><div><h2>相关视频</h2><p>从已有视频中自由选择；行程也可以不关联视频。</p></div></header>
             <BilibiliImporter key={selected.id} onImported={appendImportedVideo} />
-            <div className="event-video-picker">{availableVideos.map((video) => <div key={video.id} className={selected.videoIds.includes(video.id) ? "is-selected" : ""}><label><input type="checkbox" checked={selected.videoIds.includes(video.id)} onChange={() => toggleVideo(video.id)} /><span><a className="manager-video-title-link" href={video.bilibiliUrl} target="_blank" rel="noopener noreferrer">{video.title} ↗</a><small>{video.personName} · {video.date}</small></span></label></div>)}</div>
+            <div className="event-video-picker">{visibleVideos.map((video) => <div key={video.id} className={selectedVideoIds.has(video.id) ? "is-selected" : ""}><label><input type="checkbox" checked={selectedVideoIds.has(video.id)} onChange={() => toggleVideo(video.id)} /><span><a className="manager-video-title-link" href={video.bilibiliUrl} target="_blank" rel="noopener noreferrer">{video.title} ↗</a><small>{video.personName} · {video.date}</small></span></label></div>)}</div>
+            <nav className="event-video-pagination" aria-label="相关视频分页">
+              <span>已选 {selectedVideoIds.size} 条 · 共 {orderedVideos.length} 条 · 第 {currentVideoPage} / {videoPageCount} 页</span>
+              <div><button type="button" disabled={currentVideoPage === 1} onClick={() => setVideoPage(currentVideoPage - 1)}>上一页</button><button type="button" disabled={currentVideoPage === videoPageCount} onClick={() => setVideoPage(currentVideoPage + 1)}>下一页</button></div>
+            </nav>
           </section>
           <section className="manager-form-section">
             <header><span>03</span><div><h2>资料来源</h2><p>可填写普通文字来源，也可附外部链接。</p></div><button type="button" onClick={() => updateEvent({ sources: [...selected.sources, { label: "新来源" }] })}>＋ 添加来源</button></header>

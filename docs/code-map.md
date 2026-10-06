@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `029` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `030` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -75,6 +75,16 @@ Server / business logic:
 - `lib/account-resident-status.ts`, `lib/account-resident-status-server.ts`, `lib/account-residences.ts`: 居民身份和牛棚住址。
 
 Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`, `026-account-live-checkin.sql`。
+
+### Authenticated announcements
+
+Purpose: 向已登录用户展示必须明确确认的全站公告，并按账号与公告版本持久记录确认状态。
+
+Global UI: `app/layout.tsx` -> `components/announcement-prompt.tsx`。组件只请求 `/api/announcements/current`，并在 `/manage` 与 `/danmu/studio` 下停用；不参与邮箱登录、游客数据合并或 NIU ID 欢迎流程。
+
+Public API and server logic: `app/api/announcements/current/route.ts`, `app/api/announcements/[id]/acknowledge/route.ts` -> `lib/announcement-server.ts`。
+
+Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.tsx` -> `app/api/manage/announcements/route.ts`。Database: `deploy/postgres/029-announcements.sql`。
 
 ### Home journey and content
 
@@ -166,15 +176,17 @@ Purpose: 2026 上海冠军赛小组/淘汰赛竞猜、赛程、结果、分数�
 
 Public page: `app/games/shanghai-2026-group/page.tsx` -> `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`。
 
-Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shanghai-playoff-prediction.tsx`; the Group and Playoffs pages share `components/shanghai-match-schedule.tsx` for match schedule cards, and `components/shanghai-prediction-shared.tsx` for the hero/team marks; fixed double-elimination topology is in `lib/shanghai-playoff-bracket.ts`。
+Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shanghai-playoff-prediction.tsx`; the summary uses `components/shanghai-playoff-prediction-stats.tsx` for public prediction trends, `components/shanghai-playoff-poster.tsx` for the share poster, and `components/shanghai-playoff-team-badge.tsx` for poster team badges. Public trend data comes from `app/api/v1/tournaments/shanghai-2026/playoffs/stats/route.ts` -> `lib/shanghai-playoff-server.ts`. The Group and Playoffs pages share `components/shanghai-match-schedule.tsx` for match schedule cards, and `components/shanghai-prediction-shared.tsx` for the hero/team marks; fixed double-elimination topology is in `lib/shanghai-playoff-bracket.ts`。
 
 Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`; `playoffs/route.ts` and `predictions/playoffs/route.ts` -> `lib/shanghai-playoff-server.ts`。
+
+Server-rendered playoff share PNG: `app/api/v1/tournaments/shanghai-2026/playoffs/share-poster/route.ts` -> `lib/shanghai-playoff-server.ts` (authenticated saved picks) -> `lib/shanghai-playoff-poster-data.ts` (bracket-derived teams) -> `lib/shanghai-playoff-poster.ts`; coordinates and template version live in `lib/shanghai-playoff-poster-layout.ts`, process cache in `lib/shanghai-playoff-poster-cache.ts`, and the fixed image in `public/images/shanghai-2026/playoff-share-template-clean.png`。The route currently accepts `predictionId=me` because playoff picks have no public share ID.
 
 Server logic/types: `lib/shanghai-prediction-server.ts`, `lib/shanghai-prediction-types.ts`, `lib/shanghai-team-profiles.ts`, `lib/prediction-scoring.ts`, `lib/shanghai-pickem-honor-server.ts`; team/roster content is `content/vct-2026-champions-rosters.json`。
 
 Admin page/API: `app/manage/shanghai-2026/page.tsx` -> `components/shanghai-prediction-manager.tsx` -> `app/api/manage/tournaments/shanghai-2026/route.ts`。
 
-Database: `deploy/postgres/014-champions-shanghai-predictions.sql`, `015-tournament-match-undecided-times.sql`, `016-tournament-match-scores.sql`, `017-champions-prediction-scoring.sql`, `018-champions-group-standings.sql`, `019-champions-coin-thresholds.sql`, `025-champions-shanghai-schedule.sql`, `027-champions-shanghai-groups.sql`, `028-champions-shanghai-playoffs.sql`, `029-champions-shanghai-playoff-deadline.sql`。
+Database: `deploy/postgres/014-champions-shanghai-predictions.sql`, `015-tournament-match-undecided-times.sql`, `016-tournament-match-scores.sql`, `017-champions-prediction-scoring.sql`, `018-champions-group-standings.sql`, `019-champions-coin-thresholds.sql`, `025-champions-shanghai-schedule.sql`, `027-champions-shanghai-groups.sql`, `028-champions-shanghai-playoffs.sql`, `030-champions-shanghai-playoff-deadline.sql`。
 
 Useful search terms: `prediction`, `group_predictions`, `knockout_predictions`, `coinTier`, `newHonors`, `上海冠军赛`。
 

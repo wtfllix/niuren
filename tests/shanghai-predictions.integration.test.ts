@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import EmbeddedPostgres from "embedded-postgres";
 import { NextRequest } from "next/server";
 import type { Pool } from "pg";
-import { resolveBracket, sanitizeBracketPicks, SHANGHAI_PLAYOFF_BRACKET, type PlayoffPicks, type PlayoffSeeds } from "@/lib/shanghai-playoff-bracket";
+import { deriveScoringSets, resolveBracket, sanitizeBracketPicks, SHANGHAI_PLAYOFF_BRACKET, type PlayoffPicks, type PlayoffSeeds } from "@/lib/shanghai-playoff-bracket";
+import type { PlayoffPredictionStats } from "@/lib/shanghai-prediction-types";
 
 vi.mock("@/lib/account-server", () => {
   class AccountError extends Error { constructor(message: string, public status = 400) { super(message); } }
@@ -31,6 +32,7 @@ let groupPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/
 let knockoutPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
 let scoreRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
 let playoffsRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/playoffs/route");
+let playoffStatsRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/playoffs/stats/route");
 let playoffPredictionRoute: typeof import("@/app/api/v1/tournaments/shanghai-2026/predictions/playoffs/route");
 let serverApi: typeof import("@/lib/shanghai-prediction-server");
 let playoffServerApi: typeof import("@/lib/shanghai-playoff-server");
@@ -156,6 +158,14 @@ function completePlayoffPicks(seeds: PlayoffSeeds, initial: PlayoffPicks = {}) {
   return picks;
 }
 
+async function writePlayoffPicks(user: string, picks: PlayoffPicks) {
+  await pool.query("DELETE FROM playoff_match_predictions WHERE tournament_id=$1 AND user_id=$2", [tournamentId, user]);
+  for (const definition of SHANGHAI_PLAYOFF_BRACKET) await pool.query(
+    "INSERT INTO playoff_match_predictions (user_id,tournament_id,match_key,winner_team_id) VALUES ($1,$2,$3,$4)",
+    [user, tournamentId, definition.matchKey, picks[definition.matchKey]],
+  );
+}
+
 const groups = ["a", "b", "c", "d"].map((name, index) => ({
   groupId: `champions-shanghai-2026-${name}`,
   teamIds: ["nrg", "g2", "loud", "100t", "vit", "fut", "tl", "kc", "prx", "ns", "ge", "t1", "jdg", "xlg", "tyl", "edg"].slice(index * 4, index * 4 + 4),
@@ -217,6 +227,7 @@ beforeAll(async () => {
   knockoutPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/[stage]/route");
   scoreRoute = await import("@/app/api/v1/tournaments/shanghai-2026/score/me/route");
   playoffsRoute = await import("@/app/api/v1/tournaments/shanghai-2026/playoffs/route");
+  playoffStatsRoute = await import("@/app/api/v1/tournaments/shanghai-2026/playoffs/stats/route");
   playoffPredictionRoute = await import("@/app/api/v1/tournaments/shanghai-2026/predictions/playoffs/route");
   serverApi = await import("@/lib/shanghai-prediction-server");
   playoffServerApi = await import("@/lib/shanghai-playoff-server");
@@ -300,7 +311,7 @@ describe("Champions Shanghai prediction persistence", () => {
     await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }, cookie));
     const changedGroups = groups.map((group) => ({ ...group, teamIds: [...group.teamIds] }));
     [changedGroups[0].teamIds[0], changedGroups[1].teamIds[0]] = [changedGroups[1].teamIds[0], changedGroups[0].teamIds[0]];
-    await expect(serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", new Date(Date.now() + 86_400_000).toISOString(), changedGroups)).rejects.toMatchObject({ status: 409 });
+    await expect(serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(), changedGroups)).rejects.toMatchObject({ status: 409 });
     await expect(serverApi.saveGroupResult("shanghai-2026", "test-admin", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", secondTeamId: "g2" })).rejects.toMatchObject({ status: 409 });
   });
 
@@ -592,6 +603,70 @@ describe("Champions Shanghai prediction persistence", () => {
     expect(await ownedPickemHonors()).toEqual([]);
   });
 
+  it("returns empty playoff trends without seeds or complete predictions", async () => {
+    const empty = { participantCount: 0, finalFour: [], grandFinalists: [], champion: [] };
+    expect(await (await playoffStatsRoute.GET()).json()).toEqual(empty);
+    await openTournament();
+    await seedPerfectGroupsAndPlayoffSeeds();
+    expect(await (await playoffStatsRoute.GET()).json()).toEqual(empty);
+  });
+
+  it("aggregates only complete playoff brackets from match picks and keeps the public response anonymous", async () => {
+    await openTournament();
+    const seeds = await seedPerfectGroupsAndPlayoffSeeds();
+    const first = completePlayoffPicks(seeds);
+    const secondUserId = "b".repeat(64);
+    const partialUserId = "c".repeat(64);
+    for (const [id, email] of [[secondUserId, "second@example.com"], [partialUserId, "partial@example.com"]]) {
+      await pool.query("INSERT INTO auth_identity_ids (id) VALUES ($1)", [id]);
+      await pool.query(`INSERT INTO auth_users (id,name,email,"emailVerified","interactionHash") VALUES ($1,'Player',$2,TRUE,$3)`,
+        [id, email, createHash("sha256").update(`account:${id}`).digest("hex")]);
+    }
+    const readStats = async () => {
+      const response = await playoffStatsRoute.GET();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("s-maxage=30");
+      return response.json() as Promise<PlayoffPredictionStats>;
+    };
+    const sortedCounts = (groups: string[][]) => {
+      const counts = new Map(Object.values(seeds).map((id) => [id, 0]));
+      for (const group of groups) for (const id of group) counts.set(id, (counts.get(id) ?? 0) + 1);
+      return [...counts].map(([teamId, count]) => ({ teamId, count }))
+        .sort((a, b) => b.count - a.count || (a.teamId < b.teamId ? -1 : a.teamId > b.teamId ? 1 : 0));
+    };
+    const assertTotals = (stats: PlayoffPredictionStats) => {
+      expect(stats.finalFour.reduce((sum, item) => sum + item.count, 0)).toBe(stats.participantCount * 4);
+      expect(stats.grandFinalists.reduce((sum, item) => sum + item.count, 0)).toBe(stats.participantCount * 2);
+      expect(stats.champion.reduce((sum, item) => sum + item.count, 0)).toBe(stats.participantCount);
+    };
+
+    await writePlayoffPicks(userId, first);
+    const firstSets = deriveScoringSets(resolveBracket({ seeds, picks: first }));
+    const one = await readStats();
+    expect(one).toEqual({ participantCount: 1, finalFour: sortedCounts([firstSets.finalFour]), grandFinalists: sortedCounts([firstSets.grandFinalists]), champion: sortedCounts([firstSets.champion]) });
+    assertTotals(one);
+
+    await writePlayoffPicks(secondUserId, first);
+    const twoSame = await readStats();
+    expect(twoSame.participantCount).toBe(2);
+    expect(twoSame.champion).toHaveLength(8);
+    expect(twoSame.champion[0]).toEqual({ teamId: firstSets.champion[0], count: 2 });
+    assertTotals(twoSame);
+
+    const changed = completePlayoffPicks(seeds, { WB1: seeds.T2 });
+    const changedSets = deriveScoringSets(resolveBracket({ seeds, picks: changed }));
+    expect(changedSets.champion).not.toEqual(firstSets.champion);
+    await writePlayoffPicks(secondUserId, changed);
+    await pool.query("INSERT INTO playoff_match_predictions (user_id,tournament_id,match_key,winner_team_id) VALUES ($1,$2,'WB1',$3)", [partialUserId, tournamentId, seeds.T1]);
+    await pool.query("INSERT INTO knockout_predictions (user_id,tournament_id,stage,slot,team_id) VALUES ($1,$2,'final',1,$3)", [partialUserId, tournamentId, seeds.T8]);
+    const response = await playoffStatsRoute.GET();
+    const body = await response.json() as PlayoffPredictionStats;
+    expect(body).toEqual({ participantCount: 2, finalFour: sortedCounts([firstSets.finalFour, changedSets.finalFour]), grandFinalists: sortedCounts([firstSets.grandFinalists, changedSets.grandFinalists]), champion: sortedCounts([firstSets.champion, changedSets.champion]) });
+    assertTotals(body);
+    const publicJson = JSON.stringify(body);
+    for (const privateField of ["user_id", "username", "email", "picks", partialUserId, secondUserId]) expect(publicJson).not.toContain(privateField);
+  });
+
   it("serves an unconfigured playoff page state and rejects non-qualified seeds", async () => {
     await openTournament();
     const empty = await (await playoffsRoute.GET(request("/api/v1/tournaments/shanghai-2026/playoffs"))).json();
@@ -622,8 +697,8 @@ describe("Champions Shanghai prediction persistence", () => {
     await saveActualResult("WB1", picks.WB1!);
     const before = (await pool.query("SELECT * FROM playoff_match_predictions WHERE tournament_id=$1 ORDER BY id", [tournamentId])).rows;
     await pool.query("UPDATE prediction_stages SET prediction_open_at='2026-10-05 00:00+08',prediction_lock_at='2026-10-07 00:00+08',status='locked' WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId]);
-    await pool.query("DELETE FROM site_data_migrations WHERE id='029-champions-shanghai-playoff-deadline'");
-    const migration = await readFile("deploy/postgres/029-champions-shanghai-playoff-deadline.sql", "utf8");
+    await pool.query("DELETE FROM site_data_migrations WHERE id='030-champions-shanghai-playoff-deadline'");
+    const migration = await readFile("deploy/postgres/030-champions-shanghai-playoff-deadline.sql", "utf8");
     await pool.query(migration);
     const readWindow = async () => (await pool.query("SELECT prediction_open_at,prediction_lock_at,status FROM prediction_stages WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0];
     expect(await readWindow()).toEqual({
@@ -643,9 +718,9 @@ describe("Champions Shanghai prediction persistence", () => {
     await saveActualResult("WB1", seeds.T1);
     await saveActualResult("WB2", seeds.T3);
     await saveActualResult("LB1", seeds.T2);
-    await pool.query("DELETE FROM site_data_migrations WHERE id='029-champions-shanghai-playoff-deadline'");
+    await pool.query("DELETE FROM site_data_migrations WHERE id='030-champions-shanghai-playoff-deadline'");
     const before = (await pool.query("SELECT prediction_lock_at FROM prediction_stages WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0];
-    await expect(pool.query(await readFile("deploy/postgres/029-champions-shanghai-playoff-deadline.sql", "utf8")))
+    await expect(pool.query(await readFile("deploy/postgres/030-champions-shanghai-playoff-deadline.sql", "utf8")))
       .rejects.toThrow("Cannot extend the deadline");
     expect((await pool.query("SELECT prediction_lock_at FROM prediction_stages WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0]).toEqual(before);
   });

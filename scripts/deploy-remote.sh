@@ -508,7 +508,7 @@ if [[ "$champions_group_assignments_ready" != "true" && "$champions_group_assign
   [[ "$champions_group_assignments_ready" == "true" || "$champions_group_assignments_ready" == "t" ]] || { echo "027 迁移校验失败。" >&2; exit 1; }
 fi
 
-champions_playoffs_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.playoff_bracket_seeds') IS NOT NULL AND to_regclass('public.playoff_match_predictions') IS NOT NULL AND to_regclass('public.playoff_match_results') IS NOT NULL)::text" </dev/null)"
+champions_playoffs_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.playoff_bracket_seeds') IS NOT NULL AND to_regclass('public.playoff_match_predictions') IS NOT NULL AND to_regclass('public.playoff_match_predictions_tournament_user_idx') IS NOT NULL AND to_regclass('public.playoff_match_results') IS NOT NULL)::text" </dev/null)"
 if [[ "$champions_playoffs_schema_ready" != "true" && "$champions_playoffs_schema_ready" != "t" ]]; then
   backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   migration_backup="backups/pre-028-champions-shanghai-playoffs-${short_sha}-${backup_stamp}.dump"
@@ -519,23 +519,38 @@ if [[ "$champions_playoffs_schema_ready" != "true" && "$champions_playoffs_schem
   [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
   docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
   docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/028-champions-shanghai-playoffs.sql
-  champions_playoffs_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.playoff_bracket_seeds') IS NOT NULL AND to_regclass('public.playoff_match_predictions') IS NOT NULL AND to_regclass('public.playoff_match_results') IS NOT NULL)::text" </dev/null)"
+  champions_playoffs_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.playoff_bracket_seeds') IS NOT NULL AND to_regclass('public.playoff_match_predictions') IS NOT NULL AND to_regclass('public.playoff_match_predictions_tournament_user_idx') IS NOT NULL AND to_regclass('public.playoff_match_results') IS NOT NULL)::text" </dev/null)"
   [[ "$champions_playoffs_schema_ready" == "true" || "$champions_playoffs_schema_ready" == "t" ]] || { echo "028 迁移校验失败。" >&2; exit 1; }
 fi
 
-champions_playoff_deadline_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='029-champions-shanghai-playoff-deadline')::text" </dev/null)"
+announcements_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.announcements') IS NOT NULL AND to_regclass('public.announcement_acknowledgements') IS NOT NULL AND to_regclass('public.announcements_current_idx') IS NOT NULL AND to_regclass('public.announcement_acknowledgements_user_idx') IS NOT NULL)::text" </dev/null)"
+if [[ "$announcements_schema_ready" != "true" && "$announcements_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-029-announcements-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 029 公告结构，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/029-announcements.sql
+  announcements_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.announcements') IS NOT NULL AND to_regclass('public.announcement_acknowledgements') IS NOT NULL AND to_regclass('public.announcements_current_idx') IS NOT NULL AND to_regclass('public.announcement_acknowledgements_user_idx') IS NOT NULL)::text" </dev/null)"
+  [[ "$announcements_schema_ready" == "true" || "$announcements_schema_ready" == "t" ]] || { echo "029 公告迁移校验失败。" >&2; exit 1; }
+fi
+
+champions_playoff_deadline_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='030-champions-shanghai-playoff-deadline')::text" </dev/null)"
 if [[ "$champions_playoff_deadline_ready" != "true" && "$champions_playoff_deadline_ready" != "t" ]]; then
   backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-  migration_backup="backups/pre-029-champions-shanghai-playoff-deadline-${short_sha}-${backup_stamp}.dump"
+  migration_backup="backups/pre-030-champions-shanghai-playoff-deadline-${short_sha}-${backup_stamp}.dump"
   umask 077
   mkdir -p backups
   echo "数据库尚未应用淘汰赛截止时间调整，先备份到 $migration_backup"
   docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
   [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
   docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
-  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/029-champions-shanghai-playoff-deadline.sql
-  champions_playoff_deadline_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='029-champions-shanghai-playoff-deadline')::text" </dev/null)"
-  [[ "$champions_playoff_deadline_ready" == "true" || "$champions_playoff_deadline_ready" == "t" ]] || { echo "029 迁移校验失败。" >&2; exit 1; }
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/030-champions-shanghai-playoff-deadline.sql
+  champions_playoff_deadline_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='030-champions-shanghai-playoff-deadline')::text" </dev/null)"
+  [[ "$champions_playoff_deadline_ready" == "true" || "$champions_playoff_deadline_ready" == "t" ]] || { echo "030 迁移校验失败。" >&2; exit 1; }
 fi
 
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
