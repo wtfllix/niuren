@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { MODAL_PRIORITY, useModalPriority } from "@/lib/modal-priority";
 
 type CurrentAnnouncement = {
   id: string;
@@ -82,6 +83,8 @@ function AnnouncementDialog({ announcement, onAcknowledged }: { announcement: Cu
 export function AnnouncementPrompt() {
   const pathname = usePathname();
   const [announcement, setAnnouncement] = useState<CurrentAnnouncement | null>(null);
+  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio");
+  const visible = useModalPriority(MODAL_PRIORITY.announcement, Boolean(announcement) && !disabled);
 
   useEffect(() => {
     if (pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio")) return;
@@ -96,5 +99,5 @@ export function AnnouncementPrompt() {
     return () => controller.abort();
   }, [pathname]);
 
-  return announcement ? <AnnouncementDialog announcement={announcement} onAcknowledged={() => setAnnouncement(null)} /> : null;
+  return announcement && visible ? <AnnouncementDialog announcement={announcement} onAcknowledged={() => setAnnouncement(null)} /> : null;
 }

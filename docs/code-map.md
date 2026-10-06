@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `030` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `031` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -23,7 +23,7 @@
 | 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
 | 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
-| 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/*`; `data/niuzai-map/china-paths.ts`; 地图样式位于 `app/map/map.css` |
+| 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/map-experience.tsx`, `china-map.tsx`, `location-modal.tsx`, `province-detail.tsx`; `data/niuzai-map/china-paths.ts`, `location-options.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
@@ -80,11 +80,19 @@ Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `02
 
 Purpose: 向已登录用户展示必须明确确认的全站公告，并按账号与公告版本持久记录确认状态。
 
-Global UI: `app/layout.tsx` -> `components/announcement-prompt.tsx`。组件只请求 `/api/announcements/current`，并在 `/manage` 与 `/danmu/studio` 下停用；不参与邮箱登录、游客数据合并或 NIU ID 欢迎流程。
+Global UI: `app/layout.tsx` -> `components/announcement-prompt.tsx`。组件只请求 `/api/announcements/current`，并在 `/manage` 与 `/danmu/studio` 下停用；`lib/modal-priority.ts` 协调账号/登录流程 > 地图位置收集 > 公告，地图资料加载期间预留位置弹窗优先级。
 
 Public API and server logic: `app/api/announcements/current/route.ts`, `app/api/announcements/[id]/acknowledge/route.ts` -> `lib/announcement-server.ts`。
 
 Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.tsx` -> `app/api/manage/announcements/route.ts`。Database: `deploy/postgres/029-announcements.sql`。
+
+### Niuzai map and voluntary profile location
+
+- `/map` -> `components/niuzai-map/map-experience.tsx` -> `/api/account` (当前用户资料)、`/api/v1/map/stats` (公开聚合统计)。`location-modal.tsx` 复用 `AccountDialog`、账号按钮/Select 样式，保存到 `/api/v1/profile/location`。
+- `/map/[slug]` -> `province-detail.tsx` -> 同一聚合 API；`map-data.ts` 将完整省份名映射到 SVG 使用的简称。
+- `data/niuzai-map/location-options.ts` 是前后端统一的省市白名单；`lib/profile-location.ts` 负责验证、动态文案和 `MIN_PUBLIC_CITY_COUNT = 3`；`lib/profile-location-server.ts` 负责当前用户读写及匿名聚合。
+- `deploy/postgres/031-profile-location.sql` 在现有 `auth_users` 资料表增加 `locationProvince`、`locationCity`、`locationUpdatedAt`。位置接口仅面向当前账号，统计不返回用户信息；海外不进入中国省份统计，低于 3 人的城市只计入省份总数。
+- 弹窗自动触发仅限 `/map` 的已登录且未填写账号，暂不填写按账号记录在 `sessionStorage`；手动填写/修改复用同一 Modal。`lib/modal-priority.ts` 统一协调账号、位置及公告弹窗。
 
 ### Home journey and content
 

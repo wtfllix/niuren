@@ -3,7 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { MODAL_PRIORITY, useModalPriority } from "@/lib/modal-priority";
 import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, Share2, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
 import { AccountAvatarEditor } from "@/components/account-avatar-editor";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
@@ -62,18 +64,22 @@ function initialPermitState(user: NonNullable<AccountState["user"]>, honors: Acc
   return { userId: user.id, savedName: displayName, draftName: displayName, savedHonors: displayedHonors, draftHonors: [...displayedHonors], savedNiuAddress: niuAddress, draftNiuAddress: niuAddress, savedResidentStatusId: residentStatus?.selectedId ?? null, draftResidentStatusId: residentStatus?.selectedId ?? null };
 }
 
-function AccountDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function AccountDialog({ title, children, onClose, priority = MODAL_PRIORITY.account }: { title: string; children: ReactNode; onClose: () => void; priority?: number }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const visible = useModalPriority(priority);
   useEffect(() => {
+    if (!visible) return;
     const dialog = ref.current;
     dialog?.showModal();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { dialog?.close(); document.body.style.overflow = previousOverflow; };
-  }, []);
+  }, [visible]);
+  if (!visible) return null;
   return createPortal(
-    <dialog ref={ref} className="account-dialog" aria-labelledby="account-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
-      <header><h2 id="account-dialog-title">{title}</h2><button type="button" className="account-icon" aria-label="关闭" title="关闭" onClick={onClose}><X size={20} /></button></header>
+    <dialog ref={ref} className="account-dialog" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      <header><h2 id={titleId}>{title}</h2><button type="button" className="account-icon" aria-label="关闭" title="关闭" onClick={onClose}><X size={20} /></button></header>
       {children}
     </dialog>, document.body,
   );
@@ -227,6 +233,8 @@ export function HomeLoginPrompt() {
 }
 
 export function AccountEntry({ variant = "menu" }: { variant?: "menu" | "avatar" }) {
+  const pathname = usePathname();
+  const returnTo = pathname === "/map" ? "/map" : "/account";
   const [state, setState] = useState<AccountState | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => { let active = true; void requestJson("/api/account").then((data) => { if (active) setState(data); }).catch(() => {}); return () => { active = false; }; }, []);
@@ -241,11 +249,11 @@ export function AccountEntry({ variant = "menu" }: { variant?: "menu" | "avatar"
     return <>{state.user
       ? <Link href="/account" className="nav-account-entry" aria-label="我的账号" title="我的账号"><AccountAvatarContent avatarUrl={state.user.avatarUrl} sizes="40px" placeholderSize={21} /></Link>
       : <button type="button" className="nav-account-entry" aria-label="邮箱登录" title="邮箱登录" onClick={() => setOpen(true)}><UserRound size={21} /></button>}
-      {open && <AccountLoginDialog onClose={() => setOpen(false)} />}
+      {open && <AccountLoginDialog returnTo={returnTo} onClose={() => setOpen(false)} />}
     </>;
   }
   if (!state?.enabled) return null;
-  return <>{state.user ? <Link href="/account" className="nav-bubble"><span className="nav-account-mini"><AccountAvatarContent avatarUrl={state.user.avatarUrl} sizes="22px" placeholderSize={16} /></span>我的账号</Link> : <button type="button" className="nav-bubble" onClick={() => setOpen(true)}><LogIn size={16} />邮箱登录</button>}{open && <AccountLoginDialog onClose={() => setOpen(false)} />}</>;
+  return <>{state.user ? <Link href="/account" className="nav-bubble"><span className="nav-account-mini"><AccountAvatarContent avatarUrl={state.user.avatarUrl} sizes="22px" placeholderSize={16} /></span>我的账号</Link> : <button type="button" className="nav-bubble" onClick={() => setOpen(true)}><LogIn size={16} />邮箱登录</button>}{open && <AccountLoginDialog returnTo={returnTo} onClose={() => setOpen(false)} />}</>;
 }
 
 type AccountItem = { id: string; title?: string; content?: string; nickname?: string; status?: string; score?: number; createdAt: string };

@@ -1,11 +1,10 @@
 export type TopCity = { city: string; count: number };
 
-// Matches the planned GET /api/map/provinces response item.
+// View model derived from GET /api/v1/map/stats.
 export type ProvinceMapData = {
   province: string;
   count: number;
   cityCount: number;
-  todayNew: number;
   topCities: TopCity[];
 };
 
@@ -14,10 +13,4 @@ export type Province = {
   province: string;
   fullName: string;
   slug: string;
-};
-
-export type CurrentLocation = {
-  province: string;
-  city: string;
-  confirmed: boolean;
 };

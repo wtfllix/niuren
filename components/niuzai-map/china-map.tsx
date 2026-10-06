@@ -3,10 +3,9 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { chinaPaths } from "@/data/niuzai-map/china-paths";
-import type { CurrentLocation, Province, ProvinceMapData } from "./map-types";
+import type { Province, ProvinceMapData } from "./map-types";
 import { provinceByCode } from "./provinces";
 import { MapHeader } from "./map-header";
-import { LocationConfirm } from "./location-confirm";
 import { ProvinceTooltip } from "./province-tooltip";
 
 type Position = { x: number; y: number };
@@ -61,13 +60,11 @@ const labelLayout: Record<string, MapLabel> = {
   "820000": { x: 617, y: 557, size: 19, anchor: "end", leader: "M618.7 519.3 Q607 540 621 551" },
 };
 
-export function ChinaMap({ data, overseasData, currentLocation }: { data: ProvinceMapData[]; overseasData: ProvinceMapData; currentLocation: CurrentLocation }) {
+export function ChinaMap({ data, overseasData }: { data: ProvinceMapData[]; overseasData: ProvinceMapData }) {
   const router = useRouter();
   const boardRef = useRef<HTMLDivElement>(null);
   const [activeCode, setActiveCode] = useState<string | null>(null);
   const [cardPosition, setCardPosition] = useState<Position>({ x: 18, y: 18 });
-  const [location, setLocation] = useState<CurrentLocation | null>(currentLocation);
-  const [showMessage, setShowMessage] = useState(false);
   const byName = new Map(data.map((item) => [item.province, item]));
   const isOverseas = activeCode === overseasRegion.code;
   const activeProvince = isOverseas ? overseasRegion : activeCode ? provinceByCode.get(activeCode) : undefined;
@@ -110,16 +107,9 @@ export function ChinaMap({ data, overseasData, currentLocation }: { data: Provin
     }
   }
 
-  function confirmLocation() {
-    if (!location) return;
-    setLocation({ ...location, confirmed: true });
-    setShowMessage(true);
-    window.setTimeout(() => setShowMessage(false), 3500);
-  }
-
   return (
     <div className="niuzai-map-page shell">
-      <MapHeader data={data} />
+      <MapHeader data={data} overseasCount={overseasData.count} />
       <div className="niuzai-map-intro"><span>01 / 全国足迹</span><p>每一站，都有同路人。</p><span>点选省份，继续走走 ↗</span></div>
       <section className="niuzai-map-board" ref={boardRef} aria-label="可交互的中国省级牛崽地图与海外位置" onPointerLeave={(event) => { if (event.pointerType === "mouse") setActiveCode(null); }}>
         <div className="niuzai-map-paper-label" aria-hidden="true">CHINA · 牛崽足迹地图 <span>手绘旅行手账</span></div>
@@ -196,7 +186,6 @@ export function ChinaMap({ data, overseasData, currentLocation }: { data: Provin
           <g className="niuzai-map-sketches" aria-hidden="true">
             <path d="M156 181l12-17 14 18m-17-12 4 3 3-3m7 9 9-12 12 16M214 344l14-21 17 23m-21-14 5 4 4-3m7 9 11-15 15 17M424 447l8-12 10 13m-3-3 8-14 12 17" />
           </g>
-          {location?.confirmed ? <g className="niuzai-location-dot" transform="translate(480 385)" aria-label={`我在${location.city}`}><circle className="niuzai-location-ripple" r="16"/><circle className="niuzai-location-ring" r="10"/><circle className="niuzai-location-core" r="4"/></g> : null}
           <g className="niuzai-map-compass" transform="translate(930 280)" aria-hidden="true"><circle r="28"/><path d="M0-20v40M-20 0h40M0-18l4 15-4 3-4-3Z"/><text y="-35">N</text></g>
           <g className={`niuzai-overseas-marker${isOverseas ? " is-active" : ""}`} transform="translate(895 425)" data-code="overseas">
             <path
@@ -222,17 +211,14 @@ export function ChinaMap({ data, overseasData, currentLocation }: { data: Provin
           </g>
         </svg>
         <div className="niuzai-map-seal" aria-hidden="true"><span>牛棚</span><small>足迹漫游</small></div>
-        {activeProvince && activeData ? <div className="niuzai-tooltip-position" style={{ left: cardPosition.x, top: cardPosition.y }}><ProvinceTooltip province={activeProvince} data={activeData} isOverseas={isOverseas} isCurrent={Boolean(location?.confirmed && location.province === activeProvince.province)} /></div> : null}
+        {activeProvince && activeData ? <div className="niuzai-tooltip-position" style={{ left: cardPosition.x, top: cardPosition.y }}><ProvinceTooltip province={activeProvince} data={activeData} isOverseas={isOverseas} /></div> : null}
       </section>
-      {activeProvince && activeData ? <div className="niuzai-mobile-card"><ProvinceTooltip province={activeProvince} data={activeData} isOverseas={isOverseas} isCurrent={Boolean(location?.confirmed && location.province === activeProvince.province)} /></div> : null}
+      {activeProvince && activeData ? <div className="niuzai-mobile-card"><ProvinceTooltip province={activeProvince} data={activeData} isOverseas={isOverseas} /></div> : null}
       <p className="niuzai-map-scroll-hint">左右滑动地图，看看每个省份 ↔</p>
       <div className="niuzai-map-bottom">
         <div className="niuzai-map-legend" aria-label="省份点亮程度"><span>足迹深浅</span><i className="is-level-0"/>尚未点亮<i className="is-level-1"/>1–49<i className="is-level-2"/>50–199<i className="is-level-3"/>200+</div>
-        <p>数据为展示用 Mock · 轻点省份可查看前三座城市</p>
+        <p>仅展示地区聚合人数 · 城市人数达到 3 人后公开</p>
       </div>
-      {location && !location.confirmed ? <LocationConfirm location={location} onConfirm={confirmLocation} onDismiss={() => setLocation(null)} /> : null}
-      {location?.confirmed ? <p className="niuzai-location-confirmed">✦ 我在{location.city} · 已点亮这一站</p> : null}
-      {showMessage ? <div className="niuzai-light-message" role="status">{location?.city}被点亮啦 🐮</div> : null}
     </div>
   );
 }

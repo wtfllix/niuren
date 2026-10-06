@@ -57,7 +57,7 @@ npm run verify:content
 npm run lint
 npm run typecheck
 npm test
-env NEXT_PUBLIC_SITE_URL="$site_url" npm run build
+env NEXT_PUBLIC_SITE_URL="$site_url" BETTER_AUTH_URL="$site_url" npm run build
 
 full_sha="$("${git_command[@]}" rev-parse HEAD)"
 short_sha="$("${git_command[@]}" rev-parse --short=7 HEAD)"
@@ -551,6 +551,22 @@ if [[ "$champions_playoff_deadline_ready" != "true" && "$champions_playoff_deadl
   docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/030-champions-shanghai-playoff-deadline.sql
   champions_playoff_deadline_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='030-champions-shanghai-playoff-deadline')::text" </dev/null)"
   [[ "$champions_playoff_deadline_ready" == "true" || "$champions_playoff_deadline_ready" == "t" ]] || { echo "030 迁移校验失败。" >&2; exit 1; }
+fi
+
+profile_location_schema_query="SELECT (COUNT(*)=3 AND BOOL_AND(is_nullable='YES' AND data_type=CASE WHEN column_name='locationUpdatedAt' THEN 'timestamp with time zone' ELSE 'text' END) AND to_regclass('public.auth_users_location_idx') IS NOT NULL)::text FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_users' AND column_name IN ('locationProvince','locationCity','locationUpdatedAt')"
+profile_location_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$profile_location_schema_query" </dev/null)"
+if [[ "$profile_location_schema_ready" != "true" && "$profile_location_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-031-profile-location-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "数据库尚未应用 031 位置资料结构，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "数据库备份为空，终止迁移。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/031-profile-location.sql
+  profile_location_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$profile_location_schema_query" </dev/null)"
+  [[ "$profile_location_schema_ready" == "true" || "$profile_location_schema_ready" == "t" ]] || { echo "031 位置资料迁移校验失败。" >&2; exit 1; }
 fi
 
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env

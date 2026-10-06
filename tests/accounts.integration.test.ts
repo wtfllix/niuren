@@ -18,6 +18,9 @@ let accountRoute: typeof import("@/app/api/account/route");
 let avatarRoute: typeof import("@/app/api/account/avatar/route");
 let avatarImageRoute: typeof import("@/app/api/account/avatar/[version]/route");
 let checkinRoute: typeof import("@/app/api/account/check-in/route");
+let locationRoute: typeof import("@/app/api/v1/profile/location/route");
+let mapStatsRoute: typeof import("@/app/api/v1/map/stats/route");
+let locations: typeof import("@/lib/profile-location-server");
 let liveCheckinRoute: typeof import("@/app/api/account/check-in/live/route");
 let liveTokenRoute: typeof import("@/app/api/account/live-checkin-token/route");
 let checkins: typeof import("@/lib/account-checkin-server");
@@ -56,6 +59,9 @@ beforeAll(async () => {
   avatarRoute = await import("@/app/api/account/avatar/route");
   avatarImageRoute = await import("@/app/api/account/avatar/[version]/route");
   checkinRoute = await import("@/app/api/account/check-in/route");
+  locationRoute = await import("@/app/api/v1/profile/location/route");
+  mapStatsRoute = await import("@/app/api/v1/map/stats/route");
+  locations = await import("@/lib/profile-location-server");
   liveCheckinRoute = await import("@/app/api/account/check-in/live/route");
   liveTokenRoute = await import("@/app/api/account/live-checkin-token/route");
   checkins = await import("@/lib/account-checkin-server");
@@ -71,6 +77,131 @@ beforeEach(async () => {
   await pool.query(`TRUNCATE auth_identity_ids, interaction_identities, auth_audit_events, auth_request_limits,
     auth_rate_limits, auth_verifications, ratings, rating_aggregates, event_ratings, event_rating_aggregates,
     person_comments, event_comments, niuren_notes, danmu_hot_items RESTART IDENTITY CASCADE`);
+});
+
+describe("voluntary profile location", () => {
+  const path = "/api/v1/profile/location";
+  function put(body: unknown, cookie = "") {
+    return new NextRequest(`http://localhost:3000${path}`, { method: "PUT", headers: { origin: "http://localhost:3000", "content-type": "application/json", cookie }, body: JSON.stringify(body) });
+  }
+  it("requires login for both reading and saving", async () => {
+    expect((await locationRoute.GET(request(path))).status).toBe(401);
+    expect((await locationRoute.PUT(put({ province: "广东省", city: "深圳市" }))).status).toBe(401);
+  });
+  it("reads only the current user's position and persists updates and timestamp", async () => {
+    const a = await login("location-a@example.com");
+    const b = await login("location-b@example.com");
+    const initial = await locationRoute.GET(request(path, undefined, a.cookie));
+    expect(initial.headers.get("cache-control")).toBe("private, no-store");
+    expect(await initial.json()).toEqual({ province: null, city: null });
+    const position = { province: "广东省", city: "深圳市" };
+    expect(await (await locationRoute.PUT(put(position, a.cookie))).json()).toEqual(position);
+    expect(await (await locationRoute.GET(request(path, undefined, b.cookie))).json()).toEqual({ province: null, city: null });
+    expect((await locationRoute.GET(request(`${path}?userId=${a.session.user.id}`, undefined, b.cookie))).status).toBe(400);
+    const profile = await (await accountRoute.GET(request("/api/account", undefined, a.cookie))).json();
+    expect(profile.user).toMatchObject({ locationProvince: "广东省", locationCity: "深圳市" });
+    expect(profile.user.locationUpdatedAt).toBeTruthy();
+    const update = { province: "台湾省", city: "台北市" };
+    expect(await (await locationRoute.PUT(put(update, a.cookie))).json()).toEqual(update);
+    expect(await (await locationRoute.GET(request(path, undefined, a.cookie))).json()).toEqual(update);
+  });
+  it("rejects province/city mismatch, foreign origins, extra fields and oversized bodies", async () => {
+    const a = await login("location-invalid@example.com");
+    for (const invalid of [{ province: "广东省", city: "上海市" }, { province: "台湾", city: "台北市" }, { province: "香港特别行政区", city: "深圳市" }, { province: "广东省", city: "深圳市", userId: "another" }]) {
+      expect((await locationRoute.PUT(put(invalid, a.cookie))).status).toBe(400);
+    }
+    const foreign = put({ province: "海外" }, a.cookie);
+    foreign.headers.set("origin", "https://foreign.example");
+    expect((await locationRoute.PUT(foreign)).status).toBe(403);
+    expect((await locationRoute.PUT(put({ province: "x".repeat(3000) }, a.cookie))).status).toBe(413);
+    expect(await locations.getMyLocation(a.session.user.id)).toEqual({ province: null, city: null });
+  });
+  it("normalizes overseas and rechecks revoked sessions before writing", async () => {
+    const a = await login("location-overseas@example.com");
+    expect(await (await locationRoute.PUT(put({ province: "海外", city: "东京" }, a.cookie))).json()).toEqual({ province: "海外", city: null });
+    await accounts.revokeSessions(a.session, true);
+    await expect(locations.saveMyLocation(a.session, { province: "台湾省", city: "台北市" })).rejects.toMatchObject({ status: 401 });
+    expect(await locations.getMyLocation(a.session.user.id)).toEqual({ province: "海外", city: null });
+  });
+  it("immediately refreshes repeated stats GETs after committed PUTs, while retaining small city counts in provinces", async () => {
+    const members = await Promise.all(["a", "b", "c"].map((suffix) => login(`location-refresh-${suffix}@example.com`)));
+    const statsPath = "/api/v1/map/stats";
+    async function readStats() {
+      const response = await mapStatsRoute.GET(request(statsPath));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      return await response.json();
+    }
+    expect(mapStatsRoute.dynamic).toBe("force-dynamic");
+    expect(await readStats()).toEqual({ provinceStats: [], cityStats: [], overseasCount: 0 });
+    for (const [index, member] of members.entries()) {
+      expect((await locationRoute.PUT(put({ province: "广东省", city: "深圳市" }, member.cookie))).status).toBe(200);
+      const stats = await readStats();
+      expect(stats.provinceStats).toEqual([{ province: "广东省", count: index + 1 }]);
+      expect(stats.cityStats).toEqual(index < 2 ? [] : [{ province: "广东省", city: "深圳市", count: 3 }]);
+    }
+    expect((await locationRoute.PUT(put({ province: "海外", city: "东京" }, members[0].cookie))).status).toBe(200);
+    expect(await readStats()).toEqual({ provinceStats: [{ province: "广东省", count: 2 }], cityStats: [], overseasCount: 1 });
+    expect((await locationRoute.PUT(put({ province: "台湾省", city: "台北市" }, members[1].cookie))).status).toBe(200);
+    const final = await readStats();
+    expect(final.provinceStats).toHaveLength(2);
+    expect(final.provinceStats).toEqual(expect.arrayContaining([{ province: "广东省", count: 1 }, { province: "台湾省", count: 1 }]));
+    expect(final.cityStats).toEqual([]);
+    expect(final.overseasCount).toBe(1);
+  });
+  it("blocks location writes through other account and authentication actions", async () => {
+    const account = await login("location-bypass@example.com");
+    const location = { province: "广东省", city: "深圳市" };
+    expect((await locationRoute.PUT(put(location, account.cookie))).status).toBe(200);
+    const injectedFields = { locationProvince: "广东省", locationCity: "上海市" };
+    for (const body of [
+      { action: "update-name", name: "审计牛崽", ...injectedFields },
+      { action: "update-niu-address", niuAddress: "海洋公园", ...injectedFields },
+      { action: "update-resident-status", selectedResidentStatusId: null, ...injectedFields },
+      { action: "update-honor-display", honorIds: [], ...injectedFields },
+      { action: "update-name", name: "审计牛崽", profile: injectedFields },
+      { action: "update-location", ...injectedFields },
+    ]) {
+      expect((await accountRoute.POST(request("/api/account", body, account.cookie))).status).toBe(400);
+    }
+    expect((await authentication("update-user", injectedFields, account.cookie)).status).toBe(404);
+    expect((await authentication("sign-in/email-otp", { email: account.session.user.email, otp: "123456", ...injectedFields }, account.cookie)).status).toBe(400);
+    expect(await locations.getMyLocation(account.session.user.id)).toEqual(location);
+    expect((await locationRoute.PUT(put({ province: "广东省", city: "上海市" }, account.cookie))).status).toBe(400);
+    expect(await locations.getMyLocation(account.session.user.id)).toEqual(location);
+  });
+  it("returns anonymous aggregates including Hong Kong, Macau, Taiwan and separate overseas, protects small cities and excludes bans", async () => {
+    const fixtures = [
+      { province: "广东省", city: "深圳市", count: 3 }, { province: "广东省", city: "广州市", count: 2 },
+      { province: "台湾省", city: "台北市", count: 3 }, { province: "香港特别行政区", city: "香港", count: 3 },
+      { province: "澳门特别行政区", city: "澳门", count: 1 }, { province: "海外", city: null, count: 2 },
+    ];
+    let index = 0;
+    for (const fixture of fixtures) for (let i = 0; i < fixture.count; i++) {
+      const id = (++index).toString(16).padStart(64, "0");
+      await pool.query("INSERT INTO auth_identity_ids(id) VALUES($1)", [id]);
+      await pool.query(`INSERT INTO auth_users(id,name,email,"interactionHash","locationProvince","locationCity","locationUpdatedAt") VALUES($1,'secret-name',$2,$3,$4,$5,NOW())`, [id, `secret-${index}@example.com`, auth.accountInteractionHash(id), fixture.province, fixture.city]);
+    }
+    const banned = await login("location-banned@example.com");
+    await locations.saveMyLocation(banned.session, { province: "广东省", city: "深圳市" });
+    await accounts.setAccountBan(banned.session.user.id, true, "test");
+    const response = await mapStatsRoute.GET(request("/api/v1/map/stats"));
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const stats = await response.json();
+    expect(Object.keys(stats).sort()).toEqual(["cityStats", "overseasCount", "provinceStats"]);
+    expect(stats.provinceStats).toEqual(expect.arrayContaining([
+      { province: "广东省", count: 5 }, { province: "台湾省", count: 3 },
+      { province: "香港特别行政区", count: 3 }, { province: "澳门特别行政区", count: 1 },
+    ]));
+    expect(stats.provinceStats).toHaveLength(4);
+    expect(stats.overseasCount).toBe(2);
+    expect(stats.cityStats).toHaveLength(3);
+    expect(stats.cityStats.every((item: { count: number }) => item.count >= 3)).toBe(true);
+    for (const item of stats.provinceStats) expect(Object.keys(item).sort()).toEqual(["count", "province"]);
+    for (const item of stats.cityStats) expect(Object.keys(item).sort()).toEqual(["city", "count", "province"]);
+    expect(JSON.stringify(stats)).not.toContain("secret");
+    expect((await mapStatsRoute.GET(request("/api/v1/map/stats?userId=someone"))).status).toBe(400);
+  });
 });
 
 describe("daily account check-ins", () => {
@@ -393,7 +524,7 @@ describe("account lifecycle with PostgreSQL", () => {
     await pool.query("INSERT INTO ratings (person_id,device_id_hash,score) VALUES ('person_demo_001',$1,5)", [source.deviceHash]);
     const account = await login("first@example.com", source.cookie);
     expect(account.session.user.id).toBe(source.deviceHash);
-    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null, niuAddress: null });
+    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null, niuAddress: null, locationProvince: null, locationCity: null, locationUpdatedAt: null });
     expect((await accounts.accountItems(account.session.user.id, "personRatings", 0)).items).toHaveLength(0);
     expect((await accounts.pendingImports(account.session.user.id))[0].counts.personRatings).toBe(1);
     await accounts.mergeAnonymousData(account.session, source.deviceHash);
@@ -412,7 +543,7 @@ describe("account lifecycle with PostgreSQL", () => {
     expect(await before.json()).toMatchObject({ user: { publicNumber: 2600100 }, revealNumber: true });
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
-    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null, niuAddress: null });
+    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null, niuAddress: null, locationProvince: null, locationCity: null, locationUpdatedAt: null });
     await expect(pool.query("UPDATE auth_users SET public_number=2600999 WHERE id=$1", [first.session.user.id])).rejects.toThrow(/cannot be changed/);
   });
 

@@ -106,7 +106,13 @@
 .niuzai-location-ripple { fill: rgba(231, 196, 104, .34); animation: niuzai-wash 1.8s ease-out both; transform-origin: center; }
 .niuzai-location-ring { fill: #faf1d1; stroke: #d1a854; stroke-width: 2; }
 .niuzai-location-core { fill: #9d6e37; }
-.niuzai-light-message { position: fixed; z-index: 60; right: 24px; bottom: 28px; padding: 13px 20px; border: 1px solid #d0b879; border-radius: 16px; background: #fff9e9; box-shadow: 0 8px 25px rgba(63, 61, 42, .18); color: #715a37; font-size: 14px; }
+.niuzai-light-message { position: fixed; z-index: 60; right: 24px; bottom: calc(90px + env(safe-area-inset-bottom)); max-width: calc(100vw - 48px); padding: 13px 20px; border: 1px solid #d0b879; border-radius: 16px; background: #fff9e9; box-shadow: 0 8px 25px rgba(63, 61, 42, .18); color: #715a37; font-size: 14px; }
+
+.niuzai-profile-entry, .niuzai-map-load-state { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--forest-dark); font-size: 14px; }
+.niuzai-profile-entry { padding-top: 28px; }
+.niuzai-profile-entry button, .niuzai-map-load-state button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--forest); border-radius: 6px; background: #fffaf0; color: var(--forest-dark); cursor: pointer; }
+.niuzai-location-form select:focus-visible { outline: 3px solid rgba(63,116,108,.35); outline-offset: 2px; }
+.niuzai-location-form button { min-height: 46px; }
 @keyframes niuzai-wash { from { opacity: 0; transform: scale(.2); } 55% { opacity: .85; } to { opacity: .3; transform: scale(1.8); } }
 .niuzai-mobile-card { display: none; }
 .niuzai-detail-page { padding-block: 44px 100px; }

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { ChinaMap } from "@/components/niuzai-map/china-map";
-import { mockCurrentLocation, mockOverseasData, mockProvinceData } from "@/components/niuzai-map/mock-data";
+import { MapExperience } from "@/components/niuzai-map/map-experience";
 
 export const metadata: Metadata = {
   title: "牛崽地图",
@@ -10,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function MapPage() {
-  return <ChinaMap data={mockProvinceData} overseasData={mockOverseasData} currentLocation={mockCurrentLocation} />;
+  return <MapExperience />;
 }

@@ -1,9 +1,8 @@
 import type { ProvinceMapData } from "./map-types";
 
-export function MapHeader({ data }: { data: ProvinceMapData[] }) {
+export function MapHeader({ data, overseasCount }: { data: ProvinceMapData[]; overseasCount: number }) {
   const lit = data.filter((item) => item.count > 0).length;
   const count = data.reduce((total, item) => total + item.count, 0);
-  const today = data.reduce((total, item) => total + item.todayNew, 0);
 
   return (
     <header className="niuzai-map-header">
@@ -15,7 +14,7 @@ export function MapHeader({ data }: { data: ProvinceMapData[] }) {
       <div className="niuzai-map-stats" aria-label="全国牛崽分布统计">
         <div><strong>{lit}</strong><span>个省份已点亮</span></div>
         <div><strong>{count.toLocaleString("zh-CN")}</strong><span>只牛崽</span></div>
-        <div><strong>+{today}</strong><span>今日新足迹</span></div>
+        <div><strong>{overseasCount}</strong><span>海外牛崽</span></div>
       </div>
     </header>
   );

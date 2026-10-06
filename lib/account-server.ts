@@ -81,8 +81,8 @@ export async function pendingImports(userId: string) {
 }
 
 export async function accountProfile(userId: string) {
-  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: NiuResidence | null }>(
-    "SELECT name, public_number, public_number_revealed_at, selected_resident_status_id, niu_address FROM auth_users WHERE id=$1",
+  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: NiuResidence | null; locationProvince: string | null; locationCity: string | null; locationUpdatedAt: Date | null }>(
+    'SELECT name, public_number, public_number_revealed_at, selected_resident_status_id, niu_address,"locationProvince","locationCity","locationUpdatedAt" FROM auth_users WHERE id=$1',
     [userId],
   );
   if (!result.rowCount) throw new AccountError("账号不存在。", 404);
@@ -92,6 +92,9 @@ export async function accountProfile(userId: string) {
     revealNumber: result.rows[0].public_number_revealed_at === null,
     selectedResidentStatusId: result.rows[0].selected_resident_status_id,
     niuAddress: result.rows[0].niu_address,
+    locationProvince: result.rows[0].locationProvince,
+    locationCity: result.rows[0].locationCity,
+    locationUpdatedAt: result.rows[0].locationUpdatedAt,
   };
 }
 
