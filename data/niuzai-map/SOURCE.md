@@ -11,4 +11,6 @@
 
 省名排版位于 `components/niuzai-map/china-map.tsx` 的 `labelLayout`，独立于底稿中的省会坐标。全部 34 个省级地区显示名称，小面积地区使用引线；水彩颗粒与铅笔复描由 SVG 装饰层实现。
 
-地图标题和省名使用 [Ma Shan Zheng 毛笔字体](https://github.com/googlefonts/mashanzheng)。`public/fonts/ma-shan-zheng-map.ttf` 是通过 Google Fonts `text` 参数生成的中文子集（约 55 KB），仅包含地图静态文案与全部省名；新增手写文案时需要补充相应字形。字体随本站静态资源提供，不请求外部字体服务。许可证为 SIL Open Font License 1.1，随附于 `public/fonts/ma-shan-zheng-map-OFL.txt`。
+地图标题、省名和右侧“海外”标记使用 [Ma Shan Zheng 毛笔字体](https://github.com/googlefonts/mashanzheng)。`public/fonts/ma-shan-zheng-map.ttf` 是通过 Google Fonts `text` 参数生成的中文子集（约 56 KB），仅包含地图静态文案、全部省名与“海外”字样；新增手写文案时需要补充相应字形。字体随本站静态资源提供，不请求外部字体服务。许可证为 SIL Open Font License 1.1，随附于 `public/fonts/ma-shan-zheng-map-OFL.txt`。
+
+“海外”是全国地图右侧的汇总位置，示例信息位于 `components/niuzai-map/mock-data.ts` 的 `mockOverseasData`，不纳入省份点亮数量，也不生成独立省份路由。

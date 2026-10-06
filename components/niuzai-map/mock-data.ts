@@ -39,3 +39,11 @@ export const mockCurrentLocation: CurrentLocation = {
   city: "成都",
   confirmed: false,
 };
+
+export const mockOverseasData: ProvinceMapData = {
+  province: "海外",
+  count: 186,
+  cityCount: 12,
+  todayNew: 3,
+  topCities: [{ city: "东京", count: 53 }, { city: "悉尼", count: 35 }, { city: "温哥华", count: 27 }],
+};
