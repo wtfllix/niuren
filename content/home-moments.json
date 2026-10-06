@@ -5,12 +5,12 @@
     "enabled": true,
     "placement": "first",
     "eyebrow": "Valorant · 2026",
-    "shortTitle": "2026 上海冠军赛预测",
+    "shortTitle": "2026 上海冠军赛淘汰赛预测",
     "headline": "冠军之路",
     "description": "快来升级你的硬币",
     "imageSrc": "/images/shanghai-2026/hero-v1.avif",
-    "href": "/games/shanghai-2026-group",
-    "actionLabel": "进入预测",
+    "href": "/games/shanghai-2026-playoffs",
+    "actionLabel": "进入淘汰赛",
     "focus": {
       "desktop": "64% 50%",
       "mobile": "68% 50%"

@@ -21,7 +21,7 @@ const interactionItems: readonly NavigationItem[] = [
   { label: copy.navigation.say, href: "/say", kind: "interactive" },
   { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
   { label: copy.navigation.shanghaiPrediction, href: "/games/shanghai-2026-group", kind: "interactive" },
-  { label: "上海淘汰赛预测", href: "/games/shanghai-2026-playoffs", kind: "interactive" },
+  { label: "2026 上海淘汰赛预测", href: "/games/shanghai-2026-playoffs", kind: "interactive" },
 ];
 const danmuItems: readonly NavigationItem[] = [
   { label: copy.navigation.danmu, href: "/danmu", kind: "static", exact: true },
