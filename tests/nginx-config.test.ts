@@ -128,6 +128,13 @@ describe("production Nginx cache boundaries", () => {
       ["/api/account/avatar", "POST", "6m"],
       [`/api/account/avatar/${"a".repeat(32)}`, "GET", null],
       ["/api/v1/tournaments/shanghai-2026", "GET", null],
+      ["/api/v1/tournaments/shanghai-2026/playoffs", "GET", null],
+      ["/api/v1/tournaments/shanghai-2026/playoffs/share-poster", "GET", null],
+      ["/api/v1/tournaments/shanghai-2026/predictions/playoffs", "PUT", "4k"],
+      ["/api/announcements/current", "GET", null],
+      ["/api/announcements/00000000-0000-0000-0000-000000000000/acknowledge", "POST", "1k"],
+      ["/manage/announcements", "GET HEAD", null],
+      ["/api/manage/announcements", "GET POST", "16k"],
       ["/api/v1/tournaments/shanghai-2026/predictions", "POST", "2k"],
       ["/api/v1/tournaments/shanghai-2026/predictions/groups/champions-shanghai-2026-a", "PUT", "2k"],
       ["/api/v1/tournaments/shanghai-2026/predictions/quarterfinal", "PUT", "2k"],
@@ -160,6 +167,8 @@ describe("production Nginx cache boundaries", () => {
       "/api/v1/tournaments/shanghai-2026/predictions/me",
       "/api/v1/tournaments/shanghai-2026/score/me",
       "/api/v1/tournaments/shanghai-2026/predictions/unknown-stage",
+      "/api/v1/tournaments/shanghai-2026/predictions/playoffs/unknown",
+      "/api/announcements/not-a-uuid/acknowledge",
       `/api/account/avatar/${"g".repeat(32)}`,
     ];
     for (const path of blocked) {
@@ -168,6 +177,14 @@ describe("production Nginx cache boundaries", () => {
       const block = locationBlock(location!.marker);
       expect(block, path).toContain("limit_except GET");
     }
+  });
+
+  it("preserves the application cache policy for public playoff statistics", () => {
+    const block = locationBlock("location = /api/v1/tournaments/shanghai-2026/playoffs/stats");
+    expect(block).toContain("limit_except GET { deny all; }");
+    expect(block).toContain("proxy_pass http://niuren_nextjs;");
+    expect(block).not.toContain("proxy_hide_header Cache-Control");
+    expect(block).not.toContain("add_header Cache-Control");
   });
 
   it("opens only the required user management methods", () => {
