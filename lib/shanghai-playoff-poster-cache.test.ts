@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { getCachedShanghaiPlayoffPoster, posterCacheKey } from "@/lib/shanghai-playoff-poster-cache";
+import { TEMPLATE_VERSION } from "@/lib/shanghai-playoff-poster-layout";
 
 describe("Shanghai playoff poster cache", () => {
   it("single-flights concurrent requests and reuses a completed render", async () => {
@@ -11,7 +12,7 @@ describe("Shanghai playoff poster cache", () => {
     expect(results[0]).toEqual(results[1]);
     await getCachedShanghaiPlayoffPoster("same-user", "2026-09-26T00:00:00Z", render);
     expect(render).toHaveBeenCalledTimes(1);
-    expect(posterCacheKey("same-user", "date")).toContain(":v3:");
+    expect(posterCacheKey("same-user", "date")).toContain(`:${TEMPLATE_VERSION}:`);
   });
 
   it("renders again after the prediction changes", async () => {

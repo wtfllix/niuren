@@ -1,4 +1,4 @@
-export const TEMPLATE_VERSION = "v3";
+export const TEMPLATE_VERSION = "v4";
 export const POSTER_SIZE = { width: 941, height: 1672 } as const;
 
 export type TeamVisualConfig = {

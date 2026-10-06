@@ -26,6 +26,13 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
 
+# Sharp rasterizes the poster's SVG text with system fonts via Fontconfig.
+# The Alpine runtime has no fonts by default, including Latin glyphs.
+RUN apk add --no-cache fontconfig font-dejavu font-noto-cjk \
+    && fc-cache -f \
+    && test "$(fc-match -f '%{family}' 'DejaVu Sans')" = "DejaVu Sans" \
+    && test "$(fc-match -f '%{family}' 'Noto Sans CJK SC')" = "Noto Sans CJK SC"
+
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
