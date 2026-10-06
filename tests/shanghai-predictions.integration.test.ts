@@ -300,7 +300,7 @@ describe("Champions Shanghai prediction persistence", () => {
     await predictionRoute.POST(request("/api/v1/tournaments/shanghai-2026/predictions", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", qualifiedTeamId: "g2" }, cookie));
     const changedGroups = groups.map((group) => ({ ...group, teamIds: [...group.teamIds] }));
     [changedGroups[0].teamIds[0], changedGroups[1].teamIds[0]] = [changedGroups[1].teamIds[0], changedGroups[0].teamIds[0]];
-    await expect(serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", "2026-09-25T00:00:00+08:00", changedGroups)).rejects.toMatchObject({ status: 409 });
+    await expect(serverApi.saveTournamentConfiguration("shanghai-2026", "test-admin", new Date(Date.now() + 86_400_000).toISOString(), changedGroups)).rejects.toMatchObject({ status: 409 });
     await expect(serverApi.saveGroupResult("shanghai-2026", "test-admin", { groupId: groups[0].groupId, undefeatedTeamId: "nrg", secondTeamId: "g2" })).rejects.toMatchObject({ status: 409 });
   });
 
@@ -608,6 +608,77 @@ describe("Champions Shanghai prediction persistence", () => {
     const invalidSeeds = { T1: "loud", T2: "g2", T3: "vit", T4: "fut", T5: "prx", T6: "ns", T7: "jdg", T8: "xlg" } as const;
     await expect(playoffServerApi.savePlayoffSeeds("shanghai-2026", "player@example.com", invalidSeeds))
       .rejects.toMatchObject({ code: "INVALID_PLAYOFF_SEED" });
+  });
+
+  it("extends the announced playoff deadline once without resetting predictions or later admin edits", async () => {
+    await openTournament();
+    const seeds = await seedPerfectGroupsAndPlayoffSeeds();
+    await serverApi.savePredictionStageWindow("shanghai-2026", "quarterfinal",
+      new Date(Date.now() - 60_000).toISOString(), new Date(Date.now() + 86_400_000).toISOString());
+    const picks = completePlayoffPicks(seeds);
+    expect((await playoffPredictionRoute.PUT(putRequest(
+      "/api/v1/tournaments/shanghai-2026/predictions/playoffs", { picks }, "prediction-session=1",
+    ))).status).toBe(200);
+    await saveActualResult("WB1", picks.WB1!);
+    const before = (await pool.query("SELECT * FROM playoff_match_predictions WHERE tournament_id=$1 ORDER BY id", [tournamentId])).rows;
+    await pool.query("UPDATE prediction_stages SET prediction_open_at='2026-10-05 00:00+08',prediction_lock_at='2026-10-07 00:00+08',status='locked' WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId]);
+    await pool.query("DELETE FROM site_data_migrations WHERE id='029-champions-shanghai-playoff-deadline'");
+    const migration = await readFile("deploy/postgres/029-champions-shanghai-playoff-deadline.sql", "utf8");
+    await pool.query(migration);
+    const readWindow = async () => (await pool.query("SELECT prediction_open_at,prediction_lock_at,status FROM prediction_stages WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0];
+    expect(await readWindow()).toEqual({
+      prediction_open_at: new Date("2026-10-05T00:00:00+08:00"),
+      prediction_lock_at: new Date("2026-10-08T23:59:00+08:00"),
+      status: "open",
+    });
+    expect((await pool.query("SELECT * FROM playoff_match_predictions WHERE tournament_id=$1 ORDER BY id", [tournamentId])).rows).toEqual(before);
+    expect((await pool.query("SELECT winner_team_id FROM playoff_match_results WHERE tournament_id=$1 AND match_key='WB1'", [tournamentId])).rows[0].winner_team_id).toBe(picks.WB1);
+    await pool.query("UPDATE prediction_stages SET prediction_lock_at='2026-10-08 22:00+08' WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId]);
+    await pool.query(migration);
+    expect((await readWindow()).prediction_lock_at).toEqual(new Date("2026-10-08T22:00:00+08:00"));
+  });
+
+  it("refuses the one-time deadline extension after a later playoff result exists", async () => {
+    const seeds = await prepareLockedPlayoffs();
+    await saveActualResult("WB1", seeds.T1);
+    await saveActualResult("WB2", seeds.T3);
+    await saveActualResult("LB1", seeds.T2);
+    await pool.query("DELETE FROM site_data_migrations WHERE id='029-champions-shanghai-playoff-deadline'");
+    const before = (await pool.query("SELECT prediction_lock_at FROM prediction_stages WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0];
+    await expect(pool.query(await readFile("deploy/postgres/029-champions-shanghai-playoff-deadline.sql", "utf8")))
+      .rejects.toThrow("Cannot extend the deadline");
+    expect((await pool.query("SELECT prediction_lock_at FROM prediction_stages WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId])).rows[0]).toEqual(before);
+  });
+
+  it("allows edits using known first-round results until lock and preserves the normal 30-point maximum", async () => {
+    await openTournament();
+    const seeds = await seedPerfectGroupsAndPlayoffSeeds();
+    await expect(saveActualResult("WB1", seeds.T1)).rejects.toMatchObject({ code: "PREDICTION_NOT_LOCKED" });
+    await serverApi.savePredictionStageWindow("shanghai-2026", "quarterfinal",
+      new Date(Date.now() - 60_000).toISOString(), new Date(Date.now() + 86_400_000).toISOString());
+    const original = completePlayoffPicks(seeds, { WB1: seeds.T2 });
+    const submit = (picks: PlayoffPicks) => playoffPredictionRoute.PUT(putRequest(
+      "/api/v1/tournaments/shanghai-2026/predictions/playoffs", { picks }, "prediction-session=1",
+    ));
+    expect((await submit(original)).status).toBe(200);
+    const actual = completePlayoffPicks(seeds);
+    for (const key of ["WB1", "WB2", "WB3", "WB4"] as const) {
+      expect(await saveActualResult(key, actual[key]!)).toMatchObject({ saved: true, recalculated: false });
+    }
+    const state = await (await playoffsRoute.GET(request("/api/v1/tournaments/shanghai-2026/playoffs", undefined, "prediction-session=1"))).json();
+    expect(state.predictionWindow).toMatchObject({ status: "open", canModify: true });
+    expect(state.matches.filter((match: { actualWinner: unknown }) => match.actualWinner)).toHaveLength(4);
+    expect(state.score.totalScore).toBe(12);
+    expect((await submit(actual)).status).toBe(200);
+    await expect(saveActualResult("LB1", actual.LB1!)).rejects.toMatchObject({ code: "PREDICTION_NOT_LOCKED" });
+    await pool.query("UPDATE prediction_stages SET prediction_lock_at=NOW() WHERE tournament_id=$1 AND stage='quarterfinal'", [tournamentId]);
+    const locked = await submit(original);
+    expect(locked.status).toBe(409);
+    expect(await locked.json()).toMatchObject({ code: "PREDICTION_LOCKED" });
+    for (const definition of SHANGHAI_PLAYOFF_BRACKET) await saveActualResult(definition.matchKey, actual[definition.matchKey]!);
+    expect(await serverApi.recalculateUserEventScore(tournamentId, userId)).toEqual({
+      groupScore: 12, quarterfinalScore: 8, semifinalScore: 6, finalScore: 4, totalScore: 30, coinTier: "diamond",
+    });
   });
 
   it("allows changing an actual result before any downstream match consumes it", async () => {

@@ -271,6 +271,7 @@ export function ShanghaiPlayoffPrediction() {
               <div><span>预测进度</span><strong>{progress} / 14</strong><small>完整后一次保存 · 淘汰赛最高可得 18 分</small></div>
               <nav aria-label="淘汰赛区域导航"><a href="#winner-bracket">胜者组</a><a href="#loser-bracket">败者组</a><a href="#grand-final">总决赛</a><a href="#playoff-summary">汇总</a></nav>
             </header>
+            {stageStatus === "open" && <p className="sh-playoff-state">截止前可参考已公布的首轮赛果填写或修改，截止后统一锁定；按最终四强、总决赛队伍和冠军正常计分。</p>}
             {stageStatus !== "open" && <p className="sh-playoff-state">{stageStatus === "locked" ? <><LockKeyhole size={16} />预测已锁定 · 等待赛果</> : <><Clock3 size={16} />{data.predictionWindow.openAt ? `首轮对阵已确认 · 预测将于 ${timeLabel(data.predictionWindow.openAt)} 开放` : "首轮对阵已确认 · 预测开放时间等待公布"}</>}</p>}
             <div className="sh-playoff-bracket-viewport" aria-label="上海冠军赛双败淘汰赛预测图" tabIndex={0}>
               <div className="sh-playoff-bracket-key" aria-hidden="true"><span>首轮</span><span>胜者半决 / 败者首轮</span><span>胜者组决赛</span><span>败者组半决</span><span>败者组决赛</span><span>总决赛</span></div>

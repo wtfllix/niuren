@@ -105,6 +105,14 @@ export async function GET() {
           AND to_regclass('public.tournament_matches') IS NOT NULL
           AND to_regclass('public.group_predictions') IS NOT NULL
           AND to_regclass('public.group_results') IS NOT NULL
+          AND to_regclass('public.prediction_stages') IS NOT NULL
+          AND to_regclass('public.knockout_predictions') IS NOT NULL
+          AND to_regclass('public.knockout_results') IS NOT NULL
+          AND to_regclass('public.user_event_scores') IS NOT NULL
+          AND to_regclass('public.score_breakdowns') IS NOT NULL
+          AND to_regclass('public.playoff_bracket_seeds') IS NOT NULL
+          AND to_regclass('public.playoff_match_predictions') IS NOT NULL
+          AND to_regclass('public.playoff_match_results') IS NOT NULL
           AND to_regclass('public.tournament_matches_tournament_time_idx') IS NOT NULL
           AND to_regclass('public.group_predictions_tournament_user_idx') IS NOT NULL
           AND EXISTS (

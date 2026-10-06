@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `027` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `029` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -168,13 +168,13 @@ Public page: `app/games/shanghai-2026-group/page.tsx` -> `components/shanghai-pr
 
 Playoffs page: `app/games/shanghai-2026-playoffs/page.tsx` -> `components/shanghai-playoff-prediction.tsx`; the Group and Playoffs pages share `components/shanghai-match-schedule.tsx` for match schedule cards, and `components/shanghai-prediction-shared.tsx` for the hero/team marks; fixed double-elimination topology is in `lib/shanghai-playoff-bracket.ts`。
 
-Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`。
+Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.ts`, `predictions/groups/[groupId]/route.ts`, `predictions/[stage]/route.ts`, `predictions/me/route.ts`, `score/me/route.ts`; `playoffs/route.ts` and `predictions/playoffs/route.ts` -> `lib/shanghai-playoff-server.ts`。
 
 Server logic/types: `lib/shanghai-prediction-server.ts`, `lib/shanghai-prediction-types.ts`, `lib/shanghai-team-profiles.ts`, `lib/prediction-scoring.ts`, `lib/shanghai-pickem-honor-server.ts`; team/roster content is `content/vct-2026-champions-rosters.json`。
 
 Admin page/API: `app/manage/shanghai-2026/page.tsx` -> `components/shanghai-prediction-manager.tsx` -> `app/api/manage/tournaments/shanghai-2026/route.ts`。
 
-Database: `deploy/postgres/014-champions-shanghai-predictions.sql`, `015-tournament-match-undecided-times.sql`, `016-tournament-match-scores.sql`, `017-champions-prediction-scoring.sql`, `018-champions-group-standings.sql`, `019-champions-coin-thresholds.sql`, `025-champions-shanghai-schedule.sql`, `027-champions-shanghai-groups.sql`。
+Database: `deploy/postgres/014-champions-shanghai-predictions.sql`, `015-tournament-match-undecided-times.sql`, `016-tournament-match-scores.sql`, `017-champions-prediction-scoring.sql`, `018-champions-group-standings.sql`, `019-champions-coin-thresholds.sql`, `025-champions-shanghai-schedule.sql`, `027-champions-shanghai-groups.sql`, `028-champions-shanghai-playoffs.sql`, `029-champions-shanghai-playoff-deadline.sql`。
 
 Useful search terms: `prediction`, `group_predictions`, `knockout_predictions`, `coinTier`, `newHonors`, `上海冠军赛`。
 

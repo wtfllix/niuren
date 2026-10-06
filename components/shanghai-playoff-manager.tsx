@@ -74,7 +74,7 @@ export function ShanghaiPlayoffManager({ data, onReload }: { data: ShanghaiPlayo
     </section>
 
     <section>
-      <header><Trophy size={18} /><div><h3>实际淘汰赛赛果</h3><p>只显示已经由首轮对阵和前序真实赛果解析出的双方；胜者必须人工确认。</p></div></header>
+      <header><Trophy size={18} /><div><h3>实际淘汰赛赛果</h3><p>首轮比赛结束后可在预测开放期间录入赛果，用户仍可修改预测；其余场次须在锁盘后录入。胜者必须人工确认。</p></div></header>
       <div className="sh-playoff-manager-results">{SHANGHAI_PLAYOFF_BRACKET.map((definition) => {
         const match = data.matches.find((item) => item.matchKey === definition.matchKey);
         const ready = Boolean(match?.actualTeamA && match.actualTeamB);

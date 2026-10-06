@@ -9,6 +9,7 @@ import {
   getDescendantMatches,
   PlayoffBracketValidationError,
   resolveBracket,
+  SHANGHAI_PLAYOFF_BRACKET,
   SHANGHAI_PLAYOFF_MATCH_KEYS,
   SHANGHAI_PLAYOFF_SEED_KEYS,
   validateCompleteBracket,
@@ -315,8 +316,13 @@ export async function savePlayoffMatchResult(
     const actorId = await resolveAdminUserId(client, actorEmail);
     const stages = await readStageWindows(client, tournament.id);
     const window = stages.find((stage) => stage.stage === "quarterfinal");
-    if (!window?.predictionLockAt || new Date(window.predictionLockAt) > tournament.server_now) {
-      throw new PredictionError("只能在淘汰赛预测截止后录入实际赛果。", 409, "PREDICTION_NOT_LOCKED");
+    const definition = SHANGHAI_PLAYOFF_BRACKET.find((match) => match.matchKey === input.matchKey)!;
+    const firstRound = definition.sourceA.type === "seed" && definition.sourceB.type === "seed";
+    const predictionLocked = Boolean(window?.predictionLockAt && new Date(window.predictionLockAt) <= tournament.server_now);
+    // The first round can finish while this event's extended prediction window
+    // is still open. Its known results must not freeze users' own picks.
+    if (!predictionLocked && !(firstRound && tournament.status === "published" && window?.status === "open")) {
+      throw new PredictionError("首轮赛果可在预测开放期间录入，其余赛果须在预测截止后录入。", 409, "PREDICTION_NOT_LOCKED");
     }
     const seedRows = await readSeeds(client, tournament.id);
     if (seedRows.length !== 8) throw new PredictionError("八强首轮对阵尚未完整配置。", 409, "PLAYOFF_SEEDS_NOT_READY");
