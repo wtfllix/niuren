@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Save, Trophy, XCircle } from "lucide-react";
+import { BarChart3, Check, CheckCircle2, Clock3, LockKeyhole, LogIn, Save, Trophy, X, XCircle } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
 import { ShanghaiMatchSchedule } from "@/components/shanghai-match-schedule";
 import { ShanghaiPredictionHero, ShanghaiTeamMark, type ShanghaiEventScore } from "@/components/shanghai-prediction-shared";
@@ -29,6 +29,7 @@ function selectionPercent(count: number, total: number) {
 }
 
 const groupStandingRecords = ["2-0", "2-1", "1-2", "0-2"] as const;
+const recapImageSrc = "/images/shanghai-2026/summarygroup.png";
 
 function teamById(group: PredictionGroup, id: string) {
   return group.teams.find((team) => team.id === id);
@@ -52,6 +53,7 @@ export function ShanghaiPrediction() {
   const [serverOffset, setServerOffset] = useState(0);
   const [eventScore, setEventScore] = useState<ShanghaiEventScore | null>(null);
   const [analysisGroupId, setAnalysisGroupId] = useState("");
+  const [recapOpen, setRecapOpen] = useState(false);
 
   const load = useCallback(() => {
     return fetch("/api/v1/tournaments/shanghai-2026", { cache: "no-store" }).then(async (response) => {
@@ -67,7 +69,7 @@ export function ShanghaiPrediction() {
         return [group.id, saved ? { undefeatedTeamId: saved.undefeatedTeamId, qualifiedTeamId: saved.qualifiedTeamId } : { ...emptyDraft }];
       })));
       setActiveView((current) => {
-        if (current === "summary" || next.groups.some((group) => group.id === current)) return current;
+        if (current === "summary" || current === "recap" || next.groups.some((group) => group.id === current)) return current;
         return next.groups.find((group) => !next.myPredictions.some((prediction) => prediction.groupId === group.id))?.id ?? "summary";
       });
       setAnalysisGroupId((current) => next.groups.some((group) => group.id === current) ? current : next.groups[0]?.id ?? "");
@@ -88,6 +90,17 @@ export function ShanghaiPrediction() {
   useEffect(() => { void load().catch((cause) => setError(cause instanceof Error ? cause.message : "预测服务暂时无法读取。")); }, [load]);
   useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 1_000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); }, [toast]);
+  useEffect(() => {
+    if (!recapOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setRecapOpen(false); };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [recapOpen]);
 
   const phase = useMemo<TournamentPhase>(() => {
     if (!data || data.tournament.phase !== "open" || !data.tournament.predictionLockAt) return data?.tournament.phase ?? "draft";
@@ -235,6 +248,25 @@ export function ShanghaiPrediction() {
     </section>;
   };
 
+  const renderRecap = () => <section className="sh-recap" aria-labelledby="sh-recap-title">
+    <header>
+      <div><p>EVENT RECAP</p><h2 id="sh-recap-title">小组赛总结</h2></div>
+      <span>看看谁写下了最有态度的剧本</span>
+    </header>
+    <figure className="sh-recap-image">
+      <button type="button" aria-label="查看小组赛总结原图" onClick={() => setRecapOpen(true)}>
+        <Image
+        src={recapImageSrc}
+        alt="三千牛棚小组赛竞猜总结图"
+        width={941}
+        height={1672}
+        sizes="(max-width: 760px) calc(100vw - 36px), min(620px, 100%)"
+        priority
+        />
+      </button>
+    </figure>
+  </section>;
+
   return <div className="sh-page">
     <div className={`shell sh-prediction-layout${matches.length ? "" : " is-schedule-empty"}`}>
     <ShanghaiPredictionHero subtitle="小组赛预测" predictionLockAt={data.tournament.predictionLockAt} effectiveNow={effectiveNow} participantCount={data.participantCount} progressValue={`${completed} / 4 组`} eventScore={eventScore} />
@@ -261,17 +293,25 @@ export function ShanghaiPrediction() {
               </button>;
             })}
             <button type="button" className={activeView === "summary" ? "is-active is-summary" : "is-summary"} onClick={() => setActiveView("summary")}>汇总</button>
+            <button type="button" className={activeView === "recap" ? "is-active is-recap" : "is-recap"} onClick={() => setActiveView("recap")}>总结</button>
           </nav>
         </header>
 
         {phase === "draft" ? <section className="sh-waiting"><Clock3 size={28} /><div><h2>分组待公布</h2><p>正式分组和首场时间确认后，预测将在这里开放。</p></div></section>
           : activeView === "summary" ? renderSummary()
+            : activeView === "recap" ? renderRecap()
             : activeGroup ? renderGroup(activeGroup) : null}
         {error && <p className="sh-error" role="alert">{error}</p>}
       </section>
     </main>
     </div>
     {toast && <div className="sh-toast" role="status"><CheckCircle2 size={18} />{toast}</div>}
+    {recapOpen && <div className="sh-recap-lightbox" role="dialog" aria-modal="true" aria-label="小组赛总结原图" onClick={() => setRecapOpen(false)}>
+      <div className="sh-recap-lightbox-content" onClick={(event) => event.stopPropagation()}>
+        <button type="button" className="sh-recap-lightbox-close" aria-label="关闭原图" onClick={() => setRecapOpen(false)}><X size={22} /></button>
+        <Image className="sh-recap-lightbox-image" src={recapImageSrc} alt="三千牛棚小组赛竞猜总结原图" width={941} height={1672} unoptimized />
+      </div>
+    </div>}
     {loginOpen && <AccountLoginDialog returnTo="/games/shanghai-2026-group" onClose={() => setLoginOpen(false)} />}
   </div>;
 }

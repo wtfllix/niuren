@@ -57,7 +57,7 @@ describe("studio mobile UI contract", () => {
     expect(css).toMatch(/\.studio-paid-card\.is-compact \.studio-paid-content\s*\{[^}]*-webkit-line-clamp:\s*3/);
     expect(component).toContain("const paidLimit = isDesktop ? 3 : 2");
     expect(component).toContain("const giftLimit = isDesktop ? 3 : 1");
-    expect(component).toContain("(isDesktop || visiblePaid.length > 0 || visibleGifts.length > 0)");
+    expect(component).toContain("((visibility.paid && (isDesktop || visiblePaid.length > 0)) || (visibility.gift && (isDesktop || visibleGifts.length > 0)))");
     expect(component).toContain("(isDesktop || visiblePaid.length > 0)");
     expect(component).toContain("(isDesktop || visibleGifts.length > 0)");
     expect(component).toContain("state.paidMessages.slice(0, paidLimit)");
@@ -78,7 +78,8 @@ describe("studio mobile UI contract", () => {
 
   it("uses a desktop-only two-column reading layout without nested feed scrolling", () => {
     const desktop = css.match(/@media \(min-width: 1024px\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-    expect(component).toContain('<div className="studio-workspace-layout">');
+    expect(component).toContain('<div className={`studio-workspace-layout');
+    expect(component).toContain('!visibility.paid && !visibility.gift ? " is-feed-only" : ""');
     expect(desktop).toMatch(/\.studio-v2\s*\{[^}]*max-width:\s*1240px/);
     expect(desktop).toMatch(/\.studio-workspace-layout\s*\{[^}]*grid-template-columns:\s*340px minmax\(0,1fr\)/);
     expect(desktop).toMatch(/\.studio-priority-area\s*\{[^}]*position:\s*sticky[^}]*top:\s*calc\(var\(--studio-topbar-height\) \+ 14px\)[^}]*max-height:\s*calc\(100svh - var\(--studio-topbar-height\) - 28px\)[^}]*gap:\s*16px/);

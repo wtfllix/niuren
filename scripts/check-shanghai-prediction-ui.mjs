@@ -567,6 +567,17 @@ try {
   await expect(page.getByText("预测已锁定").first()).toBeVisible();
   await page.screenshot({ path: `${output}/completed-1365.png`, fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "总结", exact: true }).click();
+  const recapImage = page.getByRole("img", { name: "三千牛棚小组赛竞猜总结图" });
+  await expect(recapImage).toBeVisible();
+  expect(await recapImage.getAttribute("src")).toContain("summarygroup.png");
+  expect((await recapImage.boundingBox())?.width).toBeLessThanOrEqual(310);
+  await recapImage.click();
+  const recapDialog = page.getByRole("dialog", { name: "小组赛总结原图" });
+  await expect(recapDialog).toBeVisible();
+  await expect(recapDialog.getByRole("img", { name: "三千牛棚小组赛竞猜总结原图" })).toBeVisible();
+  await recapDialog.getByRole("button", { name: "关闭原图" }).click();
+  await expect(recapDialog).toBeHidden();
   await page.getByRole("button", { name: "汇总", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".sh-summary-poster canvas")).toHaveAttribute("data-ready", "true");

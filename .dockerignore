@@ -2,6 +2,7 @@
 .next
 node_modules
 coverage
+artifacts
 .env*
 *.log
 *.tsbuildinfo
