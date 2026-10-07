@@ -57,7 +57,7 @@ export const upstreamRealtimeTopMessagesSchema = z.object({
   as_of: z.string().datetime({ offset: true }),
   generated_at: z.string().datetime({ offset: true }),
   windows: z.array(z.object({
-    window: z.enum(["15s", "1m", "5m", "10m"]),
+    window: z.enum(["1m", "5m", "10m"]),
     from: z.string().datetime({ offset: true }),
     to: z.string().datetime({ offset: true }),
     total_messages: decimalString,

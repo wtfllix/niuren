@@ -75,7 +75,7 @@ export type DanmuRealtimeTopMessagesResponse = {
   asOf: string;
   generatedAt: string;
   windows: Array<{
-    window: "15s" | "1m" | "5m" | "10m";
+    window: "1m" | "5m" | "10m";
     from: string;
     to: string;
     totalMessages: number;

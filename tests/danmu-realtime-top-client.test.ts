@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const roomId = "12345678-1234-4234-8234-123456789012";
-const requestedWindows = ["15s", "1m", "5m", "10m"] as const;
+const requestedWindows = ["1m", "5m", "10m"] as const;
 
 beforeEach(() => {
   vi.resetModules();
@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("realtime top client", () => {
-  it("requests all four windows in order without an at parameter and preserves 15s", async () => {
+  it("requests the three supported windows in order without an at parameter", async () => {
     const fetcher = vi.fn(async (url: URL) => {
       if (url.pathname === "/api/v1/rooms") {
         return new Response(JSON.stringify([{
@@ -28,11 +28,16 @@ describe("realtime top client", () => {
           last_message_at: null,
         }]), { status: 200 });
       }
+      const windows = (url.searchParams.get("windows") ?? "1m,5m,10m").split(",");
+      if (windows.some((window) => !requestedWindows.some((supported) => supported === window))
+        || new Set(windows).size !== windows.length) {
+        return new Response(JSON.stringify({ error: { code: "INVALID_PARAMETER" } }), { status: 400 });
+      }
       return new Response(JSON.stringify({
         room_id: roomId,
         as_of: "2026-09-22T00:00:00.000Z",
         generated_at: "2026-09-22T00:00:00.010Z",
-        windows: requestedWindows.map((window, index) => ({
+        windows: windows.map((window, index) => ({
           window,
           from: "2026-09-21T23:59:00.000Z",
           to: "2026-09-22T00:00:00.000Z",
@@ -49,11 +54,11 @@ describe("realtime top client", () => {
     const upstreamCall = fetcher.mock.calls.find(([url]) => url.pathname === "/api/v1/analytics/realtime-top-messages");
 
     expect(upstreamCall).toBeDefined();
-    expect(upstreamCall?.[0].searchParams.get("windows")).toBe("15s,1m,5m,10m");
+    expect(upstreamCall?.[0].searchParams.get("windows")).toBe("1m,5m,10m");
     expect(upstreamCall?.[0].searchParams.get("limit")).toBe("50");
     expect(upstreamCall?.[0].searchParams.has("at")).toBe(false);
     expect(result.windows.map((window) => window.window)).toEqual(requestedWindows);
-    expect(result.windows[0]?.window).toBe("15s");
-    expect(result.windows[0]?.items[0]?.content).toBe("15s content");
+    expect(result.windows[0]?.window).toBe("1m");
+    expect(result.windows[0]?.items[0]?.content).toBe("1m content");
   });
 });

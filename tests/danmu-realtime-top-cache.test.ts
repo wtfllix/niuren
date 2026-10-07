@@ -20,7 +20,7 @@ vi.mock("@/lib/danmu/client", () => ({
 }));
 
 function realtimeTopResponse(generatedAt = "2026-09-22T00:00:00.000Z"): DanmuRealtimeTopMessagesResponse {
-  const windows: DanmuRealtimeTopMessagesResponse["windows"][number]["window"][] = ["15s", "1m", "5m", "10m"];
+  const windows: DanmuRealtimeTopMessagesResponse["windows"][number]["window"][] = ["1m", "5m", "10m"];
   return {
     asOf: generatedAt,
     generatedAt,

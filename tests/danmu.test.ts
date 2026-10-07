@@ -52,20 +52,12 @@ describe("弹幕数据适配", () => {
     expect(session.detected_ended_at).toBeNull();
   });
 
-  it("校验四个实时排行窗口的聚合响应", () => {
+  it("校验三个受支持的实时排行窗口并拒绝未支持的窗口", () => {
     const result = upstreamRealtimeTopMessagesSchema.parse({
       room_id: "e944b4a0-d51e-4673-82d0-b12b47dd9c78",
       as_of: "2026-09-01T09:40:03.384Z",
       generated_at: "2026-09-01T09:40:03.396Z",
       windows: [
-        {
-          window: "15s",
-          from: "2026-09-01T09:39:48.384Z",
-          to: "2026-09-01T09:40:03.384Z",
-          total_messages: "12",
-          data_complete: null,
-          items: [{ rank: "1", content: "实时 666", message_count: "4", share: 1 / 3 }],
-        },
         {
           window: "1m",
           from: "2026-09-01T09:39:03.384Z",
@@ -92,8 +84,12 @@ describe("弹幕数据适配", () => {
         },
       ],
     });
-    expect(result.windows.map((window) => window.window)).toEqual(["15s", "1m", "5m", "10m"]);
-    expect(result.windows[0]?.items[0]?.content).toBe("实时 666");
+    expect(result.windows.map((window) => window.window)).toEqual(["1m", "5m", "10m"]);
+    expect(result.windows[0]?.items[0]?.content).toBe("1 分钟 666");
+    expect(() => upstreamRealtimeTopMessagesSchema.parse({
+      ...result,
+      windows: [{ ...result.windows[0], window: "15s" }],
+    })).toThrow();
   });
 
   it("校验场次 Top 聚合响应并保留场次起止时间", () => {
