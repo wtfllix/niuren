@@ -1,5 +1,9 @@
 # 牛棚语音 V1 实机验收
 
+线上受限测试入口为 `https://niu123.net/kook`，仍使用测试口令，`VOICE_INVITE_SMOKE_VERIFIED=false`。2026-10-09 用户反馈 Windows Chrome 下 KOOK 提示「你的账号暂无法在网页版使用语音服务，请前往最新版本客户端使用」。此提示属于 KOOK 网页语音账号限制，不能用放开隐藏频道权限来规避。
+
+网站进入流程增加客户端选择：服务端校验/启动 session 后返回仅含 Invite URL 和客户端邀请协议的 JSON；用户再次明确点击「打开 KOOK 客户端」，触发 `kook:///invite?code=...`。该协议依据当日 KOOK 官方邀请页生产脚本 `https://static.kookapp.cn/app/static/js/7586.675a1f25.chunk.js` 的 `/invite` + `code` 调用及主脚本的 `kook://` 拼接；它是邀请入口，不能保证任何版本都直接进入语音。浏览器询问时允许打开 KOOK。没有唤起时先启动/更新客户端，或复制邀请链接到客户端「加入服务器」；网站不能确认本机唤起成功。普通账号的实际频道进入/发言/隐私仍须验收。
+
 2026-10-09 状态：用户暂时没有两个普通 KOOK 账号或移动端。下面强制客户端验收未完成，生产 `VOICE_ENABLED=false`、`VOICE_INVITE_SMOKE_VERIFIED=false`。不以 API 权限读回或管理员账号的成功进入代替普通账号隐私测试。
 
 已执行：本机隔离数据库迁移、真实测试服语音 Channel 创建/type=2、隐藏权限设置读回、Channel Invite 创建/保存、网站匿名创建与管理 Cookie、设置/关闭与资源补偿、真实网站 OTP 固定号领取、后台预留/明确替换分配。Playwright 已验证 PC/窄屏网页布局与网站操作，**窄屏浏览器不等于 KOOK 移动端测试**。Gateway 连接已建立；真实普通账号 joined/exited 验收仍待完成。

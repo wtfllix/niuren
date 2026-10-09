@@ -47,4 +47,13 @@
 .voice-footnote { display: grid; gap: 8px; margin-top: 35px; color: var(--ink-soft); text-align: center; font-size: 11px; line-height: 1.8; }
 .voice-footnote a { margin-top: 4px; text-decoration: underline; text-underline-offset: 4px; }
 .voice-your-rooms { display: grid; gap: 22px; }
+.voice-handoff h2 { margin: 0; text-align: center; font-size: 22px; }
+.voice-handoff .voice-primary { text-decoration: none; }
+.voice-handoff .voice-secondary-row { margin-top: 24px; }
+.voice-handoff .voice-secondary-row a { font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
+.voice-handoff-help { margin-top: 22px; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.voice-handoff-help summary { cursor: pointer; }
+.voice-handoff-help label { display: grid; gap: 6px; margin: 12px 0; }
+.voice-handoff-help input { min-width: 0; width: 100%; padding: 8px; color: var(--ink); background: var(--paper); border: 1px solid rgba(40,49,40,.3); }
+.voice-handoff-help a { text-decoration: underline; }
 @media(max-width:700px) { .voice-page { padding-top: 30px; }.voice-workspace.has-room { display: block; }.voice-your-rooms { margin-bottom: 24px; }.voice-entry,.voice-owned { padding: 25px 20px; }.voice-digits { gap: 10px; }.voice-digits input { width: 66px; height: 76px; } }

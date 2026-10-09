@@ -48,7 +48,7 @@
 
 - 线上语音代理：`deploy/nginx/voice-locations.conf` 精确限定允许写入的语音接口；`install-voice-locations.py` 备份现有站点配置、安装独立 snippet、nginx -t 后 reload；仅显式语音发布时由 `scripts/deploy-remote.sh` 调用。
 
-- 产品入口 `/kook`、辅助分享 `/kook/[code]` -> `components/voice-room.tsx`，样式 `app/voice/voice.css`；受限测试阶段通过 `/kook` 直接访问，全站导航保持原样。
+- 产品入口 `/kook`、辅助分享 `/kook/[code]` -> `components/voice-room.tsx`，样式 `app/voice/voice.css`；受限测试阶段通过 `/kook` 直接访问，全站导航保持原样。 客户端邀请交接由 `components/voice-client-handoff.tsx` / `lib/voice/handoff.ts` 负责；准备完成后显式点击客户端链接，支持手动复制备用邀请。
 - API：`app/api/voice/route.ts`（本人状态/匿名创建）、`query/route.ts`（统一查询）、`fixed/route.ts`（登录领取）、`[code]/route.ts`（房主设置/关闭）；`app/kook/join/[code]/route.ts` 服务端验证后跳转频道 Invite；`app/voice/*` 兼容旧入口，路径集中在 `lib/voice/paths.ts`。
 - 服务端：`lib/voice/web.ts`（网站认证/HttpOnly 管理 Cookie）、`service.ts`（生命周期/补偿/权限）、`repository.ts`（pg 事务与 advisory locks）、`rate-limits.ts`、`secrets.ts`、`config.ts`、`permissions.ts`、`types.ts`。
 - 后台 `/manage/voice` -> `components/voice-manager.tsx` -> `/api/manage/voice` -> 当前语音、固定号码、特殊号码及审计；复用 `getCommentAdminIdentity`。

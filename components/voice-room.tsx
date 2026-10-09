@@ -4,10 +4,12 @@ import Link from "next/link";
 import { AccountLoginDialog } from "@/components/account-controls";
 import type { PublicVoiceRoom } from "@/lib/voice/types";
 import { VOICE_PATH } from "@/lib/voice/paths";
+import type { VoiceHandoff } from "@/lib/voice/handoff";
+import { VoiceClientHandoff } from "@/components/voice-client-handoff";
 
 type State={enabled:boolean;loggedIn:boolean;fixed:PublicVoiceRoom|null;temporary:PublicVoiceRoom|null;testing?:boolean};
 async function api<T>(path:string,body?:unknown):Promise<T> {
-  const response=await fetch(path,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:undefined,
+  const response=await fetch(path,{method:body?"POST":"GET",headers:{Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},
     body:body?JSON.stringify(body):undefined,cache:"no-store"});
   const data=await response.json().catch(()=>{throw new Error("暂时无法连接牛棚语音，请稍后再试。");});
   if (!response.ok) throw new Error(data.error || "牛棚语音暂时不可用。");
@@ -77,6 +79,7 @@ export function VoiceRoom({initialCode="",initialError=""}:{initialCode?:string;
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(initialError);
   const [accessCode,setAccessCode]=useState("");
+  const [handoff,setHandoff]=useState<{code:string;target:VoiceHandoff}|null>(null);
   const refresh=()=>api<State>("/api/voice").then(setState);
   useEffect(()=>{let current=true;api<State>("/api/voice").then(s=>{if(current)setState(s);}).catch(e=>{if(current)setError(e.message);});return()=>{current=false;};},[]);
   function run(fn:()=>Promise<void>) {
@@ -88,14 +91,15 @@ export function VoiceRoom({initialCode="",initialError=""}:{initialCode?:string;
     if (!/^[1-9]\d{2}$/.test(target)) {setError("请输入 100–999 的牛棚号。");return;}
     run(async()=>{
       const result=await api<{joinPath:string}>("/api/voice/query",{code:target});
-      window.location.assign(result.joinPath);
+      const targetInvite=await api<VoiceHandoff>(result.joinPath);
+      setHandoff({code:target,target:targetInvite});
     });
   }
   const available=!!state?.enabled;
   return <div className="voice-page shell">
     <header className="voice-heading"><span className="voice-mark" aria-hidden="true">🐮</span><p>三千牛棚 · 和朋友会合</p>
       <h1>牛棚语音</h1><span>一个号码，就能聚在一起。</span></header>
-    {state?.testing ? <section className="voice-entry voice-workspace">
+    {handoff ? <VoiceClientHandoff key={handoff.code+handoff.target.inviteUrl} code={handoff.code} target={handoff.target} onBack={()=>setHandoff(null)} /> : state?.testing ? <section className="voice-entry voice-workspace">
       <h2>邀请测试</h2><p className="voice-soft">输入测试口令后，就可以创建牛棚、邀请朋友一起试用。</p>
       <form className="voice-settings" onSubmit={e=>{e.preventDefault();run(async()=>{
         await api("/api/voice/test-access",{accessCode});setAccessCode("");
@@ -136,7 +140,7 @@ export function VoiceRoom({initialCode="",initialError=""}:{initialCode?:string;
     </div>}
     {error && <p className="voice-error" role="alert">{error}</p>}
     {state && !state.enabled && !state.testing && <p className="voice-soft voice-unavailable">牛棚语音暂未开放，请稍后再来。</p>}
-    <footer className="voice-footnote"><span>进入语音时会打开 KOOK，首次使用请先安装并登录客户端。</span>
+    <footer className="voice-footnote"><span>进入前请安装并登录 KOOK；准备好牛棚后，点击「打开 KOOK 客户端」。</span>
       <span>只和知道号码的朋友会合，没有公开房间列表。</span><Link href="/account">我的三千牛棚账号</Link></footer>
     {login && <AccountLoginDialog onClose={()=>setLogin(false)} returnTo={VOICE_PATH} />}
   </div>;

@@ -79,6 +79,28 @@ describe("website API contracts",()=>{
     const old=await legacyJoin(new NextRequest("http://localhost:4185/voice/join/666"),{params:Promise.resolve({code:"666"})});
     expect(old.headers.get("Location")).toBe("http://localhost:4185/kook?error=not-found");
   });
+  it("client preparation returns an official invite protocol without channel IDs or credentials",async()=>{
+    mocked.join.mockResolvedValue("https://kook.top/real-invite");
+    const response=await join(new NextRequest("http://localhost:4185/kook/join/427",{headers:{Accept:"application/json"}}),{params:Promise.resolve({code:"427"})});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({inviteUrl:"https://kook.top/real-invite",clientUrl:"kook:///invite?code=real-invite"});
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(response.headers.get("Vary")).toBe("Accept");
+    expect(mocked.limit).toHaveBeenCalledWith("join");
+  });
+  it("client preparation failures remain JSON and enforce the rate limit",async()=>{
+    mocked.limit.mockRejectedValueOnce(new VoiceError("尝试过于频繁，请稍后再试。",429,15));
+    const response=await join(new NextRequest("http://localhost:4185/kook/join/427",{headers:{Accept:"application/json"}}),{params:Promise.resolve({code:"427"})});
+    expect(response.status).toBe(429);expect(response.headers.get("Retry-After")).toBe("15");
+    expect(await response.json()).toEqual({error:"尝试过于频繁，请稍后再试。"});
+    expect(mocked.join).not.toHaveBeenCalled();
+  });
+  it("client preparation does not produce a protocol link for an untrusted provider URL",async()=>{
+    mocked.join.mockResolvedValue("https://kook.top.evil.example/secret");
+    const response=await join(new NextRequest("http://localhost:4185/kook/join/427",{headers:{Accept:"application/json"}}),{params:Promise.resolve({code:"427"})});
+    expect(response.status).toBe(503);expect(await response.text()).not.toContain("evil");
+  });
   it("rate limits are 429 with Retry-After, not internal provider errors",async()=>{
     mocked.limit.mockRejectedValueOnce(new VoiceError("尝试过于频繁，请稍后再试。",429,15));
     const response=await query(request({code:"427"}));
