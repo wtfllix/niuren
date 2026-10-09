@@ -13,6 +13,7 @@
   },
   "include": [
     "lib/voice/worker.ts",
-    "lib/voice/health.ts"
+    "lib/voice/health.ts",
+    "lib/voice/runtime-check.ts"
   ]
 }

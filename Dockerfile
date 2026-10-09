@@ -39,6 +39,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/.local/voice-worker ./voice-worker
+# Next bundles Zod into Web routes, so standalone tracing omits its package.
+# The separately compiled Worker imports it directly at runtime.
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/zod ./node_modules/zod
+RUN node voice-worker/voice/runtime-check.js
 
 USER nextjs
 EXPOSE 3000
