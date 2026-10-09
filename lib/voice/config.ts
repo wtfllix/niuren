@@ -12,7 +12,7 @@ const schema = z.object({
   VOICE_ENABLED: z.enum(["true","false"]).default("false"),
   VOICE_TEST_MODE: z.enum(["true","false"]).default("false"),
   VOICE_TEST_ACCESS_CODE: z.string().default(""),
-  // Explicit release gate: set true only after PC/mobile hidden-channel Invite smoke passes.
+  // Set true only after PC/mobile Invite entry and denied direct connection smoke passes.
   VOICE_INVITE_SMOKE_VERIFIED: z.enum(["true","false"]).default("false"),
 });
 export function loadVoiceConfig(env: Record<string,string | undefined> = process.env) {

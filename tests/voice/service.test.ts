@@ -12,7 +12,8 @@ import { VoiceService } from "../../lib/voice/service";
 import { VoiceEvents } from "../../lib/voice/events";
 import { VoiceRateLimits } from "../../lib/voice/rate-limits";
 import { manageTokenHash,newManageToken } from "../../lib/voice/secrets";
-import { INVITE_ALLOW,BOT_ALLOW } from "../../lib/voice/permissions";
+import { INVITE_ALLOW,INVITE_DENY,BOT_ALLOW } from "../../lib/voice/permissions";
+import { KOOK_PERMISSION } from "../../lib/kook/permissions";
 import { PRIVATE_DENY } from "../../lib/kook/permissions";
 import { KookApiError } from "../../lib/kook/client";
 import type { VoiceActor } from "../../lib/voice/types";
@@ -150,6 +151,31 @@ describe("number allocation and ownership",()=>{
   });
 });
 describe("capabilities and private KOOK resources",()=>{
+  it("upgrades a tracked legacy room in place and keeps its channel and Invite",async()=>{
+    const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
+    p.permission_overwrites[0]={role_id:0,allow:INVITE_ALLOW&~KOOK_PERMISSION.VIEW_CHANNEL,deny:PRIVATE_DENY};
+    p.permission_users[0].allow=BOT_ALLOW&~KOOK_PERMISSION.CREATE_INVITE;
+    const url=await service.join(s.code);
+    expect(url).toBe(s.kook_invite_url);
+    expect(fake.api.channelCreate).toHaveBeenCalledTimes(1);expect(fake.api.inviteCreate).toHaveBeenCalledTimes(1);
+    expect(p.permission_overwrites[0]).toMatchObject({allow:INVITE_ALLOW,deny:INVITE_DENY});
+    await service.reconcile();expect((await repo.session(s.code))?.status).toBe("ACTIVE");
+  });
+  it("closes an unsafe room instead of upgrading arbitrary permission overrides",async()=>{
+    const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
+    p.permission_overwrites.push({role_id:123,allow:KOOK_PERMISSION.VOICE_CONNECT,deny:0});
+    await service.reconcile();expect(await repo.session(s.code)).toBeNull();
+    expect(fake.api.channelDelete).toHaveBeenCalledWith(s.kook_channel_id);
+  });
+  it("failed legacy permission upgrade closes only the recorded channel",async()=>{
+    const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
+    p.permission_overwrites[0]={role_id:0,allow:INVITE_ALLOW&~KOOK_PERMISSION.VIEW_CHANNEL,deny:PRIVATE_DENY};
+    p.permission_users[0].allow=BOT_ALLOW&~KOOK_PERMISSION.CREATE_INVITE;
+    vi.mocked(fake.api.roleUpdate).mockRejectedValueOnce(new Error("upgrade"));
+    await service.reconcile();expect(await repo.session(s.code)).toBeNull();
+    expect(fake.api.channelDelete).toHaveBeenCalledTimes(1);expect(fake.api.channelDelete).toHaveBeenCalledWith(s.kook_channel_id);
+    expect(fake.channels.has("300")).toBe(true);
+  });
   it.each([2,12])("accepts capacity boundary %i and persists it in KOOK and PostgreSQL",async limit=>{
     const owner=actor(),s=await create(owner);
     await service.update(s.code,owner,{limit});
@@ -175,10 +201,10 @@ describe("capabilities and private KOOK resources",()=>{
     await service.claim("527",actor(userA));await service.join("527");
     await expect(service.close("527",actor(userB))).rejects.toMatchObject({status:403});
   });
-  it("normal members cannot view/actively connect but receive passive Invite voice permissions",async()=>{
+  it("normal members see the room but cannot connect directly or create their own Invite",async()=>{
     const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
     expect(fake.api.channelCreate).toHaveBeenCalledWith(expect.objectContaining({type:2,parent_id:"300",limit_amount:8}));
-    expect(p.permission_overwrites.find(r=>String(r.role_id)==="0")).toMatchObject({deny:PRIVATE_DENY,allow:INVITE_ALLOW});
+    expect(p.permission_overwrites.find(r=>String(r.role_id)==="0")).toMatchObject({deny:INVITE_DENY,allow:INVITE_ALLOW});
     expect(p.permission_users).toEqual([{user:{id:"999"},allow:BOT_ALLOW,deny:0}]);
     expect(fake.api.inviteCreate).toHaveBeenCalledWith(s.kook_channel_id);
   });
@@ -188,7 +214,7 @@ describe("capabilities and private KOOK resources",()=>{
     expect(fake.api.channelDelete).toHaveBeenCalledTimes(1);expect(await repo.live("100")).toHaveLength(0);
     expect((await pool.query("SELECT code FROM voice_codes WHERE status='ALLOCATED'")).rowCount).toBe(0);
   });
-  it("Invite creation failure compensates a successfully hidden channel",async()=>{
+  it("Invite creation failure compensates a successfully restricted channel",async()=>{
     vi.mocked(fake.api.inviteCreate).mockRejectedValueOnce(new Error("invite"));
     await expect(create()).rejects.toMatchObject({status:503});
     expect(fake.api.channelDelete).toHaveBeenCalledTimes(1);expect(await repo.live("100")).toHaveLength(0);

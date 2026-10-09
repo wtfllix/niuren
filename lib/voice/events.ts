@@ -23,7 +23,7 @@ export class VoiceEvents {
     await this.service.repo.lock("code:"+initial.code,async ()=>{
       const session=await this.service.repo.session(initial.code);
       if (!session || session.kook_channel_id!==channel) return;
-      log("voice_channel_event",{room_id:session.id,channel_id:channel,action:e.extra.type});
+      log("voice_channel_event",{room_id:session.id,channel_id:channel,user_id:e.extra.body.user_id,action:e.extra.type});
       if (e.extra.type==="deleted_channel") {
         await this.service.closeSession(session);return;
       }

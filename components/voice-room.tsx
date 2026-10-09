@@ -144,7 +144,7 @@ export function VoiceRoom({initialCode="",initialError=""}:{initialCode?:string;
     {error && <p className="voice-error" role="alert">{error}</p>}
     {state && !state.enabled && !state.testing && <p className="voice-soft voice-unavailable">牛棚语音暂未开放，请稍后再来。</p>}
     <footer className="voice-footnote"><span>进入前请安装并登录 KOOK；准备好牛棚后，点击「打开 KOOK 客户端」。</span>
-      <span>只和知道号码的朋友会合，没有公开房间列表。</span><Link href="/account">我的三千牛棚账号</Link></footer>
+      <span>KOOK 内房间名称可见，普通成员需通过邀请进入。网站不提供房间列表。</span><Link href="/account">我的三千牛棚账号</Link></footer>
     {login && <AccountLoginDialog onClose={()=>setLogin(false)} returnTo={VOICE_PATH} />}
   </div>;
 }

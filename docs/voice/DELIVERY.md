@@ -39,7 +39,7 @@
 
 ## 7. KOOK Bot 所需权限
 
-开发者后台配置 Bot 与 WebSocket，将 Bot 加入目标服务器，创建专用隐藏分类。Bot 需要查看、语音连接、管理频道、管理频道权限覆写、管理 Invite，以及被动连接/自由麦/讲话；不必授予服务器管理员，也不再需要 Card 消息/置顶权限。分类全体成员先拒绝 VIEW/主动 CONNECT，Bot 显式允许；角色/分类 API 403 必须修复后继续。启动获取自身 ID，不手填 Bot ID。
+开发者后台配置 Bot 与 WebSocket，将 Bot 加入目标服务器，创建专用隐藏分类。Bot 需要查看、语音连接、创建 Invite、管理频道、管理频道权限覆写、管理 Invite，以及被动连接/自由麦/讲话；不必授予服务器管理员，也不再需要 Card 消息/置顶权限。分类全体成员先拒绝 VIEW/主动 CONNECT，Bot 显式允许；角色/分类 API 403 必须修复后继续。启动获取自身 ID，不手填 Bot ID。
 
 ## 8. 临时号码分配机制
 
@@ -55,7 +55,7 @@
 
 ## 11. KOOK Channel 权限实现
 
-创建隐藏分类下 `type=2`、默认8人、音质2。默认角色 deny `VIEW_CHANNEL | VOICE_CONNECT`；allow `VOICE_PASSIVE_CONNECT | VOICE_FREE_MIC | VOICE_SPEAK`，Bot显式allow全部上述。移除非Bot用户及其他角色覆写并读回检查，成功后才能创建 Invite。网站账号不映射 KOOK 用户，不依赖邀请时 @入服成员。分类预先隐藏保护 API 半失败窗口。普通账号不可浏览/主动连其他频道、通过 Invite 是否可直达的最终客户端结果仍待强制验收。
+2026-10-09 用户明确接受「房间可见，但普通成员只能邀请进入」。分类继续保护半配置频道；完成配置的 DB 语音 Channel 默认角色 allow `VIEW_CHANNEL | VOICE_PASSIVE_CONNECT | VOICE_FREE_MIC | VOICE_SPEAK`，deny `VOICE_CONNECT | CREATE_INVITE`；Bot 显式允许查看、主动/被动连接、自由麦、讲话、生成邀请。普通成员不从频道列表主动进入，也不能自行生成邀请；网站生成的链接可分享。管理员/服务器所有者仍能绕过限制。已有 DB ACTIVE 房间只在精确符合旧策略时原地转换，保留 Channel/Invite；任意未知覆写不自动放开。无新 migration。普通账号、PC/移动端真实进入和拒绝主动连接待新策略验收。
 
 ## 12. Invite 生命周期
 
@@ -67,7 +67,7 @@
 
 ## 14. Reconcile 机制
 
-启动以及每五轮维护校验 CREATING/ACTIVE/CLOSING：存在性、隐藏权限、Invite、人数。ACTIVE缺Channel关闭；CLOSING重试；已知CREATING补偿；重启重新核对并清空无法证明连续空闲的时间。仅处理DB记录的资源，不删除未知分类频道。网站账号删除后先清理其session，再释放普通固定号/保留特殊号。分配后尚未写入session就崩溃的临时号码，在未使用TTL到期、持code锁再次确认无session后释放；新近准备中的号码保留。无channel_id的未知创建结果占位告警，人工核对恢复。
+启动以及每五轮维护校验 CREATING/ACTIVE/CLOSING：存在性、邀请进入权限、Invite、人数。ACTIVE缺Channel关闭；CLOSING重试；已知CREATING补偿；重启重新核对并清空无法证明连续空闲的时间。仅处理DB记录的资源，不删除未知分类频道。网站账号删除后先清理其session，再释放普通固定号/保留特殊号。分配后尚未写入session就崩溃的临时号码，在未使用TTL到期、持code锁再次确认无session后释放；新近准备中的号码保留。无channel_id的未知创建结果占位告警，人工核对恢复。
 
 ## 15. Rate limit
 

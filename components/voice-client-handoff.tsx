@@ -14,6 +14,7 @@ export function VoiceClientHandoff({code,target,onBack}:{code:string;target:Voic
   return <section className="voice-entry voice-workspace voice-handoff" aria-label="进入语音">
     <h2 tabIndex={-1} ref={heading}>牛棚 {code} 已准备好</h2>
     <p className="voice-soft">请使用已安装并登录的 KOOK 客户端接受邀请。</p>
+    <p className="voice-soft">房间在 KOOK 内可见。普通成员请通过此邀请进入，直接点击频道列表无法连接。</p>
     <a className="voice-primary" href={target.clientUrl} onClick={()=>setAttempted(true)}>
       打开 KOOK 客户端<span aria-hidden="true">↗</span>
     </a>
