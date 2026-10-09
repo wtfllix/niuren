@@ -782,3 +782,7 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] 已创建 `v1.1.0` Git 标签
 
 完成以上项目后，V1.1 即具备正式发行条件。
+
+## 牛棚语音受限线上测试
+
+用户明确授权后，干净的 main 发布副本提交牛棚功能，再按第0节执行发布脚本。使用 `NIUREN_VOICE_ENV_FILE=/绝对路径/受限测试配置 ./scripts/deploy-remote.sh` 显式启用本次语音发布。配置只含 KOOK 语音与测试字段，不含数据库密码，保持 VOICE_INVITE_SMOKE_VERIFIED=false。脚本对034先备份、校验备份再迁移；启用 `/kook` 的服务器端测试口令门禁和同SHA独立Worker，校验健康，失败恢复旧环境/镜像。其他已有业务配置保留。不要将测试配置或口令提交。普通账号PC/移动端隐私和直达测试通过后才能公开开放。详细配置与验收见 docs/voice/V1.md、SMOKE_TEST.md。

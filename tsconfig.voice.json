@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "rootDir": "lib",
+    "outDir": ".local/voice-worker",
+    "noEmitOnError": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "lib/voice/worker.ts",
+    "lib/voice/health.ts"
+  ]
+}

@@ -39,6 +39,7 @@ services:
       - ./deploy/postgres/027-champions-shanghai-groups.sql:/docker-entrypoint-initdb.d/027-champions-shanghai-groups.sql:ro
       - ./deploy/postgres/028-champions-shanghai-playoffs.sql:/docker-entrypoint-initdb.d/028-champions-shanghai-playoffs.sql:ro
       - ./deploy/postgres/031-profile-location.sql:/docker-entrypoint-initdb.d/031-profile-location.sql:ro
+      - ./deploy/postgres/034-voice-codes-and-sessions.sql:/docker-entrypoint-initdb.d/034-voice-codes-and-sessions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s
@@ -63,6 +64,17 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      VOICE_ENABLED: ${VOICE_ENABLED:-false}
+      VOICE_TEST_MODE: ${VOICE_TEST_MODE:-false}
+      VOICE_TEST_ACCESS_CODE: ${VOICE_TEST_ACCESS_CODE:-}
+      VOICE_INVITE_SMOKE_VERIFIED: ${VOICE_INVITE_SMOKE_VERIFIED:-false}
+      KOOK_BOT_TOKEN: ${KOOK_BOT_TOKEN:-}
+      KOOK_GUILD_ID: ${KOOK_GUILD_ID:-}
+      KOOK_VOICE_CATEGORY_ID: ${KOOK_VOICE_CATEGORY_ID:-}
+      KOOK_VOICE_DEFAULT_LIMIT: ${KOOK_VOICE_DEFAULT_LIMIT:-8}
+      KOOK_VOICE_MAX_ACTIVE_SESSIONS: ${KOOK_VOICE_MAX_ACTIVE_SESSIONS:-30}
+      VOICE_UNUSED_TTL_MINUTES: ${VOICE_UNUSED_TTL_MINUTES:-15}
+      VOICE_EMPTY_TTL_MINUTES: ${VOICE_EMPTY_TTL_MINUTES:-10}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?请在 .env 中配置正式站点地址}
       NEXT_PUBLIC_CF_BEACON_TOKEN: ${NEXT_PUBLIC_CF_BEACON_TOKEN:-}
       NEXT_PUBLIC_CORRECTION_URL: ${NEXT_PUBLIC_CORRECTION_URL:-}
@@ -106,6 +118,43 @@ services:
     pids_limit: 160
     mem_limit: 768m
     cpus: 1.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  voice-worker:
+    profiles: [voice]
+    image: ${WEB_IMAGE:-ghcr.io/wtfllix/niuren}:${IMAGE_TAG:-latest}
+    pull_policy: always
+    command: [node, voice-worker/voice/worker.js]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://niuren:${POSTGRES_PASSWORD:?请配置数据库密码}@db:5432/niuren
+      DATABASE_SSL: "false"
+      KOOK_BOT_TOKEN: ${KOOK_BOT_TOKEN:-}
+      KOOK_GUILD_ID: ${KOOK_GUILD_ID:-}
+      KOOK_VOICE_CATEGORY_ID: ${KOOK_VOICE_CATEGORY_ID:-}
+      KOOK_VOICE_DEFAULT_LIMIT: ${KOOK_VOICE_DEFAULT_LIMIT:-8}
+      KOOK_VOICE_MAX_ACTIVE_SESSIONS: ${KOOK_VOICE_MAX_ACTIVE_SESSIONS:-30}
+      VOICE_UNUSED_TTL_MINUTES: ${VOICE_UNUSED_TTL_MINUTES:-15}
+      VOICE_EMPTY_TTL_MINUTES: ${VOICE_EMPTY_TTL_MINUTES:-10}
+    healthcheck:
+      test: ["CMD", "node", "voice-worker/voice/health.js"]
+      interval: 60s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
     logging:
       driver: json-file
       options:

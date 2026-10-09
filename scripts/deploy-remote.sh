@@ -38,6 +38,13 @@ web_image="${NIUREN_WEB_IMAGE:-ghcr.io/wtfllix/niuren}"
 ssh_key="${NIUREN_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
 ssh_options=(-F /dev/null -i "$ssh_key" -o IdentitiesOnly=yes -p "$deploy_port")
 rsync_ssh="ssh -F /dev/null -i $ssh_key -o IdentitiesOnly=yes -p $deploy_port"
+voice_env_file="${NIUREN_VOICE_ENV_FILE:-}"
+voice_release="false"
+if [[ -n "$voice_env_file" ]]; then
+  [[ -r "$voice_env_file" ]] || { echo "牛棚测试发布配置不可读。" >&2; exit 1; }
+  python3 "$root_dir/deploy/kook/update-voice-test-env.py" "$voice_env_file"
+  voice_release="true"
+fi
 
 for command in curl rsync ssh npm; do
   command -v "$command" >/dev/null || { echo "缺少命令：$command" >&2; exit 1; }
@@ -89,13 +96,19 @@ rsync -avh -e "$rsync_ssh" \
   "$root_dir/deploy/" "$deploy_target:$remote_dir/deploy/"
 rsync -avh --exclude='.gitkeep' -e "$rsync_ssh" \
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
+if [[ "$voice_release" == "true" ]]; then
+  ssh "${ssh_options[@]}" "$deploy_target" install -d -m 700 "$remote_dir/runtime/voice-release"
+  scp -F /dev/null -i "$ssh_key" -o IdentitiesOnly=yes -P "$deploy_port" "$voice_env_file" "$deploy_target:$remote_dir/runtime/voice-release/pending.env"
+  ssh "${ssh_options[@]}" "$deploy_target" chmod 600 "$remote_dir/runtime/voice-release/pending.env"
+fi
 
 echo "[5/6] VPS 切换到 sha-$short_sha"
-ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" "$image_ref" <<'REMOTE_SCRIPT'
+ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" "$image_ref" "$voice_release" <<'REMOTE_SCRIPT'
 set -Eeuo pipefail
 remote_dir="$1"
 short_sha="$2"
 expected_image_ref="$3"
+voice_release="$4"
 cd "$remote_dir"
 
 install -d -m 755 runtime
@@ -111,6 +124,8 @@ previous_image_ref="$(docker inspect "$previous_container_id" --format '{{.Confi
 [[ -n "$previous_image_ref" ]] || { echo "无法确定发布前的 Web 镜像。" >&2; exit 1; }
 
 static_copy_container=""
+voice_env_backup=""
+previous_voice_worker="$(docker compose --profile voice ps -q voice-worker 2>/dev/null || true)"
 
 cleanup_static_copy_on_exit() {
   if [[ -n "$static_copy_container" ]]; then
@@ -150,8 +165,13 @@ rollback() {
   if [[ -n "$static_copy_container" ]]; then
     docker rm -f "$static_copy_container" >/dev/null 2>&1 || true
   fi
+  if [[ -n "$voice_env_backup" && -s "$voice_env_backup" ]]; then cp -p "$voice_env_backup" .env; fi
   sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$previous_tag/" .env
   docker compose up -d web >/dev/null 2>&1 || true
+  if [[ "$voice_release" == "true" ]]; then
+    if [[ -n "$previous_voice_worker" ]]; then docker compose --profile voice up -d voice-worker >/dev/null 2>&1 || true
+    else docker compose --profile voice stop voice-worker >/dev/null 2>&1 || true; fi
+  fi
 }
 rollback_on_exit() {
   status=$?
@@ -569,12 +589,46 @@ if [[ "$profile_location_schema_ready" != "true" && "$profile_location_schema_re
   [[ "$profile_location_schema_ready" == "true" || "$profile_location_schema_ready" == "t" ]] || { echo "031 位置资料迁移校验失败。" >&2; exit 1; }
 fi
 
+if [[ "$voice_release" == "true" ]]; then
+  voice_schema_query="SELECT (to_regclass('voice_codes') IS NOT NULL AND to_regclass('voice_sessions') IS NOT NULL AND to_regclass('voice_worker_sessions') IS NOT NULL AND to_regclass('voice_worker_events') IS NOT NULL AND to_regclass('voice_request_limits') IS NOT NULL AND to_regclass('voice_admin_audit') IS NOT NULL AND to_regclass('voice_one_fixed_per_user') IS NOT NULL AND to_regclass('voice_one_temporary_per_browser') IS NOT NULL AND to_regclass('voice_one_live_session_per_code') IS NOT NULL)::text"
+  voice_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$voice_schema_query" </dev/null)"
+  if [[ "$voice_schema_ready" != "true" && "$voice_schema_ready" != "t" ]]; then
+    backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    migration_backup="backups/pre-034-voice-${short_sha}-${backup_stamp}.dump"
+    umask 077
+    mkdir -p backups
+    echo "牛棚语音尚未应用 034，备份并校验后执行本次授权迁移。"
+    docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+    [[ -s "$migration_backup" ]] || { echo "034 迁移备份为空。" >&2; exit 1; }
+    docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+    docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/034-voice-codes-and-sessions.sql
+    voice_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$voice_schema_query" </dev/null)"
+    [[ "$voice_schema_ready" == "true" || "$voice_schema_ready" == "t" ]] || { echo "034 迁移校验失败。" >&2; exit 1; }
+  fi
+  voice_env_backup="runtime/voice-release/env-before-${short_sha}.env"
+  cp -p .env "$voice_env_backup"
+  chmod 600 "$voice_env_backup"
+  python3 deploy/kook/update-voice-test-env.py runtime/voice-release/pending.env .env
+  rm runtime/voice-release/pending.env
+fi
+
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=sha-$short_sha/" .env
 [[ "$(sed -n 's/^IMAGE_TAG=//p' .env | head -n 1)" == "sha-$short_sha" ]] || {
   echo "VPS 镜像标签写入失败。" >&2
   exit 1
 }
 docker compose up -d web
+if [[ "$voice_release" == "true" ]]; then
+  docker compose --profile voice up -d voice-worker
+  voice_container="$(docker compose --profile voice ps -q voice-worker)"
+  [[ "$(docker inspect "$voice_container" --format '{{.Config.Image}}')" == "$expected_image_ref" ]] || { echo "Voice Worker 镜像校验失败。" >&2; exit 1; }
+  voice_healthy="false"
+  for _ in {1..24}; do
+    if [[ "$(docker inspect "$voice_container" --format '{{.State.Health.Status}}')" == "healthy" ]]; then voice_healthy="true"; break; fi
+    sleep 5
+  done
+  [[ "$voice_healthy" == "true" ]] || { echo "Voice Worker 未通过健康检查。" >&2; exit 1; }
+fi
 
 container_id="$(docker compose ps -q web)"
 [[ -n "$container_id" ]] || { echo "未找到 Web 容器。" >&2; exit 1; }

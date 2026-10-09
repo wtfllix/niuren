@@ -1,0 +1,16 @@
+.voice-manager { margin: 28px 0 60px; }
+.voice-manager-tabs { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid rgba(40,49,40,.25); }
+.voice-manager button { cursor: pointer; padding: 8px 14px; border: 1px solid var(--forest); color: var(--forest-dark); background: var(--paper-light); font: inherit; font-size: 12px; border-radius: 3px; }
+.voice-manager button:disabled { opacity: .5; cursor: wait; }
+.voice-manager [aria-selected=true] { background: var(--forest-dark); color: var(--paper-light); }
+.voice-manager-refresh { margin-left: auto; }
+.voice-manager-table { overflow-x: auto; margin: 24px 0; }
+.voice-manager table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.voice-manager th,.voice-manager td { padding: 13px 12px; text-align: left; border-bottom: 1px solid rgba(40,49,40,.2); white-space: nowrap; }
+.voice-manager th { color: var(--ink-soft); }.voice-manager td button { margin-right: 8px; }
+.voice-manager-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 24px 0; padding: 20px; border: 1px solid rgba(40,49,40,.25); background: var(--paper-light); }
+.voice-manager-form label { display: grid; gap: 8px; font-size: 12px; }.voice-manager-form input { padding: 10px; border: 1px solid rgba(40,49,40,.4); background: var(--paper); color: var(--ink); border-radius: 3px; }
+.voice-manager-form h3,.voice-manager-form p { flex-basis: 100%; margin: 0; line-height: 1.8; font-size: 13px; }
+.voice-manager-checkbox { display: flex !important; align-items: center; }.voice-manager-checkbox input { width: auto; }
+.voice-manager-audit { margin-top: 28px; font-size: 12px; line-height: 2; }.voice-manager-audit ul { padding-left: 20px; overflow-wrap: anywhere; }
+.voice-manager .voice-error { color: #a54732; padding: 14px; border: 1px solid currentColor; }

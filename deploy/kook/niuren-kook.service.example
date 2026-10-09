@@ -1,0 +1,22 @@
+[Unit]
+Description=Niuren website voice sessions worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Replace these paths and user before manually installing the unit.
+User=niuren
+WorkingDirectory=/srv/niuren
+EnvironmentFile=/srv/niuren/.env.voice.local
+ExecStart=/usr/bin/node /srv/niuren/.local/voice-worker/voice/worker.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

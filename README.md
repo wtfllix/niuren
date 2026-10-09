@@ -264,3 +264,5 @@ curl --fail http://127.0.0.1:3000/health
 - 仓库目前未附加开源许可证。公开可见不等于允许他人复制、修改或再分发代码；需要开放授权时请另行选择并添加 `LICENSE`。
 
 项目范围与后续规划见 [implement.md](implement.md)。
+
+牛棚语音 V1 的运行配置、权限方案及发布前验收见 [docs/voice/V1.md](docs/voice/V1.md)，本轮交付记录见 [docs/voice/DELIVERY.md](docs/voice/DELIVERY.md)。功能默认关闭，正式环境需完成普通账号、PC 与移动端验收后才能启用。

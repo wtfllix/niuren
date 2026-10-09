@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `031` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `034` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -20,6 +20,8 @@
 | --- | --- | --- |
 | 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts` |
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
+| 牛棚语音、号码分享入口 | `app/kook/page.tsx`, `app/kook/[code]/page.tsx` | `components/voice-room.tsx`; `app/voice/voice.css`; `lib/voice/*` |
+| 牛棚语音管理 | `app/manage/voice/page.tsx` | `components/voice-manager.tsx`; `app/manage/voice/voice-manager.css`; `/api/manage/voice` |
 | 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
 | 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
@@ -41,6 +43,18 @@
 全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
 
 ## Feature Map
+
+### Website voice codes and sessions
+
+- 产品入口 `/kook`、辅助分享 `/kook/[code]` -> `components/voice-room.tsx`，样式 `app/voice/voice.css`；受限测试阶段通过 `/kook` 直接访问，全站导航保持原样。
+- API：`app/api/voice/route.ts`（本人状态/匿名创建）、`query/route.ts`（统一查询）、`fixed/route.ts`（登录领取）、`[code]/route.ts`（房主设置/关闭）；`app/kook/join/[code]/route.ts` 服务端验证后跳转频道 Invite；`app/voice/*` 兼容旧入口，路径集中在 `lib/voice/paths.ts`。
+- 服务端：`lib/voice/web.ts`（网站认证/HttpOnly 管理 Cookie）、`service.ts`（生命周期/补偿/权限）、`repository.ts`（pg 事务与 advisory locks）、`rate-limits.ts`、`secrets.ts`、`config.ts`、`permissions.ts`、`types.ts`。
+- 后台 `/manage/voice` -> `components/voice-manager.tsx` -> `/api/manage/voice` -> 当前语音、固定号码、特殊号码及审计；复用 `getCommentAdminIdentity`。
+- Worker：`lib/voice/worker.ts` -> `events.ts`（joined/exited/deleted）-> service reconcile/cleanup；复用 `lib/kook/client.ts` / `websocket.ts` / `logger.ts`，只连接 WebSocket。
+- 两层模型：`deploy/postgres/034-voice-codes-and-sessions.sql` 的 `voice_codes` / `voice_sessions`，以及 worker checkpoint/dedupe/rate/audit 表；数据库池复用 `lib/database-pool.ts`，共享锁 `lib/database-locks.ts`。
+- 构建 `tsconfig.voice.json` / `npm run voice:worker:build`，运行 `voice:worker:start`；Compose `voice` profile；测试 `tests/voice/*`、`scripts/check-voice-ui.mjs`。
+- 审计与运行/验收/交付：`docs/voice/AUDIT.md`、`V1.md`、`SMOKE_TEST.md`、`DELIVERY.md`。生产默认关闭，隐私与 PC/移动端 Invite 验收未完成时保持关闭。
+
 
 ### Account, authentication, and profile
 
