@@ -27,7 +27,7 @@ def settings(path):
     for key in ["KOOK_GUILD_ID", "KOOK_VOICE_CATEGORY_ID"]:
         if not re.fullmatch(r"[0-9]+", result[key]):
             raise ValueError("Invalid KOOK identifier")
-    for key, maximum, minimum in [("KOOK_VOICE_DEFAULT_LIMIT", 99, 2), ("KOOK_VOICE_MAX_ACTIVE_SESSIONS", 900, 1),
+    for key, maximum, minimum in [("KOOK_VOICE_DEFAULT_LIMIT", 12, 2), ("KOOK_VOICE_MAX_ACTIVE_SESSIONS", 900, 1),
                                   ("VOICE_UNUSED_TTL_MINUTES", 1440, 1), ("VOICE_EMPTY_TTL_MINUTES", 1440, 1)]:
         if not result[key].isdigit() or not minimum <= int(result[key]) <= maximum:
             raise ValueError("Invalid voice limit")

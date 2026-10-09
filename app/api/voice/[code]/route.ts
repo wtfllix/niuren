@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { VOICE_MIN_CAPACITY,VOICE_MAX_CAPACITY } from "@/lib/voice/capacity";
 import { voiceBody,voiceContext,voiceFailure,voiceReply,voiceService } from "@/lib/voice/web";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const schema=z.discriminatedUnion("action",[
   z.object({action:z.literal("close")}).strict(),
-  z.object({action:z.literal("update"),name:z.string().trim().min(1).max(100).optional(),limit:z.number().int().min(2).max(99).optional()}).strict(),
+  z.object({action:z.literal("update"),name:z.string().trim().min(1).max(100).optional(),limit:z.number().int().min(VOICE_MIN_CAPACITY).max(VOICE_MAX_CAPACITY).optional()}).strict(),
 ]);
 export async function POST(request:NextRequest,{params}:{params:Promise<{code:string}>}) {
   let ctx:Awaited<ReturnType<typeof voiceContext>> | undefined;

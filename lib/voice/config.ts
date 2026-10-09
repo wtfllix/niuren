@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { VOICE_MIN_CAPACITY,VOICE_MAX_CAPACITY } from "./capacity.ts";
 const positive = (fallback: number,max: number) => z.preprocess(v=>v===undefined||v===""?fallback:v,z.coerce.number().int().min(1).max(max));
 const schema = z.object({
   KOOK_BOT_TOKEN: z.string().trim().min(1),
   KOOK_GUILD_ID: z.string().regex(/^\d+$/),
   KOOK_VOICE_CATEGORY_ID: z.string().regex(/^\d+$/),
-  KOOK_VOICE_DEFAULT_LIMIT: positive(8,99).refine(n=>n>=2),
+  KOOK_VOICE_DEFAULT_LIMIT: positive(8,VOICE_MAX_CAPACITY).refine(n=>n>=VOICE_MIN_CAPACITY),
   KOOK_VOICE_MAX_ACTIVE_SESSIONS: positive(30,900),
   VOICE_UNUSED_TTL_MINUTES: positive(15,1440),
   VOICE_EMPTY_TTL_MINUTES: positive(10,1440),

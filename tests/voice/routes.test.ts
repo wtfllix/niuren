@@ -37,6 +37,15 @@ beforeEach(()=>{
   mocked.limit.mockResolvedValue(undefined);mocked.failed.mockResolvedValue(undefined);mocked.admin.mockResolvedValue(null);
 });
 describe("website API contracts",()=>{
+  it.each([2,12])("accepts the capacity boundary %i through the settings API",async limit=>{
+    mocked.update.mockResolvedValue({code:"427",limit});
+    const response=await manage(request({action:"update",limit}),{params:Promise.resolve({code:"427"})});
+    expect(response.status).toBe(200);expect(mocked.update).toHaveBeenCalledWith("427",mocked.actor,{name:undefined,limit});
+  });
+  it.each([0,1,13,99,1.5,"12",null])("rejects forged capacity %s without invoking the service",async limit=>{
+    const response=await manage(request({action:"update",limit}),{params:Promise.resolve({code:"427"})});
+    expect(response.status).toBe(400);expect(mocked.update).not.toHaveBeenCalled();
+  });
   it("anonymous creation returns only public room fields",async()=>{
     const response=await create(request({action:"create-temporary"}));
     expect(response.status).toBe(201);

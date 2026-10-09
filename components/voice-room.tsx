@@ -6,6 +6,7 @@ import type { PublicVoiceRoom } from "@/lib/voice/types";
 import { VOICE_PATH } from "@/lib/voice/paths";
 import type { VoiceHandoff } from "@/lib/voice/handoff";
 import { VoiceClientHandoff } from "@/components/voice-client-handoff";
+import { VOICE_MIN_CAPACITY,VOICE_MAX_CAPACITY } from "@/lib/voice/capacity";
 
 type State={enabled:boolean;loggedIn:boolean;fixed:PublicVoiceRoom|null;temporary:PublicVoiceRoom|null;testing?:boolean};
 async function api<T>(path:string,body?:unknown):Promise<T> {
@@ -38,7 +39,7 @@ function OwnedRoom({room,temporary,busy,run,join}:{room:PublicVoiceRoom;temporar
   const [confirm,setConfirm]=useState(false);
   const [settings,setSettings]=useState(false);
   const [name,setName]=useState(room.name);
-  const [limit,setLimit]=useState(room.limit);
+  const [limit,setLimit]=useState(Math.min(VOICE_MAX_CAPACITY,Math.max(VOICE_MIN_CAPACITY,room.limit)));
   const [copied,setCopied]=useState(false);
   const invitation="我开好语音了，去三千牛棚「牛棚语音」输入 "+room.code+" 就可以加入。";
   return <section className="voice-owned" aria-label={temporary?"我的临时牛棚":"我的固定牛棚"}>
@@ -59,7 +60,9 @@ function OwnedRoom({room,temporary,busy,run,join}:{room:PublicVoiceRoom;temporar
       await api("/api/voice/"+room.code,{action:"update",name,limit});setSettings(false);
     });}}>
       <label>牛棚名称<input value={name} maxLength={40} required onChange={e=>setName(e.target.value)} /></label>
-      <label>人数上限<input type="number" min={2} max={99} value={limit} required onChange={e=>setLimit(Number(e.target.value))} /></label>
+      <label>人数上限（2–12 人）<select value={limit} required onChange={e=>setLimit(Number(e.target.value))}>
+        {Array.from({length:VOICE_MAX_CAPACITY-VOICE_MIN_CAPACITY+1},(_,i)=>i+VOICE_MIN_CAPACITY).map(n=><option key={n} value={n}>{n} 人</option>)}
+      </select></label>
       <button disabled={busy} type="submit">保存设置</button>
     </form>}
     {confirm && <div className="voice-confirm" role="alert">

@@ -3,6 +3,7 @@ import { KookApiError } from "../kook/client.ts";
 import { log } from "../kook/logger.ts";
 import { PRIVATE_DENY,assertPrivatePermissions } from "../kook/permissions.ts";
 import { voiceRoomName } from "./name.ts";
+import { validVoiceCapacity } from "./capacity.ts";
 import { voiceRuntimeEnabled } from "./access.ts";
 import { INVITE_ALLOW,BOT_ALLOW,assertHiddenInvitePermissions,inviteCode } from "./permissions.ts";
 import type { VoiceConfig } from "./config.ts";
@@ -142,7 +143,7 @@ export class VoiceService {
       const params: Record<string,string|number> = {channel_id:s.kook_channel_id};
       if (change.name!==undefined) params.name=voiceRoomName(change.name);
       if (change.limit!==undefined) {
-        if (!Number.isInteger(change.limit) || change.limit<2 || change.limit>99) throw new VoiceError("人数上限无效。");
+        if (!validVoiceCapacity(change.limit)) throw new VoiceError("人数上限必须为 2–12 的整数。");
         params.limit_amount=change.limit;
       }
       await this.api.channelUpdate(params);

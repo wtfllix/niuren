@@ -150,6 +150,18 @@ describe("number allocation and ownership",()=>{
   });
 });
 describe("capabilities and private KOOK resources",()=>{
+  it.each([2,12])("accepts capacity boundary %i and persists it in KOOK and PostgreSQL",async limit=>{
+    const owner=actor(),s=await create(owner);
+    await service.update(s.code,owner,{limit});
+    expect(fake.api.channelUpdate).toHaveBeenCalledWith({channel_id:s.kook_channel_id,limit_amount:limit});
+    expect((await repo.session(s.code))?.limit_amount).toBe(limit);
+  });
+  it.each([0,1,13,1.5,NaN,Infinity])("rejects invalid capacity %s before calling KOOK",async limit=>{
+    const owner=actor(),s=await create(owner);
+    await expect(service.update(s.code,owner,{limit})).rejects.toMatchObject({status:400});
+    expect(fake.api.channelUpdate).not.toHaveBeenCalled();
+    expect((await repo.session(s.code))?.limit_amount).toBe(8);
+  });
   it("room number, missing token and wrong token cannot manage an anonymous room",async()=>{
     const owner=actor(),s=await create(owner);
     for(const a of [actor(),{...owner,manageTokenHash:null},{...owner,manageTokenHash:s.code}]){
