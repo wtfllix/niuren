@@ -628,6 +628,7 @@ if [[ "$voice_release" == "true" ]]; then
     sleep 5
   done
   [[ "$voice_healthy" == "true" ]] || { echo "Voice Worker 未通过健康检查。" >&2; exit 1; }
+  python3 deploy/nginx/install-voice-locations.py "$remote_dir" "$short_sha"
 fi
 
 container_id="$(docker compose ps -q web)"

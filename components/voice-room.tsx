@@ -9,7 +9,7 @@ type State={enabled:boolean;loggedIn:boolean;fixed:PublicVoiceRoom|null;temporar
 async function api<T>(path:string,body?:unknown):Promise<T> {
   const response=await fetch(path,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:undefined,
     body:body?JSON.stringify(body):undefined,cache:"no-store"});
-  const data=await response.json();
+  const data=await response.json().catch(()=>{throw new Error("暂时无法连接牛棚语音，请稍后再试。");});
   if (!response.ok) throw new Error(data.error || "牛棚语音暂时不可用。");
   return data;
 }

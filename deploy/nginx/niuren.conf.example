@@ -27,6 +27,9 @@ server {
     limit_conn niuren_conn_per_ip 20;
     limit_req zone=niuren_per_ip burst=30 nodelay;
 
+    # The restricted voice release installs this optional snippet before reload.
+    include /etc/nginx/snippets/niuren-voice*.conf;
+
     location = /health {
         proxy_pass http://niuren_nextjs;
         proxy_set_header Host $host;
