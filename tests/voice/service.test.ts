@@ -12,7 +12,7 @@ import { VoiceService } from "../../lib/voice/service";
 import { VoiceEvents } from "../../lib/voice/events";
 import { VoiceRateLimits } from "../../lib/voice/rate-limits";
 import { manageTokenHash,newManageToken } from "../../lib/voice/secrets";
-import { INVITE_ALLOW,INVITE_DENY,BOT_ALLOW } from "../../lib/voice/permissions";
+import { OPEN_VOICE_ALLOW,OPEN_VOICE_DENY,BOT_ALLOW } from "../../lib/voice/permissions";
 import { KOOK_PERMISSION } from "../../lib/kook/permissions";
 import { PRIVATE_DENY } from "../../lib/kook/permissions";
 import { KookApiError } from "../../lib/kook/client";
@@ -153,23 +153,32 @@ describe("number allocation and ownership",()=>{
 describe("capabilities and private KOOK resources",()=>{
   it("upgrades a tracked legacy room in place and keeps its channel and Invite",async()=>{
     const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
-    p.permission_overwrites[0]={role_id:0,allow:INVITE_ALLOW&~KOOK_PERMISSION.VIEW_CHANNEL,deny:PRIVATE_DENY};
+    p.permission_overwrites[0]={role_id:0,allow:OPEN_VOICE_ALLOW&~(KOOK_PERMISSION.VIEW_CHANNEL | KOOK_PERMISSION.VOICE_CONNECT | KOOK_PERMISSION.CREATE_INVITE),deny:PRIVATE_DENY};
     p.permission_users[0].allow=BOT_ALLOW&~KOOK_PERMISSION.CREATE_INVITE;
     const url=await service.join(s.code);
     expect(url).toBe(s.kook_invite_url);
     expect(fake.api.channelCreate).toHaveBeenCalledTimes(1);expect(fake.api.inviteCreate).toHaveBeenCalledTimes(1);
-    expect(p.permission_overwrites[0]).toMatchObject({allow:INVITE_ALLOW,deny:INVITE_DENY});
+    expect(p.permission_overwrites[0]).toMatchObject({allow:OPEN_VOICE_ALLOW,deny:OPEN_VOICE_DENY});
     await service.reconcile();expect((await repo.session(s.code))?.status).toBe("ACTIVE");
+  });
+  it("upgrades the failed invitation-only policy without replacing the channel",async()=>{
+    const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
+    p.permission_overwrites[0]={role_id:0,allow:OPEN_VOICE_ALLOW&~(KOOK_PERMISSION.VOICE_CONNECT | KOOK_PERMISSION.CREATE_INVITE),deny:KOOK_PERMISSION.VOICE_CONNECT | KOOK_PERMISSION.CREATE_INVITE};
+    await service.reconcile();
+    expect((await repo.session(s.code))?.status).toBe("ACTIVE");
+    expect(p.permission_overwrites[0]).toMatchObject({allow:OPEN_VOICE_ALLOW,deny:OPEN_VOICE_DENY});
+    expect(fake.api.channelDelete).not.toHaveBeenCalled();
+    expect(fake.api.channelCreate).toHaveBeenCalledTimes(1);
   });
   it("closes an unsafe room instead of upgrading arbitrary permission overrides",async()=>{
     const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
-    p.permission_overwrites.push({role_id:123,allow:KOOK_PERMISSION.VOICE_CONNECT,deny:0});
+    p.permission_overwrites.push({role_id:123,allow:KOOK_PERMISSION.MANAGE_CHANNEL,deny:0});
     await service.reconcile();expect(await repo.session(s.code)).toBeNull();
     expect(fake.api.channelDelete).toHaveBeenCalledWith(s.kook_channel_id);
   });
   it("failed legacy permission upgrade closes only the recorded channel",async()=>{
     const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
-    p.permission_overwrites[0]={role_id:0,allow:INVITE_ALLOW&~KOOK_PERMISSION.VIEW_CHANNEL,deny:PRIVATE_DENY};
+    p.permission_overwrites[0]={role_id:0,allow:OPEN_VOICE_ALLOW&~(KOOK_PERMISSION.VIEW_CHANNEL | KOOK_PERMISSION.VOICE_CONNECT | KOOK_PERMISSION.CREATE_INVITE),deny:PRIVATE_DENY};
     p.permission_users[0].allow=BOT_ALLOW&~KOOK_PERMISSION.CREATE_INVITE;
     vi.mocked(fake.api.roleUpdate).mockRejectedValueOnce(new Error("upgrade"));
     await service.reconcile();expect(await repo.session(s.code)).toBeNull();
@@ -201,10 +210,10 @@ describe("capabilities and private KOOK resources",()=>{
     await service.claim("527",actor(userA));await service.join("527");
     await expect(service.close("527",actor(userB))).rejects.toMatchObject({status:403});
   });
-  it("normal members see the room but cannot connect directly or create their own Invite",async()=>{
+  it("normal members can view, connect, speak and create Invites in the open room",async()=>{
     const s=await create(),p=fake.permissions.get(s.kook_channel_id!)!;
     expect(fake.api.channelCreate).toHaveBeenCalledWith(expect.objectContaining({type:2,parent_id:"300",limit_amount:8}));
-    expect(p.permission_overwrites.find(r=>String(r.role_id)==="0")).toMatchObject({deny:INVITE_DENY,allow:INVITE_ALLOW});
+    expect(p.permission_overwrites.find(r=>String(r.role_id)==="0")).toMatchObject({deny:OPEN_VOICE_DENY,allow:OPEN_VOICE_ALLOW});
     expect(p.permission_users).toEqual([{user:{id:"999"},allow:BOT_ALLOW,deny:0}]);
     expect(fake.api.inviteCreate).toHaveBeenCalledWith(s.kook_channel_id);
   });

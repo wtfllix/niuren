@@ -55,7 +55,7 @@
 
 ## 11. KOOK Channel 权限实现
 
-2026-10-09 用户明确接受「房间可见，但普通成员只能邀请进入」。分类继续保护半配置频道；完成配置的 DB 语音 Channel 默认角色 allow `VIEW_CHANNEL | VOICE_PASSIVE_CONNECT | VOICE_FREE_MIC | VOICE_SPEAK`，deny `VOICE_CONNECT | CREATE_INVITE`；Bot 显式允许查看、主动/被动连接、自由麦、讲话、生成邀请。普通成员不从频道列表主动进入，也不能自行生成邀请；网站生成的链接可分享。管理员/服务器所有者仍能绕过限制。已有 DB ACTIVE 房间只在精确符合旧策略时原地转换，保留 Channel/Invite；任意未知覆写不自动放开。无新 migration。普通账号、PC/移动端真实进入和拒绝主动连接待新策略验收。
+2026-10-10 用户明确采用开放语音房。创建阶段仍由原受限分类保护；完成配置的 DB 语音 Channel 默认角色 allow `VIEW_CHANNEL | VOICE_CONNECT | VOICE_PASSIVE_CONNECT | VOICE_FREE_MIC | VOICE_SPEAK | CREATE_INVITE`，deny 0；Bot 显式允许相同权限。服务器成员可查看、直接加入并创建邀请；网站号仅作会合入口，不是访问限制，页面明确说明开放性质。网站改名、人数、关闭仍独立验证房主管理 Cookie/网站账号，不授予普通用户管理权限。已知两种旧策略原地转换，只管理 DB 记录的 Channel；无新 migration。普通账号 PC/iPhone/未入服进入仍待新版本验收。
 
 ## 12. Invite 生命周期
 
@@ -67,7 +67,7 @@
 
 ## 14. Reconcile 机制
 
-启动以及每五轮维护校验 CREATING/ACTIVE/CLOSING：存在性、邀请进入权限、Invite、人数。ACTIVE缺Channel关闭；CLOSING重试；已知CREATING补偿；重启重新核对并清空无法证明连续空闲的时间。仅处理DB记录的资源，不删除未知分类频道。网站账号删除后先清理其session，再释放普通固定号/保留特殊号。分配后尚未写入session就崩溃的临时号码，在未使用TTL到期、持code锁再次确认无session后释放；新近准备中的号码保留。无channel_id的未知创建结果占位告警，人工核对恢复。
+启动以及每五轮维护校验 CREATING/ACTIVE/CLOSING：存在性、开放语音权限、Invite、人数。ACTIVE缺Channel关闭；CLOSING重试；已知CREATING补偿；重启重新核对并清空无法证明连续空闲的时间。仅处理DB记录的资源，不删除未知分类频道。网站账号删除后先清理其session，再释放普通固定号/保留特殊号。分配后尚未写入session就崩溃的临时号码，在未使用TTL到期、持code锁再次确认无session后释放；新近准备中的号码保留。无channel_id的未知创建结果占位告警，人工核对恢复。
 
 ## 15. Rate limit
 

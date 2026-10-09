@@ -46,6 +46,7 @@ function OwnedRoom({room,temporary,busy,run,join}:{room:PublicVoiceRoom;temporar
     <div className="voice-owned-heading"><span>🐮</span><div><small>{temporary?"临时牛棚":"固定牛棚"}</small>
       <h2>{temporary?(room.active?"牛棚已创建":"牛棚正在处理"):"我的牛棚"}</h2></div></div>
     <strong className="voice-room-number">{room.code}</strong>
+    <p className="voice-soft">开放语音房 · KOOK 服务器成员可直接加入</p>
     <p className="voice-room-meta">{room.active ? room.name+" · "+room.members+" / "+room.limit+" 人" : temporary?"稍后再刷新查看":"号码一直为你保留，进入时开启语音"}</p>
     <button className="voice-primary" disabled={busy || temporary&&!room.active} onClick={()=>join(room.code)}>
       {temporary?"进入语音":"开启 / 进入我的牛棚"}<span aria-hidden="true">↗</span>
@@ -124,7 +125,8 @@ export function VoiceRoom({initialCode="",initialError=""}:{initialCode?:string;
         {!state?.temporary && <button className={state?.fixed?"voice-create-subtle":"voice-create"} disabled={busy || !available} onClick={()=>run(async()=>{
           await api("/api/voice",{action:"create-temporary"});
         })}>＋ 创建临时牛棚</button>}
-        <p className="voice-soft">临时牛棚无需登录。告诉朋友号码，就可以会合。</p>
+        <p className="voice-soft">创建临时牛棚无需登录三千牛棚账号。告诉朋友号码，就可以会合。</p>
+        <p className="voice-soft">房间在 KOOK 内公开可见，服务器成员可以直接加入。</p>
         {!state?.fixed && <button className="voice-fixed-entry" disabled={busy || !available} onClick={()=>{
           if (!state?.loggedIn) setLogin(true);else setClaimOpen(!claimOpen);
         }}>领取固定牛棚号 <span aria-hidden="true">↗</span></button>}
@@ -144,7 +146,7 @@ export function VoiceRoom({initialCode="",initialError=""}:{initialCode?:string;
     {error && <p className="voice-error" role="alert">{error}</p>}
     {state && !state.enabled && !state.testing && <p className="voice-soft voice-unavailable">牛棚语音暂未开放，请稍后再来。</p>}
     <footer className="voice-footnote"><span>进入前请安装并登录 KOOK；准备好牛棚后，点击「打开 KOOK 客户端」。</span>
-      <span>KOOK 内房间名称可见，普通成员需通过邀请进入。网站不提供房间列表。</span><Link href="/account">我的三千牛棚账号</Link></footer>
+      <span>这是开放语音房，KOOK 服务器成员可查看并直接加入。网站不提供房间列表。</span><Link href="/account">我的三千牛棚账号</Link></footer>
     {login && <AccountLoginDialog onClose={()=>setLogin(false)} returnTo={VOICE_PATH} />}
   </div>;
 }

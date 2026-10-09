@@ -5,7 +5,7 @@ import { assertPrivatePermissions } from "../kook/permissions.ts";
 import { voiceRoomName } from "./name.ts";
 import { validVoiceCapacity } from "./capacity.ts";
 import { voiceRuntimeEnabled } from "./access.ts";
-import { INVITE_ALLOW,INVITE_DENY,BOT_ALLOW,assertInviteOnlyPermissions,legacyHiddenInvitePermissions,inviteCode } from "./permissions.ts";
+import { OPEN_VOICE_ALLOW,OPEN_VOICE_DENY,BOT_ALLOW,assertOpenVoicePermissions,previousVoicePermissions,inviteCode } from "./permissions.ts";
 import type { VoiceConfig } from "./config.ts";
 import type { VoiceRepository } from "./repository.ts";
 import { matchingHash } from "./secrets.ts";
@@ -82,7 +82,7 @@ export class VoiceService {
           return this.start(code);
         }
       }
-      try {await this.ensureInviteOnlyPermissions(session);}
+      try {await this.ensureOpenVoicePermissions(session);}
       catch {await this.closeSession(session);throw new VoiceError("牛棚权限校验未通过，请重新创建。",503);}
       if (revalidate) await this.refreshInvite(session);
       return session;
@@ -110,8 +110,8 @@ export class VoiceService {
         const id = user.user?.id ?? user.user_id;
         if (id && id!==bot) await this.api.roleDelete({channel_id:created,type:"user_id",value:id});
       }
-      await this.api.setPermission(created,"role_id","0",INVITE_ALLOW,INVITE_DENY);
-      assertInviteOnlyPermissions(await this.api.permissions(created),bot);
+      await this.api.setPermission(created,"role_id","0",OPEN_VOICE_ALLOW,OPEN_VOICE_DENY);
+      assertOpenVoicePermissions(await this.api.permissions(created),bot);
       const invite = await this.api.inviteCreate(created);
       session.kook_invite_url=invite.url;session.kook_invite_code=inviteCode(invite.url);
       session.invite_validated_at=this.now();await this.repo.save(session);
@@ -137,14 +137,14 @@ export class VoiceService {
       : !!actor.userId && c.owner_user_id===actor.userId;
     if (!allowed) throw new VoiceError("无权管理这个牛棚。",403);
   }
-  private async ensureInviteOnlyPermissions(s:VoiceSession) {
+  private async ensureOpenVoicePermissions(s:VoiceSession) {
     if (!s.kook_channel_id) throw new Error("Channel missing");
     const bot=await this.botId(),state=await this.api.permissions(s.kook_channel_id);
-    try {assertInviteOnlyPermissions(state,bot);return;} catch { /* Check the previous policy before changing anything. */ }
-    if (!legacyHiddenInvitePermissions(state,bot)) throw new Error("Unrecognized channel permissions");
+    try {assertOpenVoicePermissions(state,bot);return;} catch { /* Check the previous policy before changing anything. */ }
+    if (!previousVoicePermissions(state,bot)) throw new Error("Unrecognized channel permissions");
     await this.api.setPermission(s.kook_channel_id,"user_id",bot,BOT_ALLOW,0);
-    await this.api.setPermission(s.kook_channel_id,"role_id","0",INVITE_ALLOW,INVITE_DENY);
-    assertInviteOnlyPermissions(await this.api.permissions(s.kook_channel_id),bot);
+    await this.api.setPermission(s.kook_channel_id,"role_id","0",OPEN_VOICE_ALLOW,OPEN_VOICE_DENY);
+    assertOpenVoicePermissions(await this.api.permissions(s.kook_channel_id),bot);
     log("voice_permissions_upgraded",this.fields(s));
   }
   async update(code: string,actor: VoiceActor,change: {name?:string;limit?:number}) {
@@ -288,7 +288,7 @@ export class VoiceService {
           }
           if (!s.kook_channel_id || !await this.api.channelExists(s.kook_channel_id,s.guild_id)) {await this.closeSession(s);return;}
           if (!await this.usable(await this.repo.code(s.code))) {await this.closeSession(s);return;}
-          try {await this.ensureInviteOnlyPermissions(s);}
+          try {await this.ensureOpenVoicePermissions(s);}
           catch {await this.closeSession(s);return;}
           await this.refreshInvite(s);
           if (resetEmpty) s.empty_since=null;
