@@ -22,11 +22,13 @@
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
 | 牛棚语音、号码分享入口 | `app/kook/page.tsx`, `app/kook/[code]/page.tsx` | `components/voice-room.tsx`; `app/voice/voice.css`; `lib/voice/*` |
 | 牛棚语音管理 | `app/manage/voice/page.tsx` | `components/voice-manager.tsx`; `app/manage/voice/voice-manager.css`; `/api/manage/voice` |
+| 直播助手使用指南 | `app/account/live-checkin-guide/page.tsx` | 渲染 `docs/LIVE_CHECKIN_USER_GUIDE.md`；样式 `app/account/live-checkin-guide/guide.css`；`script.user.js/route.ts` 提供当前油猴脚本下载 |
 | 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
 | 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
 | 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/map-experience.tsx`, `china-map.tsx`, `location-modal.tsx`, `province-detail.tsx`; `data/niuzai-map/china-paths.ts`, `location-options.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
+| 虎牙直播嵌入测试 | `app/test/huya/page.tsx` | 页面自身；样式 `app/test/huya/huya.module.css`；`next.config.ts` 仅为此页放行虎牙 iframe |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
 | 主播工作台本地演示 | `app/danmu/studio/demo/page.tsx` | `components/streamer-console.tsx`, `lib/danmu/studio-demo.ts`; 操作说明 `docs/STUDIO_DEMO.md` |
@@ -57,6 +59,13 @@
 - 构建 `tsconfig.voice.json` / `npm run voice:worker:build`，运行 `voice:worker:start`；Compose `voice` profile；测试 `tests/voice/*`、`scripts/check-voice-ui.mjs`。
 - 审计与运行/验收/交付：`docs/voice/AUDIT.md`、`V1.md`、`SMOKE_TEST.md`、`DELIVERY.md`。生产默认关闭，隐私与 PC/移动端 Invite 验收未完成时保持关闭。
 
+### Legacy KOOK private voice rooms (archived implementation)
+
+- 上一轮 Card 实现保留用于回归与旧记录；`lib/kook/worker.ts` -> `events.ts` / `cards.ts` 不再是 V1 运行入口。`kook:start` 已指向网站 Voice Worker；旧、新 Worker 共享 Gateway 单实例锁。
+- KOOK HTTP/config/permission/logging：`lib/kook/client.ts`、`config.ts`、`permissions.ts`、`actions.ts`、`logger.ts`。
+- 房间与持久化：`lib/kook/voice-rooms/service.ts`、`repository.ts`、`types.ts`；复用 `lib/database-pool.ts`，网站 `lib/database.ts` 保持 server-only facade。
+- 数据库：`deploy/postgres/033-kook-private-voice-rooms.sql`。运行：`tsconfig.kook.json`、`npm run kook:build` / `kook:start`；自动测试：`tests/kook/*`。
+- 配置/初始化/权限/实机验收/边界：`docs/kook/PRIVATE_VOICE_ROOMS.md`；开发前状态：`docs/kook/IMPLEMENTATION_AUDIT.md`。
 
 ### Account, authentication, and profile
 
@@ -65,6 +74,7 @@ Purpose: 邮箱 OTP 登录、匿名互动数据迁移、账号资料和账号内
 Routes:
 
 - `/account` -> `app/account/page.tsx`
+- `/account/live-checkin-guide` -> 公开指南页面，入口位于 `components/account-live-checkin.tsx` 标题右侧；`/account/live-checkin-guide/script.user.js` 从 `scripts/userscripts/niu123-huya-checkin.user.js` 提供下载。
 - `/api/auth/[...all]` -> 邮箱 OTP 发送、验证和登出
 - `/api/account` -> 账号读取、昵称、NIU 地址、荣誉展示、居民身份、内容删除、数据合并、登出和删号
 - `/api/account/avatar` and `/api/account/avatar/[version]` -> 头像上传/读取
@@ -207,6 +217,8 @@ Public API: `app/api/v1/tournaments/shanghai-2026/route.ts`, `predictions/route.
 Server-rendered playoff share PNG: `app/api/v1/tournaments/shanghai-2026/playoffs/share-poster/route.ts` -> `lib/shanghai-playoff-server.ts` (authenticated saved picks) -> `lib/shanghai-playoff-poster-data.ts` (bracket-derived teams) -> `lib/shanghai-playoff-poster.ts`; coordinates and template version live in `lib/shanghai-playoff-poster-layout.ts`, process cache in `lib/shanghai-playoff-poster-cache.ts`, and the fixed image in `public/images/shanghai-2026/playoff-share-template-clean.png`。The route currently accepts `predictionId=me` because playoff picks have no public share ID.
 
 Server logic/types: `lib/shanghai-prediction-server.ts`, `lib/shanghai-prediction-types.ts`, `lib/shanghai-team-profiles.ts`, `lib/prediction-scoring.ts`, `lib/shanghai-pickem-honor-server.ts`; team/roster content is `content/vct-2026-champions-rosters.json`。
+
+Group-result email template: `docs/email-templates/shanghai-group-results.html` and `.txt`; recipient selection, production aggregate audit, and variable mapping are in `docs/SHANGHAI_GROUP_MAIL_PLAN.md`。`scripts/send-shanghai-group-mail.mjs` owns dry-run/send/status operations and the persistent campaign ledger (`deploy/postgres/032-mail-campaign-deliveries.sql`); `scripts/shanghai-group-mail-core.mjs` reuses scoring/bracket validation, fills variables, and calls Tencent SES. `scripts/build-shanghai-group-mail-runtime.mjs` prepares the stdin module for the existing production container.
 
 Admin page/API: `app/manage/shanghai-2026/page.tsx` -> `components/shanghai-prediction-manager.tsx` -> `app/api/manage/tournaments/shanghai-2026/route.ts`。
 

@@ -39,6 +39,7 @@ services:
       - ./deploy/postgres/027-champions-shanghai-groups.sql:/docker-entrypoint-initdb.d/027-champions-shanghai-groups.sql:ro
       - ./deploy/postgres/028-champions-shanghai-playoffs.sql:/docker-entrypoint-initdb.d/028-champions-shanghai-playoffs.sql:ro
       - ./deploy/postgres/031-profile-location.sql:/docker-entrypoint-initdb.d/031-profile-location.sql:ro
+      - ./deploy/postgres/032-mail-campaign-deliveries.sql:/docker-entrypoint-initdb.d/032-mail-campaign-deliveries.sql:ro
       - ./deploy/postgres/034-voice-codes-and-sessions.sql:/docker-entrypoint-initdb.d/034-voice-codes-and-sessions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
@@ -103,6 +104,7 @@ services:
       TENCENT_SES_REGION: ${TENCENT_SES_REGION:-ap-guangzhou}
       TENCENT_SES_FROM: ${TENCENT_SES_FROM:-}
       TENCENT_SES_TEMPLATE_ID: ${TENCENT_SES_TEMPLATE_ID:-}
+      TENCENT_SES_SHANGHAI_GROUP_TEMPLATE_ID: ${TENCENT_SES_SHANGHAI_GROUP_TEMPLATE_ID:-62782}
       TENCENT_SES_CODE_VARIABLE: ${TENCENT_SES_CODE_VARIABLE:-code}
       TENCENT_SES_SUBJECT: ${TENCENT_SES_SUBJECT:-登录验证码}
     volumes:

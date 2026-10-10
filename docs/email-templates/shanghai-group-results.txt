@@ -1,0 +1,23 @@
+{{preheader}}
+
+你好，{{username}}：
+
+你的小组赛竞猜得分为 {{group_score}} / 12 分。
+查看我的小组赛竞猜结果：https://niu123.net/games/shanghai-2026-group
+
+硬币进度
+目标：{{coin_target_name}}
+累计 {{total_score}} / {{target_score}} 分
+{{coin_progress_text}}
+铜币参与即得；银币及以上在赛事结束后结算。
+
+{{playoff_heading}}
+{{playoff_description}}
+预测截止：{{playoff_deadline}}（北京时间）
+{{playoff_button_text}}：https://niu123.net/games/shanghai-2026-playoffs
+
+牛崽地图已经上线！看看同城小牛崽，点亮你的城市。
+https://niu123.net/map
+
+三千牛棚 · https://niu123.net
+你收到此邮件，是因为参与了上海冠军赛小组赛竞猜。

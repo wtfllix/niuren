@@ -86,6 +86,10 @@
 .account-view-filter { width: min(238px, 42%); flex: none; }
 .account-band { padding: 26px 0 0; }
 .account-live-checkin { padding: 0 0 26px; margin-bottom: 26px; border-bottom: 1px solid rgba(39,51,74,.22); }
+.account-live-checkin-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-live-checkin-guide-link { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 6px 10px; color: var(--forest-dark); background: rgba(255,250,240,.65); border: 1px solid rgba(56,95,80,.3); border-radius: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.account-live-checkin-guide-link:hover { background: #fff0c7; border-color: var(--forest-dark); }
+.account-live-checkin-guide-link:focus-visible { outline: 2px solid var(--forest-dark); outline-offset: 3px; }
 .account-live-checkin p { color: var(--ink-soft); line-height: 1.7; }
 .account-live-checkin a { overflow-wrap: anywhere; }
 .account-live-token { margin-top: 16px; padding: 16px; background: #fff8e9; border: 1px solid rgba(111,61,32,.28); border-radius: 9px; }

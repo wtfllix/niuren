@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { BookOpen } from "lucide-react";
 
 const endpoint = "/api/account/live-checkin-token";
 
@@ -37,7 +39,12 @@ export function AccountLiveCheckin({ userId }: { userId: string }) {
   }
 
   return <section className="account-live-checkin" aria-labelledby="account-live-checkin-title">
-    <h3 id="account-live-checkin-title">直播间自动打卡</h3>
+    <header className="account-live-checkin-header">
+      <h3 id="account-live-checkin-title">直播间自动打卡</h3>
+      <Link className="account-live-checkin-guide-link" href="/account/live-checkin-guide" target="_blank" rel="noopener noreferrer">
+        <BookOpen size={15} aria-hidden="true" />使用指南<span className="sr-only">（在新标签页打开）</span>
+      </Link>
+    </header>
     <p>绑定后，安装三千牛棚直播助手的用户进入指定虎牙直播间时，可以自动完成当日打卡。</p>
     <p>目标直播间：<a href="https://www.huya.com/116864" target="_blank" rel="noopener noreferrer">https://www.huya.com/116864</a></p>
     {configured === null ? <p role="status">正在读取联动状态…</p> : <>

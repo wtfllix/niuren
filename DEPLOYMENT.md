@@ -460,7 +460,7 @@ sudo systemctl reload nginx
 嘉宾留言和“想对牛人说”便利贴提交后都会进入 PostgreSQL 的 `pending` 状态，只有通过 `/manage/comments` 统一审核后才会公开。启用前在 Cloudflare 控制台完成：
 
 1. 进入 `Zero Trust → Access controls → Applications`，创建一个 Self-hosted 应用。
-2. 在同一个应用中添加四个受保护路径：`niu123.net/manage/comments*`、`niu123.net/api/manage/comments*`、`niu123.net/manage/danmu-hot*` 和 `niu123.net/api/manage/danmu-hot*`。
+2. 在同一个应用中添加受保护路径：`niu123.net/manage/comments*`、`niu123.net/api/manage/comments*`、`niu123.net/manage/danmu-hot*`、`niu123.net/api/manage/danmu-hot*`、`niu123.net/manage/announcements*` 和 `niu123.net/api/manage/announcements*`。
 3. Allow 策略只包含实际管理员邮箱，不要允许任意邮箱域名。
 4. 登录方式可选 One-time PIN，管理员访问时通过邮箱验证码登录。
 5. 从应用设置复制 Audience 标签，并确认 Zero Trust 团队域名。
@@ -476,6 +476,8 @@ NIUREN_NOTES_ENABLED=true
 ```
 
 两个功能开关可以独立启用，但只要启用其中任意一个，就必须保留完整的 Access 配置。应用会在源站验证 `Cf-Access-Jwt-Assertion` 的签名、签发方、Audience 和管理员邮箱。只检查请求头是否存在是不安全的。配置完成后重建 Web 容器，并分别确认未登录访问审核页会进入 Access 登录页、登录后可以读取待审核列表。
+
+公告管理的页面和 API 必须同时受上述同一个 Access 应用保护，使用与 `CF_ACCESS_AUD` 一致的 Audience。只保护 `/manage/announcements*` 时，页面可以打开，但公告列表读取和保存会因 API 请求缺少 `Cf-Access-Jwt-Assertion` 而提示“没有管理权限”。补充 API 路径后重新通过 Access 登录并刷新页面；仅修改 Access 路径无需重新发布 Web。
 
 ### 主播工作台登录
 
@@ -730,6 +732,7 @@ curl --fail http://127.0.0.1:3000/health
 | 便利贴墙提示尚未开放 | DB 是否健康、`NIUREN_NOTES_ENABLED`、`004-niuren-notes.sql` 和 Access 环境变量是否配置 |
 | 弹幕热榜提示尚未开放 | DB 是否健康、`DANMU_HOT_RANKING_ENABLED`、`009` 和 `010` 迁移是否执行 |
 | 留言审核页返回 404/401 | Cloudflare Access 是否覆盖页面和 API 两个路径、JWT Audience 与管理员邮箱是否一致 |
+| 公告管理页可打开，但提示没有管理权限 | 同一个 Access 应用是否同时覆盖 `/manage/announcements*` 与 `/api/manage/announcements*`；补充 API 路径后重新通过 Access 登录并刷新 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
 | 发布后旧标签页提示页面无法加载 | `runtime/next-static/current` 是否包含当前与上一构建、Nginx 是否仍把 `/_next/static/` 代理到单一 Web 容器 |
 | canonical 域名不正确 | Actions 工作流中的 `NEXT_PUBLIC_SITE_URL` 和 `publish-image` 构建记录 |

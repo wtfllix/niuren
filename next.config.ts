@@ -65,6 +65,16 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
+        source: "/test/huya",
+        headers: [{
+          key: "Content-Security-Policy",
+          value: contentSecurityPolicy.replace(
+            "frame-src https://music.163.com https://*.music.163.com",
+            "frame-src https://music.163.com https://*.music.163.com https://liveshare.huya.com",
+          ),
+        }],
+      },
+      {
         source: "/images/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
       },

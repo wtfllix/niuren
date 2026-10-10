@@ -1,0 +1,28 @@
+.live-checkin-guide { max-width: 960px; padding-top: 36px; padding-bottom: 72px; color: var(--ink); letter-spacing: 0; }
+.live-checkin-guide-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 20px; border-bottom: 2px solid var(--ink); }
+.live-checkin-guide a { color: var(--forest-dark); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.live-checkin-guide a:hover { color: var(--stamp); }
+.live-checkin-guide a:focus-visible, .live-checkin-guide-table:focus-visible { outline: 2px solid var(--forest-dark); outline-offset: 4px; }
+.live-checkin-guide-top a { font-size: 14px; font-weight: 750; }
+.live-checkin-guide-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 24px 0; padding: 16px 20px; background: rgba(255,250,240,.65); border: 1px solid rgba(39,51,74,.2); border-radius: 10px; font-size: 13px; }
+.live-checkin-guide-content { font-size: 15px; line-height: 1.9; overflow-wrap: anywhere; }
+.live-checkin-guide-content h1 { margin: 28px 0 18px; font-size: clamp(26px,4vw,36px); line-height: 1.35; }
+.live-checkin-guide-content h2 { margin: 42px 0 18px; padding-top: 20px; border-top: 1px solid rgba(39,51,74,.2); font-size: 22px; line-height: 1.5; scroll-margin-top: 100px; }
+.live-checkin-guide-content h3 { margin: 24px 0 12px; font-size: 18px; }
+.live-checkin-guide-content p { margin: 14px 0; }
+.live-checkin-guide-content ul, .live-checkin-guide-content ol { margin: 14px 0; padding-left: 26px; }
+.live-checkin-guide-content li { margin: 8px 0; }
+.live-checkin-guide-content code { padding: 2px 5px; background: #fff8e9; border: 1px solid rgba(111,61,32,.14); border-radius: 4px; font-size: .88em; }
+.live-checkin-guide-table { max-width: 100%; margin: 20px 0; overflow-x: auto; border: 1px solid rgba(39,51,74,.2); border-radius: 8px; }
+.live-checkin-guide-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.live-checkin-guide-table th, .live-checkin-guide-table td { min-width: 150px; padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(39,51,74,.14); }
+.live-checkin-guide-table th { background: #fff0c7; font-weight: 800; }
+.live-checkin-guide-table tr:last-child td { border-bottom: 0; }
+.live-checkin-guide-footer { margin-top: 36px; padding-top: 22px; border-top: 2px solid var(--ink); font-weight: 750; }
+@media (max-width: 640px) {
+  .live-checkin-guide { padding-top: 24px; padding-bottom: 48px; }
+  .live-checkin-guide-nav { gap: 10px; padding: 14px; }
+  .live-checkin-guide-content { font-size: 14px; }
+  .live-checkin-guide-content h2 { font-size: 20px; }
+  .live-checkin-guide-table th, .live-checkin-guide-table td { padding: 10px 12px; }
+}
