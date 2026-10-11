@@ -13,13 +13,13 @@ const initialStats = { todayCompanionSeconds: 5194, totalCompanionSeconds: 138 *
 const roomWindows = () => ["1m", "5m", "10m"].map((window) => ({ window, from: "2026-10-10T03:50:00Z", to: "2026-10-10T04:00:00Z", totalMessages: 99999, dataComplete: true,
   items: Array.from({ length: 10 }, (_, index) => ({ rank: index + 1, content: index === 0 ? original : ["导师开灯尼龙马", "牛棚集合", "这波操作我看懂了", "你说得对", "牛牛别急", "再来一把", "好活当赏", "先喝口水", "今天又一起见面啦"][index - 1], messageCount: 18284 - index * 1337, share: .1 })) }));
 
-async function fixture({ authenticated = false, status = "live", width = 360, scale = 1 } = {}) {
+async function fixture({ authenticated = false, status = "live", width = 360, scale = 1, failStats = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: scale });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
   const state = { authenticated, status, stats: { ...initialStats }, creationKeys: [], sequences: [], ends: [], topRequests: 0,
-    windows: roomWindows(), failCreate: false, failHeartbeat: false, failTop: false, unauthorized: false,
+    windows: roomWindows(), failCreate: false, failHeartbeat: false, failTop: false, failStats, unauthorized: false,
     conflictAck: null, gate: null, topGate: null, activeHeartbeatRequests: 0, maxHeartbeatRequests: 0, earnedPoints: 0 };
   await page.clock.install({ time: new Date("2026-10-10T04:00:00Z") });
   await page.clock.pauseAt(new Date("2026-10-10T04:00:01Z"));
@@ -40,7 +40,9 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
   });
   await page.route("**/api/v1/companion/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/stats")) return route.fulfill({ json: { user: state.authenticated ? user : null, stats: state.authenticated ? state.stats : null } });
+    if (path.endsWith("/stats")) return route.fulfill(state.failStats
+      ? { status: 503, json: { error: "fixture" } }
+      : { json: { user: state.authenticated ? user : null, stats: state.authenticated ? state.stats : null } });
     if (path.endsWith("/sessions")) {
       state.creationKeys.push(route.request().postDataJSON().creationKey);
       if (state.failCreate) { state.failCreate = false; return route.abort("failed"); }
@@ -66,9 +68,16 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
   await page.goto(`${baseURL}/companion`, { waitUntil: "networkidle", timeout: 60000 });
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
   await expect(page.getByRole("heading", { name: "三千牛棚 · 直播伴侣" })).toBeVisible();
-  await expect(page.locator(".companion-danmu-row")).toHaveCount(30);
-  await expect(page.locator(".companion-danmu-row:visible")).toHaveCount(10);
-  await expect(page.getByRole("tab", { name: "1 分钟", exact: true })).toHaveAttribute("aria-selected", "true");
+  if (authenticated && !failStats) {
+    await expect(page.locator(".companion-danmu-row")).toHaveCount(30);
+    await expect(page.locator(".companion-danmu-row:visible")).toHaveCount(10);
+    await expect(page.getByRole("tab", { name: "1 分钟", exact: true })).toHaveAttribute("aria-selected", "true");
+  } else {
+    await expect(page.getByRole("heading", { name: "登录后使用直播伴侣" })).toBeVisible();
+    await expect(page.locator(".companion-danmu-row,.companion-tabs,.companion-cow,.companion-profile")).toHaveCount(0);
+    expect(state.topRequests).toBe(0);
+    expect(state.creationKeys).toHaveLength(0);
+  }
   await expect(page.locator(".companion-ranking-heading,.companion-top-tag")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /展开更多|收起/ })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
@@ -107,11 +116,38 @@ async function fit(page, width, height = 900) {
 }
 
 try {
-  // One visible Top 10 with accessible tabs, container scrolling and original copy.
+  // Guests see only the login gate; opening/closing the dialog does not start work.
   const guest = await fixture();
   const { page, state } = guest;
-  await expect(page.getByText("登录后记录陪伴时长")).toBeVisible();
+  await tick(page, 30_000);
+  expect(state.topRequests).toBe(0);
   expect(state.creationKeys).toHaveLength(0);
+  expect(state.sequences).toHaveLength(0);
+  for (const width of [280, 320, 360, 420, 1440]) {
+    for (const height of [480, 900]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByRole("button", { name: "登录", exact: true })).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.screenshot({ path: `${output}/guest-1440.png`, fullPage: true, animations: "disabled" });
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "邮箱登录" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "关闭" }).click();
+  await expect(page.getByRole("heading", { name: "登录后使用直播伴侣" })).toBeVisible();
+  expect(state.topRequests).toBe(0);
+  // Reuse the real email login dialog; its normal reload opens the workspace.
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await dialog.getByLabel("邮箱", { exact: true }).fill("login-fixture@example.test");
+  await dialog.getByRole("button", { name: "发送验证码" }).click();
+  await page.getByLabel("六位验证码").fill("123456");
+  await page.getByRole("button", { name: "验证并登录" }).click();
+  await expect(page.locator(".companion-status")).toContainText("陪伴中");
+  await expect(page.locator(".companion-danmu-row")).toHaveCount(30);
+  await expect(page.locator(".companion-access")).toHaveCount(0);
+  expect(state.creationKeys).toHaveLength(1);
+  // One visible Top 10 with accessible tabs, container scrolling and original copy.
   expect(await page.locator("[data-window]").evaluateAll((nodes) => nodes.map((node) => node.dataset.window))).toEqual(["1m", "5m", "10m"]);
   const one = page.locator('[data-window="1m"]');
   const beforeSwitch = state.topRequests;
@@ -146,7 +182,7 @@ try {
   await expect(page.getByRole("textbox", { name: "手动复制完整弹幕" })).toHaveValue(original);
   await expect(page.getByRole("button", { name: /发送|填入/ })).toHaveCount(0);
   for (const width of [280, 320, 360, 420, 1440]) await fit(page, width);
-  await page.screenshot({ path: `${output}/guest-1440.png`, fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: `${output}/logged-in-1440.png`, fullPage: true, animations: "disabled" });
   await expect(one.locator("li")).toHaveCount(10);
   state.failTop = true;
   await tick(page, 2000);
@@ -160,17 +196,19 @@ try {
   await expect(page.getByRole("tabpanel")).toContainText("暂时没有热门弹幕");
   await page.getByRole("tab", { name: "1 分钟", exact: true }).click();
   await expect(one.locator("li")).toHaveCount(10);
-  // Reuse the real email login dialog; its normal reload creates the session.
-  await page.getByRole("button", { name: "登录", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "邮箱登录" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByLabel("邮箱", { exact: true }).fill("login-fixture@example.test");
-  await dialog.getByRole("button", { name: "发送验证码" }).click();
-  await page.getByLabel("六位验证码").fill("123456");
-  await page.getByRole("button", { name: "验证并登录" }).click();
-  await expect(page.locator(".companion-status")).toContainText("陪伴中");
-  expect(state.creationKeys).toHaveLength(1);
   await guest.context.close();
+
+  // An identity lookup failure must keep the gate closed; retry can recover.
+  const identityFailure = await fixture({ authenticated: true, failStats: true });
+  await expect(identityFailure.page.getByText("暂时无法读取陪伴信息，请重试。")).toBeVisible();
+  await tick(identityFailure.page, 30_000);
+  expect(identityFailure.state.topRequests).toBe(0);
+  expect(identityFailure.state.creationKeys).toHaveLength(0);
+  identityFailure.state.failStats = false;
+  await identityFailure.page.getByRole("button", { name: "重试", exact: true }).click();
+  await expect(identityFailure.page.locator(".companion-status")).toContainText("陪伴中");
+  await expect(identityFailure.page.locator(".companion-danmu-row")).toHaveCount(30);
+  await identityFailure.context.close();
 
   // Logged-in states and every requested width, including long names/counts.
   for (const scale of [1, 1.25]) {
@@ -241,12 +279,15 @@ try {
   await tick(presence.page, 5000);
   await expect.poll(() => presence.state.sequences.at(-1)).toBe(8);
   presence.state.unauthorized = true;
+  presence.state.authenticated = false;
   await tick(presence.page, 25_000);
-  await expect(presence.page.getByText("登录后记录陪伴时长")).toBeVisible();
+  await expect(presence.page.getByRole("heading", { name: "登录后使用直播伴侣" })).toBeVisible();
+  await expect(presence.page.locator(".companion-danmu-row,.companion-tabs,.companion-cow,.companion-profile")).toHaveCount(0);
   const seqsAfterLogout = presence.state.sequences.length;
+  const topAfterLogout = presence.state.topRequests;
   await tick(presence.page, 30_000);
   expect(presence.state.sequences.length).toBe(seqsAfterLogout);
-  await expect(presence.page.locator(".companion-danmu-row")).toHaveCount(30);
+  expect(presence.state.topRequests).toBe(topAfterLogout);
   await presence.context.close();
 
   const retry = await fixture();
@@ -262,5 +303,5 @@ try {
   await retry.context.close();
 
   expect(errors).toEqual([]);
-  console.log(`Companion UI passed: guest/login, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, fixed cow/footer, full copy, transient point gain, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
+  console.log(`Companion UI passed: login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, fixed cow/footer, full copy, transient point gain, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
 } finally { await browser.close(); }

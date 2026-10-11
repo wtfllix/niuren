@@ -22,7 +22,12 @@ button.companion-status:hover { color: #d5e3bf; }
 .companion-content > * { min-width: 0; }
 .companion-card { border: 1px solid var(--companion-border); background: rgba(255,255,255,.045); border-radius: 13px; }
 .companion-profile { position: relative; min-height: 78px; padding: 12px 13px; background: rgba(24,52,44,.55); }
-.companion-profile-loading { margin: 0; padding: 18px 0; color: var(--companion-muted); text-align: center; }
+.companion-access { flex: 1; min-height: 0; display: grid; place-items: center; padding: 20px 14px; overflow-y: auto; }
+.companion-access-card { width: 100%; padding: 28px 18px; text-align: center; }
+.companion-access-icon { display: block; margin-bottom: 14px; font-size: 42px; line-height: 1.2; }
+.companion-access-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.companion-access-card p { margin: 12px 0 20px; color: var(--companion-secondary); font-size: 12px; line-height: 1.8; }
+.companion-access-card .companion-login { justify-content: center; min-height: 40px; padding-inline: 24px; font-size: 13px; }
 .companion-identity { display: flex; align-items: center; gap: 10px; min-height: 50px; min-width: 0; }
 .companion-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; color: #c5d6c5; background: rgba(213,227,191,.06); }
 .companion-avatar img { width: 100%; height: 100%; }
@@ -33,11 +38,6 @@ button.companion-status:hover { color: #d5e3bf; }
 .companion-user-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; font-size: 11px; color: var(--companion-secondary); }
 .companion-honor { display: flex; align-items: center; flex: none; font-size: 10px; color: #d4b46a; }
 .companion-honor > svg, .companion-honor > img { width: 13px; height: 13px; flex: none; object-fit: contain; }
-.companion-guest { display: flex; align-items: center; gap: 10px; min-height: 82px; }
-.companion-guest-icon { font-size: 30px; flex: none; }
-.companion-guest > div { flex: 1; min-width: 0; }
-.companion-guest strong { font-size: 12px; font-weight: 600; }
-.companion-guest p { margin: 5px 0 0; color: var(--companion-muted); font-size: 10px; line-height: 1.65; }
 .companion-login { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 7px 10px; flex: none; border: 1px solid rgba(207,223,187,.18); border-radius: 8px; background: #d1dcb8; color: #263d2e; font-size: 11px; font-weight: 650; }
 .companion-connection-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #cec49b; font-size: 10px; }
 .companion-connection-note > span { flex: 1; min-width: 0; }
