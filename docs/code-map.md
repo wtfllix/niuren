@@ -193,6 +193,7 @@ Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-co
 
 ### Companion V1
 
+- 使用与启动命令：`docs/COMPANION.md` 记录 Windows Chrome `--app` 独立窗口、本地/正式 URL、桌面快捷方式和本地 Web 启动方式。
 - `/companion` -> `components/companion/companion-experience.tsx`，样式 `app/companion/companion.css`；独立 shell 隐藏常规导航、音乐和公告。`companion-profile.tsx` 复用账号登录弹窗；用 1m/5m/10m 选项卡切换 `companion-danmu-section.tsx`，各榜直接显示接口已有的最多 Top 10，容器内部滚动并复制原文。页面按窗口高度固定，底部牛崽区域始终可见。
 - `components/companion/use-companion.ts` -> `lib/companion/browser-client.ts`：session creationKey、串行 seq/重试、30 秒 heartbeat（hidden 不暂停）、展示用计时；2 秒榜单 polling（hidden 暂停），错误互不影响。单元测试 `tests/companion-browser-client.test.ts`；浏览器验证 `npm run test:companion-ui`，可用 `COMPANION_UI_URL` 指定预览地址。
 - 展示映射 `components/companion/companion-presentation.ts`：今日陪伴秒数格式化为自然语言、既有状态映射与牛崽文案。登录态身份条保留头像/昵称、内联展示勋章、状态与今日反馈；累计时长和积分保留在数据层，退出顶部常驻展示。测试 `tests/companion-presentation.test.ts`。

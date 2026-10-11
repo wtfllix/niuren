@@ -1,6 +1,6 @@
 # 三千牛棚 · 直播伴侣后端 V1
 
-本阶段仅提供后端，无 `/companion` 页面，无消费、商城、等级、XP 或背包。
+本文记录 Companion V1 后端契约。现已提供 `/companion` 前端页面，Chrome 应用窗口启动命令见 [COMPANION.md](COMPANION.md)；当前无消费、商城、等级、XP 或背包。
 
 ## 接口
 
