@@ -35,7 +35,9 @@
     "test:studio-ui": "node scripts/check-studio-ui.mjs",
     "test:announcement-ui": "node scripts/check-announcement-ui.mjs",
     "test:map-location-ui": "node scripts/check-map-location-ui.mjs",
-    "test:companion-ui": "node scripts/check-companion-ui.mjs"
+    "test:companion-ui": "node scripts/check-companion-ui.mjs",
+    "test:pubg-rangefinder-ui": "node scripts/check-pubg-rangefinder-ui.mjs",
+    "build:pubg-rangefinder": "node scripts/build-pubg-rangefinder.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

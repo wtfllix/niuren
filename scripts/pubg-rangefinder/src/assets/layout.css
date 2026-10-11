@@ -1,0 +1,51 @@
+/* Layout overrides for the isolated Vue tool; map coordinates remain upstream. */
+
+/* App shell: one 50px header row plus a full-height pane for the active page. */
+html, body, #app { width: 100%; margin: 0; }
+html, body { height: 100%; }
+
+#app > .content {
+  display: grid;
+  /* An explicit column is required: an implicit `auto` column grows to the
+     widest content (the header), which overflowed narrow viewports. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 50px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#app .navbar { grid-row: 1; }
+#app .main,
+#app .page__wrapper { grid-row: 2; min-height: 0; }
+
+/* Canvas keeps its own sizing; overlays must never reserve document space. */
+.map__canvas canvas { display: block; touch-action: none; }
+
+/* Latin faces first, then CJK fallbacks so the Chinese UI renders consistently
+   instead of depending on whatever the platform picks for "sans-serif". */
+body {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
+}
+
+/* Shared floating-tool surfaces (help entry, help card, zoom group, first-run tip). */
+#app {
+  --rf-surface: rgb(20 20 20 / 72%);
+  --rf-surface-hover: rgb(38 38 38 / 82%);
+  --rf-border: rgb(255 255 255 / 14%);
+  --rf-radius: 8px;
+  --rf-shadow: 0 6px 20px rgb(0 0 0 / 20%);
+}
+
+@media (max-width: 900px) {
+  /* The home page scrolls on phones; the map page still fills the viewport. */
+  #app > .content {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+}

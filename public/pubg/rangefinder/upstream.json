@@ -1,0 +1,121 @@
+{
+  "repository": "https://github.com/m208/rangefinder",
+  "commit": "4fe24cedef4ce64e5d9e5a161c90db04a3ac1dc0",
+  "archiveSha256": "569944e989550cdb7264407f95df8b87b2bfed8a50e110341c73fe518f76adc7",
+  "upstreamLicense": null,
+  "changes": [
+    "same-origin asset base",
+    "hash routing",
+    "WebP encoding at original dimensions",
+    "Chinese display names while English route keys stay unchanged",
+    "viewport home grid showing all seven maps without scrolling",
+    "on-canvas help panel, unified zoom toolbar and first-run hint"
+  ],
+  "images": [
+    {
+      "name": "pubg-bg.jpg",
+      "width": 2560,
+      "height": 1440,
+      "originalBytes": 909670,
+      "hostedBytes": 147006
+    },
+    {
+      "name": "Deston_Main_High_Res.jpg",
+      "width": 8192,
+      "height": 8192,
+      "originalBytes": 5929768,
+      "hostedBytes": 4277122
+    },
+    {
+      "name": "Erangel_Main_High_Res.jpg",
+      "width": 8192,
+      "height": 8192,
+      "originalBytes": 6183041,
+      "hostedBytes": 4653210
+    },
+    {
+      "name": "Miramar_Main_High_Res.jpg",
+      "width": 8192,
+      "height": 8192,
+      "originalBytes": 9367637,
+      "hostedBytes": 7167782
+    },
+    {
+      "name": "Rondo_Main_High_Res.jpg",
+      "width": 8192,
+      "height": 8192,
+      "originalBytes": 7502852,
+      "hostedBytes": 6672148
+    },
+    {
+      "name": "Sanhok_Main_High_Res.jpg",
+      "width": 4096,
+      "height": 4096,
+      "originalBytes": 1200844,
+      "hostedBytes": 763312
+    },
+    {
+      "name": "Taego_Main_High_Res.jpg",
+      "width": 8192,
+      "height": 8192,
+      "originalBytes": 6795732,
+      "hostedBytes": 5163422
+    },
+    {
+      "name": "Vikendi_Main_High_Res.jpg",
+      "width": 8192,
+      "height": 8192,
+      "originalBytes": 7179677,
+      "hostedBytes": 5641752
+    },
+    {
+      "name": "Deston.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 105404,
+      "hostedBytes": 47998
+    },
+    {
+      "name": "Erangel.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 86026,
+      "hostedBytes": 29444
+    },
+    {
+      "name": "Miramar.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 124062,
+      "hostedBytes": 47620
+    },
+    {
+      "name": "Rondo.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 51517,
+      "hostedBytes": 49470
+    },
+    {
+      "name": "Sanhok.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 76034,
+      "hostedBytes": 25436
+    },
+    {
+      "name": "Taego.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 95955,
+      "hostedBytes": 41500
+    },
+    {
+      "name": "Vikendi.jpg",
+      "width": 500,
+      "height": 500,
+      "originalBytes": 93284,
+      "hostedBytes": 43566
+    }
+  ]
+}

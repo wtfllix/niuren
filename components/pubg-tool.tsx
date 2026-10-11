@@ -26,7 +26,7 @@ export function PubgTool() {
               <span>MAPS</span>
               <h2>地图工具</h2>
             </div>
-            <nav aria-label="PUBG 地图">
+            <nav aria-label="PUBG 地图工具">
               {maps.map((map) => {
                 const current = map.id === activeMapId;
                 return (
@@ -36,8 +36,18 @@ export function PubgTool() {
                   </button>
                 );
               })}
+              <a
+                className="pubg-sidebar-link"
+                href="/pubg/rangefinder"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="迫击炮测距（新标签页打开）"
+              >
+                <strong>迫击炮测距</strong>
+                <small aria-hidden="true">↗</small>
+              </a>
             </nav>
-            <p className="pubg-sidebar-note">更多地图将在这里加入</p>
+            <p className="pubg-sidebar-note">更多地图和工具将在这里加入</p>
           </aside>
 
           <figure className="pubg-map">

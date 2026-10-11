@@ -58,6 +58,13 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  async redirects() {
+    return [{
+      source: "/pubg/rangefinder",
+      destination: "/pubg/rangefinder/index.html",
+      permanent: false,
+    }];
+  },
   async headers() {
     return [
       {
@@ -73,6 +80,10 @@ const nextConfig: NextConfig = {
             "frame-src https://music.163.com https://*.music.163.com https://liveshare.huya.com",
           ),
         }],
+      },
+      {
+        source: "/pubg/rangefinder/assets/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
         source: "/images/:path*",
