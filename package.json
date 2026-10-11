@@ -34,7 +34,8 @@
     "test:danmu-hot-ui": "node scripts/check-danmu-hot-ui.mjs",
     "test:studio-ui": "node scripts/check-studio-ui.mjs",
     "test:announcement-ui": "node scripts/check-announcement-ui.mjs",
-    "test:map-location-ui": "node scripts/check-map-location-ui.mjs"
+    "test:map-location-ui": "node scripts/check-map-location-ui.mjs",
+    "test:companion-ui": "node scripts/check-companion-ui.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

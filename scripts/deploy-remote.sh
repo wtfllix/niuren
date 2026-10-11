@@ -589,6 +589,22 @@ if [[ "$profile_location_schema_ready" != "true" && "$profile_location_schema_re
   [[ "$profile_location_schema_ready" == "true" || "$profile_location_schema_ready" == "t" ]] || { echo "031 位置资料迁移校验失败。" >&2; exit 1; }
 fi
 
+companion_schema_query="SELECT (to_regclass('public.user_companion_stats') IS NOT NULL AND to_regclass('public.user_companion_daily') IS NOT NULL AND to_regclass('public.companion_sessions') IS NOT NULL AND to_regclass('public.companion_points_ledger') IS NOT NULL AND to_regclass('public.companion_points_ledger_user_created_idx') IS NOT NULL)::text"
+companion_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$companion_schema_query" </dev/null)"
+if [[ "$companion_schema_ready" != "true" && "$companion_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-035-companion-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "陪伴账务尚未应用 035，备份并校验后迁移。"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "035 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/035-companion.sql
+  companion_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$companion_schema_query" </dev/null)"
+  [[ "$companion_schema_ready" == "true" || "$companion_schema_ready" == "t" ]] || { echo "035 陪伴账务迁移校验失败。" >&2; exit 1; }
+fi
+
 if [[ "$voice_release" == "true" ]]; then
   voice_schema_query="SELECT (to_regclass('voice_codes') IS NOT NULL AND to_regclass('voice_sessions') IS NOT NULL AND to_regclass('voice_worker_sessions') IS NOT NULL AND to_regclass('voice_worker_events') IS NOT NULL AND to_regclass('voice_request_limits') IS NOT NULL AND to_regclass('voice_admin_audit') IS NOT NULL AND to_regclass('voice_one_fixed_per_user') IS NOT NULL AND to_regclass('voice_one_temporary_per_browser') IS NOT NULL AND to_regclass('voice_one_live_session_per_code') IS NOT NULL)::text"
   voice_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$voice_schema_query" </dev/null)"

@@ -83,11 +83,11 @@ function AnnouncementDialog({ announcement, onAcknowledged }: { announcement: Cu
 export function AnnouncementPrompt() {
   const pathname = usePathname();
   const [announcement, setAnnouncement] = useState<CurrentAnnouncement | null>(null);
-  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio");
+  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio") || pathname === "/companion";
   const visible = useModalPriority(MODAL_PRIORITY.announcement, Boolean(announcement) && !disabled);
 
   useEffect(() => {
-    if (pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio")) return;
+    if (disabled) return;
     const controller = new AbortController();
     void fetch("/api/announcements/current", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -97,7 +97,7 @@ export function AnnouncementPrompt() {
       .then((payload) => { if (!controller.signal.aborted && payload?.announcement) setAnnouncement(payload.announcement); })
       .catch(() => {});
     return () => controller.abort();
-  }, [pathname]);
+  }, [pathname, disabled]);
 
   return announcement && visible ? <AnnouncementDialog announcement={announcement} onAcknowledged={() => setAnnouncement(null)} /> : null;
 }

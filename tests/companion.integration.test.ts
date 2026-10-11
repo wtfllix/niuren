@@ -1,0 +1,516 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:net";
+import { randomUUID } from "node:crypto";
+import EmbeddedPostgres from "embedded-postgres";
+import { Client, type Pool } from "pg";
+import { NextRequest } from "next/server";
+import type { AccountSession } from "@/lib/account-server";
+import type { DanmuRoomLiveStatus } from "@/lib/danmu/types";
+import { CompanionRepository } from "@/lib/companion/repository";
+
+const mail = vi.hoisted(() => new Map<string, string>());
+const listener = vi.hoisted(() => ({ value: null as DanmuRoomLiveStatus | null }));
+vi.mock("@/lib/auth-mail", () => ({ sendLoginCode: async (email: string, otp: string) => { mail.set(email, otp); } }));
+vi.mock("@/lib/companion/live-status", async (original) => ({
+  ...await original<typeof import("@/lib/companion/live-status")>(),
+  getCompanionLiveAuthority: async () => listener.value,
+}));
+
+let postgres: EmbeddedPostgres;
+let pool: Pool;
+let repository: CompanionRepository;
+let now: Date;
+let accounts: typeof import("@/lib/account-server");
+let authRoute: typeof import("@/app/api/auth/[...all]/route");
+let statsRoute: typeof import("@/app/api/v1/companion/stats/route");
+let createRoute: typeof import("@/app/api/v1/companion/sessions/route");
+let heartbeatRoute: typeof import("@/app/api/v1/companion/sessions/[id]/heartbeat/route");
+let endRoute: typeof import("@/app/api/v1/companion/sessions/[id]/end/route");
+let accountNumber = 0;
+const origin = "http://localhost:3000";
+const base = "/api/v1/companion";
+const t0 = new Date("2026-10-10T04:00:00Z");
+const advance = (seconds: number) => { now = new Date(+now + seconds * 1000); };
+const authority = (status: DanmuRoomLiveStatus["status"] = "live"): DanmuRoomLiveStatus => ({
+  roomId: "12345678-1234-4234-8234-123456789012", externalRoomId: "116864", status,
+  observedAt: new Date(+now - 1000).toISOString(), validUntil: new Date(+now + 120_000).toISOString(),
+  liveStartedAt: null, source: "m.huya.com:HNF_GLOBAL_INIT",
+});
+
+beforeAll(async () => {
+  const socket = createServer();
+  await new Promise<void>((resolve, reject) => { socket.once("error", reject); socket.listen(0, "127.0.0.1", resolve); });
+  const port = (socket.address() as { port: number }).port;
+  await new Promise<void>((resolve) => socket.close(() => resolve()));
+  postgres = new EmbeddedPostgres({ databaseDir: await mkdtemp(join(tmpdir(), "niuren-companion-")), port,
+    user: "postgres", password: "test-only-password", persistent: false, onLog: () => {}, onError: () => {} });
+  await postgres.initialise();
+  await postgres.start();
+  vi.stubEnv("AUTH_ENABLED", "true");
+  vi.stubEnv("DATABASE_URL", `postgresql://postgres:test-only-password@127.0.0.1:${port}/postgres`);
+  vi.stubEnv("DATABASE_SSL", "false");
+  vi.stubEnv("BETTER_AUTH_SECRET", "integration-only-companion-auth-secret-2026");
+  vi.stubEnv("BETTER_AUTH_URL", origin);
+  vi.stubEnv("RATING_COOKIE_SECRET", "integration-only-companion-rating-secret-2026");
+  pool = (await import("@/lib/database")).getDatabasePool()!;
+  for (const file of (await readdir("deploy/postgres")).filter((file) => file.endsWith(".sql")).sort()) {
+    await pool.query(await readFile(join("deploy/postgres", file), "utf8"));
+  }
+  accounts = await import("@/lib/account-server");
+  authRoute = await import("@/app/api/auth/[...all]/route");
+  statsRoute = await import("@/app/api/v1/companion/stats/route");
+  createRoute = await import("@/app/api/v1/companion/sessions/route");
+  heartbeatRoute = await import("@/app/api/v1/companion/sessions/[id]/heartbeat/route");
+  endRoute = await import("@/app/api/v1/companion/sessions/[id]/end/route");
+  vi.spyOn(await import("@/lib/companion/server"), "companionRepository").mockImplementation(() => repository);
+}, 60_000);
+
+beforeEach(async () => {
+  now = new Date(t0);
+  listener.value = authority();
+  mail.clear();
+  global.niurenCompanionLimits?.clear();
+  await pool.query("TRUNCATE auth_identity_ids,auth_audit_events,auth_request_limits,auth_rate_limits,auth_verifications RESTART IDENTITY CASCADE");
+  repository = new CompanionRepository(pool, async () => new Date(now));
+});
+afterAll(async () => {
+  vi.restoreAllMocks();
+  let drain: Client | undefined;
+  try {
+    if (pool) {
+      drain = new Client({ connectionString: pool.options.connectionString });
+      await drain.connect();
+      await pool.end();
+      // pg Pool.end may resolve before the backend/socket teardown completes.
+      // Wait for the actual test connections to disappear before stopping Postgres.
+      let remaining = 1;
+      for (let attempt = 0; attempt < 100 && remaining; attempt++) {
+        remaining = (await drain.query<{ n: number }>(
+          "SELECT COUNT(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND backend_type='client backend' AND pid<>pg_backend_pid()",
+        )).rows[0].n;
+        if (remaining) await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(remaining, "companion test connections must finish closing").toBe(0);
+    }
+  } finally {
+    global.niurenDatabasePool = undefined;
+    await drain?.end();
+    await postgres?.stop();
+    vi.unstubAllEnvs();
+  }
+}, 30_000);
+
+function request(path: string, body?: object, cookie = "") {
+  return new NextRequest(`${origin}${path}`, { method: body ? "POST" : "GET",
+    headers: { origin, "content-type": "application/json", "x-real-ip": "127.0.0.1", cookie },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+async function login() {
+  const email = `companion-${++accountNumber}@example.com`;
+  const jar = new Map<string, string>();
+  for (const [path, body] of [
+    ["email-otp/send-verification-otp", { email, type: "sign-in" }],
+    ["sign-in/email-otp", { email, get otp() { return mail.get(email); } }],
+  ] as const) {
+    const cookie = [...jar].map(([key, value]) => `${key}=${value}`).join("; ");
+    const response = await authRoute.POST(request(`/api/auth/${path}`, body, cookie), { params: Promise.resolve({ all: path.split("/") }) });
+    expect(response.status, await response.clone().text()).toBe(200);
+    for (const header of response.headers.getSetCookie()) {
+      const [entry] = header.split(";");
+      const separator = entry.indexOf("=");
+      jar.set(entry.slice(0, separator), entry.slice(separator + 1));
+    }
+  }
+  const cookie = [...jar].map(([key, value]) => `${key}=${value}`).join("; ");
+  return { cookie, session: await accounts.requireAccount(new Headers({ cookie })) };
+}
+const context = (id: string) => ({ params: Promise.resolve({ id }) });
+const create = (session: AccountSession, key = randomUUID(), value = authority()) => repository.createSession(session, key, value);
+const heartbeat = (session: AccountSession, id: string, seq: number, value: DanmuRoomLiveStatus | null = authority()) => repository.heartbeat(session, id, seq, value);
+const storedStats = async () => (await pool.query("SELECT * FROM user_companion_stats")).rows[0];
+const ledger = async () => (await pool.query("SELECT * FROM companion_points_ledger ORDER BY id")).rows;
+
+describe("companion PostgreSQL sessions and accounting", () => {
+  it("initializes first presence, retries the same creation key, and preserves a recent cursor for a new window", async () => {
+    const { session } = await login();
+    const key = randomUUID();
+    const first = await create(session, key);
+    expect(first).toMatchObject({ ackSeq: 0, liveStatus: "live", stats: { totalCompanionSeconds: 0, availablePoints: 0 } });
+    advance(10);
+    expect((await create(session, key)).sessionId).toBe(first.sessionId);
+    const second = await create(session);
+    expect(second.sessionId).not.toBe(first.sessionId);
+    expect((await storedStats()).presence_cursor_at).toEqual(t0);
+    expect((await pool.query("SELECT COUNT(*)::int AS n FROM companion_sessions")).rows[0].n).toBe(2);
+    advance(20);
+    expect((await heartbeat(session, second.sessionId, 1)).creditedSeconds).toBe(30);
+  });
+
+  it("serializes concurrent creation retries into one session", async () => {
+    const { session } = await login();
+    const key = randomUUID();
+    const results = await Promise.all(Array.from({ length: 20 }, () => create(session, key)));
+    expect(new Set(results.map((result) => result.sessionId)).size).toBe(1);
+  });
+
+  it("resets stale or status-changing creation baselines, but a retried create never advances them", async () => {
+    const { session } = await login();
+    const key = randomUUID();
+    await create(session, key);
+    advance(30);
+    await create(session, randomUUID(), authority("offline"));
+    expect(await storedStats()).toMatchObject({ presence_status: "offline", total_companion_seconds: "0" });
+    advance(30);
+    await create(session, key, authority());
+    expect((await storedStats()).presence_status).toBe("offline");
+    advance(76);
+    await create(session);
+    expect((await storedStats()).presence_cursor_at).toEqual(now);
+    expect((await storedStats()).presence_status).toBe("live");
+  });
+
+  it("interleaves two devices using user presence rather than per-session duration", async () => {
+    const { session } = await login();
+    const a = await create(session);
+    const b = await create(session);
+    advance(20);
+    expect((await heartbeat(session, a.sessionId, 1)).creditedSeconds).toBe(20);
+    advance(10);
+    expect((await heartbeat(session, b.sessionId, 1)).creditedSeconds).toBe(10);
+    advance(30);
+    const result = await heartbeat(session, a.sessionId, 2);
+    expect(result.stats.totalCompanionSeconds).toBe(60);
+    expect(result.earnedPoints).toBe(1);
+  });
+
+  it("100 concurrent sessions at +30 seconds credit only 30 seconds", async () => {
+    const { session } = await login();
+    const sessions = await Promise.all(Array.from({ length: 100 }, () => create(session)));
+    advance(30);
+    const responses = await Promise.all(sessions.map((value) => heartbeat(session, value.sessionId, 1)));
+    expect(responses.reduce((sum, value) => sum + value.creditedSeconds, 0)).toBe(30);
+    expect(await storedStats()).toMatchObject({ total_companion_seconds: "30", point_remainder_seconds: 30 });
+    expect((await pool.query("SELECT SUM(last_heartbeat_seq)::text AS n FROM companion_sessions")).rows[0].n).toBe("100");
+    expect(await ledger()).toHaveLength(0);
+  }, 15_000);
+
+  it("does not block a different user when one user's stats row is locked", async () => {
+    const a = await login();
+    const b = await login();
+    const aSession = await create(a.session);
+    const bSession = await create(b.session);
+    const lock = await pool.connect();
+    try {
+      await lock.query("BEGIN");
+      await lock.query("SELECT * FROM user_companion_stats WHERE user_id=$1 FOR UPDATE", [a.session.user.id]);
+      advance(30);
+      const result = await heartbeat(b.session, bSession.sessionId, 1);
+      expect(result.creditedSeconds).toBe(30);
+    } finally { await lock.query("ROLLBACK"); lock.release(); }
+    expect((await heartbeat(a.session, aSession.sessionId, 1)).creditedSeconds).toBe(30);
+  });
+
+  it.each(["offline", "unknown"] as const)("keeps %s heartbeats at zero and establishes LIVE without backfill", async (status) => {
+    const { session } = await login();
+    const value = await create(session, randomUUID(), authority(status));
+    advance(30);
+    const zero = await heartbeat(session, value.sessionId, 1, authority(status));
+    expect(zero).toMatchObject({ companionActive: false, creditedSeconds: 0, earnedPoints: 0, ackSeq: 1 });
+    expect((await storedStats()).presence_cursor_at).toEqual(now);
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 2)).creditedSeconds).toBe(0);
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 3)).creditedSeconds).toBe(30);
+  });
+
+  it.each(["offline", "unknown"] as const)("LIVE -> %s discards the uncertain boundary", async (status) => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 1, authority(status))).creditedSeconds).toBe(0);
+    expect((await storedStats()).presence_status).toBe(status);
+  });
+
+  it("does not credit a gap over 75 seconds, then resumes from the new baseline", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(76);
+    expect((await heartbeat(session, value.sessionId, 1)).creditedSeconds).toBe(0);
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 2)).creditedSeconds).toBe(30);
+  });
+
+  it("duplicate seq neither credits again nor consumes pending user time; old/skipped seq conflict", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(60);
+    expect((await heartbeat(session, value.sessionId, 1)).earnedPoints).toBe(1);
+    const cursor = (await storedStats()).presence_cursor_at;
+    advance(30);
+    const duplicate = await heartbeat(session, value.sessionId, 1);
+    expect(duplicate).toMatchObject({ ackSeq: 1, creditedSeconds: 0, earnedPoints: 0 });
+    expect((await storedStats()).presence_cursor_at).toEqual(cursor);
+    expect(await ledger()).toHaveLength(1);
+    await expect(heartbeat(session, value.sessionId, 3)).rejects.toMatchObject({ status: 409, code: "COMPANION_SEQ_CONFLICT", ackSeq: 1 });
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 2)).creditedSeconds).toBe(60);
+    await expect(heartbeat(session, value.sessionId, 1)).rejects.toMatchObject({ status: 409, code: "COMPANION_SEQ_CONFLICT", ackSeq: 2 });
+    expect(await ledger()).toHaveLength(2);
+  });
+
+  it("concurrent same-seq retries commit one credit", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(60);
+    const results = await Promise.all(Array.from({ length: 20 }, () => heartbeat(session, value.sessionId, 1)));
+    expect(results.reduce((sum, value) => sum + value.creditedSeconds, 0)).toBe(60);
+    expect(await ledger()).toHaveLength(1);
+  });
+
+  it("75 seconds earns one point and keeps remainder 15", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(75);
+    const result = await heartbeat(session, value.sessionId, 1);
+    expect(result).toMatchObject({ earnedPoints: 1, creditedSeconds: 75 });
+    expect(await storedStats()).toMatchObject({ point_remainder_seconds: 15, available_points: "1", lifetime_earned_points: "1" });
+    expect((await ledger())[0]).toMatchObject({ amount: "1", balance_after: "1", reference_id: `${value.sessionId}:heartbeat:1`, rule_version: 1 });
+  });
+
+  it("45 remainder + 30 seconds earns one point; a later 75-second settlement earns two in one entry", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(45);
+    expect((await heartbeat(session, value.sessionId, 1)).earnedPoints).toBe(0);
+    expect(await ledger()).toHaveLength(0);
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 2)).earnedPoints).toBe(1);
+    expect((await storedStats()).point_remainder_seconds).toBe(15);
+    advance(30);
+    await heartbeat(session, value.sessionId, 3);
+    advance(75);
+    expect((await heartbeat(session, value.sessionId, 4)).earnedPoints).toBe(2);
+    const entries = await ledger();
+    expect(entries.map((entry) => entry.amount)).toEqual(["1", "2"]);
+    expect(entries[1].balance_after).toBe("3");
+    expect(await storedStats()).toMatchObject({ available_points: "3", lifetime_earned_points: "3" });
+  });
+
+  it("splits midnight seconds and assigns points by threshold completion date", async () => {
+    now = new Date("2026-10-10T23:59:15+08:00");
+    const { session } = await login();
+    const value = await create(session);
+    advance(30); // remainder 30, 23:59:45
+    await heartbeat(session, value.sessionId, 1);
+    advance(30); // remaining 15 seconds to midnight + 15 seconds today
+    const result = await heartbeat(session, value.sessionId, 2);
+    expect(result.stats).toMatchObject({ todayCompanionSeconds: 15, todayEarnedPoints: 1, totalCompanionSeconds: 60 });
+    const daily = (await pool.query("SELECT companion_date::text,companion_seconds,earned_points FROM user_companion_daily ORDER BY companion_date")).rows;
+    expect(daily).toEqual([
+      { companion_date: "2026-10-10", companion_seconds: 45, earned_points: "0" },
+      { companion_date: "2026-10-11", companion_seconds: 15, earned_points: "1" },
+    ]);
+  });
+
+  it("downgrades expired authority inside the transaction and accepts failed listener as UNKNOWN", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    const expired = { ...authority(), validUntil: new Date(+now + 30_000).toISOString() };
+    advance(30);
+    expect(await heartbeat(session, value.sessionId, 1, expired)).toMatchObject({ liveStatus: "unknown", creditedSeconds: 0 });
+    advance(30);
+    expect(await heartbeat(session, value.sessionId, 2, null)).toMatchObject({ liveStatus: "unknown", creditedSeconds: 0 });
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 3)).creditedSeconds).toBe(0);
+  });
+
+  it("ledger duplicate rolls back stats, daily, cursor, and session seq", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    await pool.query("INSERT INTO companion_points_ledger(user_id,amount,type,source,reference_id,rule_version,balance_after) VALUES($1,1,'earn','companion',$2,1,1)", [session.user.id, `${value.sessionId}:heartbeat:1`]);
+    advance(60);
+    await expect(heartbeat(session, value.sessionId, 1)).rejects.toMatchObject({ code: "23505" });
+    expect(await storedStats()).toMatchObject({ total_companion_seconds: "0", presence_cursor_at: t0, available_points: "0" });
+    expect((await pool.query("SELECT last_heartbeat_seq FROM companion_sessions")).rows[0].last_heartbeat_seq).toBe("0");
+    expect((await pool.query("SELECT * FROM user_companion_daily")).rows).toHaveLength(0);
+  });
+
+  it("rechecks authority expiry after waiting for the user's database row lock", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    const snapshot = { ...authority(), validUntil: new Date(+now + 30_000).toISOString() };
+    const lock = await pool.connect();
+    try {
+      await lock.query("BEGIN");
+      await lock.query("SELECT * FROM user_companion_stats WHERE user_id=$1 FOR UPDATE", [session.user.id]);
+      const pending = heartbeat(session, value.sessionId, 1, snapshot);
+      advance(30);
+      await lock.query("COMMIT");
+      expect(await pending).toMatchObject({ liveStatus: "unknown", creditedSeconds: 0, ackSeq: 1 });
+    } finally { await lock.query("ROLLBACK"); lock.release(); }
+  });
+
+  it("unsafe API totals fail before COMMIT and roll back settlement", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    await pool.query("UPDATE user_companion_stats SET total_companion_seconds=9007199254740990 WHERE user_id=$1", [session.user.id]);
+    advance(30);
+    await expect(heartbeat(session, value.sessionId, 1)).rejects.toThrow("安全整数");
+    expect((await storedStats()).total_companion_seconds).toBe("9007199254740990");
+    expect((await pool.query("SELECT last_heartbeat_seq FROM companion_sessions")).rows[0].last_heartbeat_seq).toBe("0");
+  });
+
+  it("ends idempotently without tail credit and rejects subsequent heartbeat", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(30);
+    await heartbeat(session, value.sessionId, 1);
+    advance(10);
+    const ended = await repository.endSession(session, value.sessionId);
+    advance(10);
+    expect(await repository.endSession(session, value.sessionId)).toEqual(ended);
+    expect((await storedStats()).total_companion_seconds).toBe("30");
+    await expect(heartbeat(session, value.sessionId, 2)).rejects.toMatchObject({ status: 409, code: "COMPANION_SESSION_ENDED" });
+  });
+
+  it("keeps independent lifetime/available balances and account deletion cascades all accounting", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    await pool.query("UPDATE user_companion_stats SET lifetime_earned_points=10,available_points=3 WHERE user_id=$1", [session.user.id]);
+    advance(60);
+    const result = await heartbeat(session, value.sessionId, 1);
+    expect(result.stats).toMatchObject({ lifetimeEarnedPoints: 11, availablePoints: 4 });
+    expect((await ledger())[0].balance_after).toBe("4");
+    await accounts.deleteAccount(session);
+    for (const table of ["user_companion_stats", "user_companion_daily", "companion_sessions", "companion_points_ledger"]) {
+      expect((await pool.query(`SELECT * FROM ${table}`)).rows).toHaveLength(0);
+    }
+  });
+
+  it.each(["ban", "delete", "revoke"] as const)("coordinates a %s lifecycle race and leaves no orphan accounting", async (action) => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(60);
+    const lifecycle = await pool.connect();
+    let pending: Promise<unknown> | undefined;
+    try {
+      await lifecycle.query("BEGIN");
+      await lifecycle.query("SELECT pg_advisory_xact_lock(731126,11)");
+      pending = heartbeat(session, value.sessionId, 1).then(() => "unexpected success", (error) => error);
+      if (action === "ban") await lifecycle.query("UPDATE auth_users SET banned=TRUE WHERE id=$1", [session.user.id]);
+      else if (action === "delete") await lifecycle.query("DELETE FROM auth_users WHERE id=$1", [session.user.id]);
+      else await lifecycle.query('DELETE FROM auth_sessions WHERE "userId"=$1', [session.user.id]);
+      await lifecycle.query("COMMIT");
+      expect(await pending).toMatchObject({ status: 401 });
+    } finally { await lifecycle.query("ROLLBACK"); lifecycle.release(); }
+    expect(await ledger()).toHaveLength(0);
+    if (action === "delete") {
+      expect((await pool.query("SELECT * FROM user_companion_stats")).rows).toHaveLength(0);
+      expect((await pool.query("SELECT * FROM companion_sessions")).rows).toHaveLength(0);
+    } else expect((await storedStats()).total_companion_seconds).toBe("0");
+  });
+});
+
+describe("companion authenticated Route Handlers", () => {
+  it("returns anonymous stats without writes; all anonymous POSTs are 401", async () => {
+    const response = await statsRoute.GET(request(`${base}/stats`));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({ user: null, stats: null });
+    expect((await createRoute.POST(request(`${base}/sessions`, { creationKey: randomUUID() }))).status).toBe(401);
+    const id = randomUUID();
+    expect((await heartbeatRoute.POST(request(`${base}/sessions/${id}/heartbeat`, { seq: 1 }), context(id))).status).toBe(401);
+    expect((await endRoute.POST(request(`${base}/sessions/${id}/end`, {}), context(id))).status).toBe(401);
+    expect((await pool.query("SELECT * FROM user_companion_stats")).rows).toHaveLength(0);
+  });
+
+  it("uses existing avatar/name/display honor; reading an unused account creates no companion rows", async () => {
+    const user = await login();
+    await pool.query("UPDATE auth_users SET name='牛崽',image='/api/account/avatar/example' WHERE id=$1", [user.session.user.id]);
+    await pool.query("INSERT INTO user_honor_display(user_id,honor_id,slot) VALUES($1,'first_resident',1)", [user.session.user.id]);
+    const response = await statsRoute.GET(request(`${base}/stats`, undefined, user.cookie));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ user: { id: user.session.user.id, name: "牛崽", avatarUrl: "/api/account/avatar/example", honor: { id: "first_resident" } },
+      stats: { todayCompanionSeconds: 0, totalCompanionSeconds: 0, todayEarnedPoints: 0, lifetimeEarnedPoints: 0, availablePoints: 0 } });
+    expect((await pool.query("SELECT * FROM user_companion_stats")).rows).toHaveLength(0);
+    expect((await pool.query("SELECT * FROM companion_sessions")).rows).toHaveLength(0);
+  });
+
+  it("serves create, heartbeat, seq conflicts and end with private no-store", async () => {
+    const user = await login();
+    const key = randomUUID();
+    const response = await createRoute.POST(request(`${base}/sessions`, { creationKey: key }, user.cookie));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const created = await response.json();
+    advance(30);
+    listener.value = authority();
+    const beat = await heartbeatRoute.POST(request(`${base}/sessions/${created.sessionId}/heartbeat`, { seq: 1 }, user.cookie), context(created.sessionId));
+    expect(beat.headers.get("cache-control")).toBe("private, no-store");
+    expect(await beat.json()).toMatchObject({ ackSeq: 1, creditedSeconds: 30, liveStatus: "live" });
+    const conflict = await heartbeatRoute.POST(request(`${base}/sessions/${created.sessionId}/heartbeat`, { seq: 3 }, user.cookie), context(created.sessionId));
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ code: "COMPANION_SEQ_CONFLICT", ackSeq: 1 });
+    const end = await endRoute.POST(request(`${base}/sessions/${created.sessionId}/end`, {}, user.cookie), context(created.sessionId));
+    expect(end.status).toBe(200);
+    expect(end.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("listener unavailable still accepts heartbeats conservatively as UNKNOWN", async () => {
+    const user = await login();
+    const value = await create(user.session);
+    listener.value = null;
+    advance(30);
+    const response = await heartbeatRoute.POST(request(`${base}/sessions/${value.sessionId}/heartbeat`, { seq: 1 }, user.cookie), context(value.sessionId));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ liveStatus: "unknown", companionActive: false, creditedSeconds: 0, earnedPoints: 0, ackSeq: 1 });
+  });
+
+  it("creates an UNKNOWN baseline on listener failure and retries an ended creation without reopening it", async () => {
+    const user = await login();
+    listener.value = null;
+    const key = randomUUID();
+    const response = await createRoute.POST(request(`${base}/sessions`, { creationKey: key }, user.cookie));
+    expect(response.status).toBe(200);
+    const value = await response.json();
+    expect(value).toMatchObject({ liveStatus: "unknown", companionActive: false });
+    expect((await storedStats()).presence_status).toBe("unknown");
+    await repository.endSession(user.session, value.sessionId);
+    advance(76);
+    listener.value = authority();
+    const retried = await createRoute.POST(request(`${base}/sessions`, { creationKey: key }, user.cookie));
+    expect(await retried.json()).toMatchObject({ sessionId: value.sessionId, companionActive: false, endedAt: t0.toISOString() });
+    expect((await storedStats()).presence_cursor_at).toEqual(t0);
+  });
+
+  it("rejects foreign ownership, strict-body money/time fields, Origin, content type, size, and invalid IDs", async () => {
+    const user = await login();
+    const other = await login();
+    const value = await create(user.session);
+    for (const suffix of ["heartbeat", "end"]) {
+      const body = suffix === "heartbeat" ? { seq: 1 } : {};
+      const req = request(`${base}/sessions/${value.sessionId}/${suffix}`, body, other.cookie);
+      const result = suffix === "heartbeat" ? await heartbeatRoute.POST(req, context(value.sessionId)) : await endRoute.POST(req, context(value.sessionId));
+      expect(result.status).toBe(404);
+    }
+    for (const field of ["addSeconds", "watchedSeconds", "points", "isLive", "userId", "room_id"]) {
+      expect((await heartbeatRoute.POST(request(`${base}/sessions/${value.sessionId}/heartbeat`, { seq: 1, [field]: 30 }, user.cookie), context(value.sessionId))).status).toBe(400);
+    }
+    const foreign = request(`${base}/sessions`, { creationKey: randomUUID() }, user.cookie);
+    foreign.headers.set("origin", "https://foreign.example");
+    expect((await createRoute.POST(foreign)).status).toBe(403);
+    foreign.headers.delete("origin");
+    expect((await createRoute.POST(foreign)).status).toBe(403);
+    const text = request(`${base}/sessions`, { creationKey: randomUUID() }, user.cookie);
+    text.headers.set("content-type", "text/plain");
+    expect((await createRoute.POST(text)).status).toBe(415);
+    expect((await createRoute.POST(request(`${base}/sessions`, { creationKey: "x".repeat(2000) }, user.cookie))).status).toBe(413);
+    expect((await createRoute.POST(request(`${base}/sessions`, { creationKey: randomUUID(), roomId: "other" }, user.cookie))).status).toBe(400);
+    expect((await heartbeatRoute.POST(request(`${base}/sessions/bad/heartbeat`, { seq: 1 }, user.cookie), context("bad"))).status).toBe(400);
+    expect((await storedStats()).total_companion_seconds).toBe("0");
+  });
+});

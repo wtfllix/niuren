@@ -2,6 +2,7 @@ import {
   safeDecimalNumber,
   upstreamCountsSchema,
   upstreamRoomsSchema,
+  upstreamRoomLiveStatusSchema,
   upstreamMessagesSchema,
   upstreamRealtimeTopMessagesSchema,
   upstreamSessionsSchema,
@@ -17,6 +18,7 @@ import type {
   DanmuCountsResponse,
   DanmuDayTopMessagesResponse,
   DanmuLiveResponse,
+  DanmuRoomLiveStatus,
   DanmuRecentMessagesResponse,
   DanmuRealtimeTopMessagesResponse,
   DanmuScope,
@@ -123,6 +125,23 @@ async function getRoomId() {
   const key = roomCacheKey(getConfiguration());
   if (cachedRoomId?.key === key && cachedRoomId.expiresAt > Date.now()) return cachedRoomId.id;
   return (await getRoom()).id;
+}
+
+/** Platform authority, separate from getDanmuLive's collector runtime status. */
+export async function getDanmuRoomLiveStatus(externalRoomId: string): Promise<DanmuRoomLiveStatus> {
+  if (getConfiguration().externalRoomId !== externalRoomId) {
+    throw new DanmuApiError("ROOM_MISMATCH", "直播状态目标房间不匹配");
+  }
+  const roomId = await getRoomId();
+  const value = await requestUpstream(`/api/v1/rooms/${encodeURIComponent(roomId)}/live-status`, upstreamRoomLiveStatusSchema);
+  if (value.room_id !== roomId || value.external_room_id !== externalRoomId) {
+    throw new DanmuApiError("ROOM_MISMATCH", "监听器返回的直播状态房间不匹配");
+  }
+  return {
+    roomId: value.room_id, externalRoomId: value.external_room_id, status: value.status,
+    observedAt: value.observed_at, validUntil: value.valid_until,
+    liveStartedAt: value.live_started_at, source: value.source,
+  };
 }
 
 function liveStatus(status: string): DanmuLiveResponse["room"]["liveStatus"] {

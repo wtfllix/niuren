@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `034` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `035` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -28,6 +28,7 @@
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
 | 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/map-experience.tsx`, `china-map.tsx`, `location-modal.tsx`, `province-detail.tsx`; `data/niuzai-map/china-paths.ts`, `location-options.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
+| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；`app/companion/companion.css`；独立窄屏工具 |
 | 虎牙直播嵌入测试 | `app/test/huya/page.tsx` | 页面自身；样式 `app/test/huya/huya.module.css`；`next.config.ts` 仅为此页放行虎牙 iframe |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
@@ -189,6 +190,18 @@ Server logic: `lib/danmu-hot-server.ts`, `lib/danmu-hot-content.ts`, `lib/danmu-
 Admin page/API: `app/manage/danmu-hot/page.tsx` -> `components/danmu-hot-manager.tsx` -> `app/api/manage/danmu-hot/route.ts`。运营说明另见 `docs/DANMU_CURATION.md`。
 
 Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-counts.sql`, `012-danmu-hot-windows.sql`。
+
+### Companion V1
+
+- `/companion` -> `components/companion/companion-experience.tsx`，样式 `app/companion/companion.css`；独立 shell 隐藏常规导航、音乐和公告。`companion-profile.tsx` 复用账号登录弹窗；用 1m/5m/10m 选项卡切换 `companion-danmu-section.tsx`，各榜直接显示接口已有的最多 Top 10，容器内部滚动并复制原文。页面按窗口高度固定，底部牛崽区域始终可见。
+- `components/companion/use-companion.ts` -> `lib/companion/browser-client.ts`：session creationKey、串行 seq/重试、30 秒 heartbeat（hidden 不暂停）、展示用计时；2 秒榜单 polling（hidden 暂停），错误互不影响。单元测试 `tests/companion-browser-client.test.ts`；浏览器验证 `npm run test:companion-ui`，可用 `COMPANION_UI_URL` 指定预览地址。
+- 展示映射 `components/companion/companion-presentation.ts`：今日陪伴秒数格式化为自然语言、既有状态映射与牛崽文案。登录态身份条保留头像/昵称、内联展示勋章、状态与今日反馈；累计时长和积分保留在数据层，退出顶部常驻展示。测试 `tests/companion-presentation.test.ts`。
+- `/api/v1/companion/stats` 公开读取可选账号，`sessions`、`sessions/[id]/heartbeat`、`sessions/[id]/end` 为登录用户写入。
+- `lib/companion/server.ts` 组合现有账号资料、头像和展示勋章；`repository.ts` 复用 pg 事务、账号生命周期共享锁，按用户 stats -> session 的顺序取得行锁。
+- `live-status.ts` 为所有用户共享 5 秒缓存与 single-flight -> `lib/danmu/client.ts` 的 `getDanmuRoomLiveStatus()` -> 监听器 `/api/v1/rooms/:id/live-status`。不使用旧 `/api/v1/danmu/live` 的 collector 状态。
+- `config.ts` 集中定义 116864、30 秒心跳、75 秒最大 gap、60 秒一积分和规则版本；`accounting.ts` 复用上海日期 helper，分配每日秒数与门槛完成日的积分；`http.ts` / `rate-limits.ts` 负责 strict body、Origin 和独立进程限流。
+- 数据库 `deploy/postgres/035-companion.sql`：`user_companion_stats`、`user_companion_daily`、`companion_sessions`、`companion_points_ledger`；用户级 presence cursor 防多设备重复累计，session seq 和 creation key 防重。
+- Nginx 精确方法白名单位于 `deploy/nginx/niuren.conf.example`，个人响应全部 private/no-store；Compose 初始化与发布脚本接入 035。测试为 `tests/companion*.test.ts`；规则与部署注意见 `docs/COMPANION_BACKEND.md`。
 
 ### Streamer mobile studio
 

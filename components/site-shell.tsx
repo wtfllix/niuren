@@ -15,14 +15,17 @@ export function SiteShell({
   music: React.ReactNode;
   footer: React.ReactNode;
 }) {
-  const studioMode = usePathname().startsWith("/danmu/studio");
+  const pathname = usePathname();
+  const studioMode = pathname.startsWith("/danmu/studio");
+  const companionMode = pathname === "/companion";
+  const toolMode = studioMode || companionMode;
   return <>
-    {studioMode ? null : header}
-    <main id="main-content" className={`site-main${studioMode ? " is-studio-workspace" : ""}`}>
-      {studioMode ? null : decorations}
+    {toolMode ? null : header}
+    <main id="main-content" className={`site-main${studioMode ? " is-studio-workspace" : ""}${companionMode ? " is-companion-workspace" : ""}`}>
+      {toolMode ? null : decorations}
       {children}
     </main>
-    {studioMode ? null : music}
-    {studioMode ? null : footer}
+    {toolMode ? null : music}
+    {toolMode ? null : footer}
   </>;
 }

@@ -1,6 +1,16 @@
 export type DanmuScope = "session" | "day" | "3d" | "7d" | "30d";
 export type DanmuInterval = "1m" | "5m" | "1h";
 
+export type DanmuRoomLiveStatus = {
+  roomId: string;
+  externalRoomId: string;
+  status: "live" | "offline" | "unknown";
+  observedAt: string | null;
+  validUntil: string | null;
+  liveStartedAt: string | null;
+  source: "m.huya.com:HNF_GLOBAL_INIT";
+};
+
 export type DanmuLiveResponse = {
   enabled: true;
   testMode: boolean;

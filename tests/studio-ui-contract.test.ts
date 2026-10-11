@@ -9,10 +9,11 @@ const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8")
 describe("studio mobile UI contract", () => {
   it("removes public navigation and omits site chrome in studio mode", () => {
     expect(navigation).not.toContain('href: "/danmu/studio"');
-    expect(shell).toContain('usePathname().startsWith("/danmu/studio")');
-    expect(shell).toContain("studioMode ? null : header");
-    expect(shell).toContain("studioMode ? null : music");
-    expect(shell).toContain("studioMode ? null : footer");
+    expect(shell).toContain('pathname.startsWith("/danmu/studio")');
+    expect(shell).toContain("const toolMode = studioMode || companionMode");
+    expect(shell).toContain("toolMode ? null : header");
+    expect(shell).toContain("toolMode ? null : music");
+    expect(shell).toContain("toolMode ? null : footer");
   });
 
   it("submits the Studio login form with same-origin fetch without putting the password in a URL", () => {

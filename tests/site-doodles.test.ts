@@ -12,7 +12,7 @@ describe("shared site decoration", () => {
     expect(layout.match(/<SiteDoodles\s*\/>/g)).toHaveLength(1);
     expect(layout).toContain("decorations={<SiteDoodles />}");
     expect(shell).toMatch(/<main[^>]*className=\{`site-main/);
-    expect(shell).toContain("{studioMode ? null : decorations}");
+    expect(shell).toContain("{toolMode ? null : decorations}");
     expect(home).not.toMatch(/HomeDoodles|SiteDoodles/);
   });
 

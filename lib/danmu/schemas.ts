@@ -19,6 +19,21 @@ export const upstreamRoomSchema = z.object({
 
 export const upstreamRoomsSchema = z.array(upstreamRoomSchema);
 
+export const upstreamRoomLiveStatusSchema = z.object({
+  room_id: z.uuid(),
+  external_room_id: z.string().min(1),
+  status: z.enum(["live", "offline", "unknown"]),
+  observed_at: nullableIsoTime,
+  valid_until: nullableIsoTime,
+  live_started_at: nullableIsoTime,
+  source: z.literal("m.huya.com:HNF_GLOBAL_INIT"),
+}).strict().superRefine((value, context) => {
+  if (value.status !== "unknown" && (!value.observed_at || !value.valid_until
+    || Date.parse(value.valid_until) <= Date.parse(value.observed_at))) {
+    context.addIssue({ code: "custom", message: "直播状态缺少有效的观测时间范围" });
+  }
+});
+
 export const upstreamCountItemSchema = z.object({
   bucket_at: z.string().datetime({ offset: true }),
   message_count: decimalString,
