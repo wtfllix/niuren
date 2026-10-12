@@ -16,9 +16,6 @@ const windows = [
 export function CompanionExperience() {
   const session = useCompanionSession();
   return <div className="companion-experience">
-    <header className="companion-header">
-      <div className="companion-brand"><span aria-hidden="true">🐮</span><h1>三千牛棚 <span>·</span> 直播伴侣</h1></div>
-    </header>
     {session.view.loading || !session.view.user
       ? <CompanionLoginGate view={session.view} retry={session.retry} />
       : <CompanionWorkspace {...session} />}

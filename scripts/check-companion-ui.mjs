@@ -68,7 +68,9 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
   await page.route("**/api/announcements/current", () => { throw new Error("Companion must not poll announcements"); });
   await page.goto(`${baseURL}/companion`, { waitUntil: "networkidle", timeout: 60000 });
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
-  await expect(page.getByRole("heading", { name: "三千牛棚 · 直播伴侣" })).toBeVisible();
+  await expect(page.locator(".companion-header,.companion-brand")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "三千牛棚 · 直播伴侣" })).toHaveCount(0);
+  await expect(page).toHaveTitle("直播伴侣｜三千牛棚");
   if (authenticated && !failStats) {
     await expect(page.locator(".companion-danmu-row")).toHaveCount(30);
     await expect(page.locator(".companion-danmu-row:visible")).toHaveCount(10);
@@ -126,6 +128,64 @@ try {
   await tick(midnight.page, 30_000);
   await expect(midnight.page.getByTestId("broadcast-duration")).toHaveText("本场刚刚开始陪伴");
   await midnight.context.close();
+
+  // Point feedback is driven by authoritative increases, with one replaceable
+  // animation, stable four-digit geometry, and clean DOM after completion.
+  const points = await fixture({ authenticated: true });
+  await fit(points.page, 360);
+  const pointLayout = () => points.page.evaluate(() => Object.fromEntries([
+    ".companion-profile", ".companion-points", ".companion-points-label", ".companion-point-value", ".companion-status", ".companion-user-caption", ".companion-board-intro",
+  ].map((selector) => {
+    const box = document.querySelector(selector).getBoundingClientRect();
+    return [selector, { x: box.x, y: box.y, width: box.width, height: box.height }];
+  })));
+  const originalLayout = await pointLayout();
+  expect(originalLayout[".companion-profile"].y).toBeLessThanOrEqual(12);
+  async function updatePoints(value, delta = 0) {
+    points.state.stats.availablePoints = value;
+    points.state.stats.lifetimeEarnedPoints += delta;
+    points.state.earnedPoints = delta;
+    // Exercise the existing recovery heartbeat without changing its cadence.
+    await points.page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(points.page.getByTestId("available-points")).toHaveText(String(value));
+  }
+  for (const value of [9, 10, 99, 100, 999, 1000, 9999]) {
+    await updatePoints(value);
+    expect(await pointLayout()).toEqual(originalLayout);
+    await expect(points.page.locator(".companion-point-gain")).toHaveCount(0);
+  }
+  for (const [before, after] of [[9, 10], [99, 100], [999, 1000]]) {
+    await updatePoints(before);
+    await updatePoints(after, 1);
+    await expect(points.page.locator(".companion-point-gain")).toHaveText("+1");
+    expect(await pointLayout()).toEqual(originalLayout);
+    await expect(points.page.locator(".companion-point-gain")).toHaveCount(0);
+  }
+  await updatePoints(36);
+  for (const [value, delta] of [[37, 1], [39, 2], [42, 3], [45, 3]]) {
+    await updatePoints(value, delta);
+    await expect(points.page.locator(".companion-point-gain")).toHaveCount(1);
+    await expect(points.page.locator(".companion-point-gain")).toHaveText(`+${delta}`);
+    await expect(points.page.locator(".companion-point-number")).toHaveClass(/is-increasing/);
+    expect(await pointLayout()).toEqual(originalLayout);
+    // Let the CSS animation advance briefly; the next update replaces it.
+    await points.page.waitForTimeout(60);
+  }
+  await expect(points.page.locator(".companion-point-gain")).toHaveCount(0);
+  await expect(points.page.locator(".companion-point-number")).not.toHaveClass(/is-increasing/);
+  await updatePoints(45); // Repeat a snapshot; never replay its reward.
+  await expect(points.page.locator(".companion-point-gain")).toHaveCount(0);
+  await updatePoints(44); // Spending/negative changes must not look like earning.
+  await expect(points.page.locator(".companion-point-gain")).toHaveCount(0);
+  await points.page.emulateMedia({ reducedMotion: "reduce" });
+  await updatePoints(46, 2);
+  await expect(points.page.locator(".companion-point-gain")).toHaveCount(0);
+  await points.page.emulateMedia({ reducedMotion: "no-preference" });
+  await points.page.screenshot({ path: `${output}/points-360.png`, animations: "disabled" });
+  await expect(points.page.locator(".companion-status")).toContainText("陪伴中");
+  await expect(points.page.getByTestId("broadcast-duration")).toContainText("本场已经一起待了");
+  await expect(points.page.locator(".companion-danmu-row:visible")).toHaveCount(10);
+  await points.context.close();
 
   // Guests see only the login gate; opening/closing the dialog does not start work.
   const guest = await fixture();
@@ -227,8 +287,9 @@ try {
     const value = await fixture({ authenticated: true, status, scale });
     await expect(value.page.locator(".companion-status")).toContainText({ live: "陪伴中", offline: "等待开播", unknown: "今天也一起待着" }[status]);
     await expect(value.page.getByLabel("常来坐坐", { exact: true })).toHaveCount(1);
-    await expect(value.page.getByTestId("available-points")).toHaveCount(0);
-    await expect(value.page.locator(".companion-profile")).not.toContainText(/NIU|累计陪伴|今日获得|00:00:00|8,280/);
+    await expect(value.page.getByTestId("available-points")).toHaveText("8280");
+    await expect(value.page.locator(".companion-point-gain")).toHaveCount(0);
+    await expect(value.page.locator(".companion-profile")).not.toContainText(/NIU|累计陪伴|今日获得|00:00:00/);
     await expect(value.page.locator(".companion-cow")).toContainText({ live: "今天也一起看吧", offline: "我先在这里等着", unknown: "留个位置，一起长大" }[status]);
     await expect(value.page.locator(".companion-cow")).not.toContainText(/正在准备中|分钟|积分/);
     await expect(value.page.locator(".companion-header .companion-status")).toHaveCount(0);
@@ -267,6 +328,8 @@ try {
   await expect.poll(() => presence.state.sequences).toEqual([1]);
   expect(presence.state.topRequests).toBe(topBeforeHidden);
   presence.state.earnedPoints = 2;
+  presence.state.stats.availablePoints += 2;
+  presence.state.stats.lifetimeEarnedPoints += 2;
   await presence.page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" }); document.dispatchEvent(new Event("visibilitychange")); });
   await expect.poll(() => presence.state.topRequests).toBe(topBeforeHidden + 1);
   // Persisted pagehide must not end the session; page close/navigation should.
@@ -278,10 +341,11 @@ try {
   await expect.poll(() => presence.state.sequences).toEqual([1, 2]);
   await tick(presence.page, 5000);
   await expect.poll(() => presence.state.sequences).toEqual([1, 2, 2]);
-  await expect(presence.page.getByText("+2 陪伴积分", { exact: true })).toBeVisible();
+  await expect(presence.page.locator(".companion-point-gain")).toHaveText("+2");
+  await expect(presence.page.getByTestId("available-points")).toHaveText("8282");
   presence.state.earnedPoints = 0;
   await tick(presence.page, 1800);
-  await expect(presence.page.getByText("+2 陪伴积分", { exact: true })).toHaveCount(0);
+  await expect(presence.page.locator(".companion-point-gain")).toHaveCount(0);
   expect(presence.state.maxHeartbeatRequests).toBe(1);
   presence.state.conflictAck = 7;
   await tick(presence.page, 23_200);
@@ -314,5 +378,5 @@ try {
   await retry.context.close();
 
   expect(errors).toEqual([]);
-  console.log(`Companion UI passed: login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, fixed cow/footer, full copy, transient point gain, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
+  console.log(`Companion UI passed: login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, fixed cow/footer, full copy, persistent points/real +N/restarts/700ms cleanup/stable digit widths/reduced motion, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
 } finally { await browser.close(); }

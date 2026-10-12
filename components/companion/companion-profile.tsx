@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { UserRound } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
 import { displayedBroadcastSeconds, type CompanionView } from "@/lib/companion/browser-client";
@@ -28,6 +29,27 @@ export function CompanionProfile({ view, now, retry, mood }: { view: CompanionVi
         <span className="companion-user-caption" data-testid="broadcast-duration" title={duration}>{duration}</span>
       </div>
     </div>
-    {view.earnedPoints > 0 && <span className="companion-point-gain" role="status">+{view.earnedPoints} 陪伴积分</span>}
+    <CompanionPoints key={view.user.id} points={view.stats?.availablePoints ?? null} totalEarned={view.stats?.lifetimeEarnedPoints ?? null} />
   </section>;
+}
+
+/** Presentation only: compare authoritative totals, never calculate or award points. */
+function CompanionPoints({ points, totalEarned }: { points: number | null; totalEarned: number | null }) {
+  const [feedback, setFeedback] = useState({ totalEarned, delta: 0, sequence: 0 });
+  // Adjust only when the server total changes. Initial loading/account switching
+  // establishes a baseline; repeated snapshots never replay the same reward.
+  if (feedback.totalEarned !== totalEarned) {
+    const delta = totalEarned !== null && feedback.totalEarned !== null ? Math.max(0, totalEarned - feedback.totalEarned) : 0;
+    setFeedback({ totalEarned, delta, sequence: feedback.sequence + 1 });
+  }
+  function finishGain() {
+    setFeedback((current) => current.sequence === feedback.sequence ? { ...current, delta: 0 } : current);
+  }
+  return <div className="companion-points">
+    <span className="companion-points-label">陪伴积分</span>
+    <span className="companion-point-value">
+      <strong key={`value-${feedback.sequence}`} className={`companion-point-number${feedback.delta > 0 ? " is-increasing" : ""}`} data-testid="available-points">{points ?? "—"}</strong>
+      {feedback.delta > 0 && <span key={`gain-${feedback.sequence}`} className="companion-point-gain" role="status" onAnimationEnd={finishGain}>+{feedback.delta}</span>}
+    </span>
+  </div>;
 }

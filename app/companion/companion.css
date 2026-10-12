@@ -5,11 +5,6 @@ body:has(.is-companion-workspace)::before { display: none; }
 .companion-experience button { cursor: pointer; }
 .companion-experience button, .companion-experience a { transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
 .companion-experience button:focus-visible, .companion-experience a:focus-visible { outline: 2px solid #e5c987; outline-offset: 2px; }
-.companion-header { flex: none; z-index: 10; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 16px; background: rgba(23,43,36,.94); border-bottom: 1px solid var(--companion-border); }
-.companion-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.companion-brand > span { flex: none; font-size: 22px; line-height: 1; }
-.companion-brand h1 { margin: 0; font-size: 13px; font-weight: 700; white-space: nowrap; letter-spacing: -.03em; }
-.companion-brand h1 > span { padding: 0 2px; color: #899e8e; }
 .companion-status { display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; padding: 0; border: 0; background: transparent; color: var(--companion-secondary); font-size: 10px; font-weight: 400; white-space: nowrap; }
 .companion-status > span { font-size: 8px; }
 .companion-status > span:empty { display: none; }
@@ -18,17 +13,17 @@ body:has(.is-companion-workspace)::before { display: none; }
 .companion-status.is-unknown, .companion-status.is-initializing { color: var(--companion-muted); }
 .companion-status.is-reconnecting { color: #c8c5a6; }
 button.companion-status:hover { color: #d5e3bf; }
-.companion-content { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) auto auto; padding: 12px 14px; }
+.companion-content { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) auto auto; padding: 10px 14px; }
 .companion-content > * { min-width: 0; }
 .companion-card { border: 1px solid var(--companion-border); background: rgba(255,255,255,.045); border-radius: 13px; }
-.companion-profile { position: relative; min-height: 78px; padding: 12px 13px; background: rgba(24,52,44,.55); }
+.companion-profile { position: relative; min-height: 78px; padding: 10px 13px; background: rgba(24,52,44,.55); }
 .companion-access { flex: 1; min-height: 0; display: grid; place-items: center; padding: 20px 14px; overflow-y: auto; }
 .companion-access-card { width: 100%; padding: 28px 18px; text-align: center; }
 .companion-access-icon { display: block; margin-bottom: 14px; font-size: 42px; line-height: 1.2; }
 .companion-access-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .companion-access-card p { margin: 12px 0 20px; color: var(--companion-secondary); font-size: 12px; line-height: 1.8; }
 .companion-access-card .companion-login { justify-content: center; min-height: 40px; padding-inline: 24px; font-size: 13px; }
-.companion-identity { display: flex; align-items: center; gap: 10px; min-height: 50px; min-width: 0; }
+.companion-identity { display: flex; align-items: center; gap: 10px; min-height: 42px; min-width: 0; }
 .companion-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; color: #c5d6c5; background: rgba(213,227,191,.06); }
 .companion-avatar img { width: 100%; height: 100%; }
 .companion-user-copy { flex: 1; min-width: 0; }
@@ -42,8 +37,25 @@ button.companion-status:hover { color: #d5e3bf; }
 .companion-connection-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: #cec49b; font-size: 10px; }
 .companion-connection-note > span { flex: 1; min-width: 0; }
 .companion-connection-note button { flex: none; padding: 4px 0 4px 6px; border: 0; background: transparent; color: #e8d294; font-size: 10px; }
-.companion-point-gain { position: absolute; right: 12px; bottom: 4px; padding: 3px 6px; border-radius: 6px; color: #e9d39a; background: #344b38; font-size: 10px; pointer-events: none; }
-.companion-board-intro { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 2px 10px; }
+.companion-points { display: flex; justify-content: flex-end; align-items: baseline; gap: 7px; margin-top: 2px; }
+.companion-points-label { color: var(--companion-muted); font-size: 10px; }
+.companion-point-value { position: relative; display: inline-flex; justify-content: flex-end; color: #b99b74; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.companion-point-number { display: inline-block; min-width: 4ch; text-align: right; font-weight: 600; transform-origin: right center; }
+.companion-point-number.is-increasing { animation: companion-point-bounce 700ms ease-out; }
+.companion-point-gain { position: absolute; right: 0; top: -10px; color: #c3a47d; font-size: 10px; font-weight: 500; white-space: nowrap; pointer-events: none; animation: companion-point-rise 700ms ease-out; }
+@keyframes companion-point-bounce {
+  0%, 100% { transform: scale(1); }
+  28% { transform: scale(1.08); }
+}
+@keyframes companion-point-rise {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .companion-point-number.is-increasing, .companion-point-gain { animation-duration: 1ms; }
+}
+.companion-board-intro { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 2px 8px; }
 .companion-board-intro > span { color: #f2f5f1; font-size: 13px; font-weight: 600; }
 .companion-board-intro small { font-size: 10px; color: var(--companion-muted); }
 .companion-rankings { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
@@ -80,17 +92,12 @@ button.companion-status:hover { color: #d5e3bf; }
 .companion-footnote { margin: 8px 0 0; color: var(--companion-muted); font-size: 10px; text-align: center; }
 body:has(.is-companion-workspace) .account-dialog { max-width: calc(100vw - 24px); padding: 18px; color-scheme: light; }
 @media (max-width: 320px) {
-  .companion-header { padding-inline: 12px; }
-  .companion-brand { gap: 6px; }
-  .companion-brand h1 { font-size: 11px; }
-  .companion-brand > span { font-size: 19px; }
   .companion-content { padding-inline: 10px; }
   .companion-profile { padding-inline: 11px; }
   .companion-display-name > strong { font-size: 13px; }
   .companion-identity-heading { gap: 6px; }
 }
 @media (max-height: 700px) {
-  .companion-header { min-height: 46px; padding-block: 8px; }
   .companion-content { padding-block: 8px; }
   .companion-board-intro { padding-block: 9px 6px; }
   .companion-cow { height: 112px; margin-top: 8px; padding: 8px; }
