@@ -141,6 +141,7 @@ export async function getDanmuRoomLiveStatus(externalRoomId: string): Promise<Da
     roomId: value.room_id, externalRoomId: value.external_room_id, status: value.status,
     observedAt: value.observed_at, validUntil: value.valid_until,
     liveStartedAt: value.live_started_at, source: value.source,
+    liveSessionId: value.live_session_id ?? null,
   };
 }
 

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CompanionBrowserClient, CompanionTopClient, displayedTodaySeconds, formatTodayDuration, formatTotalDuration } from "@/lib/companion/browser-client";
+import { CompanionBrowserClient, CompanionTopClient, displayedBroadcastSeconds, formatTodayDuration, formatTotalDuration } from "@/lib/companion/browser-client";
 import type { CompanionView } from "@/lib/companion/browser-client";
 
 const id = "12345678-1234-4234-8234-123456789012";
 const user = { id: "user", publicNumber: 2600100, name: "牛崽", avatarUrl: null, honor: null };
 const stats = { todayCompanionSeconds: 60, totalCompanionSeconds: 3600, todayEarnedPoints: 1, lifetimeEarnedPoints: 60, availablePoints: 60 };
-const createReply = (status = "live") => ({ sessionId: id, ackSeq: 0, endedAt: null, liveStatus: status, companionActive: status === "live", stats });
+const broadcast = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companionSeconds: 60 };
+const createReply = (status = "live") => ({ sessionId: id, ackSeq: 0, endedAt: null, liveStatus: status, companionActive: status === "live", stats, broadcast });
 let client: CompanionBrowserClient;
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
 let seqs: number[];
@@ -143,29 +144,44 @@ describe("companion browser presence protocol", () => {
     await vi.advanceTimersByTimeAsync(90_000);
     expect(seqs).toEqual([]);
   });
+  it("replaces the old broadcast clock on a new broadcast ACK", async () => {
+    await start();
+    heartbeatReply = async seq => Response.json({ ...createReply(), ackSeq: seq, earnedPoints: 0,
+      broadcast: { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", companionSeconds: 0 } });
+    await vi.advanceTimersByTimeAsync(30_000);
+    const view = client.getSnapshot();
+    expect(view.broadcast?.companionSeconds).toBe(0);
+    expect(displayedBroadcastSeconds(view, view.confirmedAt!)).toBe(0);
+  });
+  it("rejects malformed broadcast snapshots before accepting the heartbeat", async () => {
+    await start();
+    heartbeatReply = async seq => Response.json({ ...createReply(), ackSeq: seq, broadcast: { id: "bad", companionSeconds: -1 } });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(client.getSnapshot()).toMatchObject({ needsRecovery: true, broadcast });
+  });
 });
 
 describe("local display interpolation", () => {
   async function liveView() { await start(); return client.getSnapshot(); }
   it("grows LIVE locally, caps at 75 seconds, and doesn't mutate server stats", async () => {
     const view = await liveView();
-    expect(displayedTodaySeconds(view, view.confirmedAt! + 10_000)).toBe(70);
-    expect(displayedTodaySeconds(view, view.confirmedAt! + 76_000)).toBe(135);
-    expect(displayedTodaySeconds(view, view.confirmedAt! + 300_000)).toBe(135);
+    expect(displayedBroadcastSeconds(view, view.confirmedAt! + 10_000)).toBe(70);
+    expect(displayedBroadcastSeconds(view, view.confirmedAt! + 76_000)).toBe(135);
+    expect(displayedBroadcastSeconds(view, view.confirmedAt! + 300_000)).toBe(135);
     expect(view.stats!.todayCompanionSeconds).toBe(60);
   });
   it.each(["offline", "unknown"] as const)("never interpolates %s", async (status) => {
     const view = await liveView();
-    expect(displayedTodaySeconds({ ...view, liveStatus: status }, view.confirmedAt! + 30_000)).toBe(60);
+    expect(displayedBroadcastSeconds({ ...view, liveStatus: status }, view.confirmedAt! + 30_000)).toBe(60);
   });
   it("freezes on disconnection and skips unestablished sessions", async () => {
     const view = await liveView();
-    expect(displayedTodaySeconds({ ...view, pausedAt: view.confirmedAt! + 10_000 }, view.confirmedAt! + 40_000)).toBe(70);
-    expect(displayedTodaySeconds({ ...view, sessionId: null }, view.confirmedAt! + 40_000)).toBe(60);
+    expect(displayedBroadcastSeconds({ ...view, pausedAt: view.confirmedAt! + 10_000 }, view.confirmedAt! + 40_000)).toBe(70);
+    expect(displayedBroadcastSeconds({ ...view, sessionId: null }, view.confirmedAt! + 40_000)).toBe(60);
   });
-  it("doesn't carry yesterday's UI clock into Shanghai's new day", async () => {
+  it("keeps the same broadcast clock across Shanghai midnight", async () => {
     const view: CompanionView = { ...await liveView(), confirmedAt: +new Date("2026-10-10T23:59:50+08:00") };
-    expect(displayedTodaySeconds(view, +new Date("2026-10-11T00:00:10+08:00"))).toBe(10);
+    expect(displayedBroadcastSeconds(view, +new Date("2026-10-11T00:00:10+08:00"))).toBe(80);
   });
   it("formats today's clock and cumulative hours", () => {
     expect(formatTodayDuration(5194)).toBe("01:26:34");

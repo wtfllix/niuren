@@ -197,12 +197,13 @@ Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-co
 - 使用与启动命令：`docs/COMPANION.md` 记录 Windows Chrome `--app` 独立窗口、本地/正式 URL、桌面快捷方式和本地 Web 启动方式。
 - `/companion` -> `components/companion/companion-experience.tsx`，样式 `app/companion/companion.css`；独立 shell 隐藏常规导航、音乐和公告。仅登录用户挂载工作区；未登录/验证中由 `companion-login-gate.tsx` 显示入口并复用账号登录弹窗，榜单不请求，登录失效时卸载。`companion-profile.tsx` 展示登录用户身份；用 1m/5m/10m 选项卡切换 `companion-danmu-section.tsx`，各榜直接显示接口已有的最多 Top 10，容器内部滚动并复制原文。页面按窗口高度固定，底部牛崽区域始终可见。
 - `components/companion/use-companion.ts` -> `lib/companion/browser-client.ts`：session creationKey、串行 seq/重试、30 秒 heartbeat（hidden 不暂停）、展示用计时；2 秒榜单 polling（hidden 暂停），错误互不影响。单元测试 `tests/companion-browser-client.test.ts`；浏览器验证 `npm run test:companion-ui`，可用 `COMPANION_UI_URL` 指定预览地址。
-- 展示映射 `components/companion/companion-presentation.ts`：今日陪伴秒数格式化为自然语言、既有状态映射与牛崽文案。登录态身份条保留头像/昵称、内联展示勋章、状态与今日反馈；累计时长和积分保留在数据层，退出顶部常驻展示。测试 `tests/companion-presentation.test.ts`。
+- 展示映射 `components/companion/companion-presentation.ts`：本场陪伴秒数格式化为自然语言、既有状态映射与牛崽文案。`browser-client.ts` 使用独立 `broadcast` 快照插值，不在午夜重置；未知场次显示同步中。登录态身份条保留头像/昵称、内联展示勋章、状态与本场反馈；每日统计、累计时长和积分保留在数据层。测试 `tests/companion-presentation.test.ts`。
 - `/api/v1/companion/stats` 公开读取可选账号，`sessions`、`sessions/[id]/heartbeat`、`sessions/[id]/end` 为登录用户写入。
 - `lib/companion/server.ts` 组合现有账号资料、头像和展示勋章；`repository.ts` 复用 pg 事务、账号生命周期共享锁，按用户 stats -> session 的顺序取得行锁。
-- `live-status.ts` 为所有用户共享 5 秒缓存与 single-flight -> `lib/danmu/client.ts` 的 `getDanmuRoomLiveStatus()` -> 监听器 `/api/v1/rooms/:id/live-status`。不使用旧 `/api/v1/danmu/live` 的 collector 状态。
+- `live-status.ts` 为所有用户共享 5 秒缓存与 single-flight -> `lib/danmu/client.ts` 的 `getDanmuRoomLiveStatus()` -> 监听器 `/api/v1/rooms/:id/live-status`（可选 `live_session_id`，兼容旧监听器）。不使用旧 `/api/v1/danmu/live` 的 collector 状态；repository 拒绝迟到观察回退已确认场次。
 - `config.ts` 集中定义 116864、30 秒心跳、75 秒最大 gap、60 秒一积分和规则版本；`accounting.ts` 复用上海日期 helper，分配每日秒数与门槛完成日的积分；`http.ts` / `rate-limits.ts` 负责 strict body、Origin 和独立进程限流。
 - 数据库 `deploy/postgres/035-companion.sql`：`user_companion_stats`、`user_companion_daily`、`companion_sessions`、`companion_points_ledger`；用户级 presence cursor 防多设备重复累计，session seq 和 creation key 防重。
+- `deploy/postgres/036-companion-live-sessions.sql`：`user_companion_live_sessions` 按账号/监听器直播场次持久累计秒数，stats 增加当前场次与 authority 观察时间；与原账务在同一心跳事务写入。Compose 初始化和发布脚本接入 036；`broadcast` 同时出现在 stats、create、heartbeat 响应，与数字型 `stats` 分离。
 - Nginx 精确方法白名单位于 `deploy/nginx/niuren.conf.example`，个人响应全部 private/no-store；Compose 初始化与发布脚本接入 035。测试为 `tests/companion*.test.ts`；规则与部署注意见 `docs/COMPANION_BACKEND.md`。
 
 ### Streamer mobile studio

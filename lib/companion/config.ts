@@ -8,6 +8,8 @@ export const COMPANION_BODY_MAX_BYTES = 1_024;
 
 export type CompanionLiveStatus = "live" | "offline" | "unknown";
 
+export type CompanionBroadcast = { id: string; companionSeconds: number };
+
 export class CompanionError extends Error {
   constructor(message: string, public status = 400, public code = "COMPANION_INVALID_REQUEST", public ackSeq?: number) {
     super(message);

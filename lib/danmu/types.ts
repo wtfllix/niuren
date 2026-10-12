@@ -8,6 +8,7 @@ export type DanmuRoomLiveStatus = {
   observedAt: string | null;
   validUntil: string | null;
   liveStartedAt: string | null;
+  liveSessionId?: string | null;
   source: "m.huya.com:HNF_GLOBAL_INIT";
 };
 

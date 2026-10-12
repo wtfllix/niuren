@@ -5,6 +5,7 @@ import { getUserHonorDisplay } from "@/lib/account-honor-server";
 import { getHonorById } from "@/lib/account-honors";
 import { CompanionError } from "./config";
 import { CompanionRepository } from "./repository";
+import { getCompanionLiveAuthority } from "./live-status";
 
 export function companionRepository() {
   const pool = getDatabasePool();
@@ -13,14 +14,16 @@ export function companionRepository() {
 }
 
 export async function companionUserStats(session: AccountSession | null) {
-  if (!session) return { user: null, stats: null };
+  if (!session) return { user: null, stats: null, broadcast: null };
   const repository = companionRepository();
   const userId = session.user.id;
-  const [profile, avatar, display, stats] = await Promise.all([
+  const authority = await getCompanionLiveAuthority();
+  const [profile, avatar, display, stats, broadcast] = await Promise.all([
     accountProfile(userId),
     repository.pool.query<{ image: string | null }>("SELECT image FROM auth_users WHERE id=$1", [userId]),
     getUserHonorDisplay(userId),
     repository.readStats(userId),
+    repository.readBroadcast(userId, authority),
   ]);
   const honor = display.map(getHonorById).find((value) => Boolean(value));
   return {
@@ -30,5 +33,6 @@ export async function companionUserStats(session: AccountSession | null) {
       honor: honor ? { id: honor.id, label: honor.label, type: honor.type, shape: honor.shape, imageUrl: honor.imageUrl ?? null } : null,
     },
     stats,
+    broadcast,
   };
 }

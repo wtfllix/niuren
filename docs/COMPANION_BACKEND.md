@@ -4,7 +4,7 @@
 
 ## 接口
 
-所有响应（包括错误）为 `Cache-Control: private, no-store`。
+所有响应（包括错误）为 `Cache-Control: private, no-store`。stats、session 创建和 heartbeat 响应新增独立的 `broadcast: {id: UUID, companionSeconds: non-negative safe integer} | null`；原 `stats` 的每日、累计和积分字段继续保留。游客响应为 `{user:null,stats:null,broadcast:null}`。
 
 | 方法 | 路径 | 请求 | 身份 |
 | --- | --- | --- | --- |
@@ -20,6 +20,14 @@ POST 必须使用站点允许的 Origin、application/json、最多 1024 字节�
 ## 直播 authority 和计时
 
 固定房间 116864，通过现有配置与 discovery 查找监听器内部 UUID，使用服务端 Bearer 请求 `/api/v1/rooms/:id/live-status`。只依赖该接口的 status，不解释 raw liveStatus，不使用旧 `/api/v1/danmu/live`。所有用户共享进程内 5 秒缓存与 single-flight；失败不保留 stale LIVE，返回 UNKNOWN 并允许下一次重试。
+
+监听器新增可选 `live_session_id`，同一次数据库事务确认直播场次和平台观察。主站兼容旧监听器未提供此字段的响应，仍按既有规则计入每日/累计秒数和积分，但本场显示等待同步。不要以浏览器 companion session、日期或可为空的平台开播时间代替直播场次 UUID。
+
+Migration 036 增加 `user_companion_live_sessions`，主键为 `(user_id,live_session_id)`，保存本场有效陪伴秒数；stats 增加 `presence_live_session_id` 和 `presence_authority_observed_at`。本场秒数在既有用户锁下与每日/累计/积分同时提交，跨午夜持续累计，换场第一拍仅重建基线，保留积分余数。刷新和其他设备读取同一份本场统计；OFFLINE/UNKNOWN 停止增长并保留最后确认场次。GET stats 读取最新有效场次或用户最后确认场次，不创建账务行。
+
+较旧的有效观察不能覆盖用户已经确认的新场次或状态；这类 heartbeat 仅 ACK 浏览器 seq，新增秒数/积分为 0，不消费最新用户 cursor。相同观察时间却携带不同已确认场次也按迟到响应处理。前端使用独立本场快照和原 75 秒插值上限，不按上海午夜归零。
+
+本场统计从启用版本后开始累计，不根据每日汇总或积分流水回填历史。正式发布需先通过主站日常发布流程应用 036 和兼容解析，再发布监听器：旧主站对 live-status 使用 strict schema，提前增加字段会导致其判为 UNKNOWN。036 为增量结构，回滚 Web 时保留数据表和列。
 
 取得 authority 后才开启数据库事务；取得用户锁后按 PostgreSQL `clock_timestamp()` 再检查 valid_until。过期、未来观测或缺少有效时间均为 UNKNOWN。数据库正确性不依赖进程缓存或内存限流。
 

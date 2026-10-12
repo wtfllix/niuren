@@ -10,19 +10,20 @@ const original = "  导师开灯尼龙马！这是完整的超长弹幕，复制
 const user = { id: "companion-ui-user", publicNumber: 2600100, name: "牛棚里昵称非常非常非常长的一只小牛崽", avatarUrl: null,
   honor: { id: "checkin_7", label: "常来坐坐", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/checkin_7.png" } };
 const initialStats = { todayCompanionSeconds: 5194, totalCompanionSeconds: 138 * 3600 + 42 * 60, todayEarnedPoints: 86, lifetimeEarnedPoints: 8280, availablePoints: 8280 };
+const broadcast = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companionSeconds: 5194 };
 const roomWindows = () => ["1m", "5m", "10m"].map((window) => ({ window, from: "2026-10-10T03:50:00Z", to: "2026-10-10T04:00:00Z", totalMessages: 99999, dataComplete: true,
   items: Array.from({ length: 10 }, (_, index) => ({ rank: index + 1, content: index === 0 ? original : ["导师开灯尼龙马", "牛棚集合", "这波操作我看懂了", "你说得对", "牛牛别急", "再来一把", "好活当赏", "先喝口水", "今天又一起见面啦"][index - 1], messageCount: 18284 - index * 1337, share: .1 })) }));
 
-async function fixture({ authenticated = false, status = "live", width = 360, scale = 1, failStats = false } = {}) {
+async function fixture({ authenticated = false, status = "live", width = 360, scale = 1, failStats = false, time = "2026-10-10T04:00:00Z" } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: scale });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
-  const state = { authenticated, status, stats: { ...initialStats }, creationKeys: [], sequences: [], ends: [], topRequests: 0,
+  const state = { authenticated, status, stats: { ...initialStats }, broadcast: { ...broadcast }, creationKeys: [], sequences: [], ends: [], topRequests: 0,
     windows: roomWindows(), failCreate: false, failHeartbeat: false, failTop: false, failStats, unauthorized: false,
     conflictAck: null, gate: null, topGate: null, activeHeartbeatRequests: 0, maxHeartbeatRequests: 0, earnedPoints: 0 };
-  await page.clock.install({ time: new Date("2026-10-10T04:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-10-10T04:00:01Z"));
+  await page.clock.install({ time: new Date(time) });
+  await page.clock.pauseAt(new Date(Date.parse(time) + 1000));
   await page.addInitScript(() => {
     window.__copied = [];
     window.__keepalive = [];
@@ -42,11 +43,11 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/stats")) return route.fulfill(state.failStats
       ? { status: 503, json: { error: "fixture" } }
-      : { json: { user: state.authenticated ? user : null, stats: state.authenticated ? state.stats : null } });
+      : { json: { user: state.authenticated ? user : null, stats: state.authenticated ? state.stats : null, broadcast: state.authenticated ? state.broadcast : null } });
     if (path.endsWith("/sessions")) {
       state.creationKeys.push(route.request().postDataJSON().creationKey);
       if (state.failCreate) { state.failCreate = false; return route.abort("failed"); }
-      return route.fulfill({ json: { sessionId: "12345678-1234-4234-8234-123456789012", ackSeq: 0, endedAt: null, liveStatus: state.status, companionActive: state.status === "live", stats: state.stats } });
+      return route.fulfill({ json: { sessionId: "12345678-1234-4234-8234-123456789012", ackSeq: 0, endedAt: null, liveStatus: state.status, companionActive: state.status === "live", stats: state.stats, broadcast: state.broadcast } });
     }
     if (path.endsWith("/end")) { state.ends.push(route.request().postDataJSON()); return route.fulfill({ json: { endedAt: "2026-10-10T04:00:00Z" } }); }
     state.sequences.push(route.request().postDataJSON().seq);
@@ -58,7 +59,7 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
       if (state.unauthorized) return await route.fulfill({ status: 401, json: { code: "COMPANION_AUTH_REQUIRED", error: "fixture" } });
       if (state.conflictAck !== null) return await route.fulfill({ status: 409, json: { code: "COMPANION_SEQ_CONFLICT", ackSeq: state.conflictAck, error: "fixture" } });
       await route.fulfill({ json: { sessionId: "12345678-1234-4234-8234-123456789012", ackSeq: state.sequences.at(-1), liveStatus: state.status,
-        companionActive: state.status === "live", creditedSeconds: state.status === "live" ? 30 : 0, earnedPoints: state.earnedPoints, stats: state.stats } });
+        companionActive: state.status === "live", creditedSeconds: state.status === "live" ? 30 : 0, earnedPoints: state.earnedPoints, stats: state.stats, broadcast: state.broadcast } });
     } finally { state.activeHeartbeatRequests--; }
   });
   await page.route("**/api/account", (route) => route.fulfill({ json: { enabled: true, user: state.authenticated ? { ...user, email: "login-fixture@example.test" } : null, pending: [], revealNumber: false } }));
@@ -116,6 +117,16 @@ async function fit(page, width, height = 900) {
 }
 
 try {
+  const midnight = await fixture({ authenticated: true, time: "2026-10-10T15:59:50Z" });
+  await tick(midnight.page, 20_000);
+  await expect(midnight.page.getByTestId("broadcast-duration")).toHaveText("本场已经一起待了 1 小时 26 分钟");
+  await midnight.page.reload({ waitUntil: "networkidle" });
+  await expect(midnight.page.getByTestId("broadcast-duration")).toHaveText("本场已经一起待了 1 小时 26 分钟");
+  midnight.state.broadcast = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", companionSeconds: 0 };
+  await tick(midnight.page, 30_000);
+  await expect(midnight.page.getByTestId("broadcast-duration")).toHaveText("本场刚刚开始陪伴");
+  await midnight.context.close();
+
   // Guests see only the login gate; opening/closing the dialog does not start work.
   const guest = await fixture();
   const { page, state } = guest;
@@ -223,7 +234,7 @@ try {
     await expect(value.page.locator(".companion-header .companion-status")).toHaveCount(0);
     await expect(value.page.locator(".companion-rank").first()).toHaveText("01");
     await tick(value.page, 3000);
-    await expect(value.page.getByTestId("today-duration")).toHaveText("今天已经一起待了 1 小时 26 分钟");
+    await expect(value.page.getByTestId("broadcast-duration")).toHaveText("本场已经一起待了 1 小时 26 分钟");
     for (const width of [280, 320, 360, 420, 1440]) {
       await fit(value.page, width);
       await value.page.screenshot({ path: `${output}/${status}-${width}${scale === 1 ? "" : "-125"}.png`, fullPage: true, animations: "disabled" });

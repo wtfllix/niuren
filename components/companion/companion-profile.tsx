@@ -4,13 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { UserRound } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
-import { displayedTodaySeconds, type CompanionView } from "@/lib/companion/browser-client";
-import { companionStatus, formatCompanionToday, type CompanionMood } from "./companion-presentation";
+import { displayedBroadcastSeconds, type CompanionView } from "@/lib/companion/browser-client";
+import { companionStatus, formatCompanionBroadcast, type CompanionMood } from "./companion-presentation";
 
 export function CompanionProfile({ view, now, retry, mood }: { view: CompanionView; now: number; retry: () => void; mood: CompanionMood }) {
   if (!view.user) return null;
-  const seconds = displayedTodaySeconds(view, now || view.confirmedAt || 0);
-  const today = formatCompanionToday(seconds);
+  const seconds = displayedBroadcastSeconds(view, now || view.confirmedAt || 0);
+  const duration = view.broadcast ? formatCompanionBroadcast(seconds) : mood === "offline" ? "等待下一场直播" : "正在同步本场陪伴";
   const status = <><span aria-hidden="true">{mood === "live" ? "●" : mood === "offline" || mood === "reconnecting" ? "○" : ""}</span>{companionStatus[mood]}</>;
   return <section className="companion-profile companion-card" aria-label="我的陪伴">
     <div className="companion-identity">
@@ -25,7 +25,7 @@ export function CompanionProfile({ view, now, retry, mood }: { view: CompanionVi
           {view.message || view.needsRecovery ? <button type="button" className="companion-status is-reconnecting" aria-label="重新连接陪伴" title={view.message} onClick={retry}>{status}</button>
             : <span className={`companion-status is-${mood}`} role="status">{status}</span>}
         </div>
-        <span className="companion-user-caption" data-testid="today-duration" title={today}>{today}</span>
+        <span className="companion-user-caption" data-testid="broadcast-duration" title={duration}>{duration}</span>
       </div>
     </div>
     {view.earnedPoints > 0 && <span className="companion-point-gain" role="status">+{view.earnedPoints} 陪伴积分</span>}

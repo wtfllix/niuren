@@ -26,6 +26,7 @@ export const upstreamRoomLiveStatusSchema = z.object({
   observed_at: nullableIsoTime,
   valid_until: nullableIsoTime,
   live_started_at: nullableIsoTime,
+  live_session_id: z.uuid().nullable().optional(),
   source: z.literal("m.huya.com:HNF_GLOBAL_INIT"),
 }).strict().superRefine((value, context) => {
   if (value.status !== "unknown" && (!value.observed_at || !value.valid_until

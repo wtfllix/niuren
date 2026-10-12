@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { INITIAL_COMPANION_VIEW, type CompanionView } from "@/lib/companion/browser-client";
-import { companionCowCopy, companionMood, companionStatus, formatCompanionToday } from "@/components/companion/companion-presentation";
+import { companionCowCopy, companionMood, companionStatus, formatCompanionBroadcast } from "@/components/companion/companion-presentation";
 
 describe("companion display copy", () => {
   it.each([
-    [0, "今天刚刚开始"], [59, "今天刚刚开始"], [60, "今天已经一起待了 1 分钟"],
-    [1139, "今天已经一起待了 18 分钟"], [3599, "今天已经一起待了 59 分钟"],
-    [3600, "今天已经一起待了 1 小时"], [8280, "今天已经一起待了 2 小时 18 分钟"],
+    [0, "本场刚刚开始陪伴"], [59, "本场刚刚开始陪伴"], [60, "本场已经一起待了 1 分钟"],
+    [1139, "本场已经一起待了 18 分钟"], [3599, "本场已经一起待了 59 分钟"],
+    [3600, "本场已经一起待了 1 小时"], [8280, "本场已经一起待了 2 小时 18 分钟"],
   ])("formats %i seconds without a ticking seconds display", (seconds, text) => {
-    expect(formatCompanionToday(seconds)).toBe(text);
+    expect(formatCompanionBroadcast(seconds)).toBe(text);
   });
 
   const view: CompanionView = { ...INITIAL_COMPANION_VIEW, loading: false, sessionId: "browser-session", confirmedAt: 1000 };

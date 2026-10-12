@@ -1,13 +1,13 @@
 import type { CompanionView } from "@/lib/companion/browser-client";
 import { COMPANION_MAX_GAP_SECONDS } from "@/lib/companion/config";
 
-export function formatCompanionToday(seconds: number) {
+export function formatCompanionBroadcast(seconds: number) {
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 1) return "今天刚刚开始";
-  if (minutes < 60) return `今天已经一起待了 ${minutes} 分钟`;
+  if (minutes < 1) return "本场刚刚开始陪伴";
+  if (minutes < 60) return `本场已经一起待了 ${minutes} 分钟`;
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  return `今天已经一起待了 ${hours} 小时${remainder ? ` ${remainder} 分钟` : ""}`;
+  return `本场已经一起待了 ${hours} 小时${remainder ? ` ${remainder} 分钟` : ""}`;
 }
 
 /** Display mapping only; it never changes the presence or crediting state. */

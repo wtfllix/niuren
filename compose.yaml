@@ -42,6 +42,7 @@ services:
       - ./deploy/postgres/032-mail-campaign-deliveries.sql:/docker-entrypoint-initdb.d/032-mail-campaign-deliveries.sql:ro
       - ./deploy/postgres/034-voice-codes-and-sessions.sql:/docker-entrypoint-initdb.d/034-voice-codes-and-sessions.sql:ro
       - ./deploy/postgres/035-companion.sql:/docker-entrypoint-initdb.d/035-companion.sql:ro
+      - ./deploy/postgres/036-companion-live-sessions.sql:/docker-entrypoint-initdb.d/036-companion-live-sessions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

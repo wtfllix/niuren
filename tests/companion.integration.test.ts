@@ -37,7 +37,7 @@ const advance = (seconds: number) => { now = new Date(+now + seconds * 1000); };
 const authority = (status: DanmuRoomLiveStatus["status"] = "live"): DanmuRoomLiveStatus => ({
   roomId: "12345678-1234-4234-8234-123456789012", externalRoomId: "116864", status,
   observedAt: new Date(+now - 1000).toISOString(), validUntil: new Date(+now + 120_000).toISOString(),
-  liveStartedAt: null, source: "m.huya.com:HNF_GLOBAL_INIT",
+  liveSessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", liveStartedAt: null, source: "m.huya.com:HNF_GLOBAL_INIT",
 });
 
 beforeAll(async () => {
@@ -135,6 +135,97 @@ const storedStats = async () => (await pool.query("SELECT * FROM user_companion_
 const ledger = async () => (await pool.query("SELECT * FROM companion_points_ledger ORDER BY id")).rows;
 
 describe("companion PostgreSQL sessions and accounting", () => {
+  const liveA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const liveB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+  it("keeps broadcast time across midnight while daily accounting splits and reload resumes it", async () => {
+    now = new Date("2026-10-10T23:59:15+08:00");
+    const { session } = await login();
+    const value = await create(session);
+    expect(value.broadcast).toEqual({ id: liveA, companionSeconds: 0 });
+    advance(30);
+    await heartbeat(session, value.sessionId, 1);
+    advance(30);
+    const result = await heartbeat(session, value.sessionId, 2);
+    expect(result.broadcast).toEqual({ id: liveA, companionSeconds: 60 });
+    expect(result.stats).toMatchObject({ todayCompanionSeconds: 15, totalCompanionSeconds: 60, lifetimeEarnedPoints: 1 });
+    expect((await create(session)).broadcast).toEqual(result.broadcast);
+    expect(await repository.readBroadcast(session.user.id, authority())).toEqual(result.broadcast);
+  });
+
+  it("switches live broadcasts without crediting their gap and preserves the point remainder", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(45);
+    expect((await heartbeat(session, value.sessionId, 1)).broadcast?.companionSeconds).toBe(45);
+    advance(30);
+    const next = { ...authority(), liveSessionId: liveB };
+    expect(await heartbeat(session, value.sessionId, 2, next)).toMatchObject({
+      creditedSeconds: 0, earnedPoints: 0, broadcast: { id: liveB, companionSeconds: 0 },
+    });
+    advance(30);
+    const result = await heartbeat(session, value.sessionId, 3, { ...authority(), liveSessionId: liveB });
+    expect(result).toMatchObject({ creditedSeconds: 30, earnedPoints: 1, broadcast: { id: liveB, companionSeconds: 30 } });
+    expect(await storedStats()).toMatchObject({ total_companion_seconds: "75", point_remainder_seconds: 15 });
+    const rows = (await pool.query("SELECT live_session_id,companion_seconds::text AS seconds FROM user_companion_live_sessions ORDER BY live_session_id")).rows;
+    expect(rows).toEqual([{ live_session_id: liveA, seconds: "45" }, { live_session_id: liveB, seconds: "30" }]);
+  });
+
+  it("ACKs delayed old authority without reverting a newer broadcast or consuming its pending time", async () => {
+    const { session } = await login();
+    const first = await create(session);
+    const second = await create(session);
+    const old = authority();
+    advance(30);
+    await heartbeat(session, first.sessionId, 1, { ...authority(), liveSessionId: liveB });
+    advance(10);
+    expect(await heartbeat(session, second.sessionId, 1, old)).toMatchObject({
+      ackSeq: 1, liveStatus: "unknown", creditedSeconds: 0, broadcast: { id: liveB, companionSeconds: 0 },
+    });
+    expect((await create(session, randomUUID(), old)).broadcast?.id).toBe(liveB);
+    expect((await storedStats()).presence_live_session_id).toBe(liveB);
+    advance(20);
+    expect(await heartbeat(session, first.sessionId, 2, { ...authority(), liveSessionId: liveB })).toMatchObject({
+      creditedSeconds: 30, broadcast: { id: liveB, companionSeconds: 30 },
+    });
+  });
+
+  it("keeps broadcast totals for OFFLINE/UNKNOWN and waits for a baseline when LIVE returns", async () => {
+    const { session } = await login();
+    const value = await create(session);
+    advance(30);
+    await heartbeat(session, value.sessionId, 1);
+    for (const [seq, status] of [[2, "offline"], [3, "unknown"], [4, "live"]] as const) {
+      advance(30);
+      expect(await heartbeat(session, value.sessionId, seq, authority(status))).toMatchObject({
+        creditedSeconds: 0, broadcast: { id: liveA, companionSeconds: 30 },
+      });
+    }
+    advance(30);
+    expect((await heartbeat(session, value.sessionId, 5)).broadcast?.companionSeconds).toBe(60);
+  });
+
+  it("shares one broadcast counter across simultaneous devices and duplicate retries", async () => {
+    const { session } = await login();
+    const sessions = await Promise.all(Array.from({ length: 20 }, () => create(session)));
+    advance(60);
+    const result = await Promise.all(sessions.map(value => heartbeat(session, value.sessionId, 1)));
+    expect(result.reduce((sum, value) => sum + value.creditedSeconds, 0)).toBe(60);
+    expect(result.every(value => value.broadcast?.companionSeconds === 60)).toBe(true);
+    advance(30);
+    expect((await heartbeat(session, sessions[0].sessionId, 1)).broadcast?.companionSeconds).toBe(60);
+    expect((await ledger()).length).toBe(1);
+  });
+
+  it("accepts the legacy listener contract without interrupting global points", async () => {
+    const { session } = await login();
+    const legacy = () => ({ ...authority(), liveSessionId: undefined });
+    const value = await create(session, randomUUID(), legacy());
+    advance(60);
+    expect(await heartbeat(session, value.sessionId, 1, legacy())).toMatchObject({
+      earnedPoints: 1, broadcast: null,
+    });
+  });
   it("initializes first presence, retries the same creation key, and preserves a recent cursor for a new window", async () => {
     const { session } = await login();
     const key = randomUUID();
@@ -334,6 +425,7 @@ describe("companion PostgreSQL sessions and accounting", () => {
     await pool.query("INSERT INTO companion_points_ledger(user_id,amount,type,source,reference_id,rule_version,balance_after) VALUES($1,1,'earn','companion',$2,1,1)", [session.user.id, `${value.sessionId}:heartbeat:1`]);
     advance(60);
     await expect(heartbeat(session, value.sessionId, 1)).rejects.toMatchObject({ code: "23505" });
+    expect((await pool.query("SELECT * FROM user_companion_live_sessions")).rows).toHaveLength(0);
     expect(await storedStats()).toMatchObject({ total_companion_seconds: "0", presence_cursor_at: t0, available_points: "0" });
     expect((await pool.query("SELECT last_heartbeat_seq FROM companion_sessions")).rows[0].last_heartbeat_seq).toBe("0");
     expect((await pool.query("SELECT * FROM user_companion_daily")).rows).toHaveLength(0);
@@ -386,7 +478,7 @@ describe("companion PostgreSQL sessions and accounting", () => {
     expect(result.stats).toMatchObject({ lifetimeEarnedPoints: 11, availablePoints: 4 });
     expect((await ledger())[0].balance_after).toBe("4");
     await accounts.deleteAccount(session);
-    for (const table of ["user_companion_stats", "user_companion_daily", "companion_sessions", "companion_points_ledger"]) {
+    for (const table of ["user_companion_stats", "user_companion_daily", "companion_sessions", "companion_points_ledger", "user_companion_live_sessions"]) {
       expect((await pool.query(`SELECT * FROM ${table}`)).rows).toHaveLength(0);
     }
   });
@@ -420,7 +512,7 @@ describe("companion authenticated Route Handlers", () => {
     const response = await statsRoute.GET(request(`${base}/stats`));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(await response.json()).toEqual({ user: null, stats: null });
+    expect(await response.json()).toEqual({ user: null, stats: null, broadcast: null });
     expect((await createRoute.POST(request(`${base}/sessions`, { creationKey: randomUUID() }))).status).toBe(401);
     const id = randomUUID();
     expect((await heartbeatRoute.POST(request(`${base}/sessions/${id}/heartbeat`, { seq: 1 }), context(id))).status).toBe(401);

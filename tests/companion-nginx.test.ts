@@ -47,6 +47,9 @@ describe("companion production method and cache boundaries", () => {
     const compose = readFileSync("compose.yaml", "utf8");
     const deploy = readFileSync("scripts/deploy-remote.sh", "utf8");
     expect(compose).toContain("./deploy/postgres/035-companion.sql:/docker-entrypoint-initdb.d/035-companion.sql:ro");
+    expect(compose).toContain("./deploy/postgres/036-companion-live-sessions.sql:/docker-entrypoint-initdb.d/036-companion-live-sessions.sql:ro");
+    expect(deploy).toContain("pre-036-companion-live-");
+    expect(deploy.indexOf("< deploy/postgres/036-companion-live-sessions.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
     expect(deploy).toContain("pre-035-companion-");
     expect(deploy.indexOf("< deploy/postgres/035-companion.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
     const migration = readFileSync("deploy/postgres/035-companion.sql", "utf8");

@@ -1,8 +1,7 @@
 import type { CompanionRepository } from "./repository";
 import type { companionUserStats } from "./server";
 import type { DanmuRealtimeTopMessagesResponse } from "@/lib/danmu/types";
-import { getShanghaiDateString } from "@/lib/account-checkin-time";
-import { COMPANION_HEARTBEAT_INTERVAL_SECONDS, COMPANION_MAX_GAP_SECONDS, type CompanionLiveStatus, type CompanionStats } from "./config";
+import { COMPANION_HEARTBEAT_INTERVAL_SECONDS, COMPANION_MAX_GAP_SECONDS, type CompanionBroadcast, type CompanionLiveStatus, type CompanionStats } from "./config";
 
 export type CompanionProfile = Awaited<ReturnType<typeof companionUserStats>>;
 type SessionReply = Awaited<ReturnType<CompanionRepository["createSession"]>>;
@@ -36,12 +35,17 @@ function validateSnapshot(value: SessionReply | HeartbeatReply) {
     || !value.stats || !Object.values(value.stats).every((counter) => Number.isSafeInteger(counter) && counter >= 0)) {
     throw new RequestError(409, "COMPANION_PROTOCOL_ERROR");
   }
+  if (value.broadcast != null && (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.broadcast.id)
+    || !Number.isSafeInteger(value.broadcast.companionSeconds) || value.broadcast.companionSeconds < 0)) {
+    throw new RequestError(409, "COMPANION_PROTOCOL_ERROR");
+  }
 }
 
 export type CompanionView = {
   loading: boolean;
   user: CompanionProfile["user"];
   stats: CompanionStats | null;
+  broadcast: CompanionBroadcast | null;
   sessionId: string | null;
   liveStatus: CompanionLiveStatus;
   companionActive: boolean;
@@ -52,7 +56,7 @@ export type CompanionView = {
   earnedPoints: number;
 };
 export const INITIAL_COMPANION_VIEW: CompanionView = {
-  loading: true, user: null, stats: null, sessionId: null, liveStatus: "unknown", companionActive: false,
+  loading: true, user: null, stats: null, broadcast: null, sessionId: null, liveStatus: "unknown", companionActive: false,
   confirmedAt: null, pausedAt: null, message: "", needsRecovery: false, earnedPoints: 0,
 };
 
@@ -125,7 +129,7 @@ export class CompanionBrowserClient {
       if (!this.running || generation !== this.generation) return;
       if (!profile.user) { this.loggedOut(); return; }
       if (this.view.user && profile.user.id !== this.view.user.id) this.loggedOut();
-      this.patch({ user: profile.user, ...(this.view.sessionId ? {} : { stats: profile.stats }), loading: false });
+      this.patch({ user: profile.user, ...(this.view.sessionId ? {} : { stats: profile.stats, broadcast: profile.broadcast ?? null }), loading: false });
       if (!this.view.sessionId) await this.createSession();
     } catch {
       if (this.running && generation === this.generation) this.patch({ loading: false, message: "暂时无法读取陪伴信息，请重试。" });
@@ -134,7 +138,7 @@ export class CompanionBrowserClient {
 
   private accept(value: SessionReply | HeartbeatReply) {
     this.retryNotBefore = 0;
-    this.patch({ sessionId: value.sessionId, stats: value.stats, liveStatus: value.liveStatus,
+    this.patch({ sessionId: value.sessionId, stats: value.stats, broadcast: value.broadcast ?? null, liveStatus: value.liveStatus,
       companionActive: value.companionActive, confirmedAt: this.now(), pausedAt: null, message: "", needsRecovery: false });
   }
   async createSession() {
@@ -243,15 +247,11 @@ export class CompanionTopClient {
   };
 }
 
-export function displayedTodaySeconds(view: CompanionView, now: number) {
-  const base = view.stats?.todayCompanionSeconds ?? 0;
-  if (!view.sessionId || view.liveStatus !== "live" || !view.companionActive || view.confirmedAt === null) return base;
+export function displayedBroadcastSeconds(view: CompanionView, now: number) {
+  const base = view.broadcast?.companionSeconds ?? 0;
+  if (!view.broadcast || !view.sessionId || view.liveStatus !== "live" || !view.companionActive || view.confirmedAt === null) return base;
   const until = Math.min(view.pausedAt ?? now, view.confirmedAt + COMPANION_MAX_GAP_SECONDS * 1000);
   const elapsed = Math.max(0, Math.floor((until - view.confirmedAt) / 1000));
-  const date = getShanghaiDateString(new Date(now));
-  if (date !== getShanghaiDateString(new Date(view.confirmedAt))) {
-    return Math.max(0, Math.floor((until - new Date(`${date}T00:00:00+08:00`).getTime()) / 1000));
-  }
   return base + elapsed;
 }
 export const formatTodayDuration = (seconds: number) => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((value) => String(value).padStart(2, "0")).join(":");

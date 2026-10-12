@@ -72,8 +72,13 @@ describe("companion shared listener authority", () => {
     const { getCompanionLiveAuthority } = await import("@/lib/companion/live-status");
     expect((await getCompanionLiveAuthority())?.status).toBe("live");
   });
+  it("accepts the new live session UUID while retaining legacy compatibility", async () => {
+    response.live_session_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const { getCompanionLiveAuthority } = await import("@/lib/companion/live-status");
+    expect((await getCompanionLiveAuthority())?.liveSessionId).toBe(response.live_session_id);
+  });
   it.each([
-    { status: "invalid" }, { room_id: "bad" }, { external_room_id: "another" },
+    { status: "invalid" }, { room_id: "bad" }, { live_session_id: "bad" }, { external_room_id: "another" },
     { source: "untrusted" }, { observed_at: "not-iso" }, { valid_until: null }, { extra: "field" },
     { room_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
   ])("rejects malformed or mismatched contracts: %j", async (patch) => {
