@@ -19,7 +19,7 @@ describe("companion display copy", () => {
     expect(input).toEqual(before);
   });
   it("keeps a persistent unknown state neutral instead of claiming active credit", () => {
-    expect(companionStatus[companionMood(view, 76_000)]).toBe("今天也一起待着");
+    expect(companionStatus[companionMood(view, 76_000)]).toBe("");
     expect(companionCowCopy.unknown).toEqual({ title: "留个位置，一起长大", detail: "在这里陪你慢慢看直播" });
   });
   it("shows reconnecting once the existing 75-second freshness bound is exceeded", () => {

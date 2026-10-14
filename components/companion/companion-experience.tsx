@@ -1,11 +1,15 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { CompanionProfile } from "./companion-profile";
 import { CompanionDanmuSection } from "./companion-danmu-section";
 import { CompanionLoginGate } from "./companion-login-gate";
 import { useCompanionSession, useCompanionTop } from "./use-companion";
-import { companionCowCopy, companionMood } from "./companion-presentation";
+import { companionMood } from "./companion-presentation";
+import { CompanionCow } from "./companion-cow";
+import { useCowCompanion } from "./use-cow-companion";
+import { CompanionAutoCheckin } from "./companion-auto-checkin";
+import { CompanionToastProvider } from "./companion-toast";
 
 const windows = [
   { key: "1m", label: "1 分钟" },
@@ -15,29 +19,42 @@ const windows = [
 
 export function CompanionExperience() {
   const session = useCompanionSession();
-  return <div className="companion-experience">
+  return <CompanionToastProvider key={session.view.user?.id ?? "guest"}><div className="companion-experience">
     {session.view.loading || !session.view.user
       ? <CompanionLoginGate view={session.view} retry={session.retry} />
-      : <CompanionWorkspace {...session} />}
-  </div>;
+      : <ConnectedCompanionWorkspace {...session} />}
+    {session.view.user && <CompanionAutoCheckin key={session.view.user.id} userId={session.view.user.id} />}
+  </div></CompanionToastProvider>;
 }
 
-function CompanionWorkspace({ view, now, retry }: ReturnType<typeof useCompanionSession>) {
+function ConnectedCompanionWorkspace(props: ReturnType<typeof useCompanionSession>) {
   const top = useCompanionTop();
+  return <CompanionWorkspace {...props} top={top} />;
+}
+
+export function CompanionWorkspace({ view, now, retry, top }: ReturnType<typeof useCompanionSession> & { top: ReturnType<typeof useCompanionTop> }) {
+  const cowCompanion = useCowCompanion(view.user?.id);
   const [activeWindow, setActiveWindow] = useState<(typeof windows)[number]["key"]>("1m");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  function markButtonInteraction(event: MouseEvent<HTMLDivElement>) {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest("button, a[href]");
+    if (control && event.currentTarget.contains(control) && !control.matches(":disabled, [aria-disabled='true']")) {
+      cowCompanion.markInteraction();
+    }
+  }
   function navigateTabs(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const next = event.key === "ArrowRight" ? (index + 1) % windows.length
       : event.key === "ArrowLeft" ? (index + windows.length - 1) % windows.length
       : event.key === "Home" ? 0 : event.key === "End" ? windows.length - 1 : null;
     if (next === null) return;
     event.preventDefault();
+    cowCompanion.markInteraction();
     setActiveWindow(windows[next].key);
     tabRefs.current[next]?.focus();
   }
   const mood = companionMood(view, now);
-  const cow = companionCowCopy[mood];
-  return <div className="companion-content">
+  return <div className="companion-content" onClickCapture={markButtonInteraction}>
     <CompanionProfile view={view} now={now} retry={retry} mood={mood} />
     <div className="companion-board-intro"><span>热门弹幕</span><small>{top.interrupted ? "更新暂时中断" : "点击可复制"}</small></div>
     <div className="companion-rankings">
@@ -50,11 +67,6 @@ function CompanionWorkspace({ view, now, retry }: ReturnType<typeof useCompanion
       {windows.map((window) => <CompanionDanmuSection key={window.key} windowName={window.key}
         active={activeWindow === window.key} items={top.data?.windows.find((item) => item.window === window.key)?.items} loading={top.loading} />)}
     </div>
-    <section className="companion-cow" aria-label="牛崽陪伴区域">
-      <span className="companion-cow-face" aria-hidden="true">🐮</span>
-      <p>{cow.title}</p>
-      <small>{cow.detail}</small>
-    </section>
-    <p className="companion-footnote">弹幕来自直播间 · 陪伴由你我慢慢积累</p>
+    <CompanionCow state={cowCompanion.state} />
   </div>;
 }

@@ -21,7 +21,7 @@ export function companionMood(view: CompanionView, now: number) {
 export type CompanionMood = ReturnType<typeof companionMood>;
 
 export const companionStatus = {
-  live: "陪伴中", offline: "等待开播", unknown: "今天也一起待着", initializing: "正在连接", reconnecting: "正在重连",
+  live: "陪伴中", offline: "等待开播", unknown: "", initializing: "正在连接", reconnecting: "正在重连",
 } satisfies Record<CompanionMood, string>;
 
 export const companionCowCopy = {
