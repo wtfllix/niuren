@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { INITIAL_COMPANION_VIEW, type CompanionView } from "@/lib/companion/browser-client";
 import type { DanmuRealtimeTopMessagesResponse } from "@/lib/danmu/types";
+import type { CompanionStoreState } from "@/lib/companions/types";
 import { CompanionWorkspace } from "./companion-experience";
+import { CompanionStore } from "./companion-store";
 import { CompanionToastProvider } from "./companion-toast";
 
 const view: CompanionView = {
@@ -30,9 +33,14 @@ const data: DanmuRealtimeTopMessagesResponse = {
 };
 const top = { data, loading: false, interrupted: false };
 
-/** Local visual preview only: no identity lookup, polling, sessions or points. */
+/** Local workspace preview has no polling/session; explicit shop browsing uses the real catalog. */
 export function CompanionDemo({ checkinPreview = false }: { checkinPreview?: boolean }) {
+  const [storeOpen, setStoreOpen] = useState(false);
+  const [store, setStore] = useState<CompanionStoreState | null>(null);
   return <CompanionToastProvider preview={checkinPreview ? { type: "success", message: "今日打卡完成", reward: 1 } : undefined}><div className="companion-experience">
-    <CompanionWorkspace view={view} now={0} retry={() => undefined} top={top} />
+    <div className="companion-workspace-body" hidden={storeOpen} inert={storeOpen}>
+      <CompanionWorkspace view={view} now={0} retry={() => undefined} top={top} store={store} onOpenStore={() => setStoreOpen(true)} />
+    </div>
+    {storeOpen && <CompanionStore onClose={() => setStoreOpen(false)} onChanged={setStore} />}
   </div></CompanionToastProvider>;
 }

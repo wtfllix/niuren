@@ -74,6 +74,7 @@ export class CompanionBrowserClient {
   private cadence: ReturnType<typeof setInterval> | undefined;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private pointsTimer: ReturnType<typeof setTimeout> | undefined;
+  private balanceRevision = 0;
   private retryNotBefore = 0;
 
   constructor(private readonly fetcher: Fetcher = fetch, private readonly now = Date.now,
@@ -81,6 +82,13 @@ export class CompanionBrowserClient {
   getSnapshot = () => this.view;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private patch(value: Partial<CompanionView>) { this.view = { ...this.view, ...value }; this.listeners.forEach((listener) => listener()); }
+  // Authoritative store response; protect it from an older in-flight heartbeat.
+  acceptStoreBalance = (points: number) => {
+    if (!Number.isSafeInteger(points) || points < 0 || !this.view.stats) return;
+    this.balanceRevision++;
+    this.patch({ stats: { ...this.view.stats, availablePoints: points } });
+    this.recover();
+  };
 
   mount() {
     this.mounts++;
@@ -136,15 +144,17 @@ export class CompanionBrowserClient {
     } finally { this.profilePending = false; }
   }
 
-  private accept(value: SessionReply | HeartbeatReply) {
+  private accept(value: SessionReply | HeartbeatReply, balanceRevision: number) {
     this.retryNotBefore = 0;
-    this.patch({ sessionId: value.sessionId, stats: value.stats, broadcast: value.broadcast ?? null, liveStatus: value.liveStatus,
+    const stats = balanceRevision === this.balanceRevision || !this.view.stats ? value.stats : { ...value.stats, availablePoints: this.view.stats.availablePoints };
+    this.patch({ sessionId: value.sessionId, stats, broadcast: value.broadcast ?? null, liveStatus: value.liveStatus,
       companionActive: value.companionActive, confirmedAt: this.now(), pausedAt: null, message: "", needsRecovery: false });
   }
   async createSession() {
     if (!this.running || !this.view.user || this.inFlight || this.view.sessionId) return;
     this.inFlight = true;
     const generation = this.generation;
+    const balanceRevision = this.balanceRevision;
     try {
       this.creationKey ??= this.newKey();
       const result = await json<SessionReply>(this.fetcher, `${BASE}/sessions`, { creationKey: this.creationKey });
@@ -152,7 +162,7 @@ export class CompanionBrowserClient {
       if (!this.running || generation !== this.generation) { if (!this.running) this.end(result.sessionId); return; }
       if (result.endedAt) throw new RequestError(409, "COMPANION_SESSION_ENDED");
       this.nextSeq = result.ackSeq + 1;
-      this.accept(result);
+      this.accept(result, balanceRevision);
       clearTimeout(this.retry);
       clearInterval(this.cadence);
       this.cadence = setInterval(() => { void this.heartbeat(); }, COMPANION_HEARTBEAT_INTERVAL_SECONDS * 1000);
@@ -166,6 +176,7 @@ export class CompanionBrowserClient {
     clearTimeout(this.retry);
     this.inFlight = true;
     const generation = this.generation;
+    const balanceRevision = this.balanceRevision;
     const id = this.view.sessionId;
     const seq = this.nextSeq;
     try {
@@ -174,7 +185,7 @@ export class CompanionBrowserClient {
       if (!this.running || generation !== this.generation) return;
       if (result.sessionId !== id || result.ackSeq !== seq) throw new RequestError(409, "COMPANION_PROTOCOL_ERROR");
       this.nextSeq = result.ackSeq + 1;
-      this.accept(result);
+      this.accept(result, balanceRevision);
       if (result.earnedPoints > 0) {
         this.patch({ earnedPoints: result.earnedPoints });
         clearTimeout(this.pointsTimer);

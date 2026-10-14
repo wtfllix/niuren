@@ -1,0 +1,19 @@
+.companion-manager { margin-top: 24px; }
+.companion-manager button { cursor: pointer; }
+.companion-manager .manager-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-block: 16px; }
+.companion-manager-table { overflow-x: auto; }
+.companion-manager table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.companion-manager th, .companion-manager td { padding: 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.companion-manager-product { display: flex; align-items: center; gap: 10px; }
+.companion-manager-product .companion-product-image { width: 60px; height: 60px; }
+.companion-manager small { display: block; overflow-wrap: anywhere; }
+.companion-manager-editor { padding: 20px; margin-block: 20px; border: 1px solid var(--line); border-radius: 14px; }
+.companion-manager-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 16px; }
+.companion-manager fieldset { border: 0; padding: 0; }
+.companion-manager label { display: grid; gap: 7px; font-size: 13px; }
+.companion-manager input:not([type="checkbox"]), .companion-manager select { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.companion-manager-asset { margin-block: 12px; }
+.companion-manager-preview { max-width: 372px; margin: 20px auto 0; padding: 18px; border-radius: 14px; background: var(--companion-bg); color: var(--companion-text); }
+.companion-manager-preview-heading { position: relative; padding-right: 32px; }
+.companion-manager-preview-heading h3 { font-size: 13px; }
+.companion-manager-preview button { font: inherit; }

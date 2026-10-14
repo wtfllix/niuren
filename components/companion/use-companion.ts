@@ -29,7 +29,7 @@ export function useCompanionSession() {
       client.unmount();
     };
   }, [client]);
-  return { view, now, retry: client.recover };
+  return { view, now, retry: client.recover, acceptStoreBalance: client.acceptStoreBalance };
 }
 
 export function useCompanionTop() {

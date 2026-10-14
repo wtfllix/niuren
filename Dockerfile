@@ -42,6 +42,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/.local/voice-worker ./voice-worke
 # Next bundles Zod into Web routes, so standalone tracing omits its package.
 # The separately compiled Worker imports it directly at runtime.
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/zod ./node_modules/zod
+COPY --from=builder --chown=nextjs:nodejs /app/data/companions ./data/companions
+# Docker initializes the named volume from this writable, owned directory.
+RUN mkdir -p /app/companion-data && chown nextjs:nodejs /app/companion-data
 RUN node voice-worker/voice/runtime-check.js
 
 USER nextjs

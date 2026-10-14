@@ -24,6 +24,7 @@ describe("companion production method and cache boundaries", () => {
   const id = "12345678-1234-4234-8234-123456789012";
   it.each([
     ["/api/v1/companion/stats", "GET"], ["/api/v1/companion/sessions", "POST"],
+    ["/api/v1/companion/store", "GET"], ["/api/v1/companion/store/purchase", "POST"], ["/api/v1/companion/store/equip", "POST"],
     [`/api/v1/companion/sessions/${id}/heartbeat`, "POST"], [`/api/v1/companion/sessions/${id}/end`, "POST"],
   ])("allows only %s's intended %s method and disables all proxy caching", (path, method) => {
     const block = matched(path)!.block;
@@ -48,6 +49,10 @@ describe("companion production method and cache boundaries", () => {
     const deploy = readFileSync("scripts/deploy-remote.sh", "utf8");
     expect(compose).toContain("./deploy/postgres/035-companion.sql:/docker-entrypoint-initdb.d/035-companion.sql:ro");
     expect(compose).toContain("./deploy/postgres/036-companion-live-sessions.sql:/docker-entrypoint-initdb.d/036-companion-live-sessions.sql:ro");
+    expect(compose).toContain("./deploy/postgres/037-companion-store.sql:/docker-entrypoint-initdb.d/037-companion-store.sql:ro");
+    expect(compose).toContain("companion-store-data:/app/companion-data");
+    expect(deploy).toContain("pre-037-companion-store-");
+    expect(deploy.indexOf("< deploy/postgres/037-companion-store.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
     expect(deploy).toContain("pre-036-companion-live-");
     expect(deploy.indexOf("< deploy/postgres/036-companion-live-sessions.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
     expect(deploy).toContain("pre-035-companion-");
@@ -95,7 +100,7 @@ it.skipIf(Boolean(spawnSync("nginx", ["-v"]).error))("real nginx validates confi
     }
     expect(ready).toBe(true);
     const id = "12345678-1234-4234-8234-123456789012";
-    for (const [path, method] of [["stats", "GET"], ["sessions", "POST"],
+    for (const [path, method] of [["stats", "GET"], ["sessions", "POST"], ["store", "GET"], ["store/purchase", "POST"], ["store/equip", "POST"],
       [`sessions/${id}/heartbeat`, "POST"], [`sessions/${id}/end`, "POST"]]) {
       const allowed = await fetch(`${endpoint}/api/v1/companion/${path}`, { method, ...(method === "POST" ? { body: "{}" } : {}) });
       expect(allowed.status).toBe(200);

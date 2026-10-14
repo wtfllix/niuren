@@ -1,0 +1,4 @@
+[
+  { "id": "daily", "name": "日常", "sortOrder": 10, "enabled": true },
+  { "id": "limited", "name": "限定", "sortOrder": 20, "enabled": true }
+]

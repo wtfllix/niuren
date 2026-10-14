@@ -42,6 +42,7 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
   });
   await page.route("**/api/v1/companion/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/store")) return route.fulfill({ json: { products: [], categories: [], ownership: [], selectedCompanionId: "default", selectedCompanion: { id: "default", assets: { store: "/companion/cow/idle.png?v=3", work: "/companion/cow/active.png?v=3", idle: "/companion/cow/idle.png?v=3", sleep: "/companion/cow/sleep.png?v=3" } }, authenticated: state.authenticated, balance: state.stats.availablePoints } });
     if (path.endsWith("/stats")) return route.fulfill(state.failStats
       ? { status: 503, json: { error: "fixture" } }
       : { json: { user: state.authenticated ? user : null, stats: state.authenticated ? state.stats : null, broadcast: state.authenticated ? state.broadcast : null } });
@@ -146,6 +147,16 @@ try {
   await expect(previewPage.locator(".companion-display-name")).toContainText("预览（模拟）");
   await expect(previewPage.locator(".companion-danmu-row:visible")).toHaveCount(10);
   const previewCow = previewPage.locator(".companion-cow");
+  const previewStoreEntry = previewPage.getByRole("button", { name: "公仔商店" });
+  await expect(previewStoreEntry).toBeVisible();
+  expect(await previewStoreEntry.evaluate((element) => element.parentElement.className)).toBe("companion-profile-actions");
+  const previewEntryAnchor = await previewStoreEntry.boundingBox();
+  const previewWorkspaceBounds = await previewPage.locator(".companion-experience").boundingBox();
+  expect(previewEntryAnchor.x + previewEntryAnchor.width).toBeLessThan(previewWorkspaceBounds.x + previewWorkspaceBounds.width);
+  const previewThemeBounds = await previewPage.locator(".companion-profile-actions .companion-theme-toggle").boundingBox();
+  expect(Math.abs(previewThemeBounds.x - previewEntryAnchor.x - previewEntryAnchor.width - 3)).toBeLessThan(1);
+  await expect(previewPage.locator(".companion-stage .companion-store-entry")).toHaveCount(0);
+  await expect(previewStoreEntry.locator("svg")).toHaveClass(/lucide-shopping-bag/);
   await expect(previewCow).toHaveAttribute("data-state", "idle");
   await previewPage.getByRole("tab", { name: "5 分钟", exact: true }).click();
   await expect(previewCow).toHaveAttribute("data-state", "active");
@@ -153,13 +164,25 @@ try {
   await expect(previewCow).toHaveAttribute("data-state", "idle");
   await tick(previewPage, 29_300);
   await expect(previewCow).toHaveAttribute("data-state", "sleep");
+  expect(await previewStoreEntry.boundingBox()).toEqual(previewEntryAnchor);
   await previewCow.click();
   await expect(previewCow).toHaveAttribute("data-state", "active");
   expect(previewRequests).toEqual([]);
   await fit(previewPage, 360);
   await previewPage.screenshot({ path: `${output}/no-login-preview-125.png`, animations: "disabled" });
+  await previewPage.route("**/api/v1/companion/store", (route) => {
+    previewRequests.push(route.request().url());
+    return route.fulfill({ json: { categories: [], products: [], ownership: [], balance: null, authenticated: false,
+      selectedCompanionId: "default", selectedCompanion: { id: "default", assets: { store: "/companion/cow/idle.png?v=3", work: "/companion/cow/active.png?v=3", idle: "/companion/cow/idle.png?v=3", sleep: "/companion/cow/sleep.png?v=3" } } } });
+  });
+  await previewStoreEntry.click();
+  await expect(previewPage.locator(".companion-store")).toBeVisible();
+  await previewPage.getByRole("button", { name: "返回直播伴侣" }).click();
+  await expect(previewStoreEntry).toBeVisible();
+  expect(await previewStoreEntry.boundingBox()).toEqual(previewEntryAnchor);
+  expect(previewRequests.every((url) => new URL(url).pathname === "/api/v1/companion/store")).toBe(true);
   await previewContext.close();
-  console.log("Development preview passed: no login/no API requests, real workspace/cow interactions, 125% scale.");
+  console.log("Development preview passed: no login/no initial API requests, profile ShoppingBag/theme actions/open/return, real workspace/cow interactions, 125% scale.");
 
   for (const colorScheme of ["dark", "light"]) {
     const toastContext = await browser.newContext({ colorScheme, viewport: { width: 400, height: 768 }, deviceScaleFactor: 1.25 });
@@ -251,7 +274,7 @@ try {
   await cowPage.waitForFunction(() => [...document.querySelectorAll(".cow-companion-visual img")].every((image) => image.complete && image.naturalWidth === 1254 && image.naturalHeight === 1254));
   await expect(cow).toHaveAttribute("data-state", "idle");
   await expect(visual).toHaveAttribute("data-state", "idle");
-  expect(await visual.locator("img").evaluateAll((images) => images.map((image) => ({ src: image.getAttribute("src"), alt: image.alt, hidden: image.getAttribute("aria-hidden"), loading: image.loading, fit: getComputedStyle(image).objectFit })))).toEqual(["idle", "active", "sleep"].map((state) => ({ src: `/companion/cow/${state}.png?v=3`, alt: "", hidden: "true", loading: "eager", fit: "contain" })));
+  expect(await visual.locator("img").evaluateAll((images) => images.map((image) => ({ src: (() => { const url = new URL(image.getAttribute("src"), location.href); if (url.origin !== location.origin) throw new Error("Cow images must be same-origin"); return url.pathname + url.search; })(), alt: image.alt, hidden: image.getAttribute("aria-hidden"), loading: image.loading, fit: getComputedStyle(image).objectFit })))).toEqual(["idle", "active", "sleep"].map((state) => ({ src: `/companion/cow/${state}.png?v=3`, alt: "", hidden: "true", loading: "eager", fit: "contain" })));
   const cowLayout = async () => ({ region: await cow.boundingBox(), visual: await visual.boundingBox(), rankings: await cowPage.locator(".companion-rankings").boundingBox() });
   const initialCowLayout = await cowLayout();
   const topBeforeCowClick = cowFixture.state.topRequests;

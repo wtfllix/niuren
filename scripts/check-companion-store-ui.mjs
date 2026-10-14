@@ -1,0 +1,165 @@
+import { chromium, expect } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+const baseURL = process.env.COMPANION_UI_URL || "http://127.0.0.1:4194";
+const output = "/tmp/niuren-companion-store-ui";
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+const errors = [];
+const assets = { store: "/companion/cow/idle.png?v=3", work: "/companion/cow/active.png?v=3", idle: "/companion/cow/idle.png?v=3", sleep: "/companion/cow/sleep.png?v=3" };
+const defaultProduct = { id: "default", name: "牛棚牛崽", description: null, category: "daily", tags: [], price: 0, featured: true, status: "published", sortOrder: 0, availableFrom: null, availableUntil: null, assets, publishedOnce: true };
+const products = [defaultProduct, { ...defaultProduct, id: "pajama", name: "睡衣牛崽", price: 1200, sortOrder: 20 }, { ...defaultProduct, id: "cowboy", name: "牛仔牛崽", price: 9000, sortOrder: 30, category: "limited" }, { ...defaultProduct, id: "archived", name: "旧日牛崽", status: "archived", price: 1800 }];
+const categories = [{ id: "daily", name: "日常", sortOrder: 10, enabled: true }, { id: "limited", name: "限定", sortOrder: 20, enabled: true }, { id: "festival", name: "节日", sortOrder: 30, enabled: true }];
+const user = { id: "store-ui-user", publicNumber: 2600100, name: "商店测试牛崽", avatarUrl: null, honor: null };
+async function fixture(theme, width, authenticated = true) {
+  const context = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: theme });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  const state = { balance: 8280, selected: "default", purchases: 0, equipped: 0, ownership: ["default", "archived"] };
+  const store = () => ({ categories, products: authenticated ? products : products.filter(p => p.status === "published"), balance: authenticated ? state.balance : null, ownership: authenticated ? state.ownership.map((id, i) => ({ companionId: id, acquiredAt: `2026-10-${10 + i}T00:00:00Z`, acquisitionType: id === "default" ? "default" : "purchase", pricePaid: id === "default" ? 0 : 1800 })) : [], selectedCompanionId: state.selected, selectedCompanion: products.find(p => p.id === state.selected), authenticated });
+  const stats = () => ({ availablePoints: state.balance, todayCompanionSeconds: 60, totalCompanionSeconds: 60, todayEarnedPoints: 1, lifetimeEarnedPoints: 8280 });
+  await page.route("**/api/v1/companion/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/store")) return route.fulfill({ json: store() });
+    if (path.endsWith("/purchase")) {
+      state.purchases++; expect(route.request().postDataJSON()).toEqual({ companionId: "pajama" });
+      await new Promise(resolve => setTimeout(resolve, 120));
+      state.balance -= 1200; state.ownership.push("pajama"); return route.fulfill({ json: store() });
+    }
+    if (path.endsWith("/equip")) { state.equipped++; state.selected = route.request().postDataJSON().companionId; return route.fulfill({ json: store() }); }
+    if (path.endsWith("/stats")) return route.fulfill({ json: { user: authenticated ? user : null, stats: stats(), broadcast: null } });
+    return route.fulfill({ json: { sessionId: "12345678-1234-4234-8234-123456789012", ackSeq: path.endsWith("/heartbeat") ? route.request().postDataJSON().seq : 0, endedAt: null, liveStatus: "offline", companionActive: false, stats: stats(), broadcast: null, earnedPoints: 0 } });
+  });
+  await page.route("**/api/v1/danmu/realtime-top-messages", r => r.fulfill({ json: { generatedAt: new Date().toISOString(), asOf: new Date().toISOString(), windows: ["1m", "5m", "10m"].map(window => ({ window, items: [] })) } }));
+  await page.route("**/api/account/check-in", r => r.fulfill({ json: { newlyCheckedIn: false } }));
+  await page.route("**/api/account", r => r.fulfill({ json: { enabled: true, user: authenticated ? { ...user, email: "ui@example.test" } : null, pending: [] } }));
+  await page.goto(`${baseURL}/companion${authenticated ? "" : "?store=1"}`, { waitUntil: "networkidle", timeout: 60000 });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  return { context, page, state, store };
+}
+try {
+  for (const theme of ["dark", "light"]) {
+    const context = await browser.newContext({ viewport: { width: 360, height: 844 }, colorScheme: theme });
+    const page = await context.newPage();
+    page.on("pageerror", e => errors.push(e.message));
+    const apiRequests = [];
+    await page.route("**/api/**", route => {
+      const path = new URL(route.request().url()).pathname;
+      apiRequests.push(path);
+      if (path === "/api/v1/companion/store") return route.fulfill({ json: { categories, products: [defaultProduct], ownership: [], balance: null, authenticated: false, selectedCompanionId: "default", selectedCompanion: defaultProduct } });
+      return route.abort();
+    });
+    await page.clock.install();
+    await page.goto(`${baseURL}/companion?preview=1`, { waitUntil: "networkidle", timeout: 60000 });
+    await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    const entry = page.getByRole("button", { name: "公仔商店" });
+    await expect(entry).toBeVisible();
+    await expect(entry.locator("svg")).toHaveClass(/lucide-shopping-bag/);
+    const bounds = await entry.boundingBox();
+    const workspace = await page.locator(".companion-experience").boundingBox();
+    expect(bounds.x + bounds.width).toBeLessThan(workspace.x + workspace.width);
+    const toggle = await page.locator(".companion-profile-actions .companion-theme-toggle").boundingBox();
+    expect(Math.abs(toggle.x - bounds.x - bounds.width - 3)).toBeLessThan(1);
+    await page.getByRole("tab", { name: "5 分钟", exact: true }).click();
+    await expect(page.locator(".companion-cow")).toHaveAttribute("data-state", "active");
+    expect(await entry.boundingBox()).toEqual(bounds);
+    await page.clock.fastForward(30000);
+    await expect(page.locator(".companion-cow")).toHaveAttribute("data-state", "sleep");
+    expect(await entry.boundingBox()).toEqual(bounds);
+    expect(apiRequests).toEqual([]);
+    await page.screenshot({ path: `${output}/entry-preview-${theme}-360.png` });
+    await entry.click();
+    await expect(page.locator(".companion-product-card")).toHaveCount(1);
+    await page.getByRole("button", { name: "返回直播伴侣" }).click();
+    await expect(entry).toBeVisible();
+    expect(await entry.boundingBox()).toEqual(bounds);
+    expect(apiRequests.every(path => path === "/api/v1/companion/store")).toBe(true);
+    await context.close();
+  }
+  for (const theme of ["dark", "light"]) for (const width of [280, 360, 400]) {
+    const { context, page, state } = await fixture(theme, width);
+    const entry = page.getByRole("button", { name: "公仔商店" });
+    await expect(entry).toBeVisible();
+    expect(await entry.evaluate(e => e.parentElement.className)).toBe("companion-profile-actions");
+    const anchor = await entry.boundingBox();
+    const workspace = await page.locator(".companion-experience").boundingBox();
+    expect(anchor.x + anchor.width).toBeLessThan(workspace.x + workspace.width);
+    const toggle = await page.locator(".companion-profile-actions .companion-theme-toggle").boundingBox();
+    expect(Math.abs(toggle.x - anchor.x - anchor.width - 3)).toBeLessThan(1);
+    await expect(page.locator(".companion-stage .companion-store-entry")).toHaveCount(0);
+    await expect(entry.locator("svg")).toHaveClass(/lucide-shopping-bag/);
+    await page.getByRole("tab", { name: "5 分钟", exact: true }).click();
+    expect(await entry.boundingBox()).toEqual(anchor);
+    expect(anchor.width).toBe(30);
+    await entry.click();
+    await expect(page.locator(".companion-store")).toBeVisible();
+    await expect(page.locator(".companion-store-header")).toContainText("8280 积分");
+    await expect(page.getByRole("button", { name: "节日", exact: true })).toBeVisible();
+    const cards = page.locator(".companion-product-card");
+    await expect(cards).toHaveCount(3);
+    const positions = await cards.evaluateAll(es => es.slice(0,2).map(e => ({ x: e.getBoundingClientRect().x, y: e.getBoundingClientRect().y })));
+    expect(positions[0].y).toBe(positions[1].y); expect(positions[1].x).toBeGreaterThan(positions[0].x);
+    await expect(page.locator("body")).not.toHaveCSS("overflow-x", "scroll");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `${output}/grid-${theme}-${width}.png` });
+    await page.getByRole("button", { name: /睡衣牛崽.*1200 积分/ }).click();
+    expect(state.purchases).toBe(0);
+    await expect(page.getByRole("button", { name: "商品", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const dimensions = [];
+    for (const name of ["工作", "发呆", "睡觉"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      dimensions.push(await page.locator(".companion-preview-frame .companion-stage").boundingBox());
+    }
+    expect(dimensions[0]).toEqual(dimensions[1]); expect(dimensions[0]).toEqual(dimensions[2]);
+    await page.getByRole("button", { name: "购买公仔", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("需要 1200 积分");
+    await expect(dialog).toContainText("当前积分 8280");
+    await expect(dialog).toContainText("购买后剩余 7080");
+    expect(state.purchases).toBe(0);
+    await page.getByRole("button", { name: "取消", exact: true }).click();
+    expect(state.purchases).toBe(0);
+    await page.getByRole("button", { name: "购买公仔", exact: true }).click();
+    await page.getByRole("button", { name: "确认购买", exact: true }).click();
+    await expect(page.getByRole("button", { name: "使用这个公仔", exact: true })).toBeVisible();
+    expect(state.purchases).toBe(1);
+    await expect(page.locator(".companion-store-header")).toContainText("7080 积分");
+    await page.getByRole("button", { name: "使用这个公仔", exact: true }).click();
+    await expect(page.getByRole("button", { name: "使用中", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: "返回公仔商店" }).click();
+    await page.getByRole("button", { name: "我的", exact: true }).click();
+    await expect(page.locator(".companion-product-card")).toHaveCount(3);
+    await expect(page.locator(".companion-product-card").first()).toContainText("睡衣牛崽");
+    await expect(page.locator(".companion-product-card")).not.toContainText(["积分", "积分", "积分"]);
+    await page.getByRole("button", { name: /旧日牛崽.*已拥有/ }).click();
+    await page.getByRole("button", { name: "使用这个公仔", exact: true }).click();
+    await page.getByRole("button", { name: "返回公仔商店" }).click();
+    await page.getByRole("button", { name: "返回直播伴侣" }).click();
+    await expect(page.locator("[data-testid=available-points]")).toHaveText("7080");
+    await page.reload({ waitUntil: "networkidle", timeout: 60000 });
+    await expect(page.getByRole("button", { name: "公仔商店" })).toBeVisible();
+    expect(state.selected).toBe("archived");
+    await context.close();
+  }
+  const guest = await fixture("dark", 360, false);
+  await guest.page.getByRole("button", { name: /睡衣牛崽.*1200 积分/ }).click();
+  await guest.page.getByRole("button", { name: "购买公仔", exact: true }).click();
+  await expect(guest.page.getByRole("dialog")).toContainText("邮箱登录");
+  expect(guest.state.purchases).toBe(0);
+  await guest.context.close();
+  const admin = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  const page = await admin.newPage();
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route("**/api/manage/companions?*", r => r.fulfill({ json: { products, categories, revision: "fixture", records: [], page: 1, hasMore: false } }));
+  await page.goto(`${baseURL}/manage/companions`, { waitUntil: "networkidle", timeout: 60000 });
+  await page.getByRole("button", { name: "编辑", exact: true }).first().click();
+  await expect(page.getByLabel("公仔 ID", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "商品展示图", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "实际陪伴插画", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "工作", exact: true }).click();
+  await expect(page.locator(".companion-manager-preview .companion-stage")).toBeVisible();
+  await page.screenshot({ path: `${output}/manage-preview.png`, fullPage: true });
+  await admin.close();
+  expect(errors).toEqual([]);
+  console.log(`PASS: shop entry; fixed previews; 2-column layout in both themes at 280/360/400px; confirm/cancel/purchase/equip/mine/archive; guest login; manage preview. Screenshots: ${output}`);
+} finally { await browser.close(); }

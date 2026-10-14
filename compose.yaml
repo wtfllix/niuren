@@ -43,6 +43,7 @@ services:
       - ./deploy/postgres/034-voice-codes-and-sessions.sql:/docker-entrypoint-initdb.d/034-voice-codes-and-sessions.sql:ro
       - ./deploy/postgres/035-companion.sql:/docker-entrypoint-initdb.d/035-companion.sql:ro
       - ./deploy/postgres/036-companion-live-sessions.sql:/docker-entrypoint-initdb.d/036-companion-live-sessions.sql:ro
+      - ./deploy/postgres/037-companion-store.sql:/docker-entrypoint-initdb.d/037-companion-store.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s
@@ -67,6 +68,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      COMPANION_DATA_DIR: /app/companion-data
       VOICE_ENABLED: ${VOICE_ENABLED:-false}
       VOICE_TEST_MODE: ${VOICE_TEST_MODE:-false}
       VOICE_TEST_ACCESS_CODE: ${VOICE_TEST_ACCESS_CODE:-}
@@ -111,6 +113,7 @@ services:
       TENCENT_SES_SUBJECT: ${TENCENT_SES_SUBJECT:-登录验证码}
     volumes:
       - ./public/audio:/app/public/audio:ro
+      - companion-store-data:/app/companion-data
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -166,4 +169,5 @@ services:
         max-file: "3"
 
 volumes:
+  companion-store-data:
   rating-data:

@@ -3,20 +3,23 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { UserRound } from "lucide-react";
+import { ShoppingBag, UserRound } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
 import { displayedBroadcastSeconds, type CompanionView } from "@/lib/companion/browser-client";
 import { companionStatus, formatCompanionBroadcast, type CompanionMood } from "./companion-presentation";
 import { CompanionThemeToggle } from "./companion-theme-scope";
 import { CompanionToastViewport } from "./companion-toast";
 
-export function CompanionProfile({ view, now, retry, mood }: { view: CompanionView; now: number; retry: () => void; mood: CompanionMood }) {
+export function CompanionProfile({ view, now, retry, mood, onOpenStore }: { view: CompanionView; now: number; retry: () => void; mood: CompanionMood; onOpenStore?: () => void }) {
   if (!view.user) return null;
   const seconds = displayedBroadcastSeconds(view, now || view.confirmedAt || 0);
   const duration = view.broadcast ? formatCompanionBroadcast(seconds) : mood === "offline" ? "等待下一场直播" : "正在同步本场陪伴";
   const status = <><span aria-hidden="true">{mood === "live" ? "●" : mood === "offline" || mood === "reconnecting" ? "○" : ""}</span>{companionStatus[mood]}</>;
   return <section className="companion-profile companion-card" aria-label="我的陪伴">
-    <CompanionThemeToggle />
+    <div className="companion-profile-actions" role="group" aria-label="陪伴操作">
+      {onOpenStore && <button type="button" className="companion-store-entry" aria-label="公仔商店" title="公仔商店" onClick={onOpenStore}><ShoppingBag size={16} strokeWidth={1.7} aria-hidden="true" /></button>}
+      <CompanionThemeToggle />
+    </div>
     <div className="companion-identity">
       <Link className="companion-avatar" href="/account" aria-label="打开我的账号">
         {view.user.avatarUrl ? <Image src={view.user.avatarUrl} alt={`${view.user.name}的头像`} width={36} height={36} unoptimized /> : <UserRound size={20} aria-label="默认头像" />}
