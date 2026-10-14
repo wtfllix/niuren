@@ -28,7 +28,7 @@
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
 | 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/map-experience.tsx`, `china-map.tsx`, `location-modal.tsx`, `province-detail.tsx`; `data/niuzai-map/china-paths.ts`, `location-options.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
-| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；`app/companion/companion.css`；独立窄屏工具 |
+| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；亮暗主题与首屏初始化 `companion-theme-scope.tsx`、`companion-theme.ts`，配色变量 `app/companion/companion.css`；底部三状态插画 `companion-cow.tsx`、`use-cow-companion.ts`，静态图片 `public/companion/cow/{idle,active,sleep}.png`；开发环境 `?preview=1` 使用 `companion-demo.tsx` 的模拟数据免登录预览，不启动真实会话或请求 API；独立窄屏工具 |
 | 虎牙直播嵌入测试 | `app/test/huya/page.tsx` | 页面自身；样式 `app/test/huya/huya.module.css`；`next.config.ts` 仅为此页放行虎牙 iframe |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
@@ -137,6 +137,7 @@ API/data flow:
 - 首页精选管理：`components/home-moments-manager.tsx` -> `/api/manage/home-moments`, `/api/manage/home-video`, `/api/manage/images` -> `lib/home-moments.ts`, `lib/local-image-storage.ts` -> `content/home-moments.json` / `public/videos/home` / `public/images/home-videos`。
 - 首页访客数：`components/visitor-banner.tsx` -> `lib/visitor-client.ts` -> `/api/v1/visitors` -> `lib/visitor-server.ts` -> `site_visitors` / `site_visitor_stats`。
 - 首页签到：`components/home-checkin-pill.tsx` -> `/api/account/check-in` -> `lib/account-checkin-server.ts`。
+- 直播伴侣进入后自动网页打卡：`companion-experience.tsx` -> `components/companion/companion-auto-checkin.tsx` -> 同一个 `/api/account/check-in`；仅真实登录账号触发，新打卡显示短 toast，开发免登录预览不触发。
 
 ### People, videos, and timeline events
 
@@ -197,6 +198,7 @@ Database: `deploy/postgres/009-danmu-hot-ranking.sql`, `010-danmu-hot-session-co
 - 使用与启动命令：`docs/COMPANION.md` 记录 Windows Chrome `--app` 独立窗口、本地/正式 URL、桌面快捷方式和本地 Web 启动方式。
 - `/companion` -> `components/companion/companion-experience.tsx`，样式 `app/companion/companion.css`；独立 shell 隐藏常规导航、音乐和公告。仅登录用户挂载工作区；未登录/验证中由 `companion-login-gate.tsx` 显示入口并复用账号登录弹窗，榜单不请求，登录失效时卸载。`companion-profile.tsx` 展示登录用户身份；用 1m/5m/10m 选项卡切换 `companion-danmu-section.tsx`，各榜直接显示接口已有的最多 Top 10，容器内部滚动并复制原文。页面按窗口高度固定，底部牛崽区域始终可见。
 - `components/companion/use-companion.ts` -> `lib/companion/browser-client.ts`：session creationKey、串行 seq/重试、30 秒 heartbeat（hidden 不暂停）、展示用计时；2 秒榜单 polling（hidden 暂停），错误互不影响。单元测试 `tests/companion-browser-client.test.ts`；浏览器验证 `npm run test:companion-ui`，可用 `COMPANION_UI_URL` 指定预览地址。
+- 通用通知 `components/companion/companion-toast.tsx` + `companion-toast-queue.ts`：success/info/warning/error 单条队列，低优先级自动打卡提示，180ms 出现 / 2200ms 停留 / 200ms 消失；在 `companion-profile.tsx` 下方靠右定位，不占弹幕网格空间。开发 `?preview=1&checkin=1` 固定展示样式示例（含模拟 +1，不发放积分或调用 API）。
 - 展示映射 `components/companion/companion-presentation.ts`：本场陪伴秒数格式化为自然语言、既有状态映射与牛崽文案。`browser-client.ts` 使用独立 `broadcast` 快照插值，不在午夜重置；未知场次显示同步中。登录态身份条保留头像/昵称、内联展示勋章、状态与本场反馈；每日统计、累计时长和积分保留在数据层。测试 `tests/companion-presentation.test.ts`。
 - `/api/v1/companion/stats` 公开读取可选账号，`sessions`、`sessions/[id]/heartbeat`、`sessions/[id]/end` 为登录用户写入。
 - `lib/companion/server.ts` 组合现有账号资料、头像和展示勋章；`repository.ts` 复用 pg 事务、账号生命周期共享锁，按用户 stats -> session 的顺序取得行锁。

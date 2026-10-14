@@ -14,14 +14,15 @@ const broadcast = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companionSeconds
 const roomWindows = () => ["1m", "5m", "10m"].map((window) => ({ window, from: "2026-10-10T03:50:00Z", to: "2026-10-10T04:00:00Z", totalMessages: 99999, dataComplete: true,
   items: Array.from({ length: 10 }, (_, index) => ({ rank: index + 1, content: index === 0 ? original : ["导师开灯尼龙马", "牛棚集合", "这波操作我看懂了", "你说得对", "牛牛别急", "再来一把", "好活当赏", "先喝口水", "今天又一起见面啦"][index - 1], messageCount: 18284 - index * 1337, share: .1 })) }));
 
-async function fixture({ authenticated = false, status = "live", width = 360, scale = 1, failStats = false, time = "2026-10-10T04:00:00Z" } = {}) {
+async function fixture({ authenticated = false, status = "live", width = 360, scale = 1, failStats = false, checkedInToday = true, failCheckin = false, time = "2026-10-10T04:00:00Z" } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: scale });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
   const state = { authenticated, status, stats: { ...initialStats }, broadcast: { ...broadcast }, creationKeys: [], sequences: [], ends: [], topRequests: 0,
     windows: roomWindows(), failCreate: false, failHeartbeat: false, failTop: false, failStats, unauthorized: false,
-    conflictAck: null, gate: null, topGate: null, activeHeartbeatRequests: 0, maxHeartbeatRequests: 0, earnedPoints: 0 };
+    conflictAck: null, gate: null, topGate: null, activeHeartbeatRequests: 0, maxHeartbeatRequests: 0, earnedPoints: 0,
+    checkinRequests: 0, checkedInToday, failCheckin };
   await page.clock.install({ time: new Date(time) });
   await page.clock.pauseAt(new Date(Date.parse(time) + 1000));
   await page.addInitScript(() => {
@@ -63,6 +64,16 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
     } finally { state.activeHeartbeatRequests--; }
   });
   await page.route("**/api/account", (route) => route.fulfill({ json: { enabled: true, user: state.authenticated ? { ...user, email: "login-fixture@example.test" } : null, pending: [], revealNumber: false } }));
+  await page.route("**/api/account/check-in", async route => {
+    state.checkinRequests++;
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({});
+    if (!state.authenticated) return route.fulfill({ status: 401, json: { error: "fixture" } });
+    if (state.failCheckin) return route.fulfill({ status: 503, json: { error: "fixture" } });
+    const newlyCheckedIn = !state.checkedInToday;
+    state.checkedInToday = true;
+    return route.fulfill({ json: { ok: true, newlyCheckedIn, checkin: { checkedInToday: true, totalDays: 7, lastCheckinDate: "2026-10-10" }, newHonors: [] } });
+  });
   await page.route("**/api/auth/email-otp/send-verification-otp", (route) => route.fulfill({ json: { success: true } }));
   await page.route("**/api/auth/sign-in/email-otp", (route) => { state.authenticated = true; return route.fulfill({ json: { success: true } }); });
   await page.route("**/api/announcements/current", () => { throw new Error("Companion must not poll announcements"); });
@@ -92,7 +103,7 @@ async function fit(page, width, height = 900) {
   const layout = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: window.innerWidth,
     scrollHeight: document.documentElement.scrollHeight, height: window.innerHeight,
     cow: document.querySelector(".companion-cow").getBoundingClientRect().toJSON(),
-    footer: document.querySelector(".companion-footnote").getBoundingClientRect().toJSON(),
+    rankings: document.querySelector(".companion-rankings").getBoundingClientRect().toJSON(),
     profile: document.querySelector(".companion-profile").getBoundingClientRect().toJSON(),
     status: document.querySelector(".companion-status")?.getBoundingClientRect().toJSON(),
     name: document.querySelector(".companion-display-name strong")?.getBoundingClientRect().toJSON(),
@@ -103,7 +114,10 @@ async function fit(page, width, height = 900) {
   expect(layout.cow.top).toBeGreaterThanOrEqual(0);
   expect(layout.cow.bottom).toBeLessThanOrEqual(height);
   await expect(page.locator(".companion-cow")).toBeInViewport({ ratio: 1 });
-  expect(layout.footer.bottom).toBeLessThanOrEqual(height);
+  expect(layout.cow.top - layout.rankings.bottom).toBeCloseTo(18, 0);
+  expect(height - layout.cow.bottom).toBeCloseTo(20, 0);
+  expect(Math.abs(layout.cow.x + layout.cow.width / 2 - width / 2)).toBeLessThan(1);
+  await expect(page.locator(".companion-footnote")).toHaveCount(0);
   if (layout.status) {
     expect(layout.profile.height).toBeGreaterThanOrEqual(72);
     expect(layout.profile.height).toBeLessThanOrEqual(88);
@@ -119,6 +133,195 @@ async function fit(page, width, height = 900) {
 }
 
 try {
+  // The development-only preview works without any browser/API login fixture.
+  const previewContext = await browser.newContext({ viewport: { width: 360, height: 900 }, deviceScaleFactor: 1.25 });
+  const previewPage = await previewContext.newPage();
+  const previewRequests = [];
+  previewPage.on("pageerror", (error) => errors.push(error.message));
+  await previewPage.route("**/api/**", (route) => { previewRequests.push(route.request().url()); return route.abort(); });
+  await previewPage.clock.install({ time: new Date("2026-10-13T04:00:00Z") });
+  await previewPage.clock.pauseAt(new Date("2026-10-13T04:00:01Z"));
+  await previewPage.goto(`${baseURL}/companion?preview=1`, { waitUntil: "networkidle" });
+  await expect(previewPage.getByRole("heading", { name: "登录后使用直播伴侣" })).toHaveCount(0);
+  await expect(previewPage.locator(".companion-display-name")).toContainText("预览（模拟）");
+  await expect(previewPage.locator(".companion-danmu-row:visible")).toHaveCount(10);
+  const previewCow = previewPage.locator(".companion-cow");
+  await expect(previewCow).toHaveAttribute("data-state", "idle");
+  await previewPage.getByRole("tab", { name: "5 分钟", exact: true }).click();
+  await expect(previewCow).toHaveAttribute("data-state", "active");
+  await tick(previewPage, 700);
+  await expect(previewCow).toHaveAttribute("data-state", "idle");
+  await tick(previewPage, 29_300);
+  await expect(previewCow).toHaveAttribute("data-state", "sleep");
+  await previewCow.click();
+  await expect(previewCow).toHaveAttribute("data-state", "active");
+  expect(previewRequests).toEqual([]);
+  await fit(previewPage, 360);
+  await previewPage.screenshot({ path: `${output}/no-login-preview-125.png`, animations: "disabled" });
+  await previewContext.close();
+  console.log("Development preview passed: no login/no API requests, real workspace/cow interactions, 125% scale.");
+
+  for (const colorScheme of ["dark", "light"]) {
+    const toastContext = await browser.newContext({ colorScheme, viewport: { width: 400, height: 768 }, deviceScaleFactor: 1.25 });
+    const toastPage = await toastContext.newPage();
+    const toastRequests = [];
+    await toastPage.route("**/api/**", route => { toastRequests.push(route.request().url()); return route.abort(); });
+    toastPage.on("pageerror", error => errors.push(error.message));
+    await toastPage.goto(`${baseURL}/companion?preview=1&checkin=1`, { waitUntil: "networkidle" });
+    await toastPage.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    for (const size of [{ width: 400, height: 768 }, { width: 280, height: 480 }]) {
+      await toastPage.setViewportSize(size);
+      const toast = toastPage.locator(".companion-toast");
+      await expect(toast).toHaveCount(1);
+      await expect(toast).toHaveText("今日打卡完成+1");
+      const measure = () => toastPage.evaluate(() => Object.fromEntries([".companion-profile", ".companion-tabs", ".companion-rankings", ".companion-cow"].map(s => [s, document.querySelector(s).getBoundingClientRect().toJSON()])));
+      const geometry = await measure();
+      const layout = await toastPage.evaluate(() => {
+        const toast = document.querySelector(".companion-toast");
+        const card = document.querySelector(".companion-profile").getBoundingClientRect();
+        const box = toast.getBoundingClientRect();
+        const heading = document.querySelector(".companion-board-intro > span").getBoundingClientRect();
+        return { gap: box.top - card.bottom, right: box.right - card.right, height: box.height,
+          headingGap: box.left - heading.right, tabsGap: document.querySelector(".companion-tabs").getBoundingClientRect().top - box.bottom,
+          cursor: getComputedStyle(toast).cursor, shadow: getComputedStyle(toast).boxShadow,
+          reward: getComputedStyle(document.querySelector(".companion-toast-reward")).color,
+          points: getComputedStyle(document.querySelector(".companion-point-value")).color };
+      });
+      expect(layout.gap).toBeGreaterThanOrEqual(0);
+      expect(layout.gap).toBeLessThanOrEqual(9);
+      expect(Math.abs(layout.right)).toBeLessThanOrEqual(1);
+      expect(layout.height).toBe(32);
+      expect(layout.headingGap).toBeGreaterThanOrEqual(4);
+      expect(layout.tabsGap).toBeGreaterThanOrEqual(0);
+      expect(layout.cursor).toBe("default");
+      expect(layout.shadow).toBe("none");
+      expect(layout.reward).toBe(layout.points);
+      await expect(toastPage.getByTestId("available-points")).toHaveText("8280");
+      await expect(toastPage.locator(".companion-point-gain")).toHaveCount(0);
+      await toastPage.screenshot({ path: `${output}/toast-${colorScheme}-${size.width}-125.png`, animations: "disabled" });
+      await toastPage.evaluate(() => document.querySelector(".companion-toast").remove());
+      expect(await measure()).toEqual(geometry);
+      await toastPage.reload({ waitUntil: "networkidle" });
+      await toastPage.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    }
+    expect(toastRequests).toEqual([]);
+    await toastContext.close();
+  }
+  console.log("Toast preview passed: same light/dark capsule, anchored to profile, clear of heading/tabs/cow, no layout change, +1 sample only/no API.");
+
+  const checkin = await fixture({ authenticated: true, checkedInToday: false });
+  await tick(checkin.page, 1);
+  await expect(checkin.page.locator(".companion-toast")).toHaveText("今日打卡完成");
+  await expect(checkin.page.locator(".companion-toast-reward")).toHaveCount(0);
+  await expect(checkin.page.getByTestId("available-points")).toHaveText("8280");
+  expect(checkin.state.checkinRequests).toBe(1);
+  await checkin.page.getByRole("tab", { name: "5 分钟", exact: true }).click();
+  await tick(checkin.page, 180);
+  await expect(checkin.page.locator(".companion-toast")).toHaveAttribute("data-phase", "hold");
+  await tick(checkin.page, 2200);
+  await expect(checkin.page.locator(".companion-toast")).toHaveAttribute("data-phase", "exit");
+  await tick(checkin.page, 200);
+  await expect(checkin.page.locator(".companion-toast")).toHaveCount(0);
+  expect(checkin.state.checkinRequests).toBe(1);
+  await checkin.page.reload({ waitUntil: "networkidle" });
+  await tick(checkin.page, 1);
+  await expect.poll(() => checkin.state.checkinRequests).toBe(2);
+  await expect(checkin.page.locator(".companion-toast")).toHaveCount(0);
+  await checkin.context.close();
+  const checkinGuest = await fixture();
+  await tick(checkinGuest.page, 3000);
+  expect(checkinGuest.state.checkinRequests).toBe(0);
+  await checkinGuest.context.close();
+  const failedCheckin = await fixture({ authenticated: true, failCheckin: true });
+  await tick(failedCheckin.page, 1);
+  await expect(failedCheckin.page.locator(".companion-toast")).toHaveText("网页打卡暂未成功");
+  await expect(failedCheckin.page.locator(".companion-danmu-row:visible")).toHaveCount(10);
+  await expect(failedCheckin.page.getByTestId("available-points")).toHaveText("8280");
+  await tick(failedCheckin.page, 3000);
+  await expect(failedCheckin.page.locator(".companion-toast")).toHaveCount(0);
+  await failedCheckin.context.close();
+  console.log("Automatic webpage check-in passed: authenticated entry only, one POST, success toast/queue cleanup, already-checked silence, failure independent of companion.");
+
+  // Cow feedback is confined to explicit workspace actions and shares no
+  // heartbeat/session timers. All three original images remain mounted.
+  const cowFixture = await fixture({ authenticated: true });
+  const cowPage = cowFixture.page;
+  const cow = cowPage.locator(".companion-cow");
+  const visual = cowPage.locator(".cow-companion-visual");
+  await cowPage.waitForFunction(() => [...document.querySelectorAll(".cow-companion-visual img")].every((image) => image.complete && image.naturalWidth === 1254 && image.naturalHeight === 1254));
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  await expect(visual).toHaveAttribute("data-state", "idle");
+  expect(await visual.locator("img").evaluateAll((images) => images.map((image) => ({ src: image.getAttribute("src"), alt: image.alt, hidden: image.getAttribute("aria-hidden"), loading: image.loading, fit: getComputedStyle(image).objectFit })))).toEqual(["idle", "active", "sleep"].map((state) => ({ src: `/companion/cow/${state}.png?v=3`, alt: "", hidden: "true", loading: "eager", fit: "contain" })));
+  const cowLayout = async () => ({ region: await cow.boundingBox(), visual: await visual.boundingBox(), rankings: await cowPage.locator(".companion-rankings").boundingBox() });
+  const initialCowLayout = await cowLayout();
+  const topBeforeCowClick = cowFixture.state.topRequests;
+  await cowPage.getByRole("tab", { name: "5 分钟", exact: true }).click();
+  await expect(cow).toHaveAttribute("data-state", "active");
+  await expect(visual).toHaveAttribute("data-state", "active");
+  expect(await cowLayout()).toEqual(initialCowLayout);
+  expect(cowFixture.state.topRequests).toBe(topBeforeCowClick);
+  await tick(cowPage, 400);
+  await cowPage.getByRole("tab", { name: "10 分钟", exact: true }).click();
+  await tick(cowPage, 300); // The replaced timeout must not flash idle here.
+  await expect(cow).toHaveAttribute("data-state", "active");
+  await tick(cowPage, 399);
+  await expect(cow).toHaveAttribute("data-state", "active");
+  await tick(cowPage, 1);
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  expect(await cowLayout()).toEqual(initialCowLayout);
+  await tick(cowPage, 29_299);
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  await tick(cowPage, 1);
+  await expect(cow).toHaveAttribute("data-state", "sleep");
+  await expect(visual).toHaveAttribute("data-state", "sleep");
+  expect(await cowLayout()).toEqual(initialCowLayout);
+  await cow.hover();
+  await cowPage.mouse.move(0, 0);
+  await cowPage.keyboard.press("Shift");
+  await cowPage.getByRole("tabpanel").locator("ol").evaluate((list) => { list.scrollTop = list.scrollHeight; });
+  await expect(cow).toHaveAttribute("data-state", "sleep");
+  await cow.click();
+  await expect(cow).toHaveAttribute("data-state", "active");
+  await tick(cowPage, 700);
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  await cowPage.getByRole("tabpanel").locator(".companion-copy").last().click();
+  await expect(cow).toHaveAttribute("data-state", "active");
+  expect(await cowPage.evaluate(() => window.__copied.at(-1))).toBe("今天又一起见面啦");
+  await tick(cowPage, 700);
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  await cowPage.getByRole("tab", { name: "1 分钟", exact: true }).focus();
+  await cowPage.keyboard.press("ArrowRight");
+  await expect(cow).toHaveAttribute("data-state", "active");
+  await tick(cowPage, 700);
+  await cowPage.screenshot({ path: `${output}/cow-idle-360.png`, animations: "disabled" });
+  await cow.click();
+  await cowPage.screenshot({ path: `${output}/cow-active-360.png`, animations: "disabled" });
+  await tick(cowPage, 30_000);
+  await cowPage.screenshot({ path: `${output}/cow-sleep-360.png`, animations: "disabled" });
+  await expect(cow).toHaveAttribute("data-state", "sleep");
+  await cow.click();
+  await cowPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  await tick(cowPage, 30_000);
+  await expect(cow).toHaveAttribute("data-state", "active"); // Navigation cleared both visual timers.
+  await cowPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  await tick(cowPage, 30_000);
+  await expect(cow).toHaveAttribute("data-state", "sleep");
+  // Expiry unmounts the visual and cancels a pending Active/Sleep pair.
+  await cow.click();
+  cowFixture.state.authenticated = false;
+  cowFixture.state.unauthorized = true;
+  await cowPage.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(cow).toHaveCount(0);
+  await tick(cowPage, 30_000);
+  await expect(cow).toHaveCount(0);
+  cowFixture.state.authenticated = true;
+  cowFixture.state.unauthorized = false;
+  await cowPage.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(cow).toHaveAttribute("data-state", "idle");
+  await cowFixture.context.close();
+  console.log("Bongo Cow passed: original eager images, idle/700ms active/restart/30s sleep/wake, local buttons and tab keys only, stable enlarged region/frame/rankings, copy unchanged, pagehide/bfcache, auth expiry/unmount/relogin.");
+
   const midnight = await fixture({ authenticated: true, time: "2026-10-10T15:59:50Z" });
   await tick(midnight.page, 20_000);
   await expect(midnight.page.getByTestId("broadcast-duration")).toHaveText("本场已经一起待了 1 小时 26 分钟");
@@ -285,13 +488,15 @@ try {
   for (const scale of [1, 1.25]) {
   for (const status of ["live", "offline", "unknown"]) {
     const value = await fixture({ authenticated: true, status, scale });
-    await expect(value.page.locator(".companion-status")).toContainText({ live: "陪伴中", offline: "等待开播", unknown: "今天也一起待着" }[status]);
+    if (status === "unknown") await expect(value.page.locator(".companion-status")).toHaveCount(0);
+    else await expect(value.page.locator(".companion-status")).toContainText({ live: "陪伴中", offline: "等待开播" }[status]);
     await expect(value.page.getByLabel("常来坐坐", { exact: true })).toHaveCount(1);
     await expect(value.page.getByTestId("available-points")).toHaveText("8280");
     await expect(value.page.locator(".companion-point-gain")).toHaveCount(0);
     await expect(value.page.locator(".companion-profile")).not.toContainText(/NIU|累计陪伴|今日获得|00:00:00/);
-    await expect(value.page.locator(".companion-cow")).toContainText({ live: "今天也一起看吧", offline: "我先在这里等着", unknown: "留个位置，一起长大" }[status]);
-    await expect(value.page.locator(".companion-cow")).not.toContainText(/正在准备中|分钟|积分/);
+    await expect(value.page.locator(".companion-cow")).toHaveText("");
+    await expect(value.page.locator(".companion-cow-title,.companion-cow-detail")).toHaveCount(0);
+    await expect(value.page.locator(".companion-footnote")).toHaveCount(0);
     await expect(value.page.locator(".companion-header .companion-status")).toHaveCount(0);
     await expect(value.page.locator(".companion-rank").first()).toHaveText("01");
     await tick(value.page, 3000);
@@ -378,5 +583,5 @@ try {
   await retry.context.close();
 
   expect(errors).toEqual([]);
-  console.log(`Companion UI passed: login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, fixed cow/footer, full copy, persistent points/real +N/restarts/700ms cleanup/stable digit widths/reduced motion, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
+  console.log(`Companion UI passed: Bongo Cow states/preload/explicit interactions/cleanup/stable enlarged frame/18px gap/20px bottom/no footer, login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, full copy, persistent points/real +N/restarts/700ms cleanup/stable digit widths/reduced motion, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
 } finally { await browser.close(); }

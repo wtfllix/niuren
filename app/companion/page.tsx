@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_SC } from "next/font/google";
 import { CompanionExperience } from "@/components/companion/companion-experience";
+import { CompanionDemo } from "@/components/companion/companion-demo";
+import { CompanionThemeScope } from "@/components/companion/companion-theme-scope";
+import { companionThemeBootstrap } from "@/components/companion/companion-theme";
 import "./companion.css";
 
 const companionFont = Noto_Sans_SC({ display: "swap", preload: false });
@@ -10,6 +13,16 @@ export const metadata: Metadata = {
   description: "随直播，一起待一会儿。复制热门弹幕，记录三千牛棚的陪伴时光。",
   alternates: { canonical: "/companion" },
 };
-export const viewport: Viewport = { themeColor: "#172b24", colorScheme: "dark" };
+export const viewport: Viewport = {
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f5f7f3" }, { media: "(prefers-color-scheme: dark)", color: "#172b24" }],
+  colorScheme: "light dark",
+};
 
-export default function CompanionPage() { return <div className={companionFont.className}><CompanionExperience /></div>; }
+export default async function CompanionPage({ searchParams }: { searchParams: Promise<{ preview?: string | string[]; checkin?: string | string[] }> }) {
+  const previewOptions = process.env.NODE_ENV === "development" ? await searchParams : undefined;
+  const preview = previewOptions?.preview === "1";
+  return <CompanionThemeScope className={companionFont.className}>
+    <script id="companion-theme-init" dangerouslySetInnerHTML={{ __html: companionThemeBootstrap }} />
+    {preview ? <CompanionDemo checkinPreview={previewOptions?.checkin === "1"} /> : <CompanionExperience />}
+  </CompanionThemeScope>;
+}
