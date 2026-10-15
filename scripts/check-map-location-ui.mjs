@@ -70,6 +70,28 @@ try {
   await expect(page.getByText("登录后可以点亮你的牛崽坐标")).toBeVisible();
   await expect(locationDialog).toHaveCount(0);
 
+  // The whole national extent must survive rendering, including the southern
+  // islands and the small Taiwan island polygons, at desktop and mobile sizes.
+  await expect(page.locator(".niuzai-province")).toHaveCount(34);
+  await expect(page.locator(".niuzai-china-svg")).toHaveAttribute("viewBox", "0 0 1000 870");
+  for (const code of ["710000", "810000", "820000"]) await expect(page.locator(`[data-code="${code}"] .niuzai-province-fill`)).toBeVisible();
+  for (const name of ["钓鱼岛", "赤尾屿", "南海诸岛"]) await expect(page.locator(".niuzai-island-labels").getByText(name, { exact: true })).toBeVisible();
+  await expect(page.locator(".niuzai-maritime-segments")).toBeVisible();
+  const extent = await page.locator('[data-code="460000"] path').evaluate((path) => {
+    const bounds = path.getBBox();
+    const canvas = path.ownerSVGElement.viewBox.baseVal;
+    return { bottom: bounds.y + bounds.height, canvasBottom: canvas.y + canvas.height };
+  });
+  expect(extent.bottom).toBeGreaterThan(810);
+  expect(extent.bottom).toBeLessThan(extent.canvasBottom);
+  await page.evaluate(() => document.fonts.ready);
+  await mkdir("artifacts/map-location", { recursive: true });
+  await page.locator(".niuzai-map-board").screenshot({ path: "artifacts/map-location/complete-map-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".niuzai-map-board").evaluate((board) => { board.scrollLeft = board.scrollWidth; });
+  await page.locator(".niuzai-map-board").screenshot({ path: "artifacts/map-location/complete-map-mobile.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   user = { ...userTemplate };
   await visit();
   await expect(locationDialog).toBeVisible(); await oneModal();

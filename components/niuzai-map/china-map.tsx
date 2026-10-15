@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { chinaPaths } from "@/data/niuzai-map/china-paths";
+import { chinaMapViewBox, chinaMaritimePath, chinaPaths } from "@/data/niuzai-map/china-paths";
 import type { Province, ProvinceMapData } from "./map-types";
 import { provinceByCode } from "./provinces";
 import { MapHeader } from "./map-header";
@@ -113,16 +113,12 @@ export function ChinaMap({ data, overseasData }: { data: ProvinceMapData[]; over
       <div className="niuzai-map-intro"><span>01 / 全国足迹</span><p>每一站，都有同路人。</p><span>点选省份，继续走走 ↗</span></div>
       <section className="niuzai-map-board" ref={boardRef} aria-label="可交互的中国省级牛崽地图与海外位置" onPointerLeave={(event) => { if (event.pointerType === "mouse") setActiveCode(null); }}>
         <div className="niuzai-map-paper-label" aria-hidden="true">CHINA · 牛崽足迹地图 <span>手绘旅行手账</span></div>
-        <svg className="niuzai-china-svg" viewBox="0 0 1000 660" role="img" aria-label="中国省级地图，可选择省份或海外位置查看牛崽数量" preserveAspectRatio="xMidYMid meet">
+        <svg className="niuzai-china-svg" viewBox={chinaMapViewBox} role="img" aria-label="中国34个省级行政区地图，包含台湾省、香港特别行政区、澳门特别行政区、南海诸岛及钓鱼岛、赤尾屿，可选择省级行政区查看牛崽数量" preserveAspectRatio="xMidYMid meet">
           <defs>
             <linearGradient id="wash-0" x1="0" y1="0" x2=".9" y2="1"><stop stopColor="#c8d6b7"/><stop offset=".48" stopColor="#e5ebd7"/><stop offset="1" stopColor="#c4d2ad"/></linearGradient>
             <linearGradient id="wash-1" x1="0" y1="0" x2="1" y2=".8"><stop stopColor="#e3d3a8"/><stop offset=".65" stopColor="#f5ebca"/><stop offset="1" stopColor="#dcca9e"/></linearGradient>
             <linearGradient id="wash-2" x1="0" y1="0" x2=".9" y2="1"><stop stopColor="#e6be86"/><stop offset=".5" stopColor="#f5dfb7"/><stop offset="1" stopColor="#ddbb85"/></linearGradient>
             <linearGradient id="wash-3" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#d9a568"/><stop offset=".55" stopColor="#eed2a1"/><stop offset="1" stopColor="#d5a36b"/></linearGradient>
-            <filter id="niuzai-pencil" x="-2%" y="-2%" width="104%" height="104%">
-              <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="12" result="pencil-noise" />
-              <feDisplacementMap in="SourceGraphic" in2="pencil-noise" scale="1.4" xChannelSelector="R" yChannelSelector="G" />
-            </filter>
             <filter id="niuzai-watercolor" x="0" y="0" width="100%" height="100%">
               <feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" seed="8" result="paper-grain" />
               <feColorMatrix in="paper-grain" type="saturate" values="0" />
@@ -148,6 +144,7 @@ export function ChinaMap({ data, overseasData }: { data: ProvinceMapData[]; over
                   <path
                     className="niuzai-province-fill"
                     d={shape.d}
+                    fillRule="evenodd"
                     fill={`url(#wash-${level})`}
                     role="button"
                     tabIndex={0}
@@ -163,8 +160,6 @@ export function ChinaMap({ data, overseasData }: { data: ProvinceMapData[]; over
                     onClick={(event) => activateProvince(shape.code, (event.nativeEvent as PointerEvent).pointerType)}
                     onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveCode(shape.code); } }}
                   />
-                  <path className="niuzai-province-pencil" d={shape.d} aria-hidden="true" />
-                  <path className="niuzai-province-pencil niuzai-province-pencil-echo" d={shape.d} aria-hidden="true" />
                   {smallProvinceCodes.has(shape.code) ? <circle className="niuzai-province-hit" cx={shape.x} cy={shape.y} r="10" onPointerEnter={(event) => { if (event.pointerType === "mouse") selectProvince(shape.code, event.clientX, event.clientY); }} onClick={(event) => activateProvince(shape.code, (event.nativeEvent as PointerEvent).pointerType)} /> : null}
                 </g>
               );
@@ -183,11 +178,19 @@ export function ChinaMap({ data, overseasData }: { data: ProvinceMapData[]; over
               );
             })}
           </g>
+          <path className="niuzai-maritime-segments" d={chinaMaritimePath} aria-hidden="true" />
+          <g className="niuzai-island-labels" aria-hidden="true">
+            <path className="niuzai-label-leader" d="M764.6 463 L758 442 L742 434" />
+            <text x="732" y="425">钓鱼岛</text>
+            <path className="niuzai-label-leader" d="M780.5 460.2 L800 449 L814 449" />
+            <text x="818" y="453">赤尾屿</text>
+            <text className="niuzai-south-sea-label" x="730" y="665">南海诸岛</text>
+          </g>
           <g className="niuzai-map-sketches" aria-hidden="true">
             <path d="M156 181l12-17 14 18m-17-12 4 3 3-3m7 9 9-12 12 16M214 344l14-21 17 23m-21-14 5 4 4-3m7 9 11-15 15 17M424 447l8-12 10 13m-3-3 8-14 12 17" />
           </g>
           <g className="niuzai-map-compass" transform="translate(930 280)" aria-hidden="true"><circle r="28"/><path d="M0-20v40M-20 0h40M0-18l4 15-4 3-4-3Z"/><text y="-35">N</text></g>
-          <g className={`niuzai-overseas-marker${isOverseas ? " is-active" : ""}`} transform="translate(895 425)" data-code="overseas">
+          <g className={`niuzai-overseas-marker${isOverseas ? " is-active" : ""}`} transform="translate(925 425)" data-code="overseas">
             <path
               className="niuzai-overseas-hit"
               d="M-49-47Q0-54 48-45L50 63Q3 71-48 62Z"
@@ -219,6 +222,7 @@ export function ChinaMap({ data, overseasData }: { data: ProvinceMapData[]; over
         <div className="niuzai-map-legend" aria-label="省份点亮程度"><span>足迹深浅</span><i className="is-level-0"/>尚未点亮<i className="is-level-1"/>1–49<i className="is-level-2"/>50–199<i className="is-level-3"/>200+</div>
         <p>仅展示地区聚合人数 · 城市人数达到 3 人后公开</p>
       </div>
+      <p className="niuzai-map-source">底图数据：<a href="https://github.com/Supeset/China-GeoData">China-GeoData</a> · <a href="https://bzdt.ch.mnr.gov.cn/">自然资源部标准地图服务</a></p>
     </div>
   );
 }

@@ -119,6 +119,7 @@ Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.t
 - `/map` -> `components/niuzai-map/map-experience.tsx` -> `/api/account` (当前用户资料)、`/api/v1/map/stats` (公开聚合统计)。`location-modal.tsx` 复用 `AccountDialog`、账号按钮/Select 样式，保存到 `/api/v1/profile/location`。
 - `/map/[slug]` -> `province-detail.tsx` -> 同一聚合 API；`map-data.ts` 将完整省份名映射到 SVG 使用的简称。
 - `data/niuzai-map/location-options.ts` 是前后端统一的省市白名单；`lib/profile-location.ts` 负责验证、动态文案和 `MIN_PUBLIC_CITY_COUNT = 3`；`lib/profile-location-server.ts` 负责当前用户读写及匿名聚合。
+- 底图完整原始数据、固定版本及许可在 `data/niuzai-map/source/`；`scripts/build-niuzai-map.mjs` 生成 `china-paths.ts` 的 34 区完整几何及海上有关线段，画布包含南海诸岛；`tests/niuzai-map-geometry.test.ts` 检查区域、岛屿和画布完整性。
 - `deploy/postgres/031-profile-location.sql` 在现有 `auth_users` 资料表增加 `locationProvince`、`locationCity`、`locationUpdatedAt`。位置接口仅面向当前账号，统计不返回用户信息；海外不进入中国省份统计，低于 3 人的城市只计入省份总数。
 - 弹窗自动触发仅限 `/map` 的已登录且未填写账号，暂不填写按账号记录在 `sessionStorage`；手动填写/修改复用同一 Modal。`lib/modal-priority.ts` 统一协调账号、位置及公告弹窗。
 

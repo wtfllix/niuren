@@ -34,8 +34,12 @@
 .niuzai-province.is-level-1 .niuzai-province-fill { opacity: .88; }
 .niuzai-province.is-level-2 .niuzai-province-fill { opacity: .93; }
 .niuzai-province.is-level-3 .niuzai-province-fill { opacity: .97; }
-.niuzai-province-pencil { fill: none; stroke: #766b53; stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: url(#niuzai-pencil); opacity: .65; pointer-events: none; }
-.niuzai-province-pencil-echo { stroke-width: .5; stroke-dasharray: 7 3 2 5; transform: translate(.65px, -.5px); opacity: .35; }
+.niuzai-maritime-segments { fill: #887c60; stroke: #887c60; stroke-width: .6; vector-effect: non-scaling-stroke; pointer-events: none; }
+.niuzai-island-labels { pointer-events: none; }
+.niuzai-island-labels text { fill: #5e614b; font: 17px var(--niuzai-handwriting); paint-order: stroke; stroke: #fbf4e3; stroke-width: 3px; stroke-linejoin: round; }
+.niuzai-island-labels .niuzai-south-sea-label { font-size: 24px; letter-spacing: .15em; }
+.niuzai-map-source { margin: 12px 0 0; color: #7b7b6b; font-size: 11px; }
+.niuzai-map-source a { text-decoration: underline; text-underline-offset: 3px; }
 .niuzai-province:hover .niuzai-province-fill, .niuzai-province.is-active .niuzai-province-fill { stroke: #6e5034; stroke-width: 2.4; opacity: 1; }
 .niuzai-province-fill:focus-visible { outline: none; stroke: #665332; stroke-width: 3.5; }
 .niuzai-province-hit { fill: transparent; cursor: pointer; }
