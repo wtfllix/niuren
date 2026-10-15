@@ -636,6 +636,41 @@ async function fundedStoreUser(balance = 8280) {
   return value;
 }
 describe("companion store PostgreSQL transactions and HTTP authorization", () => {
+  it.each(["idle-and-work", "idle-only", "work-only", "new-active"])("reads %s catalogs as active/sleep in public and Manage APIs without rewriting files or changing purchases/selection", async (format) => {
+    const idle = "/companion/cow/idle.png?v=3";
+    const work = "/companion/cow/active.png?v=3";
+    const legacyAssets = { store: defaultCompanion.assets.store, sleep: defaultCompanion.assets.sleep,
+      ...(format === "work-only" ? {} : { idle }),
+      ...(format === "idle-only" ? {} : { work }),
+      ...(format === "new-active" ? { active: work } : {}),
+    };
+    const expectedAssets = { ...defaultCompanion.assets, active: work };
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [
+      { ...defaultCompanion, assets: legacyAssets }, { ...storeProduct, assets: legacyAssets },
+    ]);
+    const publicState = await (await storeRoute.GET(request(`${base}/store`))).json();
+    for (const product of publicState.products) expect(product.assets).toEqual(expectedAssets);
+    const managed = await (await manageStoreRoute.GET(request("/api/manage/companions"))).json();
+    expect(managed.products[1].assets).toEqual(expectedAssets);
+    const { cookie } = await fundedStoreUser();
+    const purchased = await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }, cookie));
+    expect(purchased.status).toBe(200);
+    const equipped = await equipRoute.POST(request(`${base}/store/equip`, { companionId: "pajama" }, cookie));
+    expect(equipped.status).toBe(200);
+    expect((await equipped.json()).selectedCompanion.assets).toEqual(expectedAssets);
+    expect(JSON.parse(await readFile(join(catalogDirectory, "catalog.json"), "utf8"))[1].assets).toEqual(legacyAssets);
+    const rejected = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama",
+      revision: managed.revision, product: { ...storeProduct, assets: legacyAssets } }));
+    expect(rejected.status).toBe(400);
+  });
+  it.each(["idle", "work"])("rejects legacy %s as a new upload purpose", async (key) => {
+    const upload = await import("@/app/api/manage/companions/assets/route");
+    const bytes = await readFile("public/companion/cow/idle.png");
+    const form = new FormData(); form.set("companionId", "pajama"); form.set("key", key);
+    form.set("file", new File([new Uint8Array(bytes)], "image.png", { type: "image/png" }));
+    const result = await upload.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin }, body: form }));
+    expect(result.status).toBe(400);
+  });
   it("purchases at server price, writes accounting metadata and ownership, exposes mine and keeps selection separate", async () => {
     const { cookie, session } = await fundedStoreUser();
     const response = await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }, cookie));
@@ -743,7 +778,7 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
     await expect(storeRepo.purchase(session, "pajama")).rejects.toThrow("登录已失效");
     expect((await storedStats()).available_points).toBe("8280");
   });
-  it.each(["store", "work", "idle", "sleep"] as const)("Manage cannot publish without %s", async (key) => {
+  it.each(["store", "active", "sleep"] as const)("Manage cannot publish without %s", async (key) => {
     const catalog = await readCatalog();
     const response = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama", revision: catalog.revision,
       product: { ...storeProduct, assets: { ...storeProduct.assets, [key]: "" } } }));
@@ -768,15 +803,15 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
   });
 });
 
-it("Manage uploads four persistent images, publishes a draft, replaces hash assets and serves immutable raster bytes", async () => {
+it("Manage uploads three persistent images, publishes a draft, replaces hash assets and serves immutable raster bytes", async () => {
   const adminAssets = await import("@/app/api/manage/companions/assets/route");
   const imageRoute = await import("@/app/api/companion-assets/[id]/[file]/route");
-  const draft = { ...storeProduct, id: "winter", status: "draft", publishedOnce: false, assets: { store: "", work: "", idle: "", sleep: "" } };
+  const draft = { ...storeProduct, id: "winter", status: "draft", publishedOnce: false, assets: { store: "", active: "", sleep: "" } };
   let catalog = await readCatalog();
   expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: null, product: draft, revision: catalog.revision }))).status).toBe(200);
   const assets = { ...draft.assets };
-  for (const key of ["store", "work", "idle", "sleep"] as const) {
-    const bytes = await readFile(`public/companion/cow/${key === "work" ? "active" : key === "store" ? "idle" : key}.png`);
+  for (const key of ["store", "active", "sleep"] as const) {
+    const bytes = await readFile(`public/companion/cow/${key === "store" ? "idle" : key}.png`);
     const form = new FormData(); form.set("companionId", draft.id); form.set("key", key); form.set("file", new File([new Uint8Array(bytes)], `${key}.png`, { type: "image/png" }));
     const response = await adminAssets.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin }, body: form }));
     expect(response.status, await response.clone().text()).toBe(200);

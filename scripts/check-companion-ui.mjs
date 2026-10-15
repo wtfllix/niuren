@@ -42,7 +42,7 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
   });
   await page.route("**/api/v1/companion/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/store")) return route.fulfill({ json: { products: [], categories: [], ownership: [], selectedCompanionId: "default", selectedCompanion: { id: "default", assets: { store: "/companion/cow/idle.png?v=3", work: "/companion/cow/active.png?v=3", idle: "/companion/cow/idle.png?v=3", sleep: "/companion/cow/sleep.png?v=3" } }, authenticated: state.authenticated, balance: state.stats.availablePoints } });
+    if (path.endsWith("/store")) return route.fulfill({ json: { products: [], categories: [], ownership: [], selectedCompanionId: "default", selectedCompanion: { id: "default", assets: { store: "/companion/cow/idle.png?v=3", active: "/companion/cow/active.png?v=3", sleep: "/companion/cow/sleep.png?v=3" } }, authenticated: state.authenticated, balance: state.stats.availablePoints } });
     if (path.endsWith("/stats")) return route.fulfill(state.failStats
       ? { status: 503, json: { error: "fixture" } }
       : { json: { user: state.authenticated ? user : null, stats: state.authenticated ? state.stats : null, broadcast: state.authenticated ? state.broadcast : null } });
@@ -157,11 +157,11 @@ try {
   expect(Math.abs(previewThemeBounds.x - previewEntryAnchor.x - previewEntryAnchor.width - 3)).toBeLessThan(1);
   await expect(previewPage.locator(".companion-stage .companion-store-entry")).toHaveCount(0);
   await expect(previewStoreEntry.locator("svg")).toHaveClass(/lucide-shopping-bag/);
-  await expect(previewCow).toHaveAttribute("data-state", "idle");
+  await expect(previewCow).toHaveAttribute("data-state", "active");
   await previewPage.getByRole("tab", { name: "5 分钟", exact: true }).click();
   await expect(previewCow).toHaveAttribute("data-state", "active");
   await tick(previewPage, 700);
-  await expect(previewCow).toHaveAttribute("data-state", "idle");
+  await expect(previewCow).toHaveAttribute("data-state", "active");
   await tick(previewPage, 29_300);
   await expect(previewCow).toHaveAttribute("data-state", "sleep");
   expect(await previewStoreEntry.boundingBox()).toEqual(previewEntryAnchor);
@@ -173,7 +173,7 @@ try {
   await previewPage.route("**/api/v1/companion/store", (route) => {
     previewRequests.push(route.request().url());
     return route.fulfill({ json: { categories: [], products: [], ownership: [], balance: null, authenticated: false,
-      selectedCompanionId: "default", selectedCompanion: { id: "default", assets: { store: "/companion/cow/idle.png?v=3", work: "/companion/cow/active.png?v=3", idle: "/companion/cow/idle.png?v=3", sleep: "/companion/cow/sleep.png?v=3" } } } });
+      selectedCompanionId: "default", selectedCompanion: { id: "default", assets: { store: "/companion/cow/idle.png?v=3", active: "/companion/cow/active.png?v=3", sleep: "/companion/cow/sleep.png?v=3" } } } });
   });
   await previewStoreEntry.click();
   await expect(previewPage.locator(".companion-store")).toBeVisible();
@@ -265,59 +265,61 @@ try {
   await failedCheckin.context.close();
   console.log("Automatic webpage check-in passed: authenticated entry only, one POST, success toast/queue cleanup, already-checked silence, failure independent of companion.");
 
-  // Cow feedback is confined to explicit workspace actions and shares no
-  // heartbeat/session timers. All three original images remain mounted.
+  // Visual activity is independent of heartbeat/accounting: two mounted images,
+  // one inactivity timer, and no whole-image changes during awake interactions.
   const cowFixture = await fixture({ authenticated: true });
   const cowPage = cowFixture.page;
   const cow = cowPage.locator(".companion-cow");
   const visual = cowPage.locator(".cow-companion-visual");
   await cowPage.waitForFunction(() => [...document.querySelectorAll(".cow-companion-visual img")].every((image) => image.complete && image.naturalWidth === 1254 && image.naturalHeight === 1254));
-  await expect(cow).toHaveAttribute("data-state", "idle");
-  await expect(visual).toHaveAttribute("data-state", "idle");
-  expect(await visual.locator("img").evaluateAll((images) => images.map((image) => ({ src: (() => { const url = new URL(image.getAttribute("src"), location.href); if (url.origin !== location.origin) throw new Error("Cow images must be same-origin"); return url.pathname + url.search; })(), alt: image.alt, hidden: image.getAttribute("aria-hidden"), loading: image.loading, fit: getComputedStyle(image).objectFit })))).toEqual(["idle", "active", "sleep"].map((state) => ({ src: `/companion/cow/${state}.png?v=3`, alt: "", hidden: "true", loading: "eager", fit: "contain" })));
-  const cowLayout = async () => ({ region: await cow.boundingBox(), visual: await visual.boundingBox(), rankings: await cowPage.locator(".companion-rankings").boundingBox() });
-  const initialCowLayout = await cowLayout();
-  const topBeforeCowClick = cowFixture.state.topRequests;
-  await cowPage.getByRole("tab", { name: "5 分钟", exact: true }).click();
   await expect(cow).toHaveAttribute("data-state", "active");
   await expect(visual).toHaveAttribute("data-state", "active");
-  expect(await cowLayout()).toEqual(initialCowLayout);
+  expect(await visual.locator("img").evaluateAll((images) => images.map((image) => ({ src: (() => { const url = new URL(image.getAttribute("src"), location.href); if (url.origin !== location.origin) throw new Error("Cow images must be same-origin"); return url.pathname + url.search; })(), alt: image.alt, hidden: image.getAttribute("aria-hidden"), loading: image.loading, fit: getComputedStyle(image).objectFit })))).toEqual(["active", "sleep"].map((file) => ({ src: `/companion/cow/${file}.png?v=3`, alt: "", hidden: "true", loading: "eager", fit: "contain" })));
+  const cowLayout = async () => ({ region: await cow.boundingBox(), visual: await visual.boundingBox(), rankings: await cowPage.locator(".companion-rankings").boundingBox() });
+  const initialCowLayout = await cowLayout();
+  const awakeSource = await visual.locator("img.is-current").getAttribute("src");
+  await cowPage.evaluate(() => {
+    window.__cowStates = [];
+    new MutationObserver(records => {
+      for (const record of records) if (record.attributeName === "data-state") window.__cowStates.push(record.target.getAttribute("data-state"));
+    }).observe(document.querySelector(".companion-cow"), { attributes: true });
+  });
+  const topBeforeCowClick = cowFixture.state.topRequests;
+  await cowPage.getByRole("tab", { name: "5 分钟", exact: true }).click();
   expect(cowFixture.state.topRequests).toBe(topBeforeCowClick);
-  await tick(cowPage, 400);
-  await cowPage.getByRole("tab", { name: "10 分钟", exact: true }).click();
-  await tick(cowPage, 300); // The replaced timeout must not flash idle here.
+  for (let i = 0; i < 4; i++) {
+    await tick(cowPage, 10_000);
+    await cowPage.keyboard.press("Shift");
+    await cowPage.mouse.move(20 + i, 20);
+    await expect(cow).toHaveAttribute("data-state", "active");
+    expect(await visual.locator("img.is-current").getAttribute("src")).toBe(awakeSource);
+    expect(await cowLayout()).toEqual(initialCowLayout);
+  }
+  await tick(cowPage, 29_999);
   await expect(cow).toHaveAttribute("data-state", "active");
-  await tick(cowPage, 399);
-  await expect(cow).toHaveAttribute("data-state", "active");
-  await tick(cowPage, 1);
-  await expect(cow).toHaveAttribute("data-state", "idle");
-  expect(await cowLayout()).toEqual(initialCowLayout);
-  await tick(cowPage, 29_299);
-  await expect(cow).toHaveAttribute("data-state", "idle");
   await tick(cowPage, 1);
   await expect(cow).toHaveAttribute("data-state", "sleep");
   await expect(visual).toHaveAttribute("data-state", "sleep");
   expect(await cowLayout()).toEqual(initialCowLayout);
-  await cow.hover();
-  await cowPage.mouse.move(0, 0);
-  await cowPage.keyboard.press("Shift");
-  await cowPage.getByRole("tabpanel").locator("ol").evaluate((list) => { list.scrollTop = list.scrollHeight; });
-  await expect(cow).toHaveAttribute("data-state", "sleep");
-  await cow.click();
+  // Each existing browser interaction wakes the same active image and resets sleep.
+  for (const event of ["pointermove", "pointerdown", "keydown", "touchstart", "scroll", "click", "visibilitychange"]) {
+    await cowPage.evaluate(event => {
+      const target = event === "visibilitychange" ? document : window;
+      target.dispatchEvent(new Event(event));
+    }, event);
+    await expect(cow).toHaveAttribute("data-state", "active");
+    await expect(visual).toHaveAttribute("data-state", "active");
+    expect(await visual.locator("img.is-current").getAttribute("src")).toBe(awakeSource);
+    await tick(cowPage, 30_000);
+    await expect(cow).toHaveAttribute("data-state", "sleep");
+  }
+  await cowPage.getByRole("tabpanel").locator("ol").evaluate(list => { list.scrollTop = list.scrollHeight; });
   await expect(cow).toHaveAttribute("data-state", "active");
-  await tick(cowPage, 700);
-  await expect(cow).toHaveAttribute("data-state", "idle");
   await cowPage.getByRole("tabpanel").locator(".companion-copy").last().click();
-  await expect(cow).toHaveAttribute("data-state", "active");
   expect(await cowPage.evaluate(() => window.__copied.at(-1))).toBe("今天又一起见面啦");
-  await tick(cowPage, 700);
-  await expect(cow).toHaveAttribute("data-state", "idle");
   await cowPage.getByRole("tab", { name: "1 分钟", exact: true }).focus();
   await cowPage.keyboard.press("ArrowRight");
   await expect(cow).toHaveAttribute("data-state", "active");
-  await tick(cowPage, 700);
-  await cowPage.screenshot({ path: `${output}/cow-idle-360.png`, animations: "disabled" });
-  await cow.click();
   await cowPage.screenshot({ path: `${output}/cow-active-360.png`, animations: "disabled" });
   await tick(cowPage, 30_000);
   await cowPage.screenshot({ path: `${output}/cow-sleep-360.png`, animations: "disabled" });
@@ -325,12 +327,13 @@ try {
   await cow.click();
   await cowPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
   await tick(cowPage, 30_000);
-  await expect(cow).toHaveAttribute("data-state", "active"); // Navigation cleared both visual timers.
+  await expect(cow).toHaveAttribute("data-state", "active"); // Navigation clears the visual timer.
   await cowPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-  await expect(cow).toHaveAttribute("data-state", "idle");
+  await expect(cow).toHaveAttribute("data-state", "active");
   await tick(cowPage, 30_000);
   await expect(cow).toHaveAttribute("data-state", "sleep");
-  // Expiry unmounts the visual and cancels a pending Active/Sleep pair.
+  expect((await cowPage.evaluate(() => window.__cowStates)).every(state => state === "active" || state === "sleep")).toBe(true);
+  // Expiry unmounts listeners and cancels sleep; relogin starts awake.
   await cow.click();
   cowFixture.state.authenticated = false;
   cowFixture.state.unauthorized = true;
@@ -341,9 +344,9 @@ try {
   cowFixture.state.authenticated = true;
   cowFixture.state.unauthorized = false;
   await cowPage.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(cow).toHaveAttribute("data-state", "idle");
+  await expect(cow).toHaveAttribute("data-state", "active");
   await cowFixture.context.close();
-  console.log("Bongo Cow passed: original eager images, idle/700ms active/restart/30s sleep/wake, local buttons and tab keys only, stable enlarged region/frame/rankings, copy unchanged, pagehide/bfcache, auth expiry/unmount/relogin.");
+  console.log("Cow passed: active/sleep only; 30s inactivity, pointer/keyboard/touch/scroll/visibility wake, sustained activity keeps the same image, cleanup/bfcache/relogin, stable frame and copy.");
 
   const midnight = await fixture({ authenticated: true, time: "2026-10-10T15:59:50Z" });
   await tick(midnight.page, 20_000);
@@ -606,5 +609,5 @@ try {
   await retry.context.close();
 
   expect(errors).toEqual([]);
-  console.log(`Companion UI passed: Bongo Cow states/preload/explicit interactions/cleanup/stable enlarged frame/18px gap/20px bottom/no footer, login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, full copy, persistent points/real +N/restarts/700ms cleanup/stable digit widths/reduced motion, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
+  console.log(`Companion UI passed: active/sleep states/preload/activity/cleanup/stable enlarged frame/18px gap/20px bottom/no footer, login-only gate/no guest polling, real login, identity failure/retry, expiry clears workspace/stops polling, compact identity/natural time, LIVE/OFFLINE/UNKNOWN, 100%/125% device scale, 280/320/360/420/1440px, 480/600/900px heights, tabs/keyboard, Top 10 container scrolling/no expand, full copy, persistent points/real +N/restarts/700ms cleanup/stable digit widths/reduced motion, retry/seq, hidden polling/presence, bfcache/end. Screenshots: ${output}`);
 } finally { await browser.close(); }

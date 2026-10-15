@@ -6,8 +6,7 @@
     "availableFrom": null, "availableUntil": null, "publishedOnce": true,
     "assets": {
       "store": "/companion/cow/idle.png?v=3",
-      "work": "/companion/cow/active.png?v=3",
-      "idle": "/companion/cow/idle.png?v=3",
+      "active": "/companion/cow/active.png?v=3",
       "sleep": "/companion/cow/sleep.png?v=3"
     }
   }

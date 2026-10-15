@@ -5,7 +5,7 @@ const output = "/tmp/niuren-companion-store-ui";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const errors = [];
-const assets = { store: "/companion/cow/idle.png?v=3", work: "/companion/cow/active.png?v=3", idle: "/companion/cow/idle.png?v=3", sleep: "/companion/cow/sleep.png?v=3" };
+const assets = { store: "/companion/cow/idle.png?v=3", active: "/companion/cow/active.png?v=3", sleep: "/companion/cow/sleep.png?v=3" };
 const defaultProduct = { id: "default", name: "牛棚牛崽", description: null, category: "daily", tags: [], price: 0, featured: true, status: "published", sortOrder: 0, availableFrom: null, availableUntil: null, assets, publishedOnce: true };
 const products = [defaultProduct, { ...defaultProduct, id: "pajama", name: "睡衣牛崽", price: 1200, sortOrder: 20 }, { ...defaultProduct, id: "cowboy", name: "牛仔牛崽", price: 9000, sortOrder: 30, category: "limited" }, { ...defaultProduct, id: "archived", name: "旧日牛崽", status: "archived", price: 1800 }];
 const categories = [{ id: "daily", name: "日常", sortOrder: 10, enabled: true }, { id: "limited", name: "限定", sortOrder: 20, enabled: true }, { id: "festival", name: "节日", sortOrder: 30, enabled: true }];
@@ -106,11 +106,11 @@ try {
     expect(state.purchases).toBe(0);
     await expect(page.getByRole("button", { name: "商品", exact: true })).toHaveAttribute("aria-pressed", "true");
     const dimensions = [];
-    for (const name of ["工作", "发呆", "睡觉"]) {
+    for (const name of ["陪伴", "睡觉"]) {
       await page.getByRole("button", { name, exact: true }).click();
       dimensions.push(await page.locator(".companion-preview-frame .companion-stage").boundingBox());
     }
-    expect(dimensions[0]).toEqual(dimensions[1]); expect(dimensions[0]).toEqual(dimensions[2]);
+    expect(dimensions[0]).toEqual(dimensions[1]);
     await page.getByRole("button", { name: "购买公仔", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("需要 1200 积分");
@@ -156,8 +156,10 @@ try {
   await expect(page.getByLabel("公仔 ID", { exact: true })).toBeDisabled();
   await expect(page.getByRole("heading", { name: "商品展示图", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "实际陪伴插画", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "工作", exact: true }).click();
+  await page.getByRole("button", { name: "陪伴", exact: true }).click();
   await expect(page.locator(".companion-manager-preview .companion-stage")).toBeVisible();
+  await expect(page.locator('.companion-manager-asset input[type="file"]')).toHaveCount(3);
+  await expect(page.locator(".companion-manager-asset").filter({ hasText: /Work|Idle|工作/ })).toHaveCount(0);
   await page.screenshot({ path: `${output}/manage-preview.png`, fullPage: true });
   await admin.close();
   expect(errors).toEqual([]);

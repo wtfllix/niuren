@@ -28,7 +28,7 @@
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
 | 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/map-experience.tsx`, `china-map.tsx`, `location-modal.tsx`, `province-detail.tsx`; `data/niuzai-map/china-paths.ts`, `location-options.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
-| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；亮暗主题与首屏初始化 `companion-theme-scope.tsx`、`companion-theme.ts`，配色变量 `app/companion/companion.css`；底部三状态插画 `companion-cow.tsx`、`use-cow-companion.ts`，静态图片 `public/companion/cow/{idle,active,sleep}.png`；开发环境 `?preview=1` 使用 `companion-demo.tsx` 的模拟数据免登录预览，初始不请求 API 或启动真实会话；右上角商店入口复用正式商店，点击后读取真实 Catalog；独立窄屏工具 |
+| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；亮暗主题与首屏初始化 `companion-theme-scope.tsx`、`companion-theme.ts`，配色变量 `app/companion/companion.css`；底部 active/sleep 两态插画 `companion-cow.tsx`、`use-cow-companion.ts`，共用类型 `lib/companions/types.ts`；默认 active 使用 `public/companion/cow/active.png`，sleep 用原图；开发环境 `?preview=1` 使用 `companion-demo.tsx` 的模拟数据免登录预览，初始不请求 API 或启动真实会话；右上角商店入口复用正式商店，点击后读取真实 Catalog；独立窄屏工具 |
 | 虎牙直播嵌入测试 | `app/test/huya/page.tsx` | 页面自身；样式 `app/test/huya/huya.module.css`；`next.config.ts` 仅为此页放行虎牙 iframe |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
@@ -63,10 +63,10 @@
 
 ### Companion figurine store
 
-- 前台仍在 `/companion`：`companion-experience.tsx` -> `components/companion/companion-store.tsx`；状态卡 `companion-profile.tsx` 的右上角操作区（ShoppingBag → 主题按钮），工作状态仍由 `use-cow-companion.ts` 决定。商品展示容器 `companion-product-image.tsx` 与实际陪伴舞台分离；共用 `app/companion/companion.css` 主题变量。
-- Catalog 统一入口 `lib/companions/catalog.ts` / `schema.ts`，种子 `data/companions/{catalog,categories}.json`；运行时 `COMPANION_DATA_DIR` 下原子更新 JSON，默认 `.local/companion-store`。`assets.store` 是商品图；`work/idle/sleep` 是舞台插画。
+- 前台仍在 `/companion`：`companion-experience.tsx` -> `components/companion/companion-store.tsx`；状态卡 `companion-profile.tsx` 的右上角操作区（ShoppingBag → 主题按钮），清醒/休眠仍由 `use-cow-companion.ts` 的 30 秒无操作计时决定，鼠标/键盘/触摸/滚动及页面恢复重置计时。商品展示容器 `companion-product-image.tsx` 与实际陪伴舞台分离；共用 `app/companion/companion.css` 主题变量。
+- Catalog 统一入口 `lib/companions/catalog.ts` / `schema.ts`，种子 `data/companions/{catalog,categories}.json`；运行时 `COMPANION_DATA_DIR` 下原子更新 JSON，默认 `.local/companion-store`。`assets.store` 是商品图；`active/sleep` 是舞台插画；读取旧 Catalog 时仅在 `schema.ts` 归一化 `active > work`（work 是旧清醒图字段；idle 图不用于舞台，缺清醒图时回退内置 active），API/React 不暴露旧字段。
 - API `/api/v1/companion/store`、`store/purchase`、`store/equip` -> `lib/companions/service.ts`、`repository.ts`；复用现有积分余额与 `companion_points_ledger`，迁移 `deploy/postgres/037-companion-store.sql` 添加 ownership、当前装备和流水 metadata。
-- Manage `/manage/companions` -> `companion-manager.tsx` -> `/api/manage/companions`、`/api/manage/companions/assets`；复用 `getCommentAdminIdentity`，编辑、发布、归档、分类禁用和分页购买记录。素材上传/发布检查 `lib/companions/assets.ts`。
+- Manage `/manage/companions` -> `companion-manager.tsx` -> `/api/manage/companions`、`/api/manage/companions/assets`；复用 `getCommentAdminIdentity`，编辑、发布、归档、分类禁用和分页购买记录。素材上传/发布检查 `lib/companions/assets.ts`：只上传 store/active/sleep；旧 idle/work hash 文件继续可读。状态模型与兼容边界见 `docs/companions/STATE_MODEL.md`。
 - 素材持久卷 `companion-store-data:/app/companion-data`；安全栅格图路由 `/api/companion-assets/[id]/[file]`，hash 文件名。发布脚本执行 037 迁移并安装 `deploy/nginx/companion-store-locations.conf`；保留管理数据，不用 seed 覆盖运行时 JSON。交付与人工素材配置见 `docs/companions/STORE_V1.md`。
 - 测试 `tests/companion-store-catalog.test.ts`、`tests/companion.integration.test.ts` 商店段落、`scripts/check-companion-store-ui.mjs`；`npm run test:companion-store-ui`。
 

@@ -5,11 +5,12 @@ import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { companionDataRoot } from "./catalog";
 import { companionSlug } from "./schema";
-import { DEFAULT_COMPANION_ID, type Companion } from "./types";
+import { DEFAULT_COMPANION_ID, type Companion, type CompanionAssetKey } from "./types";
+export type { CompanionAssetKey } from "./types";
 export const MAX_COMPANION_IMAGE_BYTES = 5 * 1024 * 1024;
-export const assetKeys = ["store", "work", "idle", "sleep"] as const;
-export type CompanionAssetKey = typeof assetKeys[number];
-export const companionAssetFilename = /^(store|work|idle|sleep)-[a-f0-9]{64}\.webp$/;
+export const assetKeys = ["store", "active", "sleep"] as const;
+// Historical immutable URLs remain readable, but cannot be new upload purposes.
+export const companionAssetFilename = /^(store|active|sleep|idle|work)-[a-f0-9]{64}\.webp$/;
 export function assetPath(id: string, file: string) {
   companionSlug.parse(id);
   if (!companionAssetFilename.test(file)) throw new Error("素材文件名无效。");
@@ -48,15 +49,16 @@ async function inspectAsset(product: Companion, key: CompanionAssetKey) {
   const prefix = `/api/companion-assets/${product.id}/`;
   if (!url.startsWith(prefix)) throw new Error(`${key} 必须使用此公仔上传的素材。`);
   const file = url.slice(prefix.length);
-  if (!file.startsWith(`${key}-`)) throw new Error(`${key} 素材用途不匹配。`);
+  const readableKeys = key === "active" ? ["active", "work"] : [key];
+  if (!readableKeys.some((purpose) => file.startsWith(`${purpose}-`))) throw new Error(`${key} 素材用途不匹配。`);
   const bytes = await fs.readFile(assetPath(product.id, file));
   const metadata = await sharp(bytes, { limitInputPixels: 4096 * 4096 }).metadata();
   await sharp(bytes).stats(); // Decode pixels, not just the file header.
   return metadata;
 }
 export async function validatePublishedAssets(product: Companion) {
-  const [store, work, idle, sleep] = await Promise.all(assetKeys.map((key) => inspectAsset(product, key)));
+  const [store, active, sleep] = await Promise.all(assetKeys.map((key) => inspectAsset(product, key)));
   if (!store.width || !store.height) throw new Error("商店主图不可解析。");
-  if (!work.width || !work.height || [idle, sleep].some((m) => m.width !== work.width || m.height !== work.height)) throw new Error("工作、发呆、睡觉三张插画必须使用相同画布尺寸。");
-  if ([work, idle, sleep].some((m) => !m.hasAlpha)) throw new Error("实际陪伴插画必须带透明通道。");
+  if (!active.width || !active.height || sleep.width !== active.width || sleep.height !== active.height) throw new Error("清醒、睡觉两张插画必须使用相同画布尺寸。");
+  if ([active, sleep].some((m) => !m.hasAlpha)) throw new Error("实际陪伴插画必须带透明通道。");
 }

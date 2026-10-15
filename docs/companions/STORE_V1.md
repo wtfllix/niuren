@@ -19,7 +19,7 @@
 
 商店位于现有 `/companion` 内，保留最大 400px 窄栏；顶部状态卡右上角共用操作区，按 ShoppingBag → 主题按钮排列；两者均为 30px 点击区域、16px 图标与 1.7px 线宽，间距 3px，使用次级文字色与透明背景，hover 显示淡圆形背景。ShoppingBag 的 title / aria-label 为“公仔商店”。公仔舞台不放操作入口，保留原尺寸与状态逻辑。商店打开期间不卸载陪伴会话。开发免登录演示 `?preview=1` 也提供同一入口，初始不启动真实会话或请求 API，点击商店后才读取 Catalog；返回保留原预览。
 
-推荐、动态分类、我的使用两列 Grid；商品卡只展示商品图、名称、价格或 ownership 状态。详情默认“商品”，可切换工作、发呆、睡觉。购买必须通过二次确认；已拥有可装备，刷新保持。已归档购买品仍在“我的”显示并可装备。默认牛崽在读取用户资产和所有写入操作时保证 ownership。
+推荐、动态分类、我的使用两列 Grid；商品卡只展示商品图、名称、价格或 ownership 状态。详情默认“商品”，可切换陪伴、睡觉。购买必须通过二次确认；已拥有可装备，刷新保持。已归档购买品仍在“我的”显示并可装备。默认牛崽在读取用户资产和所有写入操作时保证 ownership。
 
 | API | 方法 | 用途 |
 | --- | --- | --- |
@@ -36,20 +36,19 @@
 
 种子：`data/companions/catalog.json`、`categories.json`。React 和 API 均不直接 import JSON；服务端统一使用 `lib/companions/catalog.ts`，客户端只接收 API 状态。
 
-商品字段为 `id / name / description / category / tags / price / featured / status / sortOrder / availableFrom / availableUntil / assets`，并使用 `publishedOnce` 保留发布后的 ID 锁。`assets.storeDetail` 为可选预留。草稿可以暂缺素材，published / archived 必须四张齐全。发布时间为含时区 ISO 时间；开始含边界、结束不含边界。
+商品字段为 `id / name / description / category / tags / price / featured / status / sortOrder / availableFrom / availableUntil / assets`，并使用 `publishedOnce` 保留发布后的 ID 锁。`assets.storeDetail` 为可选预留。草稿可以暂缺素材，published / archived 必须 store、active、sleep 三张齐全。旧 Catalog 读取时先归一化素材字段，详见 [状态模型](STATE_MODEL.md)。发布时间为含时区 ISO 时间；开始含边界、结束不含边界。
 
-初始正式商品只有免费默认“牛棚牛崽”。默认 `store` 暂用兼容插画，未制作新潮玩公仔商品图。未放入使用相同旧插画却标称新服装的付费商品。新增日常、限定或节日商品应在 Manage 上传同一角色、同一服装主题的四张完整素材再发布；商品图可用独立潮玩展示构图，不使用第三方品牌包装或 Logo。
+初始正式商品只有免费默认“牛棚牛崽”。默认 `store` 暂用兼容插画，未制作新潮玩公仔商品图。未放入使用相同旧插画却标称新服装的付费商品。新增日常、限定或节日商品应在 Manage 上传同一角色、同一服装主题的三张完整素材再发布；商品图可用独立潮玩展示构图，不使用第三方品牌包装或 Logo。
 
 | 素材 | 初始默认路径 | 后续上传路径 |
 | --- | --- | --- |
 | store | `/companion/cow/idle.png?v=3`（临时兼容图） | `/api/companion-assets/<id>/store-<sha256>.webp` |
-| work | `/companion/cow/active.png?v=3` | `/api/companion-assets/<id>/work-<sha256>.webp` |
-| idle | `/companion/cow/idle.png?v=3` | `/api/companion-assets/<id>/idle-<sha256>.webp` |
+| active | `/companion/cow/active.png?v=3` | `/api/companion-assets/<id>/active-<sha256>.webp` |
 | sleep | `/companion/cow/sleep.png?v=3` | `/api/companion-assets/<id>/sleep-<sha256>.webp` |
 
-商品卡和“商品”预览只使用 `store`，独立容器没有强制桌面。工作、发呆、睡觉复用正式舞台固定 canvas、图片 anchor、接地阴影和主题 CSS Variables，商城不复制状态判断。
+商品卡和“商品”预览只使用 `store`，独立容器没有强制桌面。清醒陪伴、睡觉复用正式舞台固定 canvas、图片 anchor、接地阴影和主题 CSS Variables，商城不复制状态判断。
 
-上传仅支持单帧 PNG / WebP，最大 5MB，宽高 256～4096px，检查 MIME 与解析格式，编码为 WebP。store 允许透明或干净非透明背景，不受陪伴图尺寸约束。三张陪伴插画必须带 alpha 通道，发布时检查统一宽高并解码；带 alpha 不代表桌面和人物锚点已校准，管理员需在舞台预览人工确认，规范为底部约 7.5% 桌面基线。不可解析素材不能发布。
+上传仅支持单帧 PNG / WebP，最大 5MB，宽高 256～4096px，检查 MIME 与解析格式，编码为 WebP。store 允许透明或干净非透明背景，不受陪伴图尺寸约束。两张陪伴插画必须带 alpha 通道，发布时检查统一宽高并解码；带 alpha 不代表桌面和人物锚点已校准，管理员需在舞台预览人工确认，规范为底部约 7.5% 桌面基线。不可解析素材不能发布。
 
 运行时目录：本地默认 `.local/companion-store/`，生产 `COMPANION_DATA_DIR=/app/companion-data`，包含 `catalog.json / categories.json / assets/<id>/<用途>-<hash>.webp`。相同 hash 是不可变文件，替换图产生新 URL，旧图保留以避免老页面失效。
 
@@ -86,7 +85,7 @@ Catalog 读取/校验失败时，公开商店返回默认目录并提示不可�
 
 1. 现有 Cloudflare Access application 覆盖 `/manage/companions` 和 `/api/manage/companions*`，使用同一管理员邮箱白名单；服务端也会验证 JWT。
 2. 首次发布后确认 volume 根目录对 UID/GID 1001 可写，上传一个测试商品并在重启 / recreate 后读取；本轮未操作生产 VPS 或真实 Docker recreate。
-3. 在 Manage 制作并上传默认的独立潮玩 store 主图，以及要上架的非默认角色四张素材；检查角色一致性与三状态锚点。
+3. 在 Manage 制作并上传默认的独立潮玩 store 主图，以及要上架的非默认角色三张素材；检查角色一致性与两状态锚点。
 4. 确认生产 Catalog/图片卷和 PostgreSQL 纳入备份。不使用 `docker compose down -v` 删除资产。
 
 ## 验证

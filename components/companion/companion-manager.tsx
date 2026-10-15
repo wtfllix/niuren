@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { Companion, CompanionCategory } from "@/lib/companions/types";
+import type { Companion, CompanionCategory, CompanionAssetKey } from "@/lib/companions/types";
 import { DEFAULT_COMPANION_ID } from "@/lib/companions/types";
 import { CompanionThemeScope, CompanionThemeToggle } from "./companion-theme-scope";
 import { CompanionPreview } from "./companion-store";
 import { CompanionProductImage } from "./companion-product-image";
 
 type ManageState = { products: Companion[]; categories: CompanionCategory[]; revision: string; records: { user_id: string; user_name: string; public_number: string; companion_id: string; price_paid: number; acquired_at: string }[]; page: number; hasMore: boolean };
-const emptyProduct = (category: string): Companion => ({ id: "", name: "", description: null, category, tags: [], price: 0, featured: false, sortOrder: 10, status: "draft", availableFrom: null, availableUntil: null, assets: { store: "", work: "", idle: "", sleep: "" } });
+const emptyProduct = (category: string): Companion => ({ id: "", name: "", description: null, category, tags: [], price: 0, featured: false, sortOrder: 10, status: "draft", availableFrom: null, availableUntil: null, assets: { store: "", active: "", sleep: "" } });
 const statusNames = { draft: "草稿", published: "已发布", archived: "已归档" };
 async function requestJson(url: string, init?: RequestInit) {
   const response = await fetch(url, { cache: "no-store", ...init });
@@ -45,7 +45,7 @@ export function CompanionManager() {
     finally { setBusy(false); }
   }
   function patchProduct(patch: Partial<Companion>) { setEditing((old) => old ? { ...old, product: { ...old.product, ...patch } } : null); }
-  async function upload(key: "store" | "work" | "idle" | "sleep", file: File) {
+  async function upload(key: CompanionAssetKey, file: File) {
     if (!editing) return;
     setBusy(true); setError("");
     try {
@@ -92,15 +92,15 @@ export function CompanionManager() {
           <label><input type="checkbox" checked={product.featured} onChange={(e) => patchProduct({ featured: e.target.checked })} />推荐 featured</label>
         </div>
         <h3>商品展示图</h3><AssetInput assetKey="store" url={product.assets.store} disabled={!product.id} upload={upload} />
-        <h3>实际陪伴插画</h3><p>工作、发呆、睡觉须带透明通道，三张画布尺寸一致；桌面基线固定在画布底部约 7.5%，人物比例与锚点须一致。上传后请切换预览确认。商品图可使用独立尺寸与干净背景。</p>
-        {(["work", "idle", "sleep"] as const).map((key) => <AssetInput key={key} assetKey={key} url={product.assets[key]} disabled={!product.id} upload={upload} />)}
+        <h3>实际陪伴插画</h3><p>清醒、睡觉须带透明通道，两张画布尺寸一致；桌面基线固定在画布底部约 7.5%，人物比例与锚点须一致。上传后请切换预览确认。商品图可使用独立尺寸与干净背景。</p>
+        {(["active", "sleep"] as const).map((key) => <AssetInput key={key} assetKey={key} url={product.assets[key]} disabled={!product.id} upload={upload} />)}
         <div className="manager-toolbar"><button type="submit">保存公仔</button><button type="button" onClick={() => setEditing(null)}>取消</button></div>
         </fieldset>
         <CompanionThemeScope className="companion-manager-preview">
           <div className="companion-manager-preview-heading"><h3>商品展示预览</h3><CompanionThemeToggle /></div>
           <CompanionProductImage src={product.assets.store} name={product.name} />
           <h3>实际陪伴预览</h3>
-          {product.assets.work && product.assets.idle && product.assets.sleep ? <CompanionPreview key={product.id} product={product} store={false} /> : <p>上传三张实际陪伴插画后可检查舞台预览。</p>}
+          {product.assets.active && product.assets.sleep ? <CompanionPreview key={product.id} product={product} store={false} /> : <p>上传两张实际陪伴插画后可检查舞台预览。</p>}
         </CompanionThemeScope>
       </form>}
     </>}
@@ -115,6 +115,8 @@ export function CompanionManager() {
     {data && section === "records" && <div className="companion-manager-table"><table><thead><tr><th>用户</th><th>公仔</th><th>price_paid</th><th>购买时间</th></tr></thead><tbody>{data.records.map((r) => <tr key={`${r.user_id}:${r.companion_id}`}><td>{r.user_name} · NIU {r.public_number}</td><td>{data.products.find((p) => p.id === r.companion_id)?.name ?? r.companion_id}</td><td>{r.price_paid}</td><td>{new Date(r.acquired_at).toLocaleString()}</td></tr>)}</tbody></table><div className="manager-toolbar"><button disabled={data.page <= 1} onClick={() => void reload(data.page - 1)}>上一页</button><span>第 {data.page} 页</span><button disabled={!data.hasMore} onClick={() => void reload(data.page + 1)}>下一页</button></div></div>}
   </div>;
 }
-function AssetInput({ assetKey, url, disabled, upload }: { assetKey: "store" | "work" | "idle" | "sleep"; url: string; disabled: boolean; upload: (key: "store" | "work" | "idle" | "sleep", file: File) => Promise<void> }) {
-  return <label className="companion-manager-asset">{{ store: "商店主图 store", work: "工作 work", idle: "发呆 idle", sleep: "睡觉 sleep" }[assetKey]}<input type="file" accept="image/png,image/webp" disabled={disabled} onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(assetKey, file); e.target.value = ""; }} /><small>{url || "尚未上传"}</small></label>;
+function AssetInput({ assetKey, url, disabled, upload }: { assetKey: CompanionAssetKey; url: string; disabled: boolean; upload: (key: CompanionAssetKey, file: File) => Promise<void> }) {
+  const label = { store: "Store · 商店主图", active: "Active · 清醒陪伴", sleep: "Sleep · 睡觉" }[assetKey];
+  const description = { store: "商城商品展示图", active: "直播伴侣清醒、陪伴用户时使用", sleep: "长时间无操作进入睡眠时使用" }[assetKey];
+  return <label className="companion-manager-asset">{label}<span>{description}</span><input type="file" accept="image/png,image/webp" disabled={disabled} onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(assetKey, file); e.target.value = ""; }} /><small>{url || "尚未上传"}</small></label>;
 }

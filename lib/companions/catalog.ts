@@ -59,7 +59,7 @@ export function saleProducts(catalog: Pick<CatalogSnapshot, "products" | "catego
 export const companionById = (catalog: Pick<CatalogSnapshot, "products">, id: string) => catalog.products.find((p) => p.id === id);
 export function resolveSelected(catalog: Pick<CatalogSnapshot, "products">, selected: string | null, ownedIds: string[]) {
   const item = selected && ownedIds.includes(selected) ? companionById(catalog, selected) : undefined;
-  return item && item.status !== "draft" && item.assets.work && item.assets.idle && item.assets.sleep
+  return item && item.status !== "draft" && item.assets.active && item.assets.sleep
     ? item : companionById(catalog, DEFAULT_COMPANION_ID) ?? defaultCompanion;
 }
 

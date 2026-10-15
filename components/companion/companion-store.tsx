@@ -12,13 +12,13 @@ export async function fetchCompanionStore(): Promise<CompanionStoreState> {
   if (!response.ok) throw new Error(data.error || "商店暂时无法载入。");
   return data;
 }
-export const previewTabs = [{ key: "store", name: "商品" }, { key: "work", name: "工作" }, { key: "idle", name: "发呆" }, { key: "sleep", name: "睡觉" }] as const;
+export const previewTabs = [{ key: "store", name: "商品" }, { key: "active", name: "陪伴" }, { key: "sleep", name: "睡觉" }] as const;
 export function CompanionPreview({ product, store = true }: { product: Companion; store?: boolean }) {
-  const [tab, setTab] = useState<(typeof previewTabs)[number]["key"]>(store ? "store" : "work");
+  const [tab, setTab] = useState<(typeof previewTabs)[number]["key"]>(store ? "store" : "active");
   return <div className="companion-preview">
     <div className="companion-preview-frame">
       {tab === "store" ? <CompanionProductImage src={product.assets.store} name={product.name} />
-        : <CompanionCow state={tab === "work" ? "active" : tab} assets={product.assets} />}
+        : <CompanionCow state={tab} assets={product.assets} />}
     </div>
     <div className="companion-preview-tabs" role="group" aria-label="公仔预览状态">
       {previewTabs.filter((t) => store || t.key !== "store").map((t) => <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>{t.name}</button>)}

@@ -96,7 +96,7 @@ try {
     await expect.poll(() => page.locator('[role="tab"][aria-selected="true"]').evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgb(231, 240, 235)");
     await page.screenshot({ path: `${output}/theme-light-${size.width}-125.png` });
     await page.clock.runFor(700);
-    await expect(page.locator(".cow-companion-visual")).toHaveAttribute("data-state", "idle");
+    await expect(page.locator(".cow-companion-visual")).toHaveAttribute("data-state", "active");
     await page.clock.runFor(29300);
     await expect(page.locator(".cow-companion-visual")).toHaveAttribute("data-state", "sleep");
     expect(await geometry()).toEqual(before);
@@ -119,7 +119,7 @@ try {
   await checkTheme(page, "dark");
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await page.locator(".companion-theme-sun").evaluate(e => parseFloat(getComputedStyle(e).transitionDuration))).toBeLessThanOrEqual(.001);
-  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "公仔商店", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "切换到亮色主题", exact: true })).toBeFocused();
   expect(await page.locator(".companion-theme-toggle").evaluate(e => getComputedStyle(e).outlineWidth)).toBe("2px");

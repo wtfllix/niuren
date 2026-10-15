@@ -1,8 +1,9 @@
 export const DEFAULT_COMPANION_ID = "default";
+export type CompanionState = "active" | "sleep";
+export type CompanionAssetKey = "store" | CompanionState;
 export const DEFAULT_COMPANION_ASSETS = {
   store: "/companion/cow/idle.png?v=3",
-  work: "/companion/cow/active.png?v=3",
-  idle: "/companion/cow/idle.png?v=3",
+  active: "/companion/cow/active.png?v=3",
   sleep: "/companion/cow/sleep.png?v=3",
 };
 export type CompanionAssets = typeof DEFAULT_COMPANION_ASSETS & { storeDetail?: string };
