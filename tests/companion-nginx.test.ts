@@ -53,6 +53,9 @@ describe("companion production method and cache boundaries", () => {
     expect(compose).toContain("./deploy/postgres/038-interaction-rewards.sql:/docker-entrypoint-initdb.d/038-interaction-rewards.sql:ro");
     expect(deploy).toContain("pre-038-interaction-rewards-");
     expect(deploy.indexOf("< deploy/postgres/038-interaction-rewards.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
+    expect(compose).toContain("./deploy/postgres/039-note-rewards.sql:/docker-entrypoint-initdb.d/039-note-rewards.sql:ro");
+    expect(deploy).toContain("pre-039-note-rewards-");
+    expect(deploy.indexOf("< deploy/postgres/039-note-rewards.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
     expect(compose).toContain("companion-store-data:/app/companion-data");
     expect(deploy).toContain("pre-037-companion-store-");
     expect(deploy.indexOf("< deploy/postgres/037-companion-store.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));

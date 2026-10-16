@@ -5,7 +5,7 @@ BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL statement_timeout = '120s';
 
 SELECT current_database() AS database_name, transaction_timestamp() AS snapshot_at,
-       :'cutoff'::timestamptz AS cutoff, 'event_rating/event_comment:20; shared-key-v1' AS reward_contract;
+       :'cutoff'::timestamptz AS cutoff, 'event_rating/event_comment:20 per event; niuren_note:20 per account; shared-key-v1' AS reward_contract;
 
 WITH rewards AS (SELECT * FROM companion_reward_ops.eligible_rewards(:'cutoff'::timestamptz)),
 per_user AS (
@@ -15,6 +15,7 @@ SELECT (SELECT count(DISTINCT user_id) FROM rewards) AS eligible_users,
        (SELECT count(*) FROM per_user) AS users_to_credit,
        (SELECT count(*) FROM rewards WHERE source = 'event_rating' AND NOT already_rewarded) AS rating_rewards,
        (SELECT count(*) FROM rewards WHERE source = 'event_comment' AND NOT already_rewarded) AS comment_rewards,
+       (SELECT count(*) FROM rewards WHERE source = 'niuren_note' AND NOT already_rewarded) AS note_rewards,
        (SELECT coalesce(sum(points), 0) FROM per_user) AS total_points,
        (SELECT coalesce(max(points), 0) FROM per_user) AS max_points_per_user,
        (SELECT count(*) FROM companion_reward_ops.assess_candidates(:'cutoff'::timestamptz)

@@ -53,8 +53,9 @@ WITH entries AS (
 )
 SELECT id, user_id, source, reference_id, amount, type, balance_after, expected_balance_after
 FROM entries
-WHERE type <> 'earn' OR source NOT IN ('event_rating', 'event_comment') OR amount <> 20
-   OR reference_id IS DISTINCT FROM 'event:' || (metadata->>'activity_id')
+WHERE type <> 'earn' OR source NOT IN ('event_rating', 'event_comment', 'niuren_note') OR amount <> 20
+   OR reference_id IS DISTINCT FROM CASE WHEN source='niuren_note' THEN 'first' ELSE 'event:' || (metadata->>'activity_id') END
+   OR (source='niuren_note' AND metadata->>'target_id' IS DISTINCT FROM 'first')
    OR metadata->>'issuance_mode' IS DISTINCT FROM 'backfill'
    OR balance_after IS DISTINCT FROM expected_balance_after;
 

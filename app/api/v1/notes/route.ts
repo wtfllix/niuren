@@ -85,9 +85,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
     }
     const body = niurenNoteSubmissionSchema.parse(JSON.parse(rawBody));
-    await submitNiurenNote(device.deviceHash, body.nickname, body.content);
+    const { reward } = await submitNiurenNote(device.deviceHash, body.nickname, body.content, device.rewardSession);
     const response = NextResponse.json(
-      { enabled: true, pending: true, message: "便利贴已提交，审核通过后会显示在墙上。" },
+      { enabled: true, pending: true, message: "便利贴已提交，审核通过后会显示在墙上。", reward },
       { status: 201 },
     );
     response.headers.set("Cache-Control", "private, no-store");

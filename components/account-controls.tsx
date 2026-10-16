@@ -6,11 +6,12 @@ import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { MODAL_PRIORITY, useModalPriority } from "@/lib/modal-priority";
-import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, Share2, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, Coins, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, Share2, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
 import { AccountAvatarEditor } from "@/components/account-avatar-editor";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
 import { AccountLiveCheckin } from "@/components/account-live-checkin";
 import { AccountPassport } from "@/components/account-passport";
+import { AccountPointsGuide } from "@/components/account-points-guide";
 import { AccountShareDialog } from "@/components/account-share-dialog";
 import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
 import type { ResidentStatusState } from "@/lib/account-resident-status";
@@ -257,11 +258,12 @@ export function AccountEntry({ variant = "menu" }: { variant?: "menu" | "avatar"
 }
 
 type AccountItem = { id: string; title?: string; content?: string; nickname?: string; status?: string; score?: number; createdAt: string };
-type AccountView = "activity" | "passport" | "security";
+type AccountView = "activity" | "passport" | "points" | "security";
 
 const accountViews = [
   { id: "passport", label: "我的通行证", description: "查看你的牛棚身份凭证", icon: BadgeCheck },
   { id: "activity", label: "我的互动", description: "查看和管理站内记录", icon: MessageSquareText },
+  { id: "points", label: "积分体系", description: "了解积分获取方式与规则", icon: Coins },
   { id: "security", label: "账号与安全", description: "登录设备与账号注销", icon: ShieldCheck },
 ] satisfies { id: AccountView; label: string; description: string; icon: typeof MessageSquareText }[];
 
@@ -543,6 +545,8 @@ export function AccountPanel() {
           <AccountPassport email={state.user.email} memberName={permitName.draftName} niuAddress={permitName.draftNiuAddress} honors={permitName.draftHonors} publicNumber={state.user.publicNumber} joinedAt={state.user.joinedAt} residentStatusLabel={draftResidentStatusLabel ?? ""} avatarUrl={state.user.avatarUrl || undefined} onAvatarClick={() => setEditingAvatar(true)} />
         </div>
       </section>}
+
+      {view === "points" && <AccountPointsGuide />}
 
       {view === "security" && <section className="account-band">
         <AccountLiveCheckin userId={state.user.id} />

@@ -1,6 +1,6 @@
 # 独立历史互动积分补发 SQL
 
-**状态：SQL 主体已在自动创建的隔离 PostgreSQL 17 测试库验证，包括结构安装、预览不写钱包、同键补发重跑、跨规则版本去重、实时奖励同键去重、核对及通知准备。未连接生产数据库、未预览真实用户数据、未向真实账号发放积分。** 测试通过 pg 执行 SQL 主体并替换测试参数，尚未验证实际 psql CLI、生产权限组合、历史证据或生产规模。
+**验证范围：SQL 主体已在自动创建的隔离 PostgreSQL 17 测试库验证，包括结构安装、预览不写钱包、同键补发重跑、跨规则版本去重、实时奖励同键去重、核对及通知准备。已另行只读查询生产当前归属候选汇总，不能据此证明历史提交资格；应用发布与实际补发是两个独立步骤，发布不会自动向历史账号补发积分。** 测试通过 pg 执行 SQL 主体并替换测试参数，尚未验证实际 psql CLI、生产权限组合、历史证据或生产规模。生产执行记录另存于受控操作报告，不以本说明中的隔离测试结果替代。
 
 ## 文件与范围
 
@@ -13,25 +13,26 @@
 | `40-reconcile.sql` | 批次、逐账号与逐流水核对 | READ ONLY 事务，仅查询 |
 | `50-notifications.sql` | 为已完成批次的实际到账金额准备未读通知，重复运行不重复创建 | 只写通知，不改余额 |
 
-只补活动评分和活动留言，每账号每活动每类 20 分。历史打卡、人物互动、便利贴、点赞、收藏、竞猜、陪伴时长均不在本脚本补发范围；没有每日 60 分封顶逻辑，不修改公仔价格。
+补活动评分和活动留言，每账号每活动每类 20 分；另补可核验的首次登录便利贴，每账号终身最多 20 分。历史打卡、人物互动、点赞、收藏、竞猜、陪伴时长均不在本脚本补发范围；没有每日 60 分封顶逻辑，不修改公仔价格。
 
-本目录不在自动迁移/部署链中。`deploy/postgres/038-interaction-rewards.sql` 已单独接入 Compose/发布脚本，只创建实时提交凭据和通知表；不执行本目录的补发、证据导入或通知准备。不要把 `30-apply.sql` 加入自动发布或应用 GET 路径。
+本目录不在自动迁移/部署链中。`deploy/postgres/038-interaction-rewards.sql` 已单独接入 Compose/发布脚本，只创建实时提交凭据和通知表；`039-note-rewards.sql` 扩展该凭据表以支持便利贴（event_id 允许 NULL，增加来源/目标约束），也接入 Compose/发布脚本；不执行本目录的补发、证据导入或通知准备。不要把 `30-apply.sql` 加入自动发布或应用 GET 路径。
 
 ## 真实表结构依据与局限
 
-依据 SQL 007/008/011/035/037，以及 `lib/account-server.ts`、`lib/interaction-guard.ts` 和两个 companion repository：
+依据 SQL 004/007/008/011/035/037/038/039，以及 `lib/account-server.ts`、`lib/interaction-guard.ts` 和两个 companion repository：
 
 - 活动评分表为 `event_ratings(event_id, device_id_hash, score, created_at, updated_at)`，主键 `(event_id,device_id_hash)`。
 - 活动留言表为 `event_comments(id,event_id,device_id_hash,content,status,created_at,...)`，提交成功先 pending。脚本不按分数或观点筛选，也不要求 approved。
+- 便利贴表为 `niuren_notes(id,device_id_hash,nickname,content,status,created_at,...)`；系统初始十条种子不属于用户提交，脚本显式排除。奖励目标为账号的 `first`，不是便利贴行 ID，也不按天重复。
 - `interaction_identities.kind` 为 anonymous/account/retired；`auth_users."interactionHash"` 表示当前账号身份。匿名合并会改写当前归属，不能证明提交时登录。
 - 合并审计只保存分类数量；SQL 008 曾复制人物评分到活动评分表。仅当前 ownership、更新时间、缺少 merge 日志或分数相同，都不足以证明来源。
 - `companion_points_ledger` 已有 `UNIQUE(user_id,source,reference_id)`；SQL 037 添加 metadata。余额及累计收入在 `user_companion_stats.available_points/lifetime_earned_points`。
 
 辅助结构不制造这些缺失的历史事实。**证据表默认为空；没有可靠逐条证据时，账号名下的历史记录会列为待核实，不会自动补发。** schema migration 也不从现存内容自动生成 verified 证据。
 
-资格同时要求：现存有效活动记录、可核验提交当时的有效登录身份、人工核验通过的来源证据、目标/行指纹匹配、接收账号当前存在且未封禁、当前账号 identity 有效且不是 retired、时间在截止前。证明来自匿名或人物评分迁移的记录应写 excluded，不因合并转为合格。
+资格同时要求：现存有效活动评分/留言或便利贴记录、可核验提交当时的有效登录身份、人工核验通过的来源证据、目标/行指纹匹配、接收账号当前存在且未封禁、当前账号 identity 有效且不是 retired、时间在截止前。证明来自匿名或人物评分迁移的记录应写 excluded，不因合并转为合格。
 
-已删除留言仅能从 `auth_audit_events` 取得部分 id，不能复原活动和身份；脚本将可识别的缺失留言 id 去重列为 `needs_review_deleted_record`，不予发放。没有删除审计的已丢失记录无法计数，不能把本预览数字称为完整历史总量。此版不自动为已删除记录构造奖励；若以后有完整备份证据，应另行评审恢复核验方案。
+已删除活动留言/便利贴仅能从 `auth_audit_events` 取得部分 id，不能复原完整提交目标和身份；脚本将可识别的缺失留言 id 去重列为 `needs_review_deleted_record`，不予发放。没有删除审计的已丢失记录无法计数，不能把本预览数字称为完整历史总量。此版不自动为已删除记录构造奖励；若以后有完整备份证据，应另行评审恢复核验方案。
 
 ## 环境与权限准备（后续操作，本轮不执行）
 
@@ -39,17 +40,17 @@
 
 使用 psql；所有文件内置 ON_ERROR_STOP，并自行管理 BEGIN/COMMIT，**不要额外使用 `--single-transaction`、外包 BEGIN，或在持续交互会话中忽略错误后手动 COMMIT**。命令示例使用预先配置的 `PGSERVICE`（连接信息由操作者提供），不读取仓库 `.env.local`、不硬编码生产地址或密码；`psql -X` 禁止 psqlrc 注入行为。
 
-先检查数据库名称及表结构，准备备份；00 的 preflight 仅检查核心表、metadata 和必要唯一约束，不能代替完整 schema 比对。辅助 schema 内采用 CREATE IF NOT EXISTS / CREATE OR REPLACE，可重复部署同一版本；如果已有人修改辅助对象形状，应先人工比对，不能依靠 IF NOT EXISTS 自动纠正不兼容 schema。
+先检查数据库名称及表结构，准备备份；00 的 preflight 仅检查核心表、metadata 和必要唯一约束，不能代替完整 schema 比对。辅助 schema 内采用 CREATE IF NOT EXISTS / CREATE OR REPLACE，可重复部署同一版本；00 会在同事务内为旧证据表补 `proven_target_id` 并替换来源/verified 约束，保留既有活动证据，不制造便利贴合格证据；如果已有人修改辅助对象形状，应先人工比对，不能依靠 IF NOT EXISTS 自动纠正不兼容 schema。
 
 辅助 schema/table/function 均撤销 PUBLIC 权限。建议结构/证据维护者与只读预览者分离；按实际角色名显式授予所需权限，不要把证据表写权限授予匿名或普通应用账号。只读预览角色需要：
 
 - 辅助 schema 的 USAGE，辅助视图/证据/审计表的 SELECT，共用只读函数的 EXECUTE。
 - 本脚本读取的 public 表 SELECT（函数为调用者权限，不是 SECURITY DEFINER）。
-- 正式执行者另需 stats/ledger 写入、相关 sequence 权限、辅助 run/audit 写入及执行所需行锁权限。PostgreSQL 的 FOR SHARE 也需要对应表至少一个字段的 UPDATE 权限：涉及评分、留言和证据表，所以正式执行者应为受控维护角色，不能复用只读角色。脚本不会 UPDATE 这些内容/证据表。具体权限组合尚未在实际数据库验证。
+- 正式执行者另需 stats/ledger 写入、相关 sequence 权限、辅助 run/audit 写入及执行所需行锁权限。PostgreSQL 的 FOR SHARE 也需要对应表至少一个字段的 UPDATE 权限：涉及评分、留言、便利贴和证据表，所以正式执行者应为受控维护角色，不能复用只读角色。脚本不会 UPDATE 这些内容/证据表。具体权限组合尚未在实际数据库验证。
 
 ## 执行顺序
 
-以下均为交付后的操作示例，本轮没有运行。`cutoff` 必须由业务确定，含明确时区，是排他上界，不可用客户端时间。示例变量不代表已经批准的日期或批次。
+以下均为后续生产操作示例；测试仅在隔离库运行，没有运行正式生产补发。`cutoff` 必须由业务确定，含明确时区，是排他上界，不可用客户端时间。示例变量不代表已经批准的日期或批次。
 
 ### 1. 安装独立辅助结构
 
@@ -58,7 +59,7 @@ PGSERVICE=REPLACE_WITH_REVIEWED_SERVICE psql -X -v ON_ERROR_STOP=1 \
   -f scripts/sql/interaction-points/00-structure.sql
 ```
 
-这一步只创建 `companion_reward_ops` 下的三个表、原始候选视图、共用函数。不会 ALTER 现有钱包/账本，不增加任何积分，不安装触发器或实时发奖钩子。
+这一步只创建 `companion_reward_ops` 下的三个表、原始候选视图、共用函数，并升级旧版证据表约束。不会 ALTER 现有钱包/账本，不增加任何积分，不安装触发器或实时发奖钩子。
 
 ### 2. 先预览，收集待核实记录
 
@@ -71,7 +72,7 @@ PGSERVICE=REPLACE_WITH_READONLY_SERVICE psql -X -v ON_ERROR_STOP=1 \
 预览为 REPEATABLE READ / READ ONLY，一次文件的所有报表来自同一快照，不创建钱包、ownership、临时表或占位流水。输出：
 
 - 符合资格人数，另报有待补发奖励的人数。
-- 去重后未发评分笔数、留言笔数、总分、单人最高补发积分。
+- 去重后未发评分笔数、活动留言笔数、便利贴奖励笔数（每账号至多一笔）、总分、单人最高补发积分。
 - 无法确认资格的原始记录数（包括已知删除线索）及原因明细。
 - 已发跳过键数，以及已有同键但金额/类型不符的冲突数。
 - 每个 user/source/reference_id/amount/evidence_id 的明细。
@@ -80,21 +81,21 @@ PGSERVICE=REPLACE_WITH_READONLY_SERVICE psql -X -v ON_ERROR_STOP=1 \
 
 ### 3. 人工核实来源并导入证据
 
-复制 `10-evidence.csv.example` 为单独的受控 CSV，逐条填入可信请求日志、不可变提交记录或经过核实的历史备份证据。不得仅以「当前属于账号」填 verified。需要确认当时账号未封禁、真实活动提交而非人物评分复制；活动 ID 在仓库内容/可信历史档案中可核验。
+复制 `10-evidence.csv.example` 为单独的受控 CSV，逐条填入可信请求日志、不可变提交记录或经过核实的历史备份证据。不得仅以「当前属于账号」填 verified。需要确认当时账号未封禁、真实用户提交；活动奖励还需排除人物评分复制，活动 ID 在仓库内容/可信历史档案中可核验。
 
 字段约定：
 
-- `source_table`：event_ratings / event_comments。
-- `record_key`、`row_fingerprint`：从预览原样复制，不能猜。评分键是 `[event_id,device_id_hash]` 的规范 JSON 文本，留言键是十进制 id；CSV 中 JSON 引号必须按标准 CSV 转义。
-- `decision`：verified / excluded / unresolved；`submission_origin`：account_event_submission / anonymous_submission / retired_submission / person_rating_copy / unknown。
-- verified 要求 confirmed_user_id、proven_event_id、submitted_at（带时区）、valid_submission=true、evidence_ref、review_note、reviewed_by。缺任一项会被约束拒绝。
+- `source_table`：event_ratings / event_comments / niuren_notes。
+- `record_key`、`row_fingerprint`：从预览原样复制，不能猜。评分键是 `[event_id,device_id_hash]` 的规范 JSON 文本，活动留言/便利贴键是十进制 id；CSV 中 JSON 引号必须按标准 CSV 转义。
+- `decision`：verified / excluded / unresolved；`submission_origin`：account_event_submission / account_note_submission / anonymous_submission / retired_submission / person_rating_copy / unknown。
+- verified 均要求 confirmed_user_id、submitted_at（带时区）、valid_submission=true、evidence_ref、review_note、reviewed_by。活动证据另要求 origin=account_event_submission 和 proven_event_id；便利贴证据另要求 origin=account_note_submission、proven_event_id 留空、proven_target_id=first。缺任一必要项会被约束拒绝；不能把便利贴 ID 填成活动目标。
 - evidence_ref 必须能定位真实证据；row_fingerprint 只是变更检测，不是登录证明。评级/内容/归属变化会使旧证据指纹失配并回到待核实；审核状态变化不会因观点影响奖励。
 
 例如由维护者在 psql 中执行（只导入证据，不发积分）：
 
 ```text
 BEGIN;
-\copy companion_reward_ops.submission_evidence(source_table,record_key,row_fingerprint,decision,submission_origin,confirmed_user_id,proven_event_id,submitted_at,valid_submission,evidence_ref,review_note,reviewed_by) FROM '/REPLACE/approved-evidence.csv' WITH (FORMAT csv, HEADER true)
+\copy companion_reward_ops.submission_evidence(source_table,record_key,row_fingerprint,decision,submission_origin,confirmed_user_id,proven_event_id,submitted_at,valid_submission,evidence_ref,review_note,reviewed_by,proven_target_id) FROM '/REPLACE/approved-evidence.csv' WITH (FORMAT csv, HEADER true)
 COMMIT;
 ```
 
@@ -175,9 +176,10 @@ ORDER BY user_id;
 | --- | --- | --- | ---: |
 | 活动评分 | event_rating | `event:<活动ID>` | 20 |
 | 活动留言 | event_comment | `event:<活动ID>` | 20 |
+| 首次便利贴 | niuren_note | `first`（每账号终身一次） | 20 |
 | 每日打卡（本工具不补） | daily_checkin | `day:YYYY-MM-DD`（上海日期） | 10 |
 
-实时实现 `lib/interaction-rewards.ts` 已采用与这些 SQL 函数一致的规则，隔离测试逐项比较两者结果，并沿用 `(user_id,source,reference_id)` 唯一约束；入口、backfill/realtime、rule_version、留言行 id 均不能进入去重键。metadata.issuance_mode/backfill_run_id 只用于审计。应用写入口已接入实时奖励；此目录自身不安装实时发奖钩子。首次成功插入的新活动评分才走实时奖励；修改旧评分不自动推定历史资格。新增有效留言按本次实际提交判断，仍按账号/活动去重。
+实时实现 `lib/interaction-rewards.ts` 已采用与这些 SQL 函数一致的规则，隔离测试逐项比较两者结果，并沿用 `(user_id,source,reference_id)` 唯一约束；入口、backfill/realtime、rule_version、留言行 id 均不能进入去重键。metadata.issuance_mode/backfill_run_id 只用于审计。应用写入口已接入实时奖励；此目录自身不安装实时发奖钩子。首次成功插入的新活动评分才走实时奖励；修改旧评分不自动推定历史资格。新增有效活动留言按本次实际提交判断，仍按账号/活动去重。便利贴首次有效登录发布按账号终身去重，追加、跨天、删除重发或更改规则版本均不重新领奖；历史补发与实时提交争用同一个 `niuren_note/first` 键。匿名合并不触发奖励；随后真正登录发布的新便利贴可获得尚未领取的首次奖励。
 
 ## 实际数据库验证待办
 
@@ -185,11 +187,11 @@ ORDER BY user_id;
 
 1. 按仓库 schema 安装 00，两次安装成功且钱包/账本无新增积分。
 2. 空证据时账号归属记录只待核实；匿名、retired、封禁、人物复制和指纹失配不获奖；高低分与 pending/rejected 不改变奖励分值。
-3. 同用户同活动多条留言只 20 分，评分另 20 分；只读角色能运行 20/40 且不能写入业务表。
+3. 同用户同活动多条留言只 20 分，评分另 20 分；同账号多条便利贴合计最多 20 分，和实时发放共享同键；只读角色能运行 20/40 且不能写入业务表。
 4. 正式发放后同 UUID 重跑、换 UUID 重跑、换 rule_version 重跑均不重复到账。
 5. 与未来实时同键发奖竞争，仅一次 INSERT 成功；与心跳及购买并发无丢增量，balance_after 正确。
 6. 注入 ledger INSERT 或 wallet UPDATE 失败，所有本批写入回滚；锁超时也整体回滚。
 7. 并发修改证据、评分、留言，必须锁内重新核验或跳过，不能使用失效证据。
 8. 核对 40 的批次/逐账号/逐流水结果；后续陪伴入账与消费不影响批次快照核对；人为制造差异能被识别。
 
-自动化只在临时测试库使用合成账号与证据运行；没有任何真实符合资格人数、补发金额或生产验证结论。后续仍须验证 psql 命令、只读/执行角色权限、故障注入、生产规模和证据完整性。
+自动化只在临时测试库使用合成账号与证据运行；没有通过历史证据确认的真实符合资格人数或补发金额；只读当前归属候选汇总不代表资格验证，也不代表生产补发成功。后续仍须验证 psql 命令、只读/执行角色权限、故障注入、生产规模和证据完整性。

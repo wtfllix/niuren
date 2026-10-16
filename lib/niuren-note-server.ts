@@ -1,5 +1,8 @@
 import "server-only";
 import { lockInteractionWrite } from "@/lib/interaction-guard";
+import type { AccountSession } from "@/lib/account-server";
+import { awardInteractionPoints, lockRewardWallet, recordRewardSubmission } from "@/lib/interaction-reward-server";
+import { FIRST_NOTE_REWARD_TARGET } from "@/lib/interaction-rewards";
 import type { PoolClient, QueryResultRow } from "pg";
 import { commentAdminConfigured } from "@/lib/comment-admin";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
@@ -315,13 +318,14 @@ async function checkSubmissionLimits(client: PoolClient, deviceHash: string, con
   if (duplicateResult.rowCount) throw new DuplicateNiurenNoteError("这张便利贴已经贴过了。");
 }
 
-export async function submitNiurenNote(deviceHash: string, nickname: string, content: string) {
+export async function submitNiurenNote(deviceHash: string, nickname: string, content: string, session?: AccountSession) {
   const pool = niurenNotesEnabled() ? getDatabasePool() : null;
   if (!pool) throw new Error("便利贴功能尚未启用。");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await lockInteractionWrite(client, deviceHash);
+    const wallet = await lockRewardWallet(client, session ? { userId: session.user.id, sessionId: session.session.id } : undefined, deviceHash);
     await checkSubmissionLimits(client, deviceHash, content);
     const result = await client.query<NiurenNoteRow>(
       `INSERT INTO niuren_notes (device_id_hash, nickname, content)
@@ -329,8 +333,10 @@ export async function submitNiurenNote(deviceHash: string, nickname: string, con
        RETURNING id, nickname, content, status, created_at, reviewed_at, pinned_at`,
       [deviceHash, nickname, content],
     );
+    const submissionId = await recordRewardSubmission(client, "niuren_note", null, String(result.rows[0].id), deviceHash, wallet);
+    const reward = await awardInteractionPoints(client, wallet, "niuren_note", FIRST_NOTE_REWARD_TARGET, { submission_id: submissionId, target_id: FIRST_NOTE_REWARD_TARGET });
     await client.query("COMMIT");
-    return toNiurenNote(result.rows[0]);
+    return { ...toNiurenNote(result.rows[0]), reward };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

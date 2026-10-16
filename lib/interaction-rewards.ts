@@ -1,4 +1,5 @@
-export type InteractionRewardSource = "daily_checkin" | "event_rating" | "event_comment";
+export type InteractionRewardSource = "daily_checkin" | "event_rating" | "event_comment" | "niuren_note";
+export const FIRST_NOTE_REWARD_TARGET = "first";
 export type InteractionReward = {
   awardedPoints: number;
   rewardId: string | null;
@@ -16,5 +17,6 @@ export function interactionRewardRule(source: InteractionRewardSource, target: s
     return { amount: 10, referenceId: `day:${target}` };
   }
   if (source === "event_rating" || source === "event_comment") return { amount: 20, referenceId: `event:${target}` };
+  if (source === "niuren_note" && target === FIRST_NOTE_REWARD_TARGET) return { amount: 20, referenceId: FIRST_NOTE_REWARD_TARGET };
   throw new Error("Unsupported reward source");
 }
