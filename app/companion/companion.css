@@ -252,6 +252,26 @@ button.companion-status:hover { color: var(--companion-accent); }
 .companion-purchase-confirm button { padding: 8px 16px; border: 1px solid var(--companion-border); border-radius: 8px; background: var(--companion-selected); color: var(--companion-text); }
 body:has(.is-companion-workspace) .account-dialog:has(.companion-purchase-confirm) { width: min(340px,calc(100vw - 24px)); background: var(--companion-bg); color: var(--companion-text); border-color: var(--companion-border); color-scheme: inherit; }
 body:has(.is-companion-workspace) .account-dialog { max-width: calc(100vw - 24px); padding: 18px; color-scheme: light; }
+.companion-board-tools { display: flex; align-items: center; gap: 12px; }
+.companion-desktop-entry { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 0; border: 0; background: transparent; color: var(--companion-text-secondary); font: inherit; font-size: 10px; white-space: nowrap; }
+.companion-desktop-entry:hover { color: var(--companion-accent); }
+.companion-access-desktop { margin-top: 18px; }
+.companion-access-desktop .companion-desktop-entry { font-size: 12px; }
+body:has(.is-companion-workspace) .account-dialog:has(.companion-desktop-guide) { width: min(360px,calc(100vw - 24px)); background: var(--companion-bg); color: var(--companion-text); border-color: var(--companion-border); font-family: var(--companion-font-family,sans-serif); color-scheme: inherit; box-shadow: 0 18px 60px rgb(0 0 0 / 25%); }
+.account-dialog:has(.companion-desktop-guide) > header { margin-bottom: 14px; border-color: var(--companion-border); }
+.account-dialog:has(.companion-desktop-guide) > header h2 { font-size: 18px; }
+.account-dialog:has(.companion-desktop-guide) > header button { color: var(--companion-text); }
+.companion-desktop-guide { font-size: 13px; }
+.companion-desktop-guide > p:first-child { margin-top: 0; color: var(--companion-text-secondary); }
+.companion-desktop-download { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 12px; border: 1px solid var(--companion-login-border); border-radius: 8px; background: var(--companion-login-bg); color: var(--companion-login-text); font-weight: 600; text-decoration: none; }
+.companion-desktop-download:hover { filter: brightness(.96); }
+.companion-desktop-guide ol { margin: 18px 0; padding-left: 22px; line-height: 1.8; }
+.companion-desktop-guide .companion-desktop-note { color: var(--companion-text-secondary); font-size: 12px; }
+.companion-desktop-guide details { padding-top: 14px; border-top: 1px solid var(--companion-border); }
+.companion-desktop-guide summary { cursor: pointer; color: var(--companion-accent); }
+.companion-desktop-guide code { display: block; padding: 10px; border: 1px solid var(--companion-border); border-radius: 6px; background: var(--companion-panel-soft); font-size: 11px; overflow-wrap: anywhere; user-select: all; }
+.companion-desktop-guide button.companion-desktop-copy { min-height: 32px; margin-top: 10px; padding: 5px 9px; border: 1px solid var(--companion-border); background: var(--companion-selected); color: var(--companion-accent); font: inherit; font-size: 12px; }
+.companion-desktop-guide a:focus-visible, .companion-desktop-guide button:focus-visible, .companion-desktop-guide summary:focus-visible { outline: 2px solid var(--companion-focus); outline-offset: 3px; }
 @media (max-width: 320px) {
   .companion-content { --companion-workspace-gutter: 10px; }
   .companion-profile { padding-inline: 11px; }

@@ -27,6 +27,7 @@ export default async function CompanionPage({ searchParams }: { searchParams: Pr
     ? (await readCatalog()).products.find((product) => product.id === previewOptions.companion && product.status === "published")
     : undefined;
   return <CompanionThemeScope className={companionFont.className}>
+    <style>{`:root:has(.companion-theme) { --companion-font-family: ${companionFont.style.fontFamily}; }`}</style>
     <script id="companion-theme-init" dangerouslySetInnerHTML={{ __html: companionThemeBootstrap }} />
     {preview ? <CompanionDemo key={initialCompanion?.id ?? "default"} initialCompanion={initialCompanion} checkinPreview={previewOptions?.checkin === "1"} /> : <CompanionExperience initialStore={options.store === "1"} />}
   </CompanionThemeScope>;
