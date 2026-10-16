@@ -11,6 +11,7 @@ import { useCowCompanion } from "./use-cow-companion";
 import { CompanionAutoCheckin } from "./companion-auto-checkin";
 import { CompanionStore, fetchCompanionStore } from "./companion-store";
 import type { CompanionStoreState } from "@/lib/companions/types";
+import { CompanionDesktopLauncher } from "./companion-desktop-launcher";
 
 const windows = [
   { key: "1m", label: "1 分钟" },
@@ -70,7 +71,7 @@ export function CompanionWorkspace({ view, now, retry, top, store, onOpenStore }
   const mood = companionMood(view, now);
   return <div className="companion-content">
     <CompanionProfile view={view} now={now} retry={retry} mood={mood} onOpenStore={onOpenStore} />
-    <div className="companion-board-intro"><span>热门弹幕</span><small>{top.interrupted ? "更新暂时中断" : "点击可复制"}</small></div>
+    <div className="companion-board-intro"><span>热门弹幕</span><div className="companion-board-tools"><CompanionDesktopLauncher /><small>{top.interrupted ? "更新暂时中断" : "点击可复制"}</small></div></div>
     <div className="companion-rankings">
       <div className="companion-tabs" role="tablist" aria-label="热门弹幕时间窗口">
         {windows.map((window, index) => <button key={window.key} type="button" role="tab" id={`companion-tab-${window.key}`}

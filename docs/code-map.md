@@ -63,6 +63,7 @@
 
 ### Companion figurine store
 
+- 独立小窗下载：`components/companion/companion-desktop-launcher.tsx` 同时接入工作区弹幕标题栏和未登录页；下载 `public/companion/niu123-companion-windows.zip`，包含 Windows `.lnk` 和说明。`scripts/build-companion-shortcut.py` 可重复生成压缩包，快捷方式通过 Windows App Paths 查找 Chrome，以 `--app` 和 `--window-size=360,900` 打开正式 `/companion`。
 - 前台仍在 `/companion`：`companion-experience.tsx` -> `components/companion/companion-store.tsx`；状态卡 `companion-profile.tsx` 的右上角操作区（ShoppingBag → 主题按钮），清醒/休眠仍由 `use-cow-companion.ts` 的 30 秒无操作计时决定，鼠标/键盘/触摸/滚动及页面恢复重置计时。商品展示容器 `companion-product-image.tsx` 与实际陪伴舞台分离；共用 `app/companion/companion.css` 主题变量。
 - Catalog 统一入口 `lib/companions/catalog.ts` / `schema.ts`，种子 `data/companions/{catalog,categories}.json`；运行时 `COMPANION_DATA_DIR` 下原子更新 JSON，默认 `.local/companion-store`。`assets.store` 是商品图；`active/sleep` 是舞台插画；读取旧 Catalog 时仅在 `schema.ts` 归一化 `active > work`（work 是旧清醒图字段；idle 图不用于舞台，缺清醒图时回退内置 active），API/React 不暴露旧字段。
 - API `/api/v1/companion/store`、`store/purchase`、`store/equip` -> `lib/companions/service.ts`、`repository.ts`；复用现有积分余额与 `companion_points_ledger`，迁移 `deploy/postgres/037-companion-store.sql` 添加 ownership、当前装备和流水 metadata。
