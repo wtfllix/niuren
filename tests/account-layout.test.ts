@@ -24,7 +24,7 @@ describe("account workspace", () => {
 
   it("uses a two-column desktop layout and a compact mobile module switcher", () => {
     expect(css).toMatch(/\.account-workspace\s*\{[^}]*grid-template-columns:/);
-    expect(css).toMatch(/@media\s*\(max-width: 760px\)[^]*\.account-nav\s*\{[^}]*grid-template-columns:\s*repeat\(3,/);
+    expect(css).toMatch(/@media\s*\(max-width: 760px\)[^]*\.account-nav\s*\{[^}]*grid-template-columns:\s*repeat\(4,/);
   });
 
   it("flips a single passport sheet between its cover and detail side", () => {
