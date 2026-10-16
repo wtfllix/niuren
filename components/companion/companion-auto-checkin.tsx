@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { useCompanionToast } from "./companion-toast";
+import type { InteractionReward } from "@/lib/interaction-rewards";
+import { consumePointReward } from "@/lib/point-feedback";
 
 export function CompanionAutoCheckin({ userId }: { userId: string }) {
   const notify = useCompanionToast();
@@ -16,9 +18,11 @@ export function CompanionAutoCheckin({ userId }: { userId: string }) {
         });
         if (response.status === 401) return;
         if (!response.ok) throw new Error("Check-in unavailable");
-        const result = await response.json() as { newlyCheckedIn?: boolean };
+        const result = await response.json() as { newlyCheckedIn?: boolean; reward?: InteractionReward };
         if (!controller.signal.aborted && result.newlyCheckedIn) {
-          notify({ type: "success", message: "今日打卡完成", priority: "low", key: `checkin:${userId}` });
+          const awarded = consumePointReward(result.reward);
+          notify({ type: "success", message: "今日打卡完成", reward: awarded ? result.reward!.awardedPoints : undefined,
+            priority: "low", key: awarded ? `reward:${result.reward!.rewardId}` : `checkin:${userId}` });
         }
       } catch {
         if (!controller.signal.aborted) notify({ type: "warning", message: "网页打卡暂未成功", priority: "low", key: `checkin:${userId}` });

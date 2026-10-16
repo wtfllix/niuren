@@ -29,6 +29,34 @@ afterEach(() => { client.stop(); vi.useRealTimers(); });
 async function start() { client.mount(); await vi.advanceTimersByTimeAsync(0); }
 
 describe("companion browser presence protocol", () => {
+  it("refreshes interaction income through a read-only request and protects it from an older heartbeat", async () => {
+    let resolve!: (response: Response) => void;
+    heartbeatReply = () => new Promise(done => { resolve = done; });
+    await start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    fetcher.mockImplementationOnce(async () => Response.json({ user, stats: { ...stats, availablePoints: 80, lifetimeEarnedPoints: 80 } }));
+    await client.refreshPoints();
+    expect(client.getSnapshot().stats?.availablePoints).toBe(80);
+    expect(fetcher.mock.calls.at(-1)?.[1]?.method).toBe("GET");
+    expect(seqs).toEqual([1]);
+    resolve(Response.json({ ...createReply(), ackSeq: 1, earnedPoints: 0 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.getSnapshot().stats).toMatchObject({ availablePoints: 80, lifetimeEarnedPoints: 80 });
+  });
+  it("applies a purchased balance immediately and ignores the pre-purchase balance in a delayed heartbeat", async () => {
+    let resolve!: (response: Response) => void;
+    heartbeatReply = () => new Promise((done) => { resolve = done; });
+    await start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    client.acceptStoreBalance(40);
+    expect(client.getSnapshot().stats?.availablePoints).toBe(40);
+    resolve(Response.json({ ...createReply(), ackSeq: 1, earnedPoints: 0 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.getSnapshot().stats?.availablePoints).toBe(40);
+    heartbeatReply = async (seq) => Response.json({ ...createReply(), stats: { ...stats, availablePoints: 41 }, ackSeq: seq, earnedPoints: 1 });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(client.getSnapshot().stats?.availablePoints).toBe(41);
+  });
   it("guests never create a session", async () => {
     fetcher.mockResolvedValue(Response.json({ user: null, stats: null }));
     await start();

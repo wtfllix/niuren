@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `035` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `038` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -28,7 +28,7 @@
 | 想对牛人说 / 便利贴 | `app/say/page.tsx` | `components/niuren-note-wall.tsx`; `lib/niuren-note-*` |
 | 牛崽地图 / 省份占位页 | `app/map/page.tsx`, `app/map/[slug]/page.tsx` | `components/niuzai-map/map-experience.tsx`, `china-map.tsx`, `location-modal.tsx`, `province-detail.tsx`; `data/niuzai-map/china-paths.ts`, `location-options.ts`; 地图样式位于 `app/map/map.css` |
 | 弹幕现场 | `app/danmu/page.tsx` | `components/danmu-dashboard.tsx`, `components/danmaku-wall.tsx`; `lib/danmu/*`, `app/api/v1/danmu/*` |
-| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；亮暗主题与首屏初始化 `companion-theme-scope.tsx`、`companion-theme.ts`，配色变量 `app/companion/companion.css`；底部三状态插画 `companion-cow.tsx`、`use-cow-companion.ts`，静态图片 `public/companion/cow/{idle,active,sleep}.png`；开发环境 `?preview=1` 使用 `companion-demo.tsx` 的模拟数据免登录预览，不启动真实会话或请求 API；独立窄屏工具 |
+| 直播伴侣 | `app/companion/page.tsx` | `components/companion/companion-experience.tsx`、`companion-profile.tsx`、`companion-danmu-section.tsx`；亮暗主题与首屏初始化 `companion-theme-scope.tsx`、`companion-theme.ts`，配色变量 `app/companion/companion.css`；底部 active/sleep 两态插画 `companion-cow.tsx`、`use-cow-companion.ts`，共用类型 `lib/companions/types.ts`；默认 active 使用 `public/companion/cow/active.png`，sleep 用原图；开发环境 `?preview=1` 使用 `companion-demo.tsx` 的模拟数据免登录预览，初始不请求 API 或启动真实会话；右上角商店入口复用正式商店，点击后读取真实 Catalog；独立窄屏工具 |
 | 虎牙直播嵌入测试 | `app/test/huya/page.tsx` | 页面自身；样式 `app/test/huya/huya.module.css`；`next.config.ts` 仅为此页放行虎牙 iframe |
 | 弹幕热榜 | `app/danmu/hot/page.tsx` | `components/danmu-hot-board.tsx`; `lib/danmu-hot-server.ts`, `lib/danmu-hot-types.ts` |
 | 主播移动实时工作台 | `app/danmu/studio/page.tsx` | `components/streamer-console.tsx`; `lib/danmu/studio-*`; `/api/v1/danmu/studio/stream`, `/api/v1/danmu/studio/bootstrap` |
@@ -60,6 +60,19 @@
 - 两层模型：`deploy/postgres/034-voice-codes-and-sessions.sql` 的 `voice_codes` / `voice_sessions`，以及 worker checkpoint/dedupe/rate/audit 表；数据库池复用 `lib/database-pool.ts`，共享锁 `lib/database-locks.ts`。
 - 构建 `tsconfig.voice.json` / `npm run voice:worker:build`，运行 `voice:worker:start`；Compose `voice` profile；测试 `tests/voice/*`、`scripts/check-voice-ui.mjs`。
 - 审计与运行/验收/交付：`docs/voice/AUDIT.md`、`V1.md`、`SMOKE_TEST.md`、`DELIVERY.md`。生产默认关闭，隐私与 PC/移动端 Invite 验收未完成时保持关闭。
+
+### Companion figurine store
+
+- 前台仍在 `/companion`：`companion-experience.tsx` -> `components/companion/companion-store.tsx`；状态卡 `companion-profile.tsx` 的右上角操作区（ShoppingBag → 主题按钮），清醒/休眠仍由 `use-cow-companion.ts` 的 30 秒无操作计时决定，鼠标/键盘/触摸/滚动及页面恢复重置计时。商品展示容器 `companion-product-image.tsx` 与实际陪伴舞台分离；共用 `app/companion/companion.css` 主题变量。
+- Catalog 统一入口 `lib/companions/catalog.ts` / `schema.ts`，种子 `data/companions/{catalog,categories}.json`；运行时 `COMPANION_DATA_DIR` 下原子更新 JSON，默认 `.local/companion-store`。`assets.store` 是商品图；`active/sleep` 是舞台插画；读取旧 Catalog 时仅在 `schema.ts` 归一化 `active > work`（work 是旧清醒图字段；idle 图不用于舞台，缺清醒图时回退内置 active），API/React 不暴露旧字段。
+- API `/api/v1/companion/store`、`store/purchase`、`store/equip` -> `lib/companions/service.ts`、`repository.ts`；复用现有积分余额与 `companion_points_ledger`，迁移 `deploy/postgres/037-companion-store.sql` 添加 ownership、当前装备和流水 metadata。
+- Manage `/manage/companions` -> `companion-manager.tsx` -> `/api/manage/companions`、`/api/manage/companions/assets`；复用 `getCommentAdminIdentity`，编辑、发布、归档、分类禁用和分页购买记录。素材上传/发布检查 `lib/companions/assets.ts`：只上传 store/active/sleep；旧 idle/work hash 文件继续可读。状态模型与兼容边界见 `docs/companions/STATE_MODEL.md`。
+- 素材持久卷 `companion-store-data:/app/companion-data`；安全栅格图路由 `/api/companion-assets/[id]/[file]`，hash 文件名。发布脚本执行 037 迁移并安装 `deploy/nginx/companion-store-locations.conf`；保留管理数据，不用 seed 覆盖运行时 JSON。交付与人工素材配置见 `docs/companions/STORE_V1.md`。
+- 测试 `tests/companion-store-catalog.test.ts`、`tests/companion.integration.test.ts` 商店段落、`scripts/check-companion-store-ui.mjs`；`npm run test:companion-store-ui`。
+- 互动奖励规则 `lib/interaction-rewards.ts`；同事务发奖 `lib/interaction-reward-server.ts` -> 原钱包/流水。网页与直播打卡经 `account-checkin-server.ts`，活动评分/留言经各自 server；`interaction-device.ts` 仅向写事务传服务端 session。统一 lifecycle → stats → 业务锁 → ledger；旧评分修改不自动补奖。
+- 全站积分提示 `app/layout.tsx` -> 共用 `CompanionToastProvider` / `components/point-feedback.tsx`；各写入口前端调用 `lib/point-feedback.ts`，只消费实际新增的 rewardId。伴侣自动打卡保留原卡片 Toast，其他页面与历史补发使用全局视口；`point-feedback.ts` 余额事件只读刷新伴侣钱包。
+- 补发通知 `/api/account/point-notifications` GET/POST -> `lib/point-notification-server.ts`，仅本人未读查询/幂等已读；迁移 `038-interaction-rewards.sql` 创建提交凭据和通知表，接入 Compose/发布脚本，仅建结构、不发积分。Nginx 规则随 companion-store snippet 安装。
+- 互动设计/实现记录 `docs/companions/INTERACTION_POINTS_DESIGN.md`；独立历史补发工具 `scripts/sql/interaction-points/`（00 结构、20 只读预览、30 显式补发、40 核对、50 准备通知），均不接入自动发放。SQL 主体已在隔离 PostgreSQL 测试，不代表生产执行；`tests/interaction-rewards*.test.ts`、`scripts/check-interaction-points-ui.mjs` 覆盖奖励、通知和反馈。
 
 ### Legacy KOOK private voice rooms (archived implementation)
 

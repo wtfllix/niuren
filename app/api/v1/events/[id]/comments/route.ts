@@ -65,9 +65,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
     }
     const body = commentSubmissionSchema.parse(JSON.parse(rawBody));
-    await submitEventComment(id, device.deviceHash, body.content);
+    const { reward } = await submitEventComment(id, device.deviceHash, body.content, device.rewardSession);
     const response = NextResponse.json(
-      { enabled: true, pending: true, message: "留言已提交，审核通过后会显示在这里。" },
+      { enabled: true, pending: true, message: "留言已提交，审核通过后会显示在这里。", reward },
       { status: 201 },
     );
     response.headers.set("Cache-Control", "private, no-store");

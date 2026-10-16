@@ -621,6 +621,37 @@ if [[ "$companion_live_schema_ready" != "true" && "$companion_live_schema_ready"
   [[ "$companion_live_schema_ready" == "true" || "$companion_live_schema_ready" == "t" ]] || { echo "036 本场陪伴迁移校验失败。" >&2; exit 1; }
 fi
 
+companion_store_schema_query="SELECT (to_regclass('public.user_companion_ownership') IS NOT NULL AND to_regclass('public.user_companion_purchases_idx') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='user_companion_stats' AND column_name='selected_companion_id') AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='companion_points_ledger' AND column_name='metadata'))::text"
+companion_store_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$companion_store_schema_query" </dev/null)"
+if [[ "$companion_store_schema_ready" != "true" && "$companion_store_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-037-companion-store-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "037 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/037-companion-store.sql
+  companion_store_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$companion_store_schema_query" </dev/null)"
+  [[ "$companion_store_schema_ready" == "true" || "$companion_store_schema_ready" == "t" ]] || { echo "037 公仔商店迁移校验失败。" >&2; exit 1; }
+fi
+interaction_rewards_schema_query="SELECT (to_regclass('public.interaction_reward_submissions') IS NOT NULL AND to_regclass('public.interaction_reward_submissions_target_idx') IS NOT NULL AND to_regclass('public.point_reward_notifications') IS NOT NULL AND to_regclass('public.point_reward_notifications_unread_idx') IS NOT NULL)::text"
+interaction_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$interaction_rewards_schema_query" </dev/null)"
+if [[ "$interaction_rewards_schema_ready" != "true" && "$interaction_rewards_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-038-interaction-rewards-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "038 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/038-interaction-rewards.sql
+  interaction_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$interaction_rewards_schema_query" </dev/null)"
+  [[ "$interaction_rewards_schema_ready" == "true" || "$interaction_rewards_schema_ready" == "t" ]] || { echo "038 互动积分迁移校验失败。" >&2; exit 1; }
+fi
+# Preserve the deployed domain/certificate configuration; install only new rules.
+python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
+
 if [[ "$voice_release" == "true" ]]; then
   voice_schema_query="SELECT (to_regclass('voice_codes') IS NOT NULL AND to_regclass('voice_sessions') IS NOT NULL AND to_regclass('voice_worker_sessions') IS NOT NULL AND to_regclass('voice_worker_events') IS NOT NULL AND to_regclass('voice_request_limits') IS NOT NULL AND to_regclass('voice_admin_audit') IS NOT NULL AND to_regclass('voice_one_fixed_per_user') IS NOT NULL AND to_regclass('voice_one_temporary_per_browser') IS NOT NULL AND to_regclass('voice_one_live_session_per_code') IS NOT NULL)::text"
   voice_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$voice_schema_query" </dev/null)"

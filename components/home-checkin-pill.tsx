@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Check, PawPrint } from "lucide-react";
 import { AccountLoginDialog } from "@/components/account-controls";
+import type { InteractionReward } from "@/lib/interaction-rewards";
+import { notifyPointReward } from "@/lib/point-feedback";
 
 type Checkin = { checkedInToday: boolean; totalDays: number; lastCheckinDate: string | null };
 type PillState =
@@ -55,8 +57,9 @@ export function HomeCheckinPill() {
         body: "{}",
       });
       if (!response.ok) throw new Error("Unable to check in");
-      const data = await response.json() as { checkin: Checkin };
+      const data = await response.json() as { checkin: Checkin; reward?: InteractionReward };
       setState({ kind: "ready", checkin: data.checkin });
+      notifyPointReward(data.reward, "打卡成功，");
     } catch {
       setError("打卡失败，请稍后重试");
     } finally {

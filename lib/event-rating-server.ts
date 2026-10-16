@@ -3,6 +3,8 @@ import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { emptyRatingSummary, type RatingSummary, type StarDistribution } from "@/lib/rating-types";
+import type { AccountSession } from "@/lib/account-server";
+import { awardInteractionPoints, lockRewardWallet, recordRewardSubmission } from "@/lib/interaction-reward-server";
 
 type EventAggregateRow = QueryResultRow & {
   event_id: string;
@@ -101,14 +103,17 @@ async function refreshEventAggregate(client: PoolClient, eventId: string) {
   );
 }
 
-export async function saveEventRating(eventId: string, deviceHash: string, score: number) {
+export async function saveEventRating(eventId: string, deviceHash: string, score: number, session?: AccountSession) {
   const pool = eventRatingsEnabled() ? getDatabasePool() : null;
   if (!pool) throw new Error("行程评分尚未启用。");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await lockInteractionWrite(client, deviceHash);
+    const wallet = await lockRewardWallet(client, session ? { userId: session.user.id, sessionId: session.session.id } : undefined, deviceHash);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 4))", [eventId]);
+    // Updating a pre-existing/merged rating is not proof of historical eligibility.
+    const previous = await client.query("SELECT 1 FROM event_ratings WHERE event_id=$1 AND device_id_hash=$2", [eventId, deviceHash]);
     await client.query(
       `INSERT INTO event_ratings (event_id, device_id_hash, score)
        VALUES ($1, $2, $3)
@@ -118,12 +123,20 @@ export async function saveEventRating(eventId: string, deviceHash: string, score
       [eventId, deviceHash, score],
     );
     await refreshEventAggregate(client, eventId);
+    const submissionId = await recordRewardSubmission(client, "event_rating", eventId, JSON.stringify([eventId, deviceHash]), deviceHash, wallet);
+    const reward = await awardInteractionPoints(client, previous.rowCount ? null : wallet, "event_rating", eventId, { activity_id: eventId, submission_id: submissionId });
+    const rating = await getSummaryInTransaction(client, eventId, score);
     await client.query("COMMIT");
+    return { ...rating, reward };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
     client.release();
   }
-  return getEventRatingSummary(eventId, deviceHash);
+}
+
+async function getSummaryInTransaction(client: PoolClient, eventId: string, score: number) {
+  const result = await client.query<EventAggregateRow>("SELECT * FROM event_rating_aggregates WHERE event_id=$1", [eventId]);
+  return rowToSummary(result.rows[0], eventId, score);
 }

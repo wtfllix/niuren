@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkInUser } from "@/lib/account-checkin-server";
 import { resolveLiveCheckinToken, validLiveCheckinTokenFormat } from "@/lib/account-live-checkin-token-server";
+import { AccountError } from "@/lib/account-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,8 +25,9 @@ export async function POST(request: NextRequest) {
       try { body = JSON.parse(raw); } catch { return reply({ error: "请求内容无效。" }, 400); }
       if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length) return reply({ error: "打卡不接受客户端参数。" }, 400);
     }
-    return reply({ ok: true, ...await checkInUser(userId, { source: "live" }) });
-  } catch {
+    return reply({ ok: true, ...await checkInUser(userId, { source: "live", liveToken: match[1] }) });
+  } catch (error) {
+    if (error instanceof AccountError) return reply({ error: error.message }, error.status);
     return reply({ error: "打卡服务暂时不可用，请稍后重试。" }, 503);
   }
 }

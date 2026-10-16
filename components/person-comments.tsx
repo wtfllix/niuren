@@ -2,11 +2,14 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { COMMENT_MAX_LENGTH, type PublicCommentsResponse } from "@/lib/comment-types";
+import type { InteractionReward } from "@/lib/interaction-rewards";
+import { notifyPointReward } from "@/lib/point-feedback";
 
 type SubmissionResponse = {
   error?: string;
   message?: string;
   pending?: boolean;
+  reward?: InteractionReward;
 };
 
 const INITIAL_VISIBLE_COMMENTS = 3;
@@ -132,6 +135,7 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel }: Co
       const result = await response.json() as SubmissionResponse;
       if (!response.ok || !result.pending) throw new Error(result.error ?? "留言提交失败。");
       setContent("");
+      if (endpoint.startsWith("/api/v1/events/")) notifyPointReward(result.reward, "留言提交成功，");
       setMessage(result.message ?? "留言已提交，审核通过后会显示在这里。");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "留言提交失败，请稍后重试。");

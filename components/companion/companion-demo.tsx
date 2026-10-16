@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { INITIAL_COMPANION_VIEW, type CompanionView } from "@/lib/companion/browser-client";
 import type { DanmuRealtimeTopMessagesResponse } from "@/lib/danmu/types";
+import type { Companion, CompanionStoreState } from "@/lib/companions/types";
 import { CompanionWorkspace } from "./companion-experience";
+import { CompanionStore } from "./companion-store";
 import { CompanionToastProvider } from "./companion-toast";
 
 const view: CompanionView = {
@@ -15,7 +18,7 @@ const view: CompanionView = {
   confirmedAt: 0,
 };
 const samples = [
-  "导师开灯尼龙马！这是预览弹幕，点击内容或复制按钮可以查看牛崽的 Active 状态。",
+  "导师开灯尼龙马！这是预览弹幕，点击内容或复制按钮即可复制，牛崽会一直陪你看直播。",
   "牛棚集合", "这波操作我看懂了", "你说得对", "牛牛别急",
   "再来一把", "好活当赏", "先喝口水", "今天又一起见面啦", "在这里陪你慢慢看直播",
 ];
@@ -30,9 +33,18 @@ const data: DanmuRealtimeTopMessagesResponse = {
 };
 const top = { data, loading: false, interrupted: false };
 
-/** Local visual preview only: no identity lookup, polling, sessions or points. */
-export function CompanionDemo({ checkinPreview = false }: { checkinPreview?: boolean }) {
-  return <CompanionToastProvider preview={checkinPreview ? { type: "success", message: "今日打卡完成", reward: 1 } : undefined}><div className="companion-experience">
-    <CompanionWorkspace view={view} now={0} retry={() => undefined} top={top} />
+/** Local workspace preview has no polling/session; explicit shop browsing uses the real catalog. */
+export function CompanionDemo({ checkinPreview = false, initialCompanion }: { checkinPreview?: boolean; initialCompanion?: Companion }) {
+  const [storeOpen, setStoreOpen] = useState(false);
+  const [store, setStore] = useState<CompanionStoreState | null>(initialCompanion ? {
+    categories: [], products: [initialCompanion], ownership: [],
+    selectedCompanionId: initialCompanion.id, selectedCompanion: initialCompanion,
+    balance: view.stats?.availablePoints ?? null, authenticated: true,
+  } : null);
+  return <CompanionToastProvider preview={checkinPreview ? { type: "success", message: "今日打卡完成", reward: 10 } : undefined}><div className="companion-experience">
+    <div className="companion-workspace-body" hidden={storeOpen} inert={storeOpen}>
+      <CompanionWorkspace view={view} now={0} retry={() => undefined} top={top} store={store} onOpenStore={() => setStoreOpen(true)} />
+    </div>
+    {storeOpen && <CompanionStore onClose={() => setStoreOpen(false)} onChanged={setStore} />}
   </div></CompanionToastProvider>;
 }

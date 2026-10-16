@@ -4,6 +4,8 @@ import type { PoolClient, QueryResultRow } from "pg";
 import { commentsEnabled, CommentRateLimitError, DuplicateCommentError, PUBLIC_COMMENT_PAGE_SIZE } from "@/lib/comment-server";
 import { getDatabasePool } from "@/lib/database";
 import type { AdminEventComment, CommentStatus, PersonComment } from "@/lib/comment-types";
+import type { AccountSession } from "@/lib/account-server";
+import { awardInteractionPoints, lockRewardWallet, recordRewardSubmission } from "@/lib/interaction-reward-server";
 
 type EventCommentRow = QueryResultRow & {
   id: string | number;
@@ -90,13 +92,14 @@ async function checkSubmissionLimits(client: PoolClient, eventId: string, device
   if (duplicate.rowCount) throw new DuplicateCommentError("这条留言已经提交过了。");
 }
 
-export async function submitEventComment(eventId: string, deviceHash: string, content: string) {
+export async function submitEventComment(eventId: string, deviceHash: string, content: string, session?: AccountSession) {
   const pool = commentsEnabled() ? getDatabasePool() : null;
   if (!pool) throw new Error("留言功能尚未启用。");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await lockInteractionWrite(client, deviceHash);
+    const wallet = await lockRewardWallet(client, session ? { userId: session.user.id, sessionId: session.session.id } : undefined, deviceHash);
     await checkSubmissionLimits(client, eventId, deviceHash, content);
     const result = await client.query<EventCommentRow>(
       `INSERT INTO event_comments (event_id, device_id_hash, content)
@@ -104,8 +107,10 @@ export async function submitEventComment(eventId: string, deviceHash: string, co
        RETURNING id, event_id, content, status, created_at, reviewed_at`,
       [eventId, deviceHash, content],
     );
+    const submissionId = await recordRewardSubmission(client, "event_comment", eventId, String(result.rows[0].id), deviceHash, wallet);
+    const reward = await awardInteractionPoints(client, wallet, "event_comment", eventId, { activity_id: eventId, submission_id: submissionId });
     await client.query("COMMIT");
-    return toPublicComment(result.rows[0]);
+    return { ...toPublicComment(result.rows[0]), reward };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

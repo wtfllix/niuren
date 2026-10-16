@@ -58,8 +58,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: "请求内容过大。" }, { status: 413 });
     }
     const body = ratingSchema.parse(JSON.parse(rawBody));
-    const rating = await saveEventRating(id, device.deviceHash, body.score);
-    const response = NextResponse.json({ enabled: true, rating });
+    const { reward, ...rating } = await saveEventRating(id, device.deviceHash, body.score, device.rewardSession);
+    const response = NextResponse.json({ enabled: true, rating, reward });
     response.headers.set("Cache-Control", "private, no-store");
     return attachRatingCookie(response, device);
   } catch (error) {

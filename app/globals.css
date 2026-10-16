@@ -17,6 +17,13 @@
 }
 
 * { box-sizing: border-box; }
+.point-feedback { position: fixed; z-index: 220; top: max(20px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--companion-toast-bg, var(--paper-light)); color: var(--companion-text, var(--ink)); box-shadow: 0 4px 16px rgba(40,49,40,.08); font-size: 13px; pointer-events: none; }
+.point-feedback svg { flex: none; color: var(--companion-toast-success, var(--forest)); }
+.point-feedback strong { color: var(--companion-points, var(--forest)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.point-feedback[data-phase="enter"] { animation: point-feedback-enter 180ms ease-out both; }
+.point-feedback[data-phase="exit"] { animation: point-feedback-enter 200ms ease-in reverse both; }
+@keyframes point-feedback-enter { from { opacity: 0; translate: 0 -5px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .point-feedback[data-phase] { animation: none; } }
 html { scroll-behavior: smooth; background: var(--paper); }
 body {
   margin: 0;

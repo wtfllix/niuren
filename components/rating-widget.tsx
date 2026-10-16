@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { emptyRatingSummary, type RatingSummary } from "@/lib/rating-types";
+import type { InteractionReward } from "@/lib/interaction-rewards";
+import { notifyPointReward } from "@/lib/point-feedback";
 
 type RatingResponse = {
   enabled?: boolean;
   error?: string;
   rating?: RatingSummary;
+  reward?: InteractionReward;
 };
 
 type RatingControlProps = {
@@ -59,6 +62,7 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
       const result = await response.json() as RatingResponse;
       if (!response.ok || !result.rating) throw new Error(result.error ?? "默契评分保存失败");
       setRating(result.rating);
+      if (showAverage) notifyPointReward(result.reward, "评分成功，");
       setMessage("默契评分已保存");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "默契评分保存失败");

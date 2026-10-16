@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -10,6 +10,10 @@ import { NextRequest } from "next/server";
 import type { AccountSession } from "@/lib/account-server";
 import type { DanmuRoomLiveStatus } from "@/lib/danmu/types";
 import { CompanionRepository } from "@/lib/companion/repository";
+import { CompanionStoreRepository } from "@/lib/companions/repository";
+import { atomicJsonWrite, readCatalog } from "@/lib/companions/catalog";
+import { defaultCompanion } from "@/lib/companions/types";
+import { storeState } from "@/lib/companions/service";
 
 const mail = vi.hoisted(() => new Map<string, string>());
 const listener = vi.hoisted(() => ({ value: null as DanmuRoomLiveStatus | null }));
@@ -30,6 +34,13 @@ let createRoute: typeof import("@/app/api/v1/companion/sessions/route");
 let heartbeatRoute: typeof import("@/app/api/v1/companion/sessions/[id]/heartbeat/route");
 let endRoute: typeof import("@/app/api/v1/companion/sessions/[id]/end/route");
 let accountNumber = 0;
+let catalogDirectory: string;
+let storeRepo: CompanionStoreRepository;
+let storeRoute: typeof import("@/app/api/v1/companion/store/route");
+let purchaseRoute: typeof import("@/app/api/v1/companion/store/purchase/route");
+let equipRoute: typeof import("@/app/api/v1/companion/store/equip/route");
+let manageStoreRoute: typeof import("@/app/api/manage/companions/route");
+const storeProduct = { ...defaultCompanion, id: "pajama", name: "睡衣牛崽", price: 1200, sortOrder: 20 };
 const origin = "http://localhost:3000";
 const base = "/api/v1/companion";
 const t0 = new Date("2026-10-10T04:00:00Z");
@@ -65,6 +76,14 @@ beforeAll(async () => {
   createRoute = await import("@/app/api/v1/companion/sessions/route");
   heartbeatRoute = await import("@/app/api/v1/companion/sessions/[id]/heartbeat/route");
   endRoute = await import("@/app/api/v1/companion/sessions/[id]/end/route");
+  catalogDirectory = await mkdtemp(join(tmpdir(), "niuren-store-integration-"));
+  vi.stubEnv("COMPANION_DATA_DIR", catalogDirectory);
+  await readCatalog();
+  storeRepo = new CompanionStoreRepository(pool, "companion-store");
+  storeRoute = await import("@/app/api/v1/companion/store/route");
+  purchaseRoute = await import("@/app/api/v1/companion/store/purchase/route");
+  equipRoute = await import("@/app/api/v1/companion/store/equip/route");
+  manageStoreRoute = await import("@/app/api/manage/companions/route");
   vi.spyOn(await import("@/lib/companion/server"), "companionRepository").mockImplementation(() => repository);
 }, 60_000);
 
@@ -74,6 +93,8 @@ beforeEach(async () => {
   mail.clear();
   global.niurenCompanionLimits?.clear();
   await pool.query("TRUNCATE auth_identity_ids,auth_audit_events,auth_request_limits,auth_rate_limits,auth_verifications RESTART IDENTITY CASCADE");
+  await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [defaultCompanion, storeProduct]);
+  await atomicJsonWrite(join(catalogDirectory, "categories.json"), [{ id: "daily", name: "日常", sortOrder: 10, enabled: true }, { id: "limited", name: "限定", sortOrder: 20, enabled: true }]);
   repository = new CompanionRepository(pool, async () => new Date(now));
 });
 afterAll(async () => {
@@ -99,6 +120,7 @@ afterAll(async () => {
     global.niurenDatabasePool = undefined;
     await drain?.end();
     await postgres?.stop();
+    if (catalogDirectory) await rm(catalogDirectory, { recursive: true, force: true });
     vi.unstubAllEnvs();
   }
 }, 30_000);
@@ -605,4 +627,209 @@ describe("companion authenticated Route Handlers", () => {
     expect((await heartbeatRoute.POST(request(`${base}/sessions/bad/heartbeat`, { seq: 1 }, user.cookie), context("bad"))).status).toBe(400);
     expect((await storedStats()).total_companion_seconds).toBe("0");
   });
+});
+
+async function fundedStoreUser(balance = 8280) {
+  const value = await login();
+  await storeRepo.userState(value.session);
+  await pool.query("UPDATE user_companion_stats SET available_points=$2,lifetime_earned_points=$2 WHERE user_id=$1", [value.session.user.id, balance]);
+  return value;
+}
+describe("companion store PostgreSQL transactions and HTTP authorization", () => {
+  it.each(["idle-and-work", "idle-only", "work-only", "new-active"])("reads %s catalogs as active/sleep in public and Manage APIs without rewriting files or changing purchases/selection", async (format) => {
+    const idle = "/companion/cow/idle.png?v=3";
+    const work = "/companion/cow/active.png?v=3";
+    const legacyAssets = { store: defaultCompanion.assets.store, sleep: defaultCompanion.assets.sleep,
+      ...(format === "work-only" ? {} : { idle }),
+      ...(format === "idle-only" ? {} : { work }),
+      ...(format === "new-active" ? { active: work } : {}),
+    };
+    const expectedAssets = { ...defaultCompanion.assets, active: work };
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [
+      { ...defaultCompanion, assets: legacyAssets }, { ...storeProduct, assets: legacyAssets },
+    ]);
+    const publicState = await (await storeRoute.GET(request(`${base}/store`))).json();
+    for (const product of publicState.products) expect(product.assets).toEqual(expectedAssets);
+    const managed = await (await manageStoreRoute.GET(request("/api/manage/companions"))).json();
+    expect(managed.products[1].assets).toEqual(expectedAssets);
+    const { cookie } = await fundedStoreUser();
+    const purchased = await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }, cookie));
+    expect(purchased.status).toBe(200);
+    const equipped = await equipRoute.POST(request(`${base}/store/equip`, { companionId: "pajama" }, cookie));
+    expect(equipped.status).toBe(200);
+    expect((await equipped.json()).selectedCompanion.assets).toEqual(expectedAssets);
+    expect(JSON.parse(await readFile(join(catalogDirectory, "catalog.json"), "utf8"))[1].assets).toEqual(legacyAssets);
+    const rejected = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama",
+      revision: managed.revision, product: { ...storeProduct, assets: legacyAssets } }));
+    expect(rejected.status).toBe(400);
+  });
+  it.each(["idle", "work"])("rejects legacy %s as a new upload purpose", async (key) => {
+    const upload = await import("@/app/api/manage/companions/assets/route");
+    const bytes = await readFile("public/companion/cow/idle.png");
+    const form = new FormData(); form.set("companionId", "pajama"); form.set("key", key);
+    form.set("file", new File([new Uint8Array(bytes)], "image.png", { type: "image/png" }));
+    const result = await upload.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin }, body: form }));
+    expect(result.status).toBe(400);
+  });
+  it("purchases at server price, writes accounting metadata and ownership, exposes mine and keeps selection separate", async () => {
+    const { cookie, session } = await fundedStoreUser();
+    const response = await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }, cookie));
+    expect(response.status, await response.clone().text()).toBe(200);
+    const state = await response.json();
+    expect(state.balance).toBe(7080);
+    expect(state.ownership).toContainEqual(expect.objectContaining({ companionId: "pajama", pricePaid: 1200, acquisitionType: "purchase" }));
+    expect(state.selectedCompanionId).toBe("default");
+    const rows = await ledger();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ amount: "-1200", type: "spend", source: "companion_purchase", balance_after: "7080", metadata: { companion_id: "pajama", companion_name: "睡衣牛崽", price: 1200 } });
+    const equipped = await equipRoute.POST(request(`${base}/store/equip`, { companionId: "pajama" }, cookie));
+    expect(equipped.status).toBe(200);
+    expect((await equipped.json()).selectedCompanionId).toBe("pajama");
+    expect((await storeState(session)).selectedCompanionId).toBe("pajama");
+    const records = await storeRepo.purchaseRecords(1);
+    expect(records.records[0]).toMatchObject({ user_id: session.user.id, companion_id: "pajama", price_paid: 1200 });
+  });
+  it("insufficient points leaves balance, ownership and ledger unchanged", async () => {
+    const { cookie } = await fundedStoreUser(1199);
+    const response = await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }, cookie));
+    expect(response.status).toBe(409);
+    expect((await storedStats()).available_points).toBe("1199");
+    expect(await ledger()).toHaveLength(0);
+    expect((await pool.query("SELECT * FROM user_companion_ownership WHERE companion_id='pajama'")).rows).toHaveLength(0);
+  });
+  it("duplicate concurrent purchases and network retries debit exactly once, even after archival", async () => {
+    const { session } = await fundedStoreUser();
+    const responses = await Promise.all(Array.from({ length: 6 }, () => storeRepo.purchase(session, "pajama")));
+    expect(responses.filter((r) => !r.alreadyOwned)).toHaveLength(1);
+    expect((await storedStats()).available_points).toBe("7080");
+    expect(await ledger()).toHaveLength(1);
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [defaultCompanion, { ...storeProduct, status: "archived" }]);
+    expect((await storeRepo.purchase(session, "pajama")).alreadyOwned).toBe(true);
+    expect((await storedStats()).available_points).toBe("7080");
+  });
+  it.each(["user_companion_ownership", "companion_points_ledger"])("rolls back points and all asset/accounting writes when %s fails", async (table) => {
+    const { session } = await fundedStoreUser();
+    await pool.query(`CREATE OR REPLACE FUNCTION store_test_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected write failure'; END $$;
+      CREATE TRIGGER store_test_failure BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION store_test_failure()`);
+    try {
+      await expect(storeRepo.purchase(session, "pajama")).rejects.toThrow("injected write failure");
+      expect((await storedStats()).available_points).toBe("8280");
+      expect(await ledger()).toHaveLength(0);
+      expect((await pool.query("SELECT * FROM user_companion_ownership WHERE companion_id='pajama'")).rows).toHaveLength(0);
+    } finally { await pool.query(`DROP TRIGGER store_test_failure ON ${table}; DROP FUNCTION store_test_failure()`); }
+  });
+  it("archived owned products remain visible and equippable, while unowned or draft products cannot equip", async () => {
+    const { session } = await fundedStoreUser();
+    await expect(storeRepo.equip(session, "pajama")).rejects.toThrow("先拥有");
+    await storeRepo.purchase(session, "pajama");
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [defaultCompanion, { ...storeProduct, status: "archived" }]);
+    await storeRepo.equip(session, "pajama");
+    const state = await storeState(session);
+    expect(state.products.find((p) => p.id === "pajama")?.status).toBe("archived");
+    expect(state.selectedCompanionId).toBe("pajama");
+    expect((await storeState(null)).products.some((p) => p.id === "pajama")).toBe(false);
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [defaultCompanion, { ...storeProduct, status: "draft" }]);
+    await expect(storeRepo.equip(session, "pajama")).rejects.toThrow("不可用");
+  });
+  it("creates default ownership for new users; missing selection and corrupt catalog fall back to default", async () => {
+    const { session } = await fundedStoreUser();
+    expect((await storeState(session)).ownership.some((o) => o.companionId === "default")).toBe(true);
+    await pool.query("UPDATE user_companion_stats SET selected_companion_id='missing' WHERE user_id=$1", [session.user.id]);
+    expect((await storeState(session)).selectedCompanionId).toBe("default");
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), "bad catalog");
+    const state = await storeState(session);
+    expect(state.catalogUnavailable).toBe(true);
+    expect(state.selectedCompanion.assets).toEqual(defaultCompanion.assets);
+    expect(state.selectedCompanionId).toBe("default");
+    await expect(storeRepo.purchase(session, "pajama")).rejects.toThrow();
+    expect((await storedStats()).available_points).toBe("8280");
+  });
+  it.each(["draft", "archived", "future", "expired", "disabled-category"])("rejects %s at purchase time", async (status) => {
+    const { session } = await fundedStoreUser();
+    const product = { ...storeProduct, ...(status === "draft" || status === "archived" ? { status } : {}),
+      ...(status === "future" ? { availableFrom: "2099-01-01T00:00:00Z" } : {}),
+      ...(status === "expired" ? { availableUntil: "2000-01-01T00:00:00Z" } : {}),
+      ...(status === "disabled-category" ? { category: "limited" } : {}) };
+    if (status === "disabled-category") await atomicJsonWrite(join(catalogDirectory, "categories.json"), [
+      { id: "daily", name: "日常", sortOrder: 10, enabled: true }, { id: "limited", name: "限定", sortOrder: 20, enabled: false }]);
+    await atomicJsonWrite(join(catalogDirectory, "catalog.json"), [defaultCompanion, product]);
+    await expect(storeRepo.purchase(session, "pajama")).rejects.toThrow("暂不可购买");
+    expect((await storedStats()).available_points).toBe("8280");
+  });
+  it("anonymous browsing is allowed; purchase, equip and non-admin writes reject before mutation", async () => {
+    expect((await storeRoute.GET(request(`${base}/store`))).status).toBe(200);
+    expect((await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }))).status).toBe(401);
+    expect((await equipRoute.POST(request(`${base}/store/equip`, { companionId: "default" }))).status).toBe(401);
+    const admin = await import("@/lib/comment-admin");
+    const reject = vi.spyOn(admin, "getCommentAdminIdentity").mockResolvedValue(null);
+    try {
+      expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product" }))).status).toBe(403);
+      expect((await manageStoreRoute.GET(request("/api/manage/companions"))).status).toBe(403);
+      const upload = await import("@/app/api/manage/companions/assets/route");
+      expect((await upload.POST(request("/api/manage/companions/assets", {}))).status).toBe(403);
+    } finally { reject.mockRestore(); }
+  });
+  it("rejects client prices and foreign origins and invalid sessions", async () => {
+    const { cookie, session } = await fundedStoreUser();
+    expect((await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama", price: 0 }, cookie))).status).toBe(400);
+    const foreign = request(`${base}/store/purchase`, { companionId: "pajama" }, cookie); foreign.headers.set("origin", "https://evil.example");
+    expect((await purchaseRoute.POST(foreign)).status).toBe(403);
+    await pool.query('UPDATE auth_sessions SET "expiresAt"=NOW()-INTERVAL \'1 hour\' WHERE id=$1', [session.session.id]);
+    await expect(storeRepo.purchase(session, "pajama")).rejects.toThrow("登录已失效");
+    expect((await storedStats()).available_points).toBe("8280");
+  });
+  it.each(["store", "active", "sleep"] as const)("Manage cannot publish without %s", async (key) => {
+    const catalog = await readCatalog();
+    const response = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama", revision: catalog.revision,
+      product: { ...storeProduct, assets: { ...storeProduct.assets, [key]: "" } } }));
+    expect(response.status).toBe(400);
+    expect((await readCatalog()).revision).toBe(catalog.revision);
+  });
+  it("Manage locks published ids, forbids default archive/deletion, supports category disable and preserves revisions", async () => {
+    let catalog = await readCatalog();
+    const renamed = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama", revision: catalog.revision, product: { ...storeProduct, id: "renamed" } }));
+    expect(renamed.status).toBe(400);
+    expect((await renamed.json()).error).toContain("ID");
+    const archive = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "default", revision: catalog.revision, product: { ...defaultCompanion, status: "archived" } }));
+    expect(archive.status).toBe(400);
+    expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "delete", companionId: "default" }))).status).toBe(400);
+    const category = catalog.categories.find((c) => c.id === "daily")!;
+    const disabled = await manageStoreRoute.POST(request("/api/manage/companions", { action: "category", originalId: category.id, category: { ...category, enabled: false }, revision: catalog.revision }));
+    expect(disabled.status).toBe(200);
+    expect((await storeState(null)).products.some((p) => p.id === "default")).toBe(true);
+    catalog = await readCatalog();
+    expect(catalog.categories.find((c) => c.id === "daily")?.enabled).toBe(false);
+    await pool.query("SELECT 1");
+  });
+});
+
+it("Manage uploads three persistent images, publishes a draft, replaces hash assets and serves immutable raster bytes", async () => {
+  const adminAssets = await import("@/app/api/manage/companions/assets/route");
+  const imageRoute = await import("@/app/api/companion-assets/[id]/[file]/route");
+  const draft = { ...storeProduct, id: "winter", status: "draft", publishedOnce: false, assets: { store: "", active: "", sleep: "" } };
+  let catalog = await readCatalog();
+  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: null, product: draft, revision: catalog.revision }))).status).toBe(200);
+  const assets = { ...draft.assets };
+  for (const key of ["store", "active", "sleep"] as const) {
+    const bytes = await readFile(`public/companion/cow/${key === "store" ? "idle" : key}.png`);
+    const form = new FormData(); form.set("companionId", draft.id); form.set("key", key); form.set("file", new File([new Uint8Array(bytes)], `${key}.png`, { type: "image/png" }));
+    const response = await adminAssets.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin }, body: form }));
+    expect(response.status, await response.clone().text()).toBe(200);
+    assets[key] = (await response.json()).url;
+  }
+  catalog = await readCatalog();
+  const published = { ...draft, status: "published", assets };
+  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: draft.id, product: published, revision: catalog.revision }))).status).toBe(200);
+  expect((await readCatalog()).products.find((p) => p.id === draft.id)?.publishedOnce).toBe(true);
+  expect((await storeState(null)).products.some((p) => p.id === draft.id)).toBe(true);
+  const [, , , id, file] = assets.store.split("/");
+  const image = await imageRoute.GET(new Request(origin + assets.store), { params: Promise.resolve({ id, file }) });
+  expect(image.status).toBe(200);
+  expect(image.headers.get("content-type")).toBe("image/webp");
+  expect(image.headers.get("cache-control")).toContain("immutable");
+  expect((await image.arrayBuffer()).byteLength).toBeGreaterThan(100);
+  const traversal = await imageRoute.GET(new Request(origin), { params: Promise.resolve({ id: "..", file: "script.php" }) });
+  expect(traversal.status).toBe(404);
+  catalog = await readCatalog();
+  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: draft.id, product: { ...published, id: "renamed", status: "archived" }, revision: catalog.revision }))).status).toBe(400);
 });
