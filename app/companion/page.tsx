@@ -4,6 +4,7 @@ import { CompanionExperience } from "@/components/companion/companion-experience
 import { CompanionDemo } from "@/components/companion/companion-demo";
 import { CompanionThemeScope } from "@/components/companion/companion-theme-scope";
 import { companionThemeBootstrap } from "@/components/companion/companion-theme";
+import { readCatalog } from "@/lib/companions/catalog";
 import "./companion.css";
 
 const companionFont = Noto_Sans_SC({ display: "swap", preload: false });
@@ -18,12 +19,15 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-export default async function CompanionPage({ searchParams }: { searchParams: Promise<{ preview?: string | string[]; checkin?: string | string[]; store?: string | string[] }> }) {
+export default async function CompanionPage({ searchParams }: { searchParams: Promise<{ preview?: string | string[]; checkin?: string | string[]; store?: string | string[]; companion?: string | string[] }> }) {
   const options = await searchParams;
   const previewOptions = process.env.NODE_ENV === "development" ? options : undefined;
   const preview = previewOptions?.preview === "1";
+  const initialCompanion = preview && typeof previewOptions.companion === "string"
+    ? (await readCatalog()).products.find((product) => product.id === previewOptions.companion && product.status === "published")
+    : undefined;
   return <CompanionThemeScope className={companionFont.className}>
     <script id="companion-theme-init" dangerouslySetInnerHTML={{ __html: companionThemeBootstrap }} />
-    {preview ? <CompanionDemo checkinPreview={previewOptions?.checkin === "1"} /> : <CompanionExperience initialStore={options.store === "1"} />}
+    {preview ? <CompanionDemo key={initialCompanion?.id ?? "default"} initialCompanion={initialCompanion} checkinPreview={previewOptions?.checkin === "1"} /> : <CompanionExperience initialStore={options.store === "1"} />}
   </CompanionThemeScope>;
 }

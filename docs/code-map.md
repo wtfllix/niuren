@@ -69,6 +69,7 @@
 - Manage `/manage/companions` -> `companion-manager.tsx` -> `/api/manage/companions`、`/api/manage/companions/assets`；复用 `getCommentAdminIdentity`，编辑、发布、归档、分类禁用和分页购买记录。素材上传/发布检查 `lib/companions/assets.ts`：只上传 store/active/sleep；旧 idle/work hash 文件继续可读。状态模型与兼容边界见 `docs/companions/STATE_MODEL.md`。
 - 素材持久卷 `companion-store-data:/app/companion-data`；安全栅格图路由 `/api/companion-assets/[id]/[file]`，hash 文件名。发布脚本执行 037 迁移并安装 `deploy/nginx/companion-store-locations.conf`；保留管理数据，不用 seed 覆盖运行时 JSON。交付与人工素材配置见 `docs/companions/STORE_V1.md`。
 - 测试 `tests/companion-store-catalog.test.ts`、`tests/companion.integration.test.ts` 商店段落、`scripts/check-companion-store-ui.mjs`；`npm run test:companion-store-ui`。
+- 互动奖励设计 `docs/companions/INTERACTION_POINTS_DESIGN.md`；独立历史补发 SQL 与执行说明 `scripts/sql/interaction-points/`（结构、证据模板、只读预览、显式发放、只读核对），不在自动部署迁移链中，尚未数据库验证或实际发奖。
 
 ### Legacy KOOK private voice rooms (archived implementation)
 
