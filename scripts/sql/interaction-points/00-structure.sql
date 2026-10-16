@@ -9,12 +9,13 @@ DO $preflight$
 BEGIN
   IF to_regclass('public.event_ratings') IS NULL
      OR to_regclass('public.event_comments') IS NULL
+     OR to_regclass('public.niuren_notes') IS NULL
      OR to_regclass('public.auth_users') IS NULL
      OR to_regclass('public.interaction_identities') IS NULL
      OR to_regclass('public.auth_audit_events') IS NULL
      OR to_regclass('public.user_companion_stats') IS NULL
      OR to_regclass('public.companion_points_ledger') IS NULL THEN
-    RAISE EXCEPTION 'Required repository tables missing; review migrations 007/008/011/035/037 first';
+    RAISE EXCEPTION 'Required repository tables missing; review migrations 004/007/008/011/035/037 first';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -43,28 +44,42 @@ REVOKE ALL ON SCHEMA companion_reward_ops FROM PUBLIC;
 -- Never seed verified rows by joining current ownership to auth_users.
 CREATE TABLE IF NOT EXISTS companion_reward_ops.submission_evidence (
   id BIGSERIAL PRIMARY KEY,
-  source_table TEXT NOT NULL CHECK (source_table IN ('event_ratings', 'event_comments')),
+  source_table TEXT NOT NULL,
   record_key TEXT NOT NULL CHECK (length(record_key) > 0),
   row_fingerprint TEXT NOT NULL CHECK (row_fingerprint ~ '^[a-f0-9]{32}$'),
   decision TEXT NOT NULL CHECK (decision IN ('verified', 'excluded', 'unresolved')),
-  submission_origin TEXT NOT NULL CHECK (submission_origin IN
-    ('account_event_submission', 'anonymous_submission', 'retired_submission', 'person_rating_copy', 'unknown')),
+  submission_origin TEXT NOT NULL,
   confirmed_user_id TEXT,
   proven_event_id TEXT,
+  proven_target_id TEXT,
   submitted_at TIMESTAMPTZ,
   valid_submission BOOLEAN,
   evidence_ref TEXT NOT NULL CHECK (length(btrim(evidence_ref)) > 0),
   review_note TEXT NOT NULL CHECK (length(btrim(review_note)) > 0),
   reviewed_by TEXT NOT NULL CHECK (length(btrim(reviewed_by)) > 0),
   reviewed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
-  UNIQUE (source_table, record_key),
-  CHECK (decision <> 'verified' OR (
-    submission_origin = 'account_event_submission'
-    AND confirmed_user_id IS NOT NULL AND length(btrim(confirmed_user_id)) > 0
-    AND proven_event_id IS NOT NULL AND length(btrim(proven_event_id)) > 0
-    AND submitted_at IS NOT NULL AND valid_submission IS TRUE
-  ))
+  UNIQUE (source_table, record_key)
 );
+-- Upgrade previously installed helper tables in the same atomic transaction.
+-- Existing event evidence remains valid; no review decisions are manufactured.
+ALTER TABLE companion_reward_ops.submission_evidence ADD COLUMN IF NOT EXISTS proven_target_id TEXT;
+ALTER TABLE companion_reward_ops.submission_evidence DROP CONSTRAINT IF EXISTS submission_evidence_source_table_check;
+ALTER TABLE companion_reward_ops.submission_evidence ADD CONSTRAINT submission_evidence_source_table_check
+  CHECK (source_table IN ('event_ratings','event_comments','niuren_notes'));
+ALTER TABLE companion_reward_ops.submission_evidence DROP CONSTRAINT IF EXISTS submission_evidence_submission_origin_check;
+ALTER TABLE companion_reward_ops.submission_evidence ADD CONSTRAINT submission_evidence_submission_origin_check
+  CHECK (submission_origin IN ('account_event_submission','account_note_submission','anonymous_submission','retired_submission','person_rating_copy','unknown'));
+ALTER TABLE companion_reward_ops.submission_evidence DROP CONSTRAINT IF EXISTS submission_evidence_check;
+ALTER TABLE companion_reward_ops.submission_evidence DROP CONSTRAINT IF EXISTS submission_evidence_verified_check;
+ALTER TABLE companion_reward_ops.submission_evidence ADD CONSTRAINT submission_evidence_verified_check
+  CHECK (decision <> 'verified' OR (
+    confirmed_user_id IS NOT NULL AND length(btrim(confirmed_user_id)) > 0
+    AND submitted_at IS NOT NULL AND valid_submission IS TRUE
+    AND ((source_table IN ('event_ratings','event_comments') AND submission_origin='account_event_submission'
+          AND proven_event_id IS NOT NULL AND length(btrim(proven_event_id)) > 0)
+      OR (source_table='niuren_notes' AND submission_origin='account_note_submission'
+          AND proven_event_id IS NULL AND proven_target_id IS NOT NULL AND proven_target_id='first'))
+  ));
 -- No FK to live content or users: deletion must not erase the review/run audit.
 CREATE TABLE IF NOT EXISTS companion_reward_ops.backfill_runs (
   run_id UUID PRIMARY KEY,
@@ -101,6 +116,8 @@ BEGIN
   END IF;
   IF p_source IN ('event_rating', 'event_comment') THEN
     RETURN 'event:' || p_target;
+  ELSIF p_source = 'niuren_note' AND p_target = 'first' THEN
+    RETURN 'first';
   ELSIF p_source = 'daily_checkin' AND p_target ~ '^\d{4}-\d{2}-\d{2}$'
       AND to_char(p_target::date, 'YYYY-MM-DD') = p_target THEN
     RETURN 'day:' || p_target;
@@ -111,7 +128,7 @@ $function$;
 CREATE OR REPLACE FUNCTION companion_reward_ops.reward_amount(p_source TEXT)
 RETURNS INTEGER LANGUAGE plpgsql IMMUTABLE STRICT AS $function$
 BEGIN
-  IF p_source IN ('event_rating', 'event_comment') THEN RETURN 20;
+  IF p_source IN ('event_rating', 'event_comment', 'niuren_note') THEN RETURN 20;
   ELSIF p_source = 'daily_checkin' THEN RETURN 10;
   END IF;
   RAISE EXCEPTION 'Unsupported reward source';
@@ -135,16 +152,24 @@ SELECT 'event_comments', c.id::text, 'event_comment', c.event_id, c.device_id_ha
          extract(epoch FROM c.created_at))::text), FALSE
 FROM public.event_comments c
 UNION ALL
--- Known deleted comment IDs are review leads only: their target/actor cannot
+SELECT 'niuren_notes', n.id::text, 'niuren_note', NULL::text, n.device_id_hash, n.created_at,
+       md5(jsonb_build_array(n.id,n.device_id_hash,n.nickname,n.content,
+         extract(epoch FROM n.created_at))::text), FALSE
+FROM public.niuren_notes n
+UNION ALL
+-- Known deleted comment/note IDs are review leads only: their target/actor cannot
 -- be reconstructed from the repository's delete-content audit schema.
-SELECT 'event_comments', d.record_key, 'event_comment', NULL::text, NULL::text, NULL::timestamptz,
-       md5(jsonb_build_array('deleted_event_comment', d.record_key)::text), TRUE
+SELECT d.source_table, d.record_key, d.source, NULL::text, NULL::text, NULL::timestamptz,
+       md5(jsonb_build_array(d.source_table, 'deleted', d.record_key)::text), TRUE
 FROM (
-  SELECT DISTINCT a.details->>'id' AS record_key
+  SELECT DISTINCT a.details->>'id' AS record_key,
+    CASE WHEN a.details->>'section'='notes' THEN 'niuren_notes' ELSE 'event_comments' END AS source_table,
+    CASE WHEN a.details->>'section'='notes' THEN 'niuren_note' ELSE 'event_comment' END AS source
   FROM public.auth_audit_events a
-  WHERE a.action = 'delete-content' AND a.details->>'section' = 'eventComments'
+  WHERE a.action = 'delete-content' AND a.details->>'section' IN ('eventComments','notes')
     AND a.details->>'id' ~ '^[1-9][0-9]*$'
-    AND NOT EXISTS (SELECT 1 FROM public.event_comments c WHERE c.id::text = a.details->>'id')
+    AND ((a.details->>'section'='eventComments' AND NOT EXISTS (SELECT 1 FROM public.event_comments c WHERE c.id::text=a.details->>'id'))
+      OR (a.details->>'section'='notes' AND NOT EXISTS (SELECT 1 FROM public.niuren_notes n WHERE n.id::text=a.details->>'id')))
 ) d;
 
 -- One qualification definition, consumed by BOTH preview and apply.
@@ -157,11 +182,14 @@ RETURNS TABLE (
 ) LANGUAGE sql STABLE STRICT AS $function$
 SELECT c.source_table, c.record_key, c.source, c.event_id, c.identity_hash, c.row_fingerprint,
        owner_identity.user_id, e.confirmed_user_id, e.id, e.submitted_at,
-       companion_reward_ops.reward_reference_id(c.source, c.event_id),
+       companion_reward_ops.reward_reference_id(c.source, COALESCE(c.event_id, CASE WHEN c.source='niuren_note' THEN 'first' END)),
        companion_reward_ops.reward_amount(c.source),
        CASE
          WHEN c.is_deleted THEN 'needs_review_deleted_record'
          WHEN c.created_at >= p_cutoff THEN 'outside_cutoff'
+         WHEN c.source='niuren_note' AND c.identity_hash IN (
+           SELECT md5('initial-'||n)||md5('initial-'||n||':device') FROM generate_series(1,10) n
+         ) THEN 'excluded_system_fixture'
          WHEN owner_identity.kind = 'retired' THEN 'excluded_retired_identity'
          WHEN owner_identity.kind = 'anonymous' THEN 'excluded_current_anonymous_identity'
          WHEN observed_account.banned IS TRUE THEN 'excluded_banned_account'
@@ -170,6 +198,7 @@ SELECT c.source_table, c.record_key, c.source, c.event_id, c.identity_hash, c.ro
          WHEN e.decision = 'excluded' THEN 'excluded_by_evidence'
          WHEN e.decision <> 'verified' THEN 'needs_review_unresolved_evidence'
          WHEN e.proven_event_id IS DISTINCT FROM c.event_id THEN 'needs_review_target_mismatch'
+         WHEN c.source='niuren_note' AND e.proven_target_id IS DISTINCT FROM 'first' THEN 'needs_review_target_mismatch'
          WHEN e.submitted_at >= p_cutoff THEN 'outside_cutoff'
          WHEN recipient.id IS NULL THEN 'excluded_missing_account'
          WHEN recipient.banned THEN 'excluded_banned_account'

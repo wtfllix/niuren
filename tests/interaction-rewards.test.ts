@@ -9,6 +9,9 @@ describe("interaction reward contract and feedback", () => {
     expect(interactionRewardRule("daily_checkin", "2026-10-10")).toEqual({ amount: 10, referenceId: "day:2026-10-10" });
     expect(() => interactionRewardRule("daily_checkin", "2026-02-30")).toThrow();
     expect(() => interactionRewardRule("event_rating", "")).toThrow();
+    expect(interactionRewardRule("niuren_note", "first")).toEqual({ amount: 20, referenceId: "first" });
+    expect(() => interactionRewardRule("niuren_note", "123")).toThrow();
+    expect(() => interactionRewardRule("niuren_note", "2026-10-10")).toThrow();
   });
   it("only consumes newly confirmed positive awards once per stable ledger id", () => {
     expect(consumePointReward()).toBe(false);

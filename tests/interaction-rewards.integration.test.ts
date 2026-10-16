@@ -9,6 +9,7 @@ import { Client, type Pool } from "pg";
 import { NextRequest } from "next/server";
 import { saveEventRating } from "@/lib/event-rating-server";
 import { submitEventComment } from "@/lib/event-comment-server";
+import { submitNiurenNote, getNiurenNotes, reviewNiurenNote, setNiurenNoteLike } from "@/lib/niuren-note-server";
 import { checkInUser } from "@/lib/account-checkin-server";
 import { awardInteractionPoints, lockRewardWallet } from "@/lib/interaction-reward-server";
 import { CompanionRepository } from "@/lib/companion/repository";
@@ -36,6 +37,7 @@ beforeAll(async () => {
   vi.stubEnv("AUTH_ENABLED", "true");
   vi.stubEnv("RATINGS_ENABLED", "true");
   vi.stubEnv("COMMENTS_ENABLED", "true");
+  vi.stubEnv("NIUREN_NOTES_ENABLED", "true");
   vi.stubEnv("DATABASE_URL", `postgresql://postgres:test-only-password@127.0.0.1:${port}/postgres`);
   vi.stubEnv("DATABASE_SSL", "false");
   vi.stubEnv("BETTER_AUTH_SECRET", "integration-only-rewards-secret-2026");
@@ -50,7 +52,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   mail.clear();
   global.niurenRatingRateLimits?.clear();
-  await pool.query("TRUNCATE auth_identity_ids,interaction_identities,auth_audit_events,auth_request_limits,auth_rate_limits,auth_verifications,event_ratings,event_rating_aggregates,event_comments,companion_reward_ops.submission_evidence,companion_reward_ops.backfill_runs RESTART IDENTITY CASCADE");
+  await pool.query("TRUNCATE auth_identity_ids,interaction_identities,auth_audit_events,auth_request_limits,auth_rate_limits,auth_verifications,event_ratings,event_rating_aggregates,event_comments,niuren_notes,companion_reward_ops.submission_evidence,companion_reward_ops.backfill_runs RESTART IDENTITY CASCADE");
 });
 afterAll(async () => {
   vi.restoreAllMocks();
@@ -110,8 +112,115 @@ async function evidence(hash: string, userId: string, event: string) {
     SELECT source_table,record_key,row_fingerprint,'verified','account_event_submission',$1,event_id,created_at,true,'isolated-test-proof','fixture proof only','test'
     FROM companion_reward_ops.raw_candidates WHERE identity_hash=$2 AND event_id=$3`, [userId, hash, event]);
 }
+async function noteEvidence(hash: string, userId: string) {
+  await pool.query(`INSERT INTO companion_reward_ops.submission_evidence
+    (source_table,record_key,row_fingerprint,decision,submission_origin,confirmed_user_id,proven_target_id,submitted_at,valid_submission,evidence_ref,review_note,reviewed_by)
+    SELECT source_table,record_key,row_fingerprint,'verified','account_note_submission',$1,'first',created_at,true,'isolated-note-proof','fixture proof only','test'
+    FROM companion_reward_ops.raw_candidates WHERE identity_hash=$2 AND source='niuren_note'`, [userId, hash]);
+}
 
 describe("real PostgreSQL interaction rewards", () => {
+  it("awards notes once per account across concurrent submissions, deletion, review and days", async () => {
+    const { session, hash } = await login();
+    const notes = await Promise.all(["第一张有效便利贴", "第二张有效便利贴", "第三张有效便利贴"].map(content => submitNiurenNote(hash, "牛友", content, session)));
+    expect(notes.reduce((sum, note) => sum + note.reward.awardedPoints, 0)).toBe(20);
+    expect((await ledger())[0]).toMatchObject({ source: "niuren_note", reference_id: "first", amount: "20" });
+    expect((await pool.query("SELECT actor_kind,event_id,record_key FROM interaction_reward_submissions")).rows).toEqual(
+      expect.arrayContaining(notes.map(note => ({ actor_kind: "account", event_id: null, record_key: note.id }))));
+    await expect(submitNiurenNote(hash, "牛友", "第四张有效便利贴", session)).rejects.toThrow("已经贴了 3 张");
+    await reviewNiurenNote(notes[0].id, "rejected", "test-admin");
+    await pool.query("DELETE FROM niuren_notes WHERE id=$1", [notes[0].id]);
+    await pool.query("UPDATE niuren_notes SET created_at=NOW()-interval '2 days'");
+    expect((await submitNiurenNote(hash, "牛友", "删除后再次贴上", session)).reward.awardedPoints).toBe(0);
+    await expect(submitNiurenNote(hash, "牛友", "删除后再次贴上", session)).rejects.toThrow("已经贴过");
+    expect(await stats()).toMatchObject({ available_points: "20", lifetime_earned_points: "20" });
+    expect(await ledger()).toHaveLength(1);
+  });
+  it("does not reward anonymous notes, merges, reads or likes; rewards a later real account submission", async () => {
+    const { session, hash } = await login();
+    const guest = "e".repeat(64);
+    await pool.query("INSERT INTO interaction_identities(id,kind) VALUES($1,'anonymous')", [guest]);
+    const note = await submitNiurenNote(guest, "访客", "匿名期间写的便利贴");
+    expect(note.reward.awardedPoints).toBe(0);
+    expect(await stats()).toBeUndefined();
+    await pool.query("INSERT INTO auth_pending_imports(user_id,anonymous_hash) VALUES($1,$2)", [session.user.id, guest]);
+    await mergeAnonymousData(session, guest);
+    await reviewNiurenNote(note.id, "approved", "test-admin");
+    await getNiurenNotes(undefined, hash);
+    await setNiurenNoteLike(note.id, hash, true);
+    expect(await ledger()).toHaveLength(0);
+    expect((await pool.query("SELECT actor_kind,user_id FROM interaction_reward_submissions")).rows).toEqual([{ actor_kind: "anonymous", user_id: null }]);
+    expect((await pool.query("SELECT qualification FROM companion_reward_ops.assess_candidates(NOW()+interval '1 day')")).rows)
+      .toEqual([{ qualification: "needs_review_submission_identity" }]);
+    expect((await submitNiurenNote(hash, "牛友", "现在登录后发布的新内容", session)).reward.awardedPoints).toBe(20);
+  });
+  it.each(["ledger", "wallet", "provenance"])("rolls note submission and rewards back on %s failure", async failure => {
+    const { session, hash } = await login();
+    const table = { ledger: "companion_points_ledger", wallet: "user_companion_stats", provenance: "interaction_reward_submissions" }[failure];
+    await pool.query(`CREATE FUNCTION note_reward_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected note failure'; END $$;
+      CREATE TRIGGER note_reward_failure BEFORE ${failure === "wallet" ? "UPDATE" : "INSERT"} ON ${table} FOR EACH ROW EXECUTE FUNCTION note_reward_failure()`);
+    try {
+      await expect(submitNiurenNote(hash, "牛友", "应该回滚的便利贴", session)).rejects.toThrow("injected note failure");
+      expect((await pool.query("SELECT * FROM niuren_notes")).rowCount).toBe(0);
+      expect((await pool.query("SELECT * FROM interaction_reward_submissions")).rowCount).toBe(0);
+      expect(await ledger()).toHaveLength(0);
+      expect(await stats()).toBeUndefined();
+    } finally { await pool.query(`DROP TRIGGER note_reward_failure ON ${table}; DROP FUNCTION note_reward_failure()`); }
+  });
+  it.each(["banned", "retired", "revoked"])("rejects %s note credentials without writing content", async kind => {
+    const { session, hash } = await login();
+    if (kind === "banned") await pool.query("UPDATE auth_users SET banned=true WHERE id=$1", [session.user.id]);
+    if (kind === "retired") await pool.query("UPDATE interaction_identities SET kind='retired',user_id=NULL WHERE id=$1", [hash]);
+    if (kind === "revoked") await pool.query("DELETE FROM auth_sessions WHERE id=$1", [session.session.id]);
+    await expect(submitNiurenNote(hash, "牛友", "无效身份不能提交", session)).rejects.toThrow();
+    expect((await pool.query("SELECT * FROM niuren_notes")).rowCount).toBe(0);
+    expect(await ledger()).toHaveLength(0);
+  });
+  it.each([true, false])("shares one note reward between backfill and realtime (realtime first: %s)", async realtimeFirst => {
+    const { session, hash } = await login();
+    await submitNiurenNote(hash, "牛友", "第一张历史便利贴");
+    await submitNiurenNote(hash, "牛友", "第二张历史便利贴");
+    await pool.query("UPDATE niuren_notes SET created_at=NOW()-interval '2 days'");
+    const cutoff = new Date(Date.now() - 1000).toISOString();
+    expect((await pool.query("SELECT qualification FROM companion_reward_ops.assess_candidates($1)", [cutoff])).rows)
+      .toEqual([{ qualification: "needs_review_submission_identity" }, { qualification: "needs_review_submission_identity" }]);
+    await noteEvidence(hash, session.user.id);
+    // Auxiliary schema can be upgraded/reinstalled without losing evidence.
+    await ops("00-structure.sql", {});
+    await ops("20-preview.sql", { cutoff });
+    expect(await stats()).toBeUndefined();
+    expect(await ledger()).toHaveLength(0);
+    expect((await pool.query("SELECT source,reference_id,amount FROM companion_reward_ops.eligible_rewards($1)", [cutoff])).rows)
+      .toEqual([{ source: "niuren_note", reference_id: "first", amount: 20 }]);
+    if (realtimeFirst) expect((await submitNiurenNote(hash, "牛友", "现在的新便利贴", session)).reward.awardedPoints).toBe(20);
+    const runId = randomUUID();
+    const params = { run_id: runId, cutoff, rule_version: "1", approved_by: "isolated-test", confirm: "APPLY_INTERACTION_POINTS" };
+    await ops("30-apply.sql", params);
+    await ops("30-apply.sql", params);
+    await ops("30-apply.sql", { ...params, run_id: randomUUID(), rule_version: "2" });
+    if (!realtimeFirst) expect((await submitNiurenNote(hash, "牛友", "现在的新便利贴", session)).reward.awardedPoints).toBe(0);
+    expect(await stats()).toMatchObject({ available_points: "20", lifetime_earned_points: "20" });
+    expect(await ledger()).toHaveLength(1);
+    await ops("40-reconcile.sql", { run_id: runId });
+    await ops("50-notifications.sql", { run_id: runId });
+    await ops("50-notifications.sql", { run_id: runId });
+    expect((await pool.query("SELECT amount FROM point_reward_notifications")).rows).toEqual(realtimeFirst ? [] : [{ amount: "20" }]);
+  });
+  it("excludes seeded notes and keeps deleted or stale evidence pending review", async () => {
+    const { session, hash } = await login();
+    await pool.query(`INSERT INTO niuren_notes(device_id_hash,nickname,content,created_at)
+      VALUES(md5('initial-1')||md5('initial-1:device'),'种子','系统初始内容',NOW()-interval '2 days')`);
+    const note = await submitNiurenNote(hash, "牛友", "待核验的历史便利贴");
+    await noteEvidence(hash, session.user.id);
+    await pool.query("UPDATE niuren_notes SET content='内容发生变化' WHERE id=$1", [note.id]);
+    expect((await pool.query("SELECT qualification FROM companion_reward_ops.assess_candidates(NOW()+interval '1 day') ORDER BY record_key")).rows)
+      .toEqual([{ qualification: "excluded_system_fixture" }, { qualification: "needs_review_stale_evidence" }]);
+    await pool.query("DELETE FROM niuren_notes WHERE id=$1", [note.id]);
+    await pool.query(`INSERT INTO auth_audit_events(action,actor,details) VALUES('delete-content','isolated-test',jsonb_build_object('section','notes','id',$1::text))`, [note.id]);
+    expect((await pool.query("SELECT qualification FROM companion_reward_ops.assess_candidates(NOW()+interval '1 day') WHERE source='niuren_note' AND record_key=$1", [note.id])).rows)
+      .toEqual([{ qualification: "needs_review_deleted_record" }]);
+    expect(await ledger()).toHaveLength(0);
+  });
   it("awards a newly logged-in rating once, allows edits, and targets the event", async () => {
     const { session, hash } = await login();
     const results = await Promise.all([1, 5, 2, 4].map(score => saveEventRating("event-a", hash, score, session)));
@@ -226,9 +335,9 @@ describe("real PostgreSQL interaction rewards", () => {
       liveSessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", liveStartedAt: null, source: "m.huya.com:HNF_GLOBAL_INIT" as const });
     const created = await repo.createSession(session, randomUUID(), authority());
     now = new Date(+now + 60_000);
-    await Promise.all([repo.heartbeat(session, created.sessionId, 1, authority()), saveEventRating("parallel", hash, 2, session), checkInUser(session.user.id, { session })]);
-    expect(await stats()).toMatchObject({ available_points: "31", lifetime_earned_points: "31", total_companion_seconds: "60" });
-    expect((await ledger()).map(r => Number(r.balance_after)).sort((a,b) => a-b).at(-1)).toBe(31);
+    await Promise.all([repo.heartbeat(session, created.sessionId, 1, authority()), saveEventRating("parallel", hash, 2, session), checkInUser(session.user.id, { session }), submitNiurenNote(hash, "牛友", "和陪伴计账同时提交", session)]);
+    expect(await stats()).toMatchObject({ available_points: "51", lifetime_earned_points: "51", total_companion_seconds: "60" });
+    expect((await ledger()).map(r => Number(r.balance_after)).sort((a,b) => a-b).at(-1)).toBe(51);
   });
   it("shares SQL keys with realtime, ignores rule_version for dedupe, and preserves read-only preview", async () => {
     const { session, hash } = await login();
@@ -256,8 +365,8 @@ describe("real PostgreSQL interaction rewards", () => {
       expect((await awardInteractionPoints(client, wallet, "event_rating", "historical")).awardedPoints).toBe(0);
       await client.query("COMMIT");
     } finally { client.release(); }
-    for (const source of ["daily_checkin", "event_rating", "event_comment"] as const) {
-      const target = source === "daily_checkin" ? "2026-10-10" : "activity-id";
+    for (const source of ["daily_checkin", "event_rating", "event_comment", "niuren_note"] as const) {
+      const target = source === "daily_checkin" ? "2026-10-10" : source === "niuren_note" ? "first" : "activity-id";
       const rule = interactionRewardRule(source, target);
       const sql = (await pool.query("SELECT companion_reward_ops.reward_reference_id($1,$2) AS ref,companion_reward_ops.reward_amount($1) AS amount", [source, target])).rows[0];
       expect(sql).toEqual({ ref: rule.referenceId, amount: rule.amount });
@@ -281,9 +390,15 @@ describe("real PostgreSQL interaction rewards", () => {
     const ratingRoute = await import("@/app/api/v1/events/[id]/rating/route");
     const commentsRoute = await import("@/app/api/v1/events/[id]/comments/route");
     const checkinRoute = await import("@/app/api/account/check-in/route");
+    const notesRoute = await import("@/app/api/v1/notes/route");
     const context = { params: Promise.resolve({ id: eventId }) };
     expect((await ratingRoute.GET(request(`/api/v1/events/${eventId}/rating`, undefined, cookie), context)).status).toBe(200);
     expect(await ledger()).toHaveLength(0);
+    expect((await notesRoute.GET(request("/api/v1/notes", undefined, cookie))).status).toBe(200);
+    expect(await ledger()).toHaveLength(0);
+    const note = await notesRoute.POST(request("/api/v1/notes", { nickname: "牛友", content: "通过真实 API 发布便利贴" }, cookie));
+    expect(note.status).toBe(201);
+    expect((await note.json()).reward).toMatchObject({ awardedPoints: 20, rewardId: expect.any(String) });
     const rating = await ratingRoute.PUT(request(`/api/v1/events/${eventId}/rating`, { score: 1 }, cookie, "PUT"), context);
     expect((await rating.json()).reward).toMatchObject({ awardedPoints: 20, rewardId: expect.any(String) });
     const comment = await commentsRoute.POST(request(`/api/v1/events/${eventId}/comments`, { content: "一条有效活动留言" }, cookie), context);

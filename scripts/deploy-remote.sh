@@ -649,6 +649,20 @@ if [[ "$interaction_rewards_schema_ready" != "true" && "$interaction_rewards_sch
   interaction_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$interaction_rewards_schema_query" </dev/null)"
   [[ "$interaction_rewards_schema_ready" == "true" || "$interaction_rewards_schema_ready" == "t" ]] || { echo "038 互动积分迁移校验失败。" >&2; exit 1; }
 fi
+note_rewards_schema_query="SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='interaction_reward_submissions' AND column_name='event_id' AND is_nullable='YES') AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid='public.interaction_reward_submissions'::regclass AND c.conname='interaction_reward_submissions_source_check' AND pg_get_constraintdef(c.oid) LIKE '%niuren_note%') AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid='public.interaction_reward_submissions'::regclass AND c.conname='interaction_reward_submissions_target_check'))::text"
+note_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$note_rewards_schema_query" </dev/null)"
+if [[ "$note_rewards_schema_ready" != "true" && "$note_rewards_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-039-note-rewards-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "039 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/039-note-rewards.sql
+  note_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$note_rewards_schema_query" </dev/null)"
+  [[ "$note_rewards_schema_ready" == "true" || "$note_rewards_schema_ready" == "t" ]] || { echo "039 便利贴奖励迁移校验失败。" >&2; exit 1; }
+fi
 # Preserve the deployed domain/certificate configuration; install only new rules.
 python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
 

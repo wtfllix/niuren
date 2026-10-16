@@ -29,7 +29,7 @@ export async function lockRewardWallet(client: PoolClient, actor?: { userId: str
 }
 
 /** Append-only provenance: merging/deleting content cannot turn a guest into a logged-in submission. */
-export async function recordRewardSubmission(client: PoolClient, source: "event_rating" | "event_comment", eventId: string, recordKey: string, identityHash: string, wallet: RewardWallet | null) {
+export async function recordRewardSubmission(client: PoolClient, source: "event_rating" | "event_comment" | "niuren_note", eventId: string | null, recordKey: string, identityHash: string, wallet: RewardWallet | null) {
   if (!authEnabled()) return null;
   const row = (await client.query<{ id: string }>(
     `INSERT INTO interaction_reward_submissions(source,event_id,record_key,identity_hash,actor_kind,user_id)

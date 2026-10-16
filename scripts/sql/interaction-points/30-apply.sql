@@ -92,8 +92,12 @@ BEGIN
       IF v_reward.source_table = 'event_ratings' THEN
         PERFORM 1 FROM public.event_ratings
         WHERE event_id = v_reward.event_id AND device_id_hash = v_reward.identity_hash FOR SHARE;
-      ELSE
+      ELSIF v_reward.source_table = 'event_comments' THEN
         PERFORM 1 FROM public.event_comments WHERE id::text = v_reward.record_key FOR SHARE;
+      ELSIF v_reward.source_table = 'niuren_notes' THEN
+        PERFORM 1 FROM public.niuren_notes WHERE id::text = v_reward.record_key FOR SHARE;
+      ELSE
+        RAISE EXCEPTION 'Unsupported reward source table';
       END IF;
       IF NOT FOUND THEN CONTINUE; END IF;
 
@@ -109,7 +113,9 @@ BEGIN
         (v_user.user_id, v_confirmed.amount, 'earn', v_confirmed.source, v_confirmed.reference_id,
          v_rule_version, v_balance + v_confirmed.amount,
          jsonb_build_object('issuance_mode', 'backfill', 'backfill_run_id', v_run_id::text,
-           'activity_id', v_confirmed.event_id, 'evidence_id', v_confirmed.evidence_id,
+           'activity_id', v_confirmed.event_id,
+           'target_id', CASE WHEN v_confirmed.source='niuren_note' THEN 'first' ELSE v_confirmed.event_id END,
+           'evidence_id', v_confirmed.evidence_id,
            'source_table', v_confirmed.source_table, 'record_key', v_confirmed.record_key,
            'row_fingerprint', v_confirmed.row_fingerprint, 'submitted_at', v_confirmed.submitted_at,
            'evidence_snapshot', v_evidence_snapshot),

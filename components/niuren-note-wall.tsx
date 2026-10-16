@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import type { InteractionReward } from "@/lib/interaction-rewards";
+import { notifyPointReward } from "@/lib/point-feedback";
 import {
   NIUREN_NOTE_MAX_LENGTH,
   NIUREN_NOTE_NICKNAME_MAX_LENGTH,
@@ -9,7 +11,7 @@ import {
   type NiurenNotesResponse,
 } from "@/lib/niuren-note-types";
 
-type SubmissionResponse = { pending?: boolean; message?: string; error?: string };
+type SubmissionResponse = { pending?: boolean; message?: string; error?: string; reward?: InteractionReward };
 
 const NOTES_PER_BOARD_PAGE = 6;
 
@@ -247,6 +249,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
       });
       const result = await response.json() as SubmissionResponse;
       if (!response.ok || !result.pending) throw new Error(result.error ?? "便利贴提交失败。");
+      notifyPointReward(result.reward, "便利贴提交成功，");
       setContent("");
       setNickname("");
       setMessage(result.message ?? "便利贴已提交，审核通过后会显示在墙上。");

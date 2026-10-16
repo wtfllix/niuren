@@ -85,6 +85,24 @@
 .account-view-header > div > span { display: block; margin-top: 8px; color: var(--ink-soft); font-size: 13px; }
 .account-view-filter { width: min(238px, 42%); flex: none; }
 .account-band { padding: 26px 0 0; }
+.account-points-intro { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 10px 14px; padding: 20px; background: #fff0c7; border: 1px solid rgba(111,61,32,.2); border-radius: 9px; }
+.account-points-intro > svg { margin-top: 2px; color: #875127; }
+.account-points-intro p { margin: 8px 0 0; color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
+.account-points-guide a { display: inline-flex; align-items: center; gap: 5px; width: fit-content; color: var(--forest-dark); font-size: 12px; font-weight: 750; text-underline-offset: 4px; }
+.account-points-guide a:hover { text-decoration: underline; }
+.account-points-guide a:focus-visible { outline: 2px solid var(--forest-dark); outline-offset: 4px; border-radius: 2px; }
+.account-points-intro > a { grid-column: 2; min-height: 32px; }
+.account-points-methods { list-style: none; margin: 14px 0 28px; padding: 0; }
+.account-points-methods > li { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: start; gap: 14px; padding: 22px 0; border-bottom: 1px solid rgba(39,51,74,.18); }
+.account-points-icon { display: grid; place-items: center; width: 38px; height: 38px; color: var(--forest-dark); background: rgba(63,116,108,.08); border: 1px solid rgba(63,116,108,.16); border-radius: 9px; }
+.account-points-method > header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; }
+.account-points-method > header > span { color: #875127; font-size: 11px; }
+.account-points-method p { margin: 8px 0 2px; color: var(--ink-soft); font-size: 13px; line-height: 1.8; }
+.account-points-method > a { min-height: 36px; }
+.account-points-amount { display: grid; justify-items: end; gap: 2px; color: var(--forest-dark); font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.account-points-amount small { color: var(--ink-soft); font-size: 10px; font-weight: 500; }
+.account-points-rules { padding: 20px; background: rgba(255,250,240,.5); border: 1px dashed rgba(39,51,74,.24); border-radius: 9px; }
+.account-points-rules ul { display: grid; gap: 10px; margin: 14px 0 0; padding-left: 18px; color: var(--ink-soft); font-size: 12px; line-height: 1.8; }
 .account-live-checkin { padding: 0 0 26px; margin-bottom: 26px; border-bottom: 1px solid rgba(39,51,74,.22); }
 .account-live-checkin-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .account-live-checkin-guide-link { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 6px 10px; color: var(--forest-dark); background: rgba(255,250,240,.65); border: 1px solid rgba(56,95,80,.3); border-radius: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -378,10 +396,17 @@
   .account-workspace { display: block; min-height: 0; padding-top: 26px; }
   .account-sidebar { padding: 0 0 18px; border-right: 0; border-bottom: 1px solid rgba(39,51,74,.22); }
   .account-identity { padding: 0 2px 18px; }
-  .account-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .account-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
   .account-panel button.account-nav-item { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-height: 70px; padding: 8px 5px; text-align: center; }
   .account-nav-item > span { display: block; }
   .account-nav-item small { display: none; }
+  .account-nav-item strong { font-size: 12px; }
+  .account-points-intro { padding: 16px; gap: 10px; }
+  .account-points-methods > li { grid-template-columns: 30px minmax(0,1fr) auto; gap: 10px; }
+  .account-points-icon { width: 30px; height: 30px; border-radius: 7px; }
+  .account-points-icon > svg { width: 17px; height: 17px; }
+  .account-points-amount { font-size: 23px; }
+  .account-points-rules { padding: 16px; }
   .account-permit-editor { width: min(340px,100%); margin: 0 auto; padding: 16px; }
   .account-permit-editor { --permit-control-height: 44px; }
   .account-panel .account-permit-address-field > button { height: 36px; min-height: 36px; }

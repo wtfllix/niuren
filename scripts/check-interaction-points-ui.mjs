@@ -12,7 +12,7 @@ try {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.addInitScript(() => sessionStorage.setItem("niuren-home-login-prompt-dismissed", "1"));
-    let checked = false, ratingWrites = 0, commentWrites = 0, showNotice = false, acknowledged = false;
+    let checked = false, ratingWrites = 0, commentWrites = 0, noteWrites = 0, showNotice = false, acknowledged = false;
     const noticeId = "12345678-1234-4234-8234-123456789012";
     const summary = { personId: "fixture", count: 1, average: 3, distribution: [0,0,1,0,0], viewerScore: 3 };
     await page.route("**/api/**", async route => {
@@ -47,6 +47,12 @@ try {
         return route.fulfill({ json: { enabled: true, comments: [], count: 0, nextCursor: null, hasMore: false } });
       }
       if (path === "/api/v1/visitors") return route.fulfill({ json: { enabled: true, count: 479 } });
+      if (path === "/api/v1/notes") {
+        if (!write) return route.fulfill({ json: { enabled: true, notes: [], count: 0, nextCursor: null, hasMore: false } });
+        noteWrites++;
+        return route.fulfill({ status: 201, json: { enabled: true, pending: true, message: "便利贴已提交，审核通过后会显示在这里。",
+          reward: { awardedPoints: noteWrites === 1 ? 20 : 0, rewardId: noteWrites === 1 ? "note-fixture" : null } } });
+      }
       if (path === "/api/account") return route.fulfill({ json: { enabled: true, user: null } });
       return route.fulfill({ json: { enabled: false, announcement: null } });
     });
@@ -78,6 +84,22 @@ try {
     await expect(modal.locator("textarea")).toHaveValue("");
     await expect(page.locator(".point-feedback")).toHaveCount(0);
     await modal.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+    await page.goto(baseURL + "/say");
+    await expect(page.locator(".point-feedback")).toHaveCount(0);
+    if (width > 800) await page.getByRole("button", { name: "打开新建便利贴" }).click();
+    await page.getByLabel("你的昵称").fill("测试牛友");
+    await page.getByLabel("写给牛人的话").fill("我的第一张有效便利贴");
+    await page.getByRole("button", { name: "贴到墙上", exact: true }).click();
+    await expect(page.locator(".point-feedback")).toContainText("便利贴提交成功， +20 积分");
+    await expect(page.locator(".point-feedback")).toHaveAttribute("data-phase", "hold");
+    await page.screenshot({ path: `${output}/note-${width}.png` });
+    await expect(page.locator(".point-feedback")).toHaveCount(0);
+    await page.getByLabel("你的昵称").fill("测试牛友");
+    await page.getByLabel("写给牛人的话").fill("追加的便利贴不会重复加分");
+    await page.getByRole("button", { name: "贴到墙上", exact: true }).click();
+    await expect(page.getByLabel("写给牛人的话")).toHaveValue("");
+    await expect(page.locator(".point-feedback")).toHaveCount(0);
+    await page.goto(baseURL);
     showNotice = true;
     await page.reload();
     await expect(page.locator(".point-feedback")).toContainText("历史互动积分已补发，共 +80 积分");
@@ -90,5 +112,5 @@ try {
     expect(errors).toEqual([]);
     await context.close();
   }
-  console.log("Interaction points UI passed: desktop/mobile check-in, rating/comment awards, repeat suppression, read-only loading, and backfill read acknowledgement. All API responses were fixtures; no points were issued.");
+  console.log("Interaction points UI passed: desktop/mobile check-in, rating/comment/note awards, repeat suppression, read-only loading, and backfill read acknowledgement. All API responses were fixtures; no points were issued.");
 } finally { await browser.close(); }

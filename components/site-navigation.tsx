@@ -30,6 +30,7 @@ const danmuItems: readonly NavigationItem[] = [
 ];
 const toolsItems: readonly NavigationItem[] = [
   { label: "PUBG 工具", href: "/pubg", kind: "static" },
+  { label: "直播伴侣", href: "/companion", kind: "interactive" },
 ];
 const moreItems: readonly NavigationItem[] = [
   { label: copy.navigation.stats, href: "/stats", kind: "static" },
