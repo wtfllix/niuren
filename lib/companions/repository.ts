@@ -48,7 +48,7 @@ export class CompanionStoreRepository extends DatabaseRepository {
       }
       const balance = companionSafeInteger((await client.query<{ balance: string }>(
         "SELECT available_points::text AS balance FROM user_companion_stats WHERE user_id=$1", [session.user.id])).rows[0].balance);
-      if (balance < product.price) throw new CompanionError("陪伴积分不足。", 409, "COMPANION_INSUFFICIENT_POINTS");
+      if (balance < product.price) throw new CompanionError("积分不足。", 409, "COMPANION_INSUFFICIENT_POINTS");
       const remaining = balance - product.price;
       await client.query("UPDATE user_companion_stats SET available_points=$2,updated_at=clock_timestamp() WHERE user_id=$1", [session.user.id, remaining]);
       // Existing ledger forbids zero amounts; free grants have ownership only.

@@ -44,6 +44,7 @@ services:
       - ./deploy/postgres/035-companion.sql:/docker-entrypoint-initdb.d/035-companion.sql:ro
       - ./deploy/postgres/036-companion-live-sessions.sql:/docker-entrypoint-initdb.d/036-companion-live-sessions.sql:ro
       - ./deploy/postgres/037-companion-store.sql:/docker-entrypoint-initdb.d/037-companion-store.sql:ro
+      - ./deploy/postgres/038-interaction-rewards.sql:/docker-entrypoint-initdb.d/038-interaction-rewards.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

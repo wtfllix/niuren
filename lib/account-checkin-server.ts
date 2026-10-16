@@ -5,6 +5,11 @@ import { grantUserHonor } from "@/lib/account-honor-server";
 import type { AccountHonorId } from "@/lib/account-honors";
 import { getDatabasePool } from "@/lib/database";
 import { getShanghaiDateString } from "@/lib/account-checkin-time";
+import { AccountError, type AccountSession } from "@/lib/account-server";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
+import { resolveLiveCheckinToken } from "@/lib/account-live-checkin-token-server";
+import { awardInteractionPoints, lockRewardWallet } from "@/lib/interaction-reward-server";
+import { NO_INTERACTION_REWARD } from "@/lib/interaction-rewards";
 
 export type UserCheckinStats = {
   checkedInToday: boolean;
@@ -43,13 +48,27 @@ export function evaluateCheckinHonors(totalDays: number): AccountHonorId[] {
   return checkinMilestones.filter(({ days }) => totalDays >= days).map(({ honorId }) => honorId);
 }
 
-export async function checkInUser(userId: string, options: Date | { now?: Date; source?: "manual" | "live" } = {}) {
+export async function checkInUser(userId: string, options: Date | { now?: Date; source?: "manual" | "live"; session?: AccountSession; liveToken?: string } = {}) {
   const now = options instanceof Date ? options : options.now ?? new Date();
   const source = options instanceof Date ? "manual" : options.source ?? "manual";
   const today = getShanghaiDateString(now);
   const client = await getDatabasePool()!.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client);
+    const credentials = options instanceof Date ? undefined : options;
+    let actor: { userId: string; sessionId?: string } | undefined;
+    if (credentials?.session) {
+      if (credentials.session.user.id !== userId) throw new AccountError("登录已失效，请重新登录。", 401);
+      actor = { userId, sessionId: credentials.session.session.id };
+    } else if (credentials?.liveToken) {
+      if (await resolveLiveCheckinToken(credentials.liveToken, client) !== userId) throw new AccountError("直播联动码无效。", 401);
+      actor = { userId };
+    }
+    const wallet = await lockRewardWallet(client, actor);
+    if (credentials?.liveToken && await resolveLiveCheckinToken(credentials.liveToken, client, true) !== userId) {
+      throw new AccountError("直播联动码无效。", 401);
+    }
     const inserted = await client.query(
       `INSERT INTO user_checkins (user_id, checkin_date, source)
        VALUES ($1, $2::date, $3)
@@ -58,6 +77,9 @@ export async function checkInUser(userId: string, options: Date | { now?: Date; 
       [userId, today, source],
     );
     const newlyCheckedIn = Boolean(inserted.rowCount);
+    const reward = newlyCheckedIn
+      ? await awardInteractionPoints(client, wallet, "daily_checkin", today, { entry: source })
+      : { ...NO_INTERACTION_REWARD, ...(wallet ? { availablePoints: wallet.availablePoints } : {}) };
     const checkin = await getStatsForDate(userId, today, client);
     const newHonors: AccountHonorId[] = [];
     if (newlyCheckedIn) {
@@ -73,7 +95,7 @@ export async function checkInUser(userId: string, options: Date | { now?: Date; 
       }
     }
     await client.query("COMMIT");
-    return { newlyCheckedIn, checkin, newHonors };
+    return { newlyCheckedIn, checkin, newHonors, reward };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

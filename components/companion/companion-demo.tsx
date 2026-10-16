@@ -41,7 +41,7 @@ export function CompanionDemo({ checkinPreview = false, initialCompanion }: { ch
     selectedCompanionId: initialCompanion.id, selectedCompanion: initialCompanion,
     balance: view.stats?.availablePoints ?? null, authenticated: true,
   } : null);
-  return <CompanionToastProvider preview={checkinPreview ? { type: "success", message: "今日打卡完成", reward: 1 } : undefined}><div className="companion-experience">
+  return <CompanionToastProvider preview={checkinPreview ? { type: "success", message: "今日打卡完成", reward: 10 } : undefined}><div className="companion-experience">
     <div className="companion-workspace-body" hidden={storeOpen} inert={storeOpen}>
       <CompanionWorkspace view={view} now={0} retry={() => undefined} top={top} store={store} onOpenStore={() => setStoreOpen(true)} />
     </div>

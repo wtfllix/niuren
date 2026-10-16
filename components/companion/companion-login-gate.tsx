@@ -12,7 +12,7 @@ export function CompanionLoginGate({ view, retry }: { view: CompanionView; retry
       <span className="companion-access-icon" aria-hidden="true">🐮</span>
       {view.loading ? <p role="status">正在确认登录状态…</p> : <>
         <h2>登录后使用直播伴侣</h2>
-        <p>登录牛棚账号，查看热门弹幕，<br />记录陪伴时光，积累陪伴积分。</p>
+        <p>登录牛棚账号，查看热门弹幕，<br />记录陪伴时光，积累积分。</p>
         <button type="button" className="companion-login" onClick={() => setLoginOpen(true)}><LogIn size={15} aria-hidden="true" />登录</button>
         {view.message && <div className="companion-connection-note" role="status"><span>{view.message}</span><button type="button" onClick={retry}>重试</button></div>}
       </>}

@@ -8,6 +8,8 @@ import { SiteDoodles } from "@/components/site-doodles";
 import { MusicPlayer } from "@/components/music-player";
 import { SiteShell } from "@/components/site-shell";
 import { AnnouncementPrompt } from "@/components/announcement-prompt";
+import { PointFeedback } from "@/components/point-feedback";
+import { CompanionToastProvider } from "@/components/companion/companion-toast";
 import { siteConfig } from "@/lib/site";
 import { copy } from "@/lib/copy";
 import { music } from "@/lib/music";
@@ -49,6 +51,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="zh-CN">
       <body>
+        <CompanionToastProvider>
         <a className="skip-link" href="#main-content">{copy.accessibility.skipLink}</a>
         <SiteShell
           header={<SiteHeader />}
@@ -57,7 +60,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           footer={<SiteFooter />}
         >{children}</SiteShell>
         <AnnouncementPrompt />
+        <PointFeedback />
         <CloudflareAnalytics />
+        </CompanionToastProvider>
       </body>
     </html>
   );

@@ -37,6 +37,6 @@ export async function POST(request: NextRequest) {
         return reply({ error: "打卡不接受客户端参数。" }, 400);
       }
     }
-    return reply({ ok: true, ...await checkInUser(session.user.id) });
+    return reply({ ok: true, ...await checkInUser(session.user.id, { session }) });
   } catch (error) { return failure(error); }
 }

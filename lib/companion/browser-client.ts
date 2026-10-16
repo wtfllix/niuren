@@ -90,6 +90,20 @@ export class CompanionBrowserClient {
     this.recover();
   };
 
+  /** Read-only wallet refresh after an interaction; never creates a billing tick. */
+  refreshPoints = async () => {
+    const generation = this.generation;
+    const revision = ++this.balanceRevision;
+    try {
+      const profile = await json<CompanionProfile>(this.fetcher, `${BASE}/stats`);
+      if (this.running && generation === this.generation && revision === this.balanceRevision
+        && profile.user?.id === this.view.user?.id && profile.stats) {
+        this.patch({ stats: this.view.stats ? { ...this.view.stats, availablePoints: profile.stats.availablePoints,
+          lifetimeEarnedPoints: Math.max(this.view.stats.lifetimeEarnedPoints, profile.stats.lifetimeEarnedPoints) } : profile.stats });
+      }
+    } catch { /* Normal heartbeat/focus will retry the authoritative balance. */ }
+  };
+
   mount() {
     this.mounts++;
     if (this.running) return;
@@ -146,7 +160,10 @@ export class CompanionBrowserClient {
 
   private accept(value: SessionReply | HeartbeatReply, balanceRevision: number) {
     this.retryNotBefore = 0;
-    const stats = balanceRevision === this.balanceRevision || !this.view.stats ? value.stats : { ...value.stats, availablePoints: this.view.stats.availablePoints };
+    const stats = balanceRevision === this.balanceRevision || !this.view.stats ? value.stats : {
+      ...value.stats, availablePoints: this.view.stats.availablePoints,
+      lifetimeEarnedPoints: Math.max(value.stats.lifetimeEarnedPoints, this.view.stats.lifetimeEarnedPoints),
+    };
     this.patch({ sessionId: value.sessionId, stats, broadcast: value.broadcast ?? null, liveStatus: value.liveStatus,
       companionActive: value.companionActive, confirmedAt: this.now(), pausedAt: null, message: "", needsRecovery: false });
   }

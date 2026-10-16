@@ -635,6 +635,20 @@ if [[ "$companion_store_schema_ready" != "true" && "$companion_store_schema_read
   companion_store_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$companion_store_schema_query" </dev/null)"
   [[ "$companion_store_schema_ready" == "true" || "$companion_store_schema_ready" == "t" ]] || { echo "037 公仔商店迁移校验失败。" >&2; exit 1; }
 fi
+interaction_rewards_schema_query="SELECT (to_regclass('public.interaction_reward_submissions') IS NOT NULL AND to_regclass('public.interaction_reward_submissions_target_idx') IS NOT NULL AND to_regclass('public.point_reward_notifications') IS NOT NULL AND to_regclass('public.point_reward_notifications_unread_idx') IS NOT NULL)::text"
+interaction_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$interaction_rewards_schema_query" </dev/null)"
+if [[ "$interaction_rewards_schema_ready" != "true" && "$interaction_rewards_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-038-interaction-rewards-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "038 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/038-interaction-rewards.sql
+  interaction_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$interaction_rewards_schema_query" </dev/null)"
+  [[ "$interaction_rewards_schema_ready" == "true" || "$interaction_rewards_schema_ready" == "t" ]] || { echo "038 互动积分迁移校验失败。" >&2; exit 1; }
+fi
 # Preserve the deployed domain/certificate configuration; install only new rules.
 python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
 

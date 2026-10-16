@@ -73,7 +73,9 @@ async function fixture({ authenticated = false, status = "live", width = 360, sc
     if (state.failCheckin) return route.fulfill({ status: 503, json: { error: "fixture" } });
     const newlyCheckedIn = !state.checkedInToday;
     state.checkedInToday = true;
-    return route.fulfill({ json: { ok: true, newlyCheckedIn, checkin: { checkedInToday: true, totalDays: 7, lastCheckinDate: "2026-10-10" }, newHonors: [] } });
+    if (newlyCheckedIn) { state.stats.availablePoints += 10; state.stats.lifetimeEarnedPoints += 10; }
+    return route.fulfill({ json: { ok: true, newlyCheckedIn, checkin: { checkedInToday: true, totalDays: 7, lastCheckinDate: "2026-10-10" }, newHonors: [],
+      reward: { awardedPoints: newlyCheckedIn ? 10 : 0, rewardId: newlyCheckedIn ? "checkin-fixture" : null, availablePoints: state.stats.availablePoints } } });
   });
   await page.route("**/api/auth/email-otp/send-verification-otp", (route) => route.fulfill({ json: { success: true } }));
   await page.route("**/api/auth/sign-in/email-otp", (route) => { state.authenticated = true; return route.fulfill({ json: { success: true } }); });
@@ -196,7 +198,7 @@ try {
       await toastPage.setViewportSize(size);
       const toast = toastPage.locator(".companion-toast");
       await expect(toast).toHaveCount(1);
-      await expect(toast).toHaveText("今日打卡完成+1");
+      await expect(toast).toHaveText("今日打卡完成+10 积分");
       const measure = () => toastPage.evaluate(() => Object.fromEntries([".companion-profile", ".companion-tabs", ".companion-rankings", ".companion-cow"].map(s => [s, document.querySelector(s).getBoundingClientRect().toJSON()])));
       const geometry = await measure();
       const layout = await toastPage.evaluate(() => {
@@ -230,13 +232,13 @@ try {
     expect(toastRequests).toEqual([]);
     await toastContext.close();
   }
-  console.log("Toast preview passed: same light/dark capsule, anchored to profile, clear of heading/tabs/cow, no layout change, +1 sample only/no API.");
+  console.log("Toast preview passed: same light/dark capsule, anchored to profile, clear of heading/tabs/cow, no layout change, +10 points sample only/no API.");
 
   const checkin = await fixture({ authenticated: true, checkedInToday: false });
   await tick(checkin.page, 1);
-  await expect(checkin.page.locator(".companion-toast")).toHaveText("今日打卡完成");
-  await expect(checkin.page.locator(".companion-toast-reward")).toHaveCount(0);
-  await expect(checkin.page.getByTestId("available-points")).toHaveText("8280");
+  await expect(checkin.page.locator(".companion-toast")).toHaveText("今日打卡完成+10 积分");
+  await expect(checkin.page.locator(".companion-toast-reward")).toHaveText("+10 积分");
+  await expect(checkin.page.getByTestId("available-points")).toHaveText("8290");
   expect(checkin.state.checkinRequests).toBe(1);
   await checkin.page.getByRole("tab", { name: "5 分钟", exact: true }).click();
   await tick(checkin.page, 180);

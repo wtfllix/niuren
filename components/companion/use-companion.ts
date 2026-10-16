@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CompanionBrowserClient, CompanionTopClient, INITIAL_COMPANION_VIEW, INITIAL_TOP_VIEW } from "@/lib/companion/browser-client";
+import { POINT_BALANCE_EVENT } from "@/lib/point-feedback";
 
 export function useCompanionSession() {
   const [client] = useState(() => new CompanionBrowserClient());
@@ -15,6 +16,7 @@ export function useCompanionSession() {
     const pagehide = (event: PageTransitionEvent) => { if (!event.persisted) client.stop(); };
     const pageshow = (event: PageTransitionEvent) => { if (event.persisted) { focus(); client.recover(); } };
     window.addEventListener("focus", focus);
+    window.addEventListener(POINT_BALANCE_EVENT, client.refreshPoints);
     window.addEventListener("online", online);
     window.addEventListener("offline", client.disconnected);
     window.addEventListener("pagehide", pagehide);
@@ -22,6 +24,7 @@ export function useCompanionSession() {
     return () => {
       clearInterval(clock);
       window.removeEventListener("focus", focus);
+      window.removeEventListener(POINT_BALANCE_EVENT, client.refreshPoints);
       window.removeEventListener("online", online);
       window.removeEventListener("offline", client.disconnected);
       window.removeEventListener("pagehide", pagehide);

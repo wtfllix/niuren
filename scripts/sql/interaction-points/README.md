@@ -1,6 +1,6 @@
 # 独立历史互动积分补发 SQL
 
-**状态：依据仓库真实表结构编写的待验证脚本。未连接数据库、未执行迁移、未预览运行数据、未发放积分，未通过 PostgreSQL 执行或并发验证。** 不应直接视作已验证的生产脚本。
+**状态：SQL 主体已在自动创建的隔离 PostgreSQL 17 测试库验证，包括结构安装、预览不写钱包、同键补发重跑、跨规则版本去重、实时奖励同键去重、核对及通知准备。未连接生产数据库、未预览真实用户数据、未向真实账号发放积分。** 测试通过 pg 执行 SQL 主体并替换测试参数，尚未验证实际 psql CLI、生产权限组合、历史证据或生产规模。
 
 ## 文件与范围
 
@@ -11,10 +11,11 @@
 | `20-preview.sql` | 只读补发预览、待核实清单、可补发奖励键明细 | READ ONLY 事务，仅查询 |
 | `30-apply.sql` | 人工单独执行的正式补发，账本、钱包及批次审计同事务提交 | 会实际发放，当前不得运行 |
 | `40-reconcile.sql` | 批次、逐账号与逐流水核对 | READ ONLY 事务，仅查询 |
+| `50-notifications.sql` | 为已完成批次的实际到账金额准备未读通知，重复运行不重复创建 | 只写通知，不改余额 |
 
 只补活动评分和活动留言，每账号每活动每类 20 分。历史打卡、人物互动、便利贴、点赞、收藏、竞猜、陪伴时长均不在本脚本补发范围；没有每日 60 分封顶逻辑，不修改公仔价格。
 
-目录不在 `deploy/postgres/`，没有加入 compose 或 deploy 脚本，因此不会随当前自动迁移/部署执行。不要把 `30-apply.sql` 加入自动发布或应用 GET 路径。
+本目录不在自动迁移/部署链中。`deploy/postgres/038-interaction-rewards.sql` 已单独接入 Compose/发布脚本，只创建实时提交凭据和通知表；不执行本目录的补发、证据导入或通知准备。不要把 `30-apply.sql` 加入自动发布或应用 GET 路径。
 
 ## 真实表结构依据与局限
 
@@ -119,7 +120,7 @@ PGSERVICE=REPLACE_WITH_REVIEWED_WRITER_SERVICE psql -X -v ON_ERROR_STOP=1 \
 
 整个补发批次使用同一事务：工具批次锁 `(731126,38)` → 原应用 lifecycle 共享锁 `(731126,11)` → 按 user_id 顺序锁 stats → 证据与业务记录行锁 → 资格复验 → 原账本 INSERT ON CONFLICT RETURNING → 仅对实际新行增加可用余额和累计收入 → 保存钱包前后快照 → 一起 COMMIT。不修改时长、余数、daily 统计、session、ownership、selected companion 或商品。
 
-每笔流水的 balance_after 由已锁余额加该笔金额计算。重复键不更新钱包；失败时所有本批流水、余额增量、run/audit 都回滚。批次锁避免两个补发进程互相交错；与心跳/购买仍以原 stats 行锁串行。当前这是静态设计，死锁/并发正确性尚未实测。
+每笔流水的 balance_after 由已锁余额加该笔金额计算。重复键不更新钱包；失败时所有本批流水、余额增量、run/audit 都回滚。批次锁避免两个补发进程互相交错；与心跳/购买仍以原 stats 行锁串行。隔离测试已验证补发重跑与实时同键不会重复到账，以及实时奖励与心跳并发不丢增量；尚不能据此断言所有补发/购买竞争、生产规模及锁超时场景已验证。
 
 同 run_id、同参数的已完成批次直接 no-op；换 run_id 或 rule_version 仍命中原奖励唯一键，已发目标不会再次到账。失败回滚后可以用同 run_id 重试。相同 run_id 参数不同则拒绝。单批事务会持有全部涉及账号的锁至提交，超时自动失败回滚；应在隔离环境确认规模和超时，不擅自增加线上 timeout。
 
@@ -145,6 +146,29 @@ PGSERVICE=REPLACE_WITH_READONLY_SERVICE psql -X -v ON_ERROR_STOP=1 \
 
 当前钱包数值只作参考：补发后仍可能有陪伴收入或消费，不能简单用「现在余额－旧预览余额」核对本批。若账号删除，仓库现有 FK 会级联删除其钱包/账本；辅助审计保留，核对会暴露缺失，不可误报全匹配或擅自重发。
 
+### 6. 核对后单独准备用户通知
+
+先部署或在受控环境应用 `038-interaction-rewards.sql`，并完成 40 核对；然后为确认成功的批次单独执行：
+
+```sh
+PGSERVICE=REPLACE_WITH_REVIEWED_WRITER_SERVICE psql -X -v ON_ERROR_STOP=1 \
+  -v run_id=REPLACE_WITH_EXECUTED_UUID \
+  -f scripts/sql/interaction-points/50-notifications.sql
+```
+
+50 校验批次已完成，逐用户核对审计中的 ledger_ids、实际 earn 流水金额/笔数与批次记录，按实际新增金额创建通知；0 分不创建，唯一键 `(user_id,backfill_run_id)` 防重复。脚本不发放积分。通知失败可以单独重试，不应重跑补发来制造通知。
+
+用户下次登录进入网站后显示“历史互动积分已补发，共 +N 积分”，展示后通过鉴权 POST 保存服务端已读。查询通知和标记已读均不发奖。正常确认后刷新/跨设备不再提示；展示后断网或多设备竞争仍可能重复展示，不能把 UI 通知称为跨设备恰好一次。
+
+核对通知准备结果（run_id 替换为已执行批次）：
+
+```sql
+SELECT user_id,backfill_run_id,amount,created_at,read_at
+FROM point_reward_notifications
+WHERE backfill_run_id = :'run_id'::uuid
+ORDER BY user_id;
+```
+
 ## 实时奖励共享的固定契约
 
 | 奖励 | source | reference_id | amount |
@@ -153,11 +177,11 @@ PGSERVICE=REPLACE_WITH_READONLY_SERVICE psql -X -v ON_ERROR_STOP=1 \
 | 活动留言 | event_comment | `event:<活动ID>` | 20 |
 | 每日打卡（本工具不补） | daily_checkin | `day:YYYY-MM-DD`（上海日期） | 10 |
 
-未来实时实现须复用这些函数或完全一致的规则，并沿用 `(user_id,source,reference_id)` 唯一约束；入口、backfill/realtime、rule_version、留言行 id 均不能进入去重键。metadata.issuance_mode/backfill_run_id 只用于审计。**本次没有修改或安装实时奖励代码，不能宣称已经联通实时发奖。**
+实时实现 `lib/interaction-rewards.ts` 已采用与这些 SQL 函数一致的规则，隔离测试逐项比较两者结果，并沿用 `(user_id,source,reference_id)` 唯一约束；入口、backfill/realtime、rule_version、留言行 id 均不能进入去重键。metadata.issuance_mode/backfill_run_id 只用于审计。应用写入口已接入实时奖励；此目录自身不安装实时发奖钩子。首次成功插入的新活动评分才走实时奖励；修改旧评分不自动推定历史资格。新增有效留言按本次实际提交判断，仍按账号/活动去重。
 
 ## 实际数据库验证待办
 
-执行前至少在隔离 PostgreSQL 验证以下场景；当前均未运行：
+现有隔离测试覆盖范围见文首及 `tests/interaction-rewards.integration.test.ts`。以下仍是执行前的完整验收清单，不能把部分自动化覆盖视为所有权限、证据、并发和生产规模场景均已验证：
 
 1. 按仓库 schema 安装 00，两次安装成功且钱包/账本无新增积分。
 2. 空证据时账号归属记录只待核实；匿名、retired、封禁、人物复制和指纹失配不获奖；高低分与 pending/rejected 不改变奖励分值。
@@ -168,4 +192,4 @@ PGSERVICE=REPLACE_WITH_READONLY_SERVICE psql -X -v ON_ERROR_STOP=1 \
 7. 并发修改证据、评分、留言，必须锁内重新核验或跳过，不能使用失效证据。
 8. 核对 40 的批次/逐账号/逐流水结果；后续陪伴入账与消费不影响批次快照核对；人为制造差异能被识别。
 
-本轮只做离线文本/结构审查，不以 lint、解析成功或 diff 检查替代数据库执行验证。没有任何实际符合资格人数、补发金额或生产验证结论。
+自动化只在临时测试库使用合成账号与证据运行；没有任何真实符合资格人数、补发金额或生产验证结论。后续仍须验证 psql 命令、只读/执行角色权限、故障注入、生产规模和证据完整性。

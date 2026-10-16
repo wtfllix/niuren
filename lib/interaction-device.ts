@@ -4,6 +4,7 @@ import { authEnabled } from "@/lib/auth-config";
 import { getAuth, accountInteractionHash } from "@/lib/auth";
 import { getDatabasePool } from "@/lib/database";
 import { ratingDevice, newRatingDevice } from "@/lib/rating-device";
+import type { AccountSession } from "@/lib/account-server";
 
 export async function anonymousInteractionDevice(request: NextRequest) {
   let device = ratingDevice(request);
@@ -16,11 +17,11 @@ export async function anonymousInteractionDevice(request: NextRequest) {
   return device;
 }
 
-export async function interactionDevice(request: NextRequest) {
+export async function interactionDevice(request: NextRequest): Promise<ReturnType<typeof ratingDevice> & { rewardSession?: AccountSession }> {
   if (!authEnabled()) return ratingDevice(request);
   const session = await getAuth().api.getSession({ headers: request.headers });
   if (session && !session.user.banned) {
-    return { deviceHash: accountInteractionHash(session.user.id), cookieValue: "", shouldSetCookie: false };
+    return { deviceHash: accountInteractionHash(session.user.id), cookieValue: "", shouldSetCookie: false, rewardSession: session };
   }
   // A revoked session becomes a guest; retired anonymous cookies cannot reveal account data.
   return anonymousInteractionDevice(request);

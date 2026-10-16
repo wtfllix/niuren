@@ -218,7 +218,8 @@ describe("daily account check-ins", () => {
     const firstBody = await first.json();
     expect(firstBody).toMatchObject({ ok: true, newlyCheckedIn: true, newHonors: [], checkin: { checkedInToday: true, totalDays: 1 } });
     const second = await checkinRoute.POST(request(path, {}, account.cookie));
-    expect(await second.json()).toEqual({ ...firstBody, newlyCheckedIn: false });
+    expect(firstBody.reward).toMatchObject({ awardedPoints: 10, rewardId: expect.any(String), availablePoints: 10 });
+    expect(await second.json()).toEqual({ ...firstBody, newlyCheckedIn: false, reward: { awardedPoints: 0, rewardId: null, availablePoints: 10 } });
     expect((await pool.query("SELECT id,checkin_date::text AS date FROM user_checkins WHERE user_id=$1", [account.session.user.id])).rows).toHaveLength(1);
     expect(await (await checkinRoute.GET(request(path, undefined, account.cookie))).json()).toEqual({ ok: true, checkin: firstBody.checkin });
   });

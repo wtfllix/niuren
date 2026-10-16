@@ -53,7 +53,7 @@ function CompanionPoints({ points, totalEarned }: { points: number | null; total
     setFeedback((current) => current.sequence === feedback.sequence ? { ...current, delta: 0 } : current);
   }
   return <div className="companion-points">
-    <span className="companion-points-label">陪伴积分</span>
+    <span className="companion-points-label">积分</span>
     <span className="companion-point-value">
       <strong key={`value-${feedback.sequence}`} className={`companion-point-number${feedback.delta > 0 ? " is-increasing" : ""}`} data-testid="available-points">{points ?? "—"}</strong>
       {feedback.delta > 0 && <span key={`gain-${feedback.sequence}`} className="companion-point-gain" role="status" onAnimationEnd={finishGain}>+{feedback.delta}</span>}

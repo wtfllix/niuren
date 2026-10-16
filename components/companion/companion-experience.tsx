@@ -9,7 +9,6 @@ import { companionMood } from "./companion-presentation";
 import { CompanionCow } from "./companion-cow";
 import { useCowCompanion } from "./use-cow-companion";
 import { CompanionAutoCheckin } from "./companion-auto-checkin";
-import { CompanionToastProvider } from "./companion-toast";
 import { CompanionStore, fetchCompanionStore } from "./companion-store";
 import type { CompanionStoreState } from "@/lib/companions/types";
 
@@ -36,7 +35,7 @@ export function CompanionExperience({ initialStore = false }: { initialStore?: b
     window.addEventListener("focus", load);
     return () => { cancelled = true; window.removeEventListener("focus", load); };
   }, [userId]);
-  return <CompanionToastProvider key={session.view.user?.id ?? "guest"}><div className="companion-experience">
+  return <div className="companion-experience">
     <div className="companion-workspace-body" hidden={storeOpen} inert={storeOpen}>
     {session.view.loading || !session.view.user
       ? <CompanionLoginGate view={session.view} retry={session.retry} />
@@ -47,7 +46,7 @@ export function CompanionExperience({ initialStore = false }: { initialStore?: b
       if (purchased && data.balance !== null) session.acceptStoreBalance(data.balance);
     }} />}
     {session.view.user && <CompanionAutoCheckin key={session.view.user.id} userId={session.view.user.id} />}
-  </div></CompanionToastProvider>;
+  </div>;
 }
 
 function ConnectedCompanionWorkspace(props: ReturnType<typeof useCompanionSession> & { store: CompanionStoreState | null; onOpenStore: () => void }) {

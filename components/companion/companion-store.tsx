@@ -5,6 +5,7 @@ import { AccountDialog, AccountLoginDialog } from "@/components/account-controls
 import type { Companion, CompanionStoreState } from "@/lib/companions/types";
 import { CompanionCow } from "./companion-cow";
 import { CompanionProductImage } from "./companion-product-image";
+import { POINT_BALANCE_EVENT } from "@/lib/point-feedback";
 
 export async function fetchCompanionStore(): Promise<CompanionStoreState> {
   const response = await fetch("/api/v1/companion/store", { cache: "no-store" });
@@ -56,7 +57,8 @@ export function CompanionStore({ onClose, onChanged }: { onClose: () => void; on
     const focus = () => { if (!inFlight.current) void reload(); };
     const tick = setInterval(() => setNow(Date.now()), 30000);
     window.addEventListener("focus", focus);
-    return () => { cancelled = true; clearInterval(tick); window.removeEventListener("focus", focus); };
+    window.addEventListener(POINT_BALANCE_EVENT, focus);
+    return () => { cancelled = true; clearInterval(tick); window.removeEventListener("focus", focus); window.removeEventListener(POINT_BALANCE_EVENT, focus); };
   }, [reload]);
   const ownedIds = new Set(data?.ownership.map((o) => o.companionId));
   const detail = data?.products.find((p) => p.id === detailId);
@@ -97,7 +99,7 @@ export function CompanionStore({ onClose, onChanged }: { onClose: () => void; on
         else if (owned) void act("equip");
         else setConfirm(true);
       }}>{busy ? "正在处理…" : selected ? "使用中" : owned ? "使用这个公仔" : canBuy ? "购买公仔" : "暂不可购买"}</button>
-      {!owned && data?.balance !== null && data?.balance !== undefined && data.balance < detail.price && <p className="companion-store-message">陪伴积分不足，还差 {detail.price - data.balance} 积分</p>}
+      {!owned && data?.balance !== null && data?.balance !== undefined && data.balance < detail.price && <p className="companion-store-message">积分不足，还差 {detail.price - data.balance} 积分</p>}
     </div> : data && <>
       <div className="companion-store-tabs" role="group" aria-label="公仔分类">
         {[{ id: "featured", name: "推荐" }, ...data.categories, { id: "mine", name: "我的" }].map((c) => <button key={c.id} type="button" aria-pressed={tab === c.id} onClick={() => { setTab(c.id); if (c.id === "mine" && !data.authenticated) setLogin(true); }}>{c.name}</button>)}
@@ -112,7 +114,7 @@ export function CompanionStore({ onClose, onChanged }: { onClose: () => void; on
       {!products.length && <p className="companion-store-empty">{tab === "mine" && !data.authenticated ? "登录后查看我的公仔" : "这里暂时没有公仔"}</p>}
     </>}
     {confirm && detail && data && <AccountDialog title={`购买「${detail.name}」？`} onClose={() => { if (!busy) setConfirm(false); }}>
-      <div className="companion-purchase-confirm"><p>需要 {detail.price} 积分</p><p>当前积分 {data.balance}</p><p>{data.balance !== null && data.balance >= detail.price ? `购买后剩余 ${data.balance - detail.price}` : "当前陪伴积分不足"}</p>
+      <div className="companion-purchase-confirm"><p>需要 {detail.price} 积分</p><p>当前积分 {data.balance}</p><p>{data.balance !== null && data.balance >= detail.price ? `购买后剩余 ${data.balance - detail.price}` : "当前积分不足"}</p>
         <div><button type="button" disabled={busy} onClick={() => setConfirm(false)}>取消</button><button type="button" disabled={busy || data.balance === null || data.balance < detail.price} onClick={() => void act("purchase")}>{busy ? "购买中…" : "确认购买"}</button></div>
       </div>
     </AccountDialog>}

@@ -67,8 +67,14 @@ def main():
     rules = (root / "deploy/nginx/companion-store-locations.conf").read_text()
     # Fresh installs may already contain the exact inline rules from the template.
     # Replace those with the include instead of creating duplicate locations.
+    legacy_rules = rules.split("\n    location = /api/account/point-notifications", 1)[0].rstrip() + "\n"
     if rules in updated:
         updated = updated.replace(rules, directive, 1)
+    elif legacy_rules in updated:
+        # Upgrade an older fresh-install template without duplicating its routes.
+        updated = updated.replace(legacy_rules, directive, 1)
+        notice_rules = rules[rules.index("    location = /api/account/point-notifications"):]
+        updated = updated.replace(notice_rules, "", 1)
     elif re.search(r"location\s+=\s+/api/v1/companion/store(?:\s|/)", updated[start:end]):
         raise ValueError("Existing inline companion routes require operator review")
     if directive.strip() not in updated and "include /etc/nginx/snippets/niuren-companion-store*.conf;" not in updated:

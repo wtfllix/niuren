@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { getDatabasePool } from "@/lib/database";
+import type { PoolClient } from "pg";
 
 const tokenPattern = /^niu_live_[A-Za-z0-9_-]{43}$/;
 
@@ -31,12 +32,12 @@ export async function createOrRotateLiveCheckinToken(userId: string) {
   return { token };
 }
 
-export async function resolveLiveCheckinToken(token: string) {
+export async function resolveLiveCheckinToken(token: string, database: Pick<PoolClient, "query"> = getDatabasePool()!, lock = false) {
   if (!validLiveCheckinTokenFormat(token)) return null;
-  const result = await getDatabasePool()!.query<{ user_id: string }>(
+  const result = await database.query<{ user_id: string }>(
     `SELECT live.user_id FROM account_live_checkin_tokens live
      JOIN auth_users users ON users.id=live.user_id
-     WHERE live.token_hash=$1 AND users.banned=FALSE`,
+     WHERE live.token_hash=$1 AND users.banned=FALSE ${lock ? "FOR SHARE OF live" : ""}`,
     [hashToken(token)],
   );
   return result.rows[0]?.user_id ?? null;

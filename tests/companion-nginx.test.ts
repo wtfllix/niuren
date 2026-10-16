@@ -50,6 +50,9 @@ describe("companion production method and cache boundaries", () => {
     expect(compose).toContain("./deploy/postgres/035-companion.sql:/docker-entrypoint-initdb.d/035-companion.sql:ro");
     expect(compose).toContain("./deploy/postgres/036-companion-live-sessions.sql:/docker-entrypoint-initdb.d/036-companion-live-sessions.sql:ro");
     expect(compose).toContain("./deploy/postgres/037-companion-store.sql:/docker-entrypoint-initdb.d/037-companion-store.sql:ro");
+    expect(compose).toContain("./deploy/postgres/038-interaction-rewards.sql:/docker-entrypoint-initdb.d/038-interaction-rewards.sql:ro");
+    expect(deploy).toContain("pre-038-interaction-rewards-");
+    expect(deploy.indexOf("< deploy/postgres/038-interaction-rewards.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
     expect(compose).toContain("companion-store-data:/app/companion-data");
     expect(deploy).toContain("pre-037-companion-store-");
     expect(deploy.indexOf("< deploy/postgres/037-companion-store.sql")).toBeLessThan(deploy.lastIndexOf("docker compose up -d web"));
@@ -61,6 +64,14 @@ describe("companion production method and cache boundaries", () => {
     expect(migration).toContain("UNIQUE (user_id, source, reference_id)");
     expect(migration).not.toContain("UNIQUE (user_id, source, reference_id, rule_version)");
   });
+});
+
+it("allows only authenticated notification reads/acknowledgements through the proxy", () => {
+  const block = matched("/api/account/point-notifications")!.block;
+  expect(block).toContain("limit_except GET POST { deny all; }");
+  expect(block).toContain("client_max_body_size 1k;");
+  expect(block).toContain("proxy_cache off;");
+  expect(block).toContain('add_header Cache-Control "private, no-store" always;');
 });
 
 it.skipIf(Boolean(spawnSync("nginx", ["-v"]).error))("real nginx validates config, methods, body limits and private response headers", async () => {

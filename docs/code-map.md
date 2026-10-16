@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `037` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `038` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -69,7 +69,10 @@
 - Manage `/manage/companions` -> `companion-manager.tsx` -> `/api/manage/companions`、`/api/manage/companions/assets`；复用 `getCommentAdminIdentity`，编辑、发布、归档、分类禁用和分页购买记录。素材上传/发布检查 `lib/companions/assets.ts`：只上传 store/active/sleep；旧 idle/work hash 文件继续可读。状态模型与兼容边界见 `docs/companions/STATE_MODEL.md`。
 - 素材持久卷 `companion-store-data:/app/companion-data`；安全栅格图路由 `/api/companion-assets/[id]/[file]`，hash 文件名。发布脚本执行 037 迁移并安装 `deploy/nginx/companion-store-locations.conf`；保留管理数据，不用 seed 覆盖运行时 JSON。交付与人工素材配置见 `docs/companions/STORE_V1.md`。
 - 测试 `tests/companion-store-catalog.test.ts`、`tests/companion.integration.test.ts` 商店段落、`scripts/check-companion-store-ui.mjs`；`npm run test:companion-store-ui`。
-- 互动奖励设计 `docs/companions/INTERACTION_POINTS_DESIGN.md`；独立历史补发 SQL 与执行说明 `scripts/sql/interaction-points/`（结构、证据模板、只读预览、显式发放、只读核对），不在自动部署迁移链中，尚未数据库验证或实际发奖。
+- 互动奖励规则 `lib/interaction-rewards.ts`；同事务发奖 `lib/interaction-reward-server.ts` -> 原钱包/流水。网页与直播打卡经 `account-checkin-server.ts`，活动评分/留言经各自 server；`interaction-device.ts` 仅向写事务传服务端 session。统一 lifecycle → stats → 业务锁 → ledger；旧评分修改不自动补奖。
+- 全站积分提示 `app/layout.tsx` -> 共用 `CompanionToastProvider` / `components/point-feedback.tsx`；各写入口前端调用 `lib/point-feedback.ts`，只消费实际新增的 rewardId。伴侣自动打卡保留原卡片 Toast，其他页面与历史补发使用全局视口；`point-feedback.ts` 余额事件只读刷新伴侣钱包。
+- 补发通知 `/api/account/point-notifications` GET/POST -> `lib/point-notification-server.ts`，仅本人未读查询/幂等已读；迁移 `038-interaction-rewards.sql` 创建提交凭据和通知表，接入 Compose/发布脚本，仅建结构、不发积分。Nginx 规则随 companion-store snippet 安装。
+- 互动设计/实现记录 `docs/companions/INTERACTION_POINTS_DESIGN.md`；独立历史补发工具 `scripts/sql/interaction-points/`（00 结构、20 只读预览、30 显式补发、40 核对、50 准备通知），均不接入自动发放。SQL 主体已在隔离 PostgreSQL 测试，不代表生产执行；`tests/interaction-rewards*.test.ts`、`scripts/check-interaction-points-ui.mjs` 覆盖奖励、通知和反馈。
 
 ### Legacy KOOK private voice rooms (archived implementation)
 
