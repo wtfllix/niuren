@@ -292,7 +292,7 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
   return (
     <section
       ref={replayRef}
-      className="moment-replay"
+      className={`moment-replay${current.kind === "promotion" ? " is-promotion" : ""}`}
       aria-label="首页精选轮播"
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft") playMoment(activeIndex - 1);
@@ -301,12 +301,12 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
         if (event.key === "End") playMoment(items.length - 1);
       }}
     >
-      <header className="moment-replay-header">
+      {current.kind === "moment" && <header className="moment-replay-header">
         <div className="moment-replay-current" aria-live="polite">
-          <p>{current.kind === "promotion" ? current.eyebrow : `${current.personName} · ${formatDate(current.date)}`}</p>
+          <p>{current.personName} · {formatDate(current.date)}</p>
           <h2>{current.shortTitle}</h2>
         </div>
-      </header>
+      </header>}
 
       <div
         className="moment-replay-stage"
@@ -315,21 +315,17 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
           "--moment-focus-mobile": current.focus.mobile,
         } as CSSProperties}
       >
-        {current.kind === "promotion" ? <>
+        {current.kind === "promotion" ? <Link className="moment-promotion-link" href={current.href} aria-label={`${current.shortTitle}：${current.actionLabel}`}>
           <Image
             key={current.id}
             className="moment-replay-image"
             src={current.imageSrc}
-            alt=""
+            alt={current.shortTitle}
             fill
             sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1200px) 60vw, 720px"
             preload
           />
-          <div className="moment-promotion-copy">
-            <strong>{current.headline}</strong>
-            <span>{current.description}</span>
-          </div>
-        </> : <video
+        </Link> : <video
           ref={videoRef}
           key={current.videoId}
           className="moment-replay-image"
@@ -363,11 +359,9 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
           onError={switchToNextVideoRoute}
           onEnded={showNextPoster}
         />}
-        <div className="moment-replay-shade" aria-hidden="true" />
-        <div className="moment-stage-actions">
-          {current.kind === "promotion" ? <Link className="moment-watch-button is-promotion" href={current.href}>
-            {current.actionLabel}<ArrowUpRightIcon />
-          </Link> : <>
+        {current.kind === "moment" && <>
+          <div className="moment-replay-shade" aria-hidden="true" />
+          <div className="moment-stage-actions">
             {!playbackRequested ? <button
               className="moment-video-play"
               type="button"
@@ -381,33 +375,33 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
               <PlayIcon />
               观看原片
             </a>
-          </>}
-        </div>
+          </div>
 
-        <div key={`${current.kind === "moment" ? current.videoId : current.id}-danmaku`} className="moment-replay-danmaku">
-          {displayItems.map((item, index) => {
-            const style = {
-              "--track": `${trackPositions[index % trackPositions.length]}%`,
-              "--duration": `${11 + (index % 3) * 2}s`,
-              "--delay": `-${index * 1.7}s`,
-            } as CSSProperties;
-            return item.kind === "comment" ? (
-              <Link
-                key={item.id}
-                className="moment-danmaku-item is-comment"
-                href={`/people/${item.personSlug}`}
-                style={style}
-                aria-label={`${item.text}，查看${item.personName}的页面`}
-              >
-                <small>留言</small>{item.text}<ArrowUpRightIcon />
-              </Link>
-            ) : (
-              <span key={item.id} className="moment-danmaku-item" style={style} aria-hidden="true">
-                {item.text}
-              </span>
-            );
-          })}
-        </div>
+          <div key={`${current.videoId}-danmaku`} className="moment-replay-danmaku">
+            {displayItems.map((item, index) => {
+              const style = {
+                "--track": `${trackPositions[index % trackPositions.length]}%`,
+                "--duration": `${11 + (index % 3) * 2}s`,
+                "--delay": `-${index * 1.7}s`,
+              } as CSSProperties;
+              return item.kind === "comment" ? (
+                <Link
+                  key={item.id}
+                  className="moment-danmaku-item is-comment"
+                  href={`/people/${item.personSlug}`}
+                  style={style}
+                  aria-label={`${item.text}，查看${item.personName}的页面`}
+                >
+                  <small>留言</small>{item.text}<ArrowUpRightIcon />
+                </Link>
+              ) : (
+                <span key={item.id} className="moment-danmaku-item" style={style} aria-hidden="true">
+                  {item.text}
+                </span>
+              );
+            })}
+          </div>
+        </>}
 
       </div>
 

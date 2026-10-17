@@ -3176,21 +3176,11 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
     linear-gradient(180deg, rgba(5,10,14,.17), transparent 24%, transparent 72%, rgba(5,11,15,.28));
   box-shadow: inset 0 0 72px rgba(5,11,15,.12);
 }
-.moment-promotion-copy {
-  position: absolute;
-  z-index: 2;
-  left: clamp(22px, 5vw, 54px);
-  bottom: clamp(24px, 5vw, 48px);
-  display: grid;
-  max-width: min(360px, 70%);
-  gap: 7px;
-  color: #fffaf0;
-  text-shadow: 0 2px 12px rgba(5,11,15,.72);
-}
-.moment-promotion-copy strong { font: 800 clamp(25px, 3.2vw, 38px)/1.1 var(--font-sans-cn); }
-.moment-promotion-copy span { font-size: 11px; font-weight: 750; line-height: 1.5; }
-.moment-watch-button.is-promotion { gap: 6px; }
-.moment-watch-button.is-promotion svg { fill: none; }
+.moment-replay.is-promotion { grid-template-rows: minmax(0, 1fr) auto; }
+.moment-replay.is-promotion .moment-replay-stage { height: auto; aspect-ratio: 16 / 9; }
+.moment-promotion-link { position: absolute; inset: 0; display: block; }
+.moment-promotion-link:focus-visible { outline: 3px solid #ffdb8c; outline-offset: -5px; }
+.moment-promotion-link .moment-replay-image { object-fit: contain; object-position: center; filter: none; animation: none; }
 .moment-stage-actions {
   position: absolute;
   z-index: 5;
@@ -3328,8 +3318,6 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   .moment-replay-current h2 { font-size: 19px; }
   .moment-replay-stage { height: auto; aspect-ratio: 16 / 10; }
   .moment-replay-image { object-position: var(--moment-focus-mobile); }
-  .moment-promotion-copy { left: 20px; bottom: 22px; max-width: 76%; }
-  .moment-promotion-copy strong { font-size: clamp(23px, 7vw, 31px); }
   .moment-danmaku-item { padding: 5px 9px; font-size: 11px; }
   .moment-danmaku-item:nth-child(n + 5) { display: none; }
   .moment-replay-footer { grid-template-columns: 1fr; gap: 14px; min-height: 0; padding: 17px 21px 20px; }
