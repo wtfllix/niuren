@@ -1,6 +1,3 @@
-import "animal-island-ui/style";
-import "../ui/animal-theme.css";
-import "./people.css";
 import type { Metadata } from "next";
 import { PeopleDirectory } from "@/components/people-directory";
 import { people } from "@/lib/content";
