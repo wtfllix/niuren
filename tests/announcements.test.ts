@@ -6,6 +6,7 @@ import {
   currentAnnouncementSql,
   getCurrentAnnouncementForUser,
   isValidAnnouncementImageUrl,
+  saveAnnouncement,
 } from "@/lib/announcement-server";
 
 const now = new Date("2026-09-30T04:00:00.000Z");
@@ -55,6 +56,19 @@ describe("announcement server", () => {
     expect(isValidAnnouncementImageUrl("data:text/html,test")).toBe(false);
     expect(isValidAnnouncementImageUrl("https://example.com/image.webp")).toBe(false);
     expect(isValidAnnouncementImageUrl("/images/announcements/../secret.webp")).toBe(false);
+  });
+
+  it("saves uploaded and legacy image URLs with required descriptions", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ id: "saved", createdAt: now, updatedAt: now }] });
+    const input = { title: "配图公告", content: "正文", version: 1, imageAlt: "活动海报", startsAt: null, endsAt: null, isActive: true };
+    for (const imageUrl of [`/api/announcement-images/${"a".repeat(64)}.webp`, "/images/announcements/old.png"]) {
+      await saveAnnouncement({ ...input, imageUrl }, { query } as never);
+      expect(query.mock.lastCall?.[1]).toEqual(expect.arrayContaining([imageUrl, "活动海报"]));
+      await expect(saveAnnouncement({ ...input, imageUrl, imageAlt: "" }, { query } as never)).rejects.toThrow("图片说明");
+    }
+    await expect(saveAnnouncement({ ...input, imageUrl: "https://other.test/image.webp" }, { query } as never)).rejects.toThrow("站内公告图片");
+    await saveAnnouncement({ ...input, imageUrl: null }, { query } as never);
+    expect(query.mock.lastCall?.[1].slice(2, 4)).toEqual([null, null]);
   });
 
   it("accepts valid and duplicate acknowledgements but rejects an ineligible announcement", async () => {

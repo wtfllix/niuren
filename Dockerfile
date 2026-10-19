@@ -45,6 +45,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules/zod ./node_modules/z
 COPY --from=builder --chown=nextjs:nodejs /app/data/companions ./data/companions
 # Docker initializes the named volume from this writable, owned directory.
 RUN mkdir -p /app/companion-data && chown nextjs:nodejs /app/companion-data
+RUN mkdir -p /app/announcement-images && chown nextjs:nodejs /app/announcement-images
 RUN node voice-worker/voice/runtime-check.js
 
 USER nextjs

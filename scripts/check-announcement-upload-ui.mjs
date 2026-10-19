@@ -1,0 +1,64 @@
+import { chromium } from "@playwright/test";
+import sharp from "sharp";
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+
+// Run against a local dev server: real upload/read routes, isolated list/save fixtures.
+const baseUrl = process.env.ANNOUNCEMENT_UI_URL || "http://127.0.0.1:4177";
+if (!["localhost", "127.0.0.1"].includes(new URL(baseUrl).hostname)) throw new Error("Only local development servers are allowed.");
+await mkdir("artifacts/announcements", { recursive: true });
+const browser = await chromium.launch({ headless: true });
+let saved = null;
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.route("**/api/manage/announcements", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { announcements: saved ? [saved] : [] } });
+    const body = route.request().postDataJSON();
+    saved = { ...body, id: body.id || "00000000-0000-4000-8000-000000000001", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    return route.fulfill({ json: { announcement: saved } });
+  });
+  await page.goto(`${baseUrl}/manage/announcements`, { waitUntil: "networkidle" });
+  await page.getByLabel("公告标题").fill("后台上传公告检查");
+  await page.getByLabel("公告正文").fill("验证后台选图、预览、保存、替换和移除。");
+  const png = await sharp({ create: { width: 600, height: 900, channels: 3, background: "#64a18c" } }).png().toBuffer();
+  await page.getByLabel("公告图片（可选）").setInputFiles({ name: "poster.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("status").filter({ hasText: "图片已上传" }).waitFor();
+  let img = page.locator(".announcement-manager-preview img");
+  await img.evaluate((el) => el.decode());
+  const firstUrl = await img.getAttribute("src");
+  assert.match(firstUrl, /^\/api\/announcement-images\/[a-f0-9]{64}\.webp$/);
+  assert.equal(await page.getByLabel("图片说明（配图时必填）").evaluate((el) => el.required), true);
+  await page.getByLabel("图片说明（配图时必填）").fill("绿色竖版海报");
+  await page.getByRole("button", { name: "保存公告", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "公告已保存" }).waitFor();
+  assert.equal(saved.imageUrl, firstUrl);
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /后台上传公告检查/ }).click();
+  img = page.locator(".announcement-manager-preview img");
+  await img.evaluate((el) => el.decode());
+  assert.equal(await img.getAttribute("src"), firstUrl);
+  await page.screenshot({ path: "artifacts/announcements/upload-desktop.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.screenshot({ path: "artifacts/announcements/upload-mobile.png", fullPage: true });
+  const replacement = await sharp({ create: { width: 900, height: 400, channels: 3, background: "#e2bb72" } }).jpeg().toBuffer();
+  await page.getByLabel("公告图片（可选）").setInputFiles({ name: "replacement.jpg", mimeType: "image/jpeg", buffer: replacement });
+  await page.getByRole("status").filter({ hasText: "图片已上传" }).waitFor();
+  await img.evaluate((el) => el.decode());
+  assert.notEqual(await img.getAttribute("src"), firstUrl);
+  assert.equal((await page.request.get(baseUrl + firstUrl)).status(), 200);
+  await page.getByRole("button", { name: "保存公告", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "公告已保存" }).waitFor();
+  const replacementUrl = saved.imageUrl;
+  await page.getByLabel("公告图片（可选）").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("corrupt") });
+  await page.getByRole("status").filter({ hasText: "图片无法解析" }).waitFor();
+  assert.equal(await img.getAttribute("src"), replacementUrl);
+  await page.getByRole("button", { name: "移除配图" }).click();
+  assert.equal(await img.count(), 0);
+  await page.getByRole("button", { name: "保存公告", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "公告已保存" }).waitFor();
+  assert.equal(saved.imageUrl, null);
+  assert.equal(saved.imageAlt, null);
+  await writeFile("artifacts/announcements/upload-result.json", JSON.stringify({ upload: true, preview: true, savePayload: true, reload: true, replacement: true, oldImageReadable: true, failedUploadPreservesImage: true, remove: true, mobileOverflow: false }, null, 2));
+  console.log("公告上传 UI 检查通过：真实上传/读取/预览/替换/失败恢复；隔离的公告列表与保存请求；桌面和移动端布局。");
+} finally { await browser.close(); }

@@ -129,6 +129,8 @@ Public API and server logic: `app/api/announcements/current/route.ts`, `app/api/
 
 Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.tsx` -> `app/api/manage/announcements/route.ts`。Database: `deploy/postgres/029-announcements.sql`。
 
+公告配图：管理台直接上传 `/api/manage/announcements/images` -> `lib/announcement-images.ts`，限管理员、同源、5MB 内的单帧 JPG/PNG/WebP，转为内容 hash 命名的 WebP；`/api/announcement-images/[file]` 只读提供图片。`ANNOUNCEMENT_IMAGE_DIR` 默认 `.local/announcement-images`，Compose 使用 `announcement-images:/app/announcement-images` 持久卷；替换/移除配图不删除历史文件。URL 白名单 `lib/announcement-image-url.ts` 保留旧 `/images/announcements/` 静态图片兼容。生产代理 `deploy/nginx/announcement-image-locations.conf` 由发布脚本安装，无需数据库迁移。
+
 ### Niuzai map and voluntary profile location
 
 - `/map` -> `components/niuzai-map/map-experience.tsx` -> `/api/account` (当前用户资料)、`/api/v1/map/stats` (公开聚合统计)。`location-modal.tsx` 复用 `AccountDialog`、账号按钮/Select 样式，保存到 `/api/v1/profile/location`。

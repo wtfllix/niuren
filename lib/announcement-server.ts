@@ -2,6 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { getDatabasePool } from "@/lib/database";
+import { isValidAnnouncementImageUrl } from "@/lib/announcement-image-url";
+export { isValidAnnouncementImageUrl } from "@/lib/announcement-image-url";
 
 export type Announcement = {
   id: string;
@@ -94,18 +96,10 @@ export async function listAnnouncements(queryable: Queryable = database()) {
   return result.rows.map(serialize);
 }
 
-export function isValidAnnouncementImageUrl(value: string | null) {
-  return value === null || (
-    /^\/images\/announcements\/[A-Za-z0-9][A-Za-z0-9._/-]*\.(?:avif|gif|jpe?g|png|webp)$/.test(value)
-    && !value.includes("..")
-    && !value.includes("//", 1)
-  );
-}
-
 export async function saveAnnouncement(input: AnnouncementInput, queryable: Queryable = database()) {
   const imageUrl = input.imageUrl?.trim() || null;
   const imageAlt = imageUrl ? input.imageAlt?.trim() || null : null;
-  if (!isValidAnnouncementImageUrl(imageUrl)) throw new AnnouncementError("公告图片必须使用 /images/announcements/ 下的安全图片路径。", 400);
+  if (!isValidAnnouncementImageUrl(imageUrl)) throw new AnnouncementError("请上传公告图片或使用已有的站内公告图片。", 400);
   if (imageUrl && !imageAlt) throw new AnnouncementError("配置公告图片时必须填写图片说明。", 400);
   const values = [input.title.trim(), input.content.trim(), imageUrl, imageAlt, input.version, input.startsAt, input.endsAt, input.isActive];
   const result = input.id

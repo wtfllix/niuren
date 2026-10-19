@@ -35,6 +35,7 @@
     "test:danmu-hot-ui": "node scripts/check-danmu-hot-ui.mjs",
     "test:studio-ui": "node scripts/check-studio-ui.mjs",
     "test:announcement-ui": "node scripts/check-announcement-ui.mjs",
+    "test:announcement-upload-ui": "node scripts/check-announcement-upload-ui.mjs",
     "test:map-location-ui": "node scripts/check-map-location-ui.mjs",
     "test:companion-store-ui": "node scripts/check-companion-store-ui.mjs",
     "test:companion-ui": "node scripts/check-companion-ui.mjs",

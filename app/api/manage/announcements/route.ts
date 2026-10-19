@@ -19,7 +19,7 @@ const inputSchema = z.object({
   isActive: z.boolean(),
 }).strict().superRefine((value, context) => {
   if (value.startsAt && value.endsAt && new Date(value.endsAt) <= new Date(value.startsAt)) context.addIssue({ code: "custom", message: "结束时间必须晚于开始时间。" });
-  if (!isValidAnnouncementImageUrl(value.imageUrl)) context.addIssue({ code: "custom", path: ["imageUrl"], message: "图片必须位于 /images/announcements/，并使用常见图片格式。" });
+  if (!isValidAnnouncementImageUrl(value.imageUrl)) context.addIssue({ code: "custom", path: ["imageUrl"], message: "请上传公告图片或使用已有的站内公告图片。" });
   if (value.imageUrl && !value.imageAlt) context.addIssue({ code: "custom", path: ["imageAlt"], message: "配置图片时必须填写图片说明。" });
 });
 

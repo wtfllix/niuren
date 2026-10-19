@@ -135,6 +135,7 @@ describe("production Nginx cache boundaries", () => {
       ["/api/announcements/00000000-0000-0000-0000-000000000000/acknowledge", "POST", "1k"],
       ["/manage/announcements", "GET HEAD", null],
       ["/api/manage/announcements", "GET POST", "16k"],
+      ["/api/manage/announcements/images", "POST", "6m"],
       ["/api/v1/tournaments/shanghai-2026/predictions", "POST", "2k"],
       ["/api/v1/tournaments/shanghai-2026/predictions/groups/champions-shanghai-2026-a", "PUT", "2k"],
       ["/api/v1/tournaments/shanghai-2026/predictions/quarterfinal", "PUT", "2k"],
