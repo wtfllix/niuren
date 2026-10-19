@@ -558,6 +558,21 @@ if [[ "$announcements_schema_ready" != "true" && "$announcements_schema_ready" !
   [[ "$announcements_schema_ready" == "true" || "$announcements_schema_ready" == "t" ]] || { echo "029 公告迁移校验失败。" >&2; exit 1; }
 fi
 
+announcement_images_schema_query="SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.announcements'::regclass AND conname='announcements_image_url_check' AND pg_get_constraintdef(oid) LIKE '%/api/announcement-images/%')::text"
+announcement_images_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$announcement_images_schema_query" </dev/null)"
+if [[ "$announcement_images_schema_ready" != "true" && "$announcement_images_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-040-announcement-upload-images-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "040 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/040-announcement-upload-images.sql
+  announcement_images_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$announcement_images_schema_query" </dev/null)"
+  [[ "$announcement_images_schema_ready" == "true" || "$announcement_images_schema_ready" == "t" ]] || { echo "040 公告配图迁移校验失败。" >&2; exit 1; }
+fi
+
 champions_playoff_deadline_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT EXISTS (SELECT 1 FROM site_data_migrations WHERE id='030-champions-shanghai-playoff-deadline')::text" </dev/null)"
 if [[ "$champions_playoff_deadline_ready" != "true" && "$champions_playoff_deadline_ready" != "t" ]]; then
   backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"

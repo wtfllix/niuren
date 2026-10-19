@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `039` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `040` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -127,9 +127,9 @@ Global UI: `app/layout.tsx` -> `components/announcement-prompt.tsx`。组件只�
 
 Public API and server logic: `app/api/announcements/current/route.ts`, `app/api/announcements/[id]/acknowledge/route.ts` -> `lib/announcement-server.ts`。
 
-Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.tsx` -> `app/api/manage/announcements/route.ts`。Database: `deploy/postgres/029-announcements.sql`。
+Admin: `app/manage/announcements/page.tsx` -> `components/announcement-manager.tsx` -> `app/api/manage/announcements/route.ts`。Database: `deploy/postgres/029-announcements.sql`，`040-announcement-upload-images.sql` 扩展图片路径 CHECK 约束以允许上传地址；发布脚本备份后迁移并校验。
 
-公告配图：管理台直接上传 `/api/manage/announcements/images` -> `lib/announcement-images.ts`，限管理员、同源、5MB 内的单帧 JPG/PNG/WebP，转为内容 hash 命名的 WebP；`/api/announcement-images/[file]` 只读提供图片。`ANNOUNCEMENT_IMAGE_DIR` 默认 `.local/announcement-images`，Compose 使用 `announcement-images:/app/announcement-images` 持久卷；替换/移除配图不删除历史文件。URL 白名单 `lib/announcement-image-url.ts` 保留旧 `/images/announcements/` 静态图片兼容。生产代理 `deploy/nginx/announcement-image-locations.conf` 由发布脚本安装，无需数据库迁移。
+公告配图：管理台直接上传 `/api/manage/announcements/images` -> `lib/announcement-images.ts`，限管理员、同源、5MB 内的单帧 JPG/PNG/WebP，转为内容 hash 命名的 WebP；`/api/announcement-images/[file]` 只读提供图片。`ANNOUNCEMENT_IMAGE_DIR` 默认 `.local/announcement-images`，Compose 使用 `announcement-images:/app/announcement-images` 持久卷；替换/移除配图不删除历史文件。URL 白名单 `lib/announcement-image-url.ts` 和数据库 040 约束同时保留旧 `/images/announcements/` 静态图片兼容。生产代理 `deploy/nginx/announcement-image-locations.conf` 由发布脚本安装。真实上传/保存/确认及迁移幂等回归在 `tests/announcement-persistence.integration.test.ts`。
 
 ### Niuzai map and voluntary profile location
 

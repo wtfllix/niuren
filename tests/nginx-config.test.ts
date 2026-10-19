@@ -38,6 +38,10 @@ describe("production Nginx cache boundaries", () => {
   });
 
   it("initializes new databases and migrates existing databases before starting the new Web image", () => {
+    expect(compose).toContain("./deploy/postgres/029-announcements.sql:/docker-entrypoint-initdb.d/029-announcements.sql:ro");
+    expect(compose).toContain("./deploy/postgres/040-announcement-upload-images.sql:/docker-entrypoint-initdb.d/040-announcement-upload-images.sql:ro");
+    expect(deploymentScript).toContain("pre-040-announcement-upload-images-");
+    expect(deploymentScript.indexOf("< deploy/postgres/040-announcement-upload-images.sql")).toBeLessThan(deploymentScript.lastIndexOf("docker compose up -d web"));
     expect(compose).toContain("./deploy/postgres/026-account-live-checkin.sql:/docker-entrypoint-initdb.d/026-account-live-checkin.sql:ro");
     expect(deploymentScript).toContain("pre-026-account-live-checkin-");
     expect(deploymentScript).toContain("< deploy/postgres/026-account-live-checkin.sql");

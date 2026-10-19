@@ -38,6 +38,7 @@ services:
       - ./deploy/postgres/026-account-live-checkin.sql:/docker-entrypoint-initdb.d/026-account-live-checkin.sql:ro
       - ./deploy/postgres/027-champions-shanghai-groups.sql:/docker-entrypoint-initdb.d/027-champions-shanghai-groups.sql:ro
       - ./deploy/postgres/028-champions-shanghai-playoffs.sql:/docker-entrypoint-initdb.d/028-champions-shanghai-playoffs.sql:ro
+      - ./deploy/postgres/029-announcements.sql:/docker-entrypoint-initdb.d/029-announcements.sql:ro
       - ./deploy/postgres/031-profile-location.sql:/docker-entrypoint-initdb.d/031-profile-location.sql:ro
       - ./deploy/postgres/032-mail-campaign-deliveries.sql:/docker-entrypoint-initdb.d/032-mail-campaign-deliveries.sql:ro
       - ./deploy/postgres/034-voice-codes-and-sessions.sql:/docker-entrypoint-initdb.d/034-voice-codes-and-sessions.sql:ro
@@ -46,6 +47,7 @@ services:
       - ./deploy/postgres/037-companion-store.sql:/docker-entrypoint-initdb.d/037-companion-store.sql:ro
       - ./deploy/postgres/038-interaction-rewards.sql:/docker-entrypoint-initdb.d/038-interaction-rewards.sql:ro
       - ./deploy/postgres/039-note-rewards.sql:/docker-entrypoint-initdb.d/039-note-rewards.sql:ro
+      - ./deploy/postgres/040-announcement-upload-images.sql:/docker-entrypoint-initdb.d/040-announcement-upload-images.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s
