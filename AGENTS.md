@@ -9,6 +9,15 @@ When the user asks to publish or deploy this project, read and follow `DEPLOYMEN
 - The script owns release checks, pushing `main`, waiting for GitHub Actions/GHCR, incremental audio sync, exact-SHA VPS deployment, rollback, and health checks.
 - Do not delete VPS audio during the pre-deploy sync. Keep the current and previous Web images available for rollback when cleaning disk space.
 
+## Audio and video maintenance
+
+Before changing audio/video uploads, references, delivery routes, or synchronization, read `docs/MEDIA_MAINTENANCE.md`. Shared OSS, edge, and video-preset configuration lives in `data/media-storage.json`.
+
+- `content/music.json` and `content/home-moments.json` define the media inventory; local finished files are the upload source.
+- Standard deployment runs `npm run media:release` before pushing: upload missing OSS objects, then verify both edges. Do not skip this gate or silently fall back to a manual upload workflow.
+- Use a new filename for changed content. Never overwrite or delete historical OSS objects during routine sync; preserve rollback assets.
+- OSS credentials belong only in the release computer's ignored `.env.media.local`, never in Git, public variables, the Web image, or messages.
+
 ## Repository Navigation
 
 ### Locate before search

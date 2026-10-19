@@ -66,6 +66,10 @@ npm run typecheck
 npm test
 env NEXT_PUBLIC_SITE_URL="$site_url" BETTER_AUTH_URL="$site_url" npm run build
 
+# Upload referenced media and verify both edges before pushing or changing production.
+# A missing object, content conflict or unavailable upload credential blocks release.
+npm run media:release
+
 full_sha="$("${git_command[@]}" rev-parse HEAD)"
 short_sha="$("${git_command[@]}" rev-parse --short=7 HEAD)"
 [[ "$full_sha" =~ ^[0-9a-f]{40}$ && "$short_sha" =~ ^[0-9a-f]{7}$ ]] || { echo "提交 SHA 格式异常。" >&2; exit 1; }

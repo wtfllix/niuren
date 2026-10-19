@@ -1,0 +1,18 @@
+{
+  "bucket": "niuren-audio-prod",
+  "region": "oss-cn-hongkong",
+  "origin": "https://niu123.net",
+  "deliveryBases": [
+    "https://audio-axis-b.niu123.net",
+    "https://audio-axis-c.niu123.net"
+  ],
+  "homeVideo": {
+    "maxWidth": 960,
+    "fps": 30,
+    "crf": 26,
+    "maxBytes": 3145728
+  },
+  "audio": {
+    "maxBytes": 20971520
+  }
+}

@@ -281,6 +281,7 @@ Purpose: 全站背景音乐、音频上传/转码、视频资料库和 B 站导�
 - 音乐管理：`app/manage/music/page.tsx` -> `components/music-manager.tsx` -> `/api/manage/audio`, `/api/manage/music`。
 - 视频库：`app/manage/videos/page.tsx` -> `components/videos-manager.tsx`, `components/bilibili-importer.tsx` -> `/api/manage/videos`, `/api/manage/bilibili`, `/api/manage/images` -> `lib/videos.ts`, `content/videos.json`。
 - 素材存储：`lib/local-image-storage.ts`；媒体路径配置：`lib/media-sources.ts`, `lib/audio-sources.ts`。
+- 音视频统一维护：`docs/MEDIA_MAINTENANCE.md`；`data/media-storage.json` 共用 OSS Bucket / region、两条加速域名和首页视频压缩规格。`scripts/manage-media.mjs` -> `scripts/media/catalog.mjs`（JSON 引用、源文件检查、校验值与 manifest）、`oss.mjs`（只上传缺失对象、不覆盖删除）、`delivery.mjs`（两条线路的内容与 Range 校验）。发布脚本在 push 前调用 `npm run media:release`，凭据只在本机 `.env.media.local`；本地产物 `.local/media/`。`tests/media-maintenance.test.mjs` 覆盖清单、冲突、增量上传与加速校验。
 
 ### Local content management and operations
 

@@ -1,8 +1,6 @@
-export const MEDIA_ROUTE_BASES = [
-  "https://audio-axis-b.niu123.net",
-  "https://audio-axis-c.niu123.net",
-  "",
-] as const;
+import storage from "../data/media-storage.json";
+
+export const MEDIA_ROUTE_BASES: readonly string[] = [...storage.deliveryBases, ""];
 
 export const DEFAULT_MEDIA_ROUTE_INDEX = 0;
 

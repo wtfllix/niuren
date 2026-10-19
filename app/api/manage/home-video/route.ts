@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import ffmpegPath from "ffmpeg-static";
 import { NextResponse } from "next/server";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
+import storage from "@/data/media-storage.json";
 
 export const dynamic = "force-dynamic";
 
@@ -78,11 +79,14 @@ export async function POST(request: Request) {
       "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
       "-i", temporaryPath,
       "-map", "0:v:0", "-an",
-      "-vf", "scale=min(1280\\,iw):-2",
-      "-c:v", "libx264", "-preset", "medium", "-crf", "24",
+      "-vf", `scale=min(${storage.homeVideo.maxWidth}\\,iw):-2,fps=${storage.homeVideo.fps}`,
+      "-c:v", "libx264", "-preset", "medium", "-crf", String(storage.homeVideo.crf),
       "-pix_fmt", "yuv420p", "-movflags", "+faststart",
       videoTargetPath,
     ], { timeout: 300_000, maxBuffer: 2_000_000 });
+    if ((await fs.stat(videoTargetPath)).size > storage.homeVideo.maxBytes) {
+      throw new Error(`首页片段压缩后仍超过 ${storage.homeVideo.maxBytes / 1048576}MiB，请先裁短视频再上传。`);
+    }
     await run(ffmpegPath, [
       "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
       "-i", videoTargetPath, "-frames:v", "1", "-q:v", "2", posterTargetPath,

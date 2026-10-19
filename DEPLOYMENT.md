@@ -41,7 +41,7 @@ git commit -m "feat: describe this release"
 脚本固定执行：
 
 1. 检查工作区必须位于 `main` 且没有未提交修改。
-2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建。
+2. 运行内容校验、Lint、类型检查、测试和正式域名生产构建；随后自动增量上传 JSON 引用的音视频到 OSS，并核对两条加速线路的内容、类型、体积与 Range。缺上传凭据、漏传或内容冲突都会在推送前终止。首次按 `docs/MEDIA_MAINTENANCE.md` 配置本机 `.env.media.local`，之后仍使用同一条发布命令。
 3. 推送 `main` 后，从本机 SSH 到 VPS，循环拉取对应提交的 `sha-xxxxxxx` 镜像；精确 SHA 镜像可拉取即表示 GitHub Actions 的 `verify` 与 `publish-image` 已成功完成，不依赖 GitHub API。
 4. 用 `rsync` 同步 Compose、部署模板、数据库迁移文件并增量同步 `public/audio/`；不会删除 VPS 上的旧音频，也不要求 VPS 执行 `git pull`。
 5. 若缺少任一增量结构或数据（包括赛事预测 `014` 至 `019`、`025`、`027` 至 `030`，以及位置资料 `031`），先生成可校验的数据库备份再执行迁移。`030` 仅一次将上海淘汰赛预测截止延至北京时间 2026 年 10 月 8 日 23:59；保留用户预测和计分，已有首轮以外的淘汰赛赛果时拒绝调整。`031` 校验位置字段类型、可空性和统计索引，在切换 Web 前完成迁移。
@@ -278,19 +278,21 @@ docker compose config --quiet
 
 ### 6.1 单独同步音乐文件
 
+音频、首页视频与 OSS 加速资源统一按 [音视频维护说明](docs/MEDIA_MAINTENANCE.md) 操作。`npm run media:sync` 完成 OSS 增量上传和两条加速校验；日常发布已自动包含此步骤。下方 rsync 只维护 VPS 主站兜底，不会更新 OSS，也不能替代媒体发布检查。
+
 Git 仓库只保存 `content/music.json`，不保存 MP3。先在本地确认内容完整，再预览同步差异：
 
 ```bash
 npm run verify:content
 ssh YOUR_VPS_USER@YOUR_VPS_HOST 'mkdir -p /opt/niuren/public/audio'
-rsync -avhn --delete --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+rsync -avhn --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
 ```
 
-确认 dry-run 的目标路径只有 `/opt/niuren/public/audio/`，且待删除文件确实是不再使用的旧音乐，再执行同步：
+确认 dry-run 的目标路径只有 `/opt/niuren/public/audio/`，再执行增量同步；保留旧音乐供旧页面和回滚版本使用：
 
 ```bash
-rsync -avh --progress --delete --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
-rsync -avhnc --delete --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+rsync -avh --progress --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
+rsync -avhnc --exclude='.gitkeep' public/audio/ YOUR_VPS_USER@YOUR_VPS_HOST:/opt/niuren/public/audio/
 ```
 
 最后一条校验命令不应列出文件差异。它会计算校验和，速度比普通 dry-run 慢，但可以发现传输不完整。文件名必须与 `content/music.json` 中的 `src` 完全一致，包括空格和大小写。
