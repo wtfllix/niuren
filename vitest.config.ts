@@ -14,5 +14,6 @@ export default defineConfig({
   test: {
     environment: "node",
     fileParallelism: false,
+    server: { deps: { inline: ["animal-island-ui"] } },
   },
 });
