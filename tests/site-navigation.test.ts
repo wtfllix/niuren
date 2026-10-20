@@ -24,6 +24,7 @@ describe("mobile navigation", () => {
   it("groups interaction, danmu and secondary destinations", () => {
     expect(navigation).toMatch(/interactionItems[^]*navigation\.say[^]*navigation\.ranking/);
     expect(navigation).toMatch(/interactionItems[^]*label: "地图", href: "\/map", kind: "interactive"/);
+    expect(navigation).toMatch(/interactionItems[^]*label: "牛知了", href: "\/games\/swing", kind: "interactive"/);
     expect(navigation).toMatch(/danmuItems[^]*navigation\.danmu[^]*navigation\.danmuHot/);
     expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.liveRoom[^]*navigation\.community/);
   });

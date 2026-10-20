@@ -21,6 +21,7 @@ const interactionItems: readonly NavigationItem[] = [
   { label: copy.navigation.say, href: "/say", kind: "interactive" },
   { label: "地图", href: "/map", kind: "interactive" },
   { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
+  { label: "牛知了", href: "/games/swing", kind: "interactive" },
   { label: copy.navigation.shanghaiPrediction, href: "/games/shanghai-2026-group", kind: "interactive" },
   { label: "2026 上海淘汰赛预测", href: "/games/shanghai-2026-playoffs", kind: "interactive" },
 ];

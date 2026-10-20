@@ -1,6 +1,6 @@
 # 甩起来 · 牛棚夏夜
 
-入口 `/games/swing`，由 Next.js 临时跳转到 `/games/swing/index.html`。独立文档避免叠加全站背景音乐和样式，页面内可返回首页。当前为未加入全站导航的预览版本，搜索引擎不索引。
+入口 `/games/swing`，由 Next.js 临时跳转到 `/games/swing/index.html`，并在全站「互动」菜单中以「牛知了」出现（`components/site-navigation.tsx`）。独立文档避免叠加全站背景音乐和样式，页面内可返回首页。仍为搜索引擎不索引的预览页面。
 
 实现位于 `public/games/swing/`：`game.js` 管理指针、体感、计数和 Canvas 绘制，`physics.js` 使用 Verlet 积分与绳长位置约束，`audio.js` 用 Web Audio 解码、循环和变速播放。背景以 picture 按横竖屏选择。暂停/切后台立即停止音频；低速静置后停止绘图与挂起音频，交互恢复。计数仅供本机娱乐，不参与账号积分；自动模式及其剩余惯性不计数。
 
@@ -10,10 +10,12 @@
 - 竖版背景：用户提供 `/tmp/mobile.png`，831×1891，转 WebP quality 84。
 - 头像：网站已有 `public/images/timeline-traveler.png`，生成 512×512 WebP，并在 Canvas 中圆形裁切。首页原素材保持原样。
 - 声音：用户明确要求保留的 `/tmp/zhuzhiliao-voice.html` 内嵌人声，只提取音频数据，保持原始 AAC 字节，写入 `assets/voice-data.js`。未复制该 HTML 的应用代码、绘图、样式、文案或合成音逻辑。
-- 新增声音：用户提供 `/tmp/new_audio.aac`（源 SHA-256 前缀 `5000d7e0997c`），44.1 kHz 双声道，解码约 11.35 秒。保留整段，转 MP3 VBR q2 后写入 `assets/voice-new-50ff6bd38be1.js`。原始文件和 MP3 成品留在忽略的 `.local/swing-audio/`，没有覆盖原有人声。
-- 当前短版：用户提供 `/tmp/new_audio-00.00.02.653-00.00.10.856.aac`（源 SHA-256 前缀 `ce3b0d489a62`），实际解码约 8.22 秒，转 MP3 VBR q2 后写入 `assets/voice-short-ff3188fa93da.js`。播放清单使用这段短版替代上一段 11.35 秒长版，旧模块保留供回退。
-- 第三段声音：用户提供 `/tmp/10.20.aac`（源 SHA-256 前缀 `3d255edf0104`），实际解码约 2.81 秒，转 MP3 VBR q2 后写入 `assets/voice-10-20-a9a0e600f082.js`。
-- 第四段声音：用户提供 `/tmp/10月20日(1).aac`（源 SHA-256 前缀 `6e24851d7062`），实际解码约 4.50 秒，转 MP3 VBR q2 后写入 `assets/voice-10-20-1-5f2ea72514fe.js`。
+- 新增声音：用户提供 `/tmp/new_audio.aac`（源 SHA-256 前缀 `5000d7e0997c`），44.1 kHz 双声道，解码约 11.35 秒。播放清单已改用下面的短版，该 11.35 秒模块无人引用，2026-10-20 已从 `public/` 删除以减小页面体积；母带仍在 `.local/swing-audio/new-audio-5000d7e0997c.aac`，需要时从 Git 历史取回旧模块。
+- 当前短版：用户提供 `/tmp/new_audio-00.00.02.653-00.00.10.856.aac`（源 SHA-256 前缀 `ce3b0d489a62`），实际解码约 8.22 秒，下混为单声道 44.1 kHz AAC 64 kbps 后写入 `assets/voice-short-ff3188fa93da.js`。播放清单使用这段短版替代 11.35 秒长版。
+- 第三段声音：用户提供 `/tmp/10.20.aac`（源 SHA-256 前缀 `3d255edf0104`），实际解码约 2.81 秒，同样下混为单声道 44.1 kHz AAC 64 kbps 后写入 `assets/voice-10-20-a9a0e600f082.js`。
+- 第四段声音：用户提供 `/tmp/10月20日(1).aac`（源 SHA-256 前缀 `6e24851d7062`），实际解码约 4.50 秒，同样下混为单声道 44.1 kHz AAC 64 kbps 后写入 `assets/voice-10-20-1-5f2ea72514fe.js`。
+
+三段新增人声原先按 MP3 VBR q2 双声道写入，base64 文本合计约 402 KB；改单声道 64 kbps AAC 后约 178 KB。加上原有人声（保持原始 AAC 字节）四段合计约 320 KB。原始 AAC 母带都留在忽略的 `.local/swing-audio/`，需要重新编码时从那里出发，不要覆盖母带。
 
 应用逻辑、样式和 Canvas 绘图根据玩法需求重新编写。这里记录实现来源，不替代图片、肖像和录音的使用授权。
 
@@ -29,6 +31,6 @@
 
 本地开发服务启动后，`SWING_UI_URL=http://127.0.0.1:4188 npm run test:swing-ui` 验证桌面、手机、小屏、音频变速/静音/暂停、手动计数持久化、自动余转不计数、传感器无信号、存储禁用与解码失败。截图输出到 `/tmp/niuren-swing-preview/`。体感精度、iOS 来电与切后台音频恢复仍需要真实设备验收。
 
-录音保留为本页内嵌数据，不增加音频 URL 或改动现有音乐/视频清单、OSS 同步和传送路由。背景与头像文件名包含内容散列，变更图片时使用新文件名。`voice-data.js` 和脚本使用默认重新验证缓存，不设置长期 immutable。
+录音保留为本页内嵌数据，不增加音频 URL 或改动现有音乐/视频清单、OSS 同步和传送路由。新增、替换或重新编码人声后，同步更新 `scripts/check-swing-ui.mjs` 里的 `expectedDurations`，否则 UI 检查会因为时长对不上而失败。背景与头像文件名包含内容散列，变更图片时使用新文件名。`voice-data.js` 和脚本使用默认重新验证缓存，不设置长期 immutable。
 
 按 `DEPLOYMENT.md` 的“0. 日常快速发布”提交并执行发布脚本，继续运行标准媒体发布 gate。不要直接复制文件到线上或跳过媒体校验。
