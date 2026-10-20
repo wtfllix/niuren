@@ -8,7 +8,7 @@ export class Swing {
     this.width = width;
     this.height = height;
     this.radius = limit(Math.min(width, height) * .085, 25, 43);
-    this.length = limit(Math.min(width, height) * .26, 70, 155);
+    this.length = limit(Math.min(width, height) * .32, 90, 200);
     this.anchor = { x: width / 2, y: height * .40 };
     this.target = { ...this.anchor };
     this.ball = { x: this.anchor.x, y: this.anchor.y + this.length };
@@ -47,14 +47,14 @@ export class Swing {
     let travel = 0;
     while (this.accumulator >= dt) {
       this.accumulator -= dt;
-      const follow = 1 - Math.exp(-22 * dt);
+      const follow = 1 - Math.exp(-60 * dt);
       this.anchor.x += (this.target.x - this.anchor.x) * follow;
       this.anchor.y += (this.target.y - this.anchor.y) * follow;
-      const drag = Math.exp(-.65 * dt);
+      const drag = Math.exp(-.6 * dt);
       const x = this.ball.x;
       const y = this.ball.y;
       this.ball.x += (x - this.previous.x) * drag;
-      this.ball.y += (y - this.previous.y) * drag + 1400 * dt * dt;
+      this.ball.y += (y - this.previous.y) * drag + 1200 * dt * dt;
       this.previous.x = x;
       this.previous.y = y;
       for (let pass = 0; pass < 3; pass++) {

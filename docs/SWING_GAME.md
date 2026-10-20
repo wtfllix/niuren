@@ -2,7 +2,7 @@
 
 入口 `/games/swing`，由 Next.js 临时跳转到 `/games/swing/index.html`，并在全站「互动」菜单中以「牛知了」出现（`components/site-navigation.tsx`）。独立文档避免叠加全站背景音乐和样式，页面内可返回首页。仍为搜索引擎不索引的预览页面。
 
-实现位于 `public/games/swing/`：`game.js` 管理指针、体感、计数和 Canvas 绘制，`physics.js` 使用 Verlet 积分与绳长位置约束，`audio.js` 用 Web Audio 解码、循环和变速播放。背景以 picture 按横竖屏选择。暂停/切后台立即停止音频；低速静置后停止绘图与挂起音频，交互恢复。计数仅供本机娱乐，不参与账号积分；自动模式及其剩余惯性不计数。
+实现位于 `public/games/swing/`：`game.js` 管理指针、体感、计数和 Canvas 绘制，`physics.js` 使用 Verlet 积分与绳长位置约束，`audio.js` 用 Web Audio 解码、循环和变速播放。绳长取屏幕短边的 32%（90–200px），手柄以每秒约 60 次的指数跟随指针，阻尼 0.6、重力 1200 px/s²；这样长绳也能用较小的画圈幅度甩起来。背景以 picture 按横竖屏选择。暂停/切后台立即停止音频；低速静置后停止绘图与挂起音频，交互恢复。计数仅供本机娱乐，不参与账号积分；自动模式及其剩余惯性不计数。
 
 ## 素材来源
 

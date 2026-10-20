@@ -13,7 +13,6 @@ header a, header button { pointer-events: auto; }
 .heading { position: absolute; top: 66px; left: 0; }
 .heading p { margin: 0 0 9px; color: #d5dddf; font-size: 11px; letter-spacing: .22em; }
 h1 { margin: 0; font-family: "Songti SC", "Noto Serif CJK SC", "SimSun", serif; font-size: 46px; letter-spacing: .08em; font-weight: 600; text-shadow: 0 3px 18px #102444; }
-h1 span { color: #f2ba73; }
 .back { color: #eee8db; text-decoration: none; font-size: 13px; padding: 11px 0; }
 button { min-height: 46px; padding: 0 21px; border: 1px solid rgb(242 231 211 / 30%); border-radius: 28px; background: rgb(16 36 60 / 75%); color: inherit; font: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; backdrop-filter: blur(12px); }
 button:disabled { opacity: .6; cursor: wait; }
@@ -30,7 +29,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #ffd794; outline-offs
 .voice-menu button:hover { background: rgb(255 255 255 / 9%); }
 .voice-menu button[aria-checked="true"] { border-color: #efc18a; color: #ffe0ab; }
 .voice-menu small { color: #c6d0d5; font-size: 10px; white-space: nowrap; }
-.invitation { position: fixed; left: 20px; right: 20px; top: 64%; margin: 0; text-align: center; font-size: 17px; letter-spacing: .12em; pointer-events: none; text-shadow: 0 2px 12px #102444; transition: opacity .5s; }
+.invitation { position: fixed; left: 20px; right: 20px; top: 70%; margin: 0; text-align: center; font-size: 17px; letter-spacing: .12em; pointer-events: none; text-shadow: 0 2px 12px #102444; transition: opacity .5s; }
 .invitation span { display: block; margin-top: 10px; font-size: 11px; letter-spacing: .06em; color: #d1dbe0; }
 .invitation.dismissed { opacity: 0; }
 .dock { position: fixed; width: min(410px, calc(100% - 40px)); left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
@@ -53,7 +52,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #ffd794; outline-offs
   .heading { top: 62px; }
   h1 { font-size: 37px; }
   .heading p { font-size: 10px; }
-  .invitation { top: 65%; font-size: 15px; }
+  .invitation { top: 66%; font-size: 15px; }
   .dock { bottom: calc(18px + env(safe-area-inset-bottom)); }
   .readings { margin-bottom: 14px; }
   .buttons button { padding: 0 14px; }

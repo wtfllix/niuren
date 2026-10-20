@@ -68,7 +68,7 @@ try {
     expect(page.url()).toContain("/games/swing/index.html");
     expect(response.headers()["content-security-policy"]).toContain("default-src 'self'");
     await expect(page).toHaveTitle("欺负一头牛 · 三千牛棚");
-    await expect(page.locator("h1")).toHaveText("欺负一头牛。");
+    await expect(page.locator("h1")).toHaveText("欺负一头牛");
     await expect(page.locator(".disclaimer")).toHaveText("仅供娱乐");
     const background = await page.locator(".landscape img").evaluate((image) => ({ src: image.currentSrc, loaded: image.complete && image.naturalWidth > 0 }));
     expect(background.loaded).toBe(true);
