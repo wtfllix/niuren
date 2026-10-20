@@ -93,8 +93,8 @@ try {
     await page.locator("#voice").click();
     await expect(page.locator("#voiceMenu")).toBeVisible();
     await expect(page.locator("#voiceMenu button")).toHaveCount(expectedDurations.length + 1);
-    await page.locator("#voiceMenu button", { hasText: "短版" }).click();
-    await expect(page.locator("#voice")).toHaveText("短版");
+    await page.locator("#voiceMenu button", { hasText: "朝天门" }).click();
+    await expect(page.locator("#voice")).toHaveText("朝天门");
     await expect(page.locator("#voiceMenu")).toBeHidden();
     await expect.poll(async () => (await inspectAudio(page)).duration).toBeGreaterThan(8.1);
     expect((await inspectAudio(page)).duration).toBeLessThan(8.4);
