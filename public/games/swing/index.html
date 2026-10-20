@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102444">
+  <meta name="description" content="牛棚夏夜里的声音小玩具。按住画圈，甩得越快，声音越欢。">
+  <meta name="robots" content="noindex, nofollow">
+  <title>甩起来 · 三千牛棚</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <picture class="landscape" aria-hidden="true">
+    <source media="(orientation: portrait)" srcset="./assets/mobile-bc76af46da.webp">
+    <img src="./assets/desktop-6d14c9cca3.webp" alt="" fetchpriority="high">
+  </picture>
+  <div class="shade" aria-hidden="true"></div>
+  <canvas id="playfield" aria-label="按住并画圈甩动头像，也可以使用下方自动甩按钮"></canvas>
+  <header>
+    <a class="back" href="/" aria-label="返回牛棚首页">← <span>回牛棚</span></a>
+    <div class="heading"><p>牛棚 · 牛知了</p><h1>甩起来<span>。</span></h1></div>
+    <button id="sound" class="sound" aria-pressed="false" title="切换声音">声音开</button>
+  </header>
+  <main>
+    <p class="invitation" id="invitation">按住画圈，听它叫起来<span>也可以点下方「自动甩」试试看</span></p>
+    <section class="dock" aria-label="游戏控制">
+      <div class="readings">
+        <p><span class="reading-label">我甩了</span><strong id="turns">0</strong><span>圈</span></p>
+        <p><strong id="speed">0.0</strong><span>圈 / 秒</span></p>
+      </div>
+      <div class="buttons">
+        <button id="automatic" class="primary" aria-pressed="false"><span aria-hidden="true">↻</span> 自动甩</button>
+        <button id="motion" aria-pressed="false" hidden>甩手机</button>
+        <button id="pause" aria-pressed="false">暂停</button>
+      </div>
+      <p class="status" id="status" role="status">手动甩动才计数 · 记录保存在这台设备</p>
+    </section>
+    <button id="unlock" class="unlock" hidden>点一下，恢复声音</button>
+  </main>
+  <noscript><p class="no-script">开启 JavaScript，就能在牛棚夏夜里甩起来。</p></noscript>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

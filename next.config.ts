@@ -63,6 +63,10 @@ const nextConfig: NextConfig = {
       source: "/pubg/rangefinder",
       destination: "/pubg/rangefinder/index.html",
       permanent: false,
+    }, {
+      source: "/games/swing",
+      destination: "/games/swing/index.html",
+      permanent: false,
     }];
   },
   async headers() {

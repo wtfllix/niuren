@@ -45,6 +45,7 @@
     "test:companion-ui": "node scripts/check-companion-ui.mjs",
     "test:companion-theme-ui": "node scripts/check-companion-theme-ui.mjs",
     "test:pubg-rangefinder-ui": "node scripts/check-pubg-rangefinder-ui.mjs",
+    "test:swing-ui": "node scripts/check-swing-ui.mjs",
     "build:pubg-rangefinder": "node scripts/build-pubg-rangefinder.mjs"
   },
   "dependencies": {
