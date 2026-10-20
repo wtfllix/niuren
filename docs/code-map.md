@@ -40,7 +40,7 @@
 | 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
 | 上海冠军赛淘汰赛竞猜 | `app/games/shanghai-2026-playoffs/page.tsx` | `components/shanghai-playoff-prediction.tsx`, `components/shanghai-prediction-shared.tsx`; `lib/shanghai-playoff-bracket.ts`, `lib/shanghai-playoff-server.ts` |
 | 盲排小游戏 | `app/games/blind/page.tsx` | `components/blind-ranking-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
-| 甩起来 / 牛棚夏夜小游戏 | `/games/swing` -> `public/games/swing/index.html` | 独立全屏静态页；`game.js` 交互与绘制、`physics.js` 绳约束、`audio.js` 人声；`style.css` 界面；`assets/` 横竖背景、首页头像衍生图和用户录音数据。跳转在 `next.config.ts`；来源说明 `docs/SWING_GAME.md` |
+| 欺负一头牛 / 牛棚夏夜小游戏 | `/games/swing` -> `public/games/swing/index.html` | 独立全屏静态页；`game.js` 交互与绘制、`physics.js` 绳约束、`audio.js` 人声；`style.css` 界面；`assets/` 横竖背景、首页头像衍生图和用户录音数据。跳转在 `next.config.ts`；来源说明 `docs/SWING_GAME.md` |
 | 赛程/淘汰赛小游戏 | `app/games/bracket/page.tsx` | `components/bracket-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
 | 隐私页 | `app/privacy/page.tsx` | 页面自身；`lib/copy.ts` |

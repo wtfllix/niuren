@@ -1,4 +1,4 @@
-# 甩起来 · 牛棚夏夜
+# 欺负一头牛 · 牛棚夏夜
 
 入口 `/games/swing`，由 Next.js 临时跳转到 `/games/swing/index.html`，并在全站「互动」菜单中以「牛知了」出现（`components/site-navigation.tsx`）。独立文档避免叠加全站背景音乐和样式，页面内可返回首页。仍为搜索引擎不索引的预览页面。
 

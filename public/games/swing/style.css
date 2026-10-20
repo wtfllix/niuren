@@ -45,6 +45,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #ffd794; outline-offs
 .primary span { display: inline-block; font-size: 21px; margin-right: 5px; vertical-align: -1px; }
 #motion[aria-pressed="true"] { border-color: #efc18a; color: #ffe0ab; }
 .status { margin: 13px -6px 0; color: #c6d0d5; font-size: 10px; text-align: center; min-height: 16px; line-height: 1.6; }
+.disclaimer { margin: 1px -6px 0; color: #9fb0ba; font-size: 10px; letter-spacing: .18em; text-align: center; }
 .unlock { position: fixed; top: 27%; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #efc18a; color: #172c42; }
 .no-script { position: fixed; top: 42%; left: 10%; right: 10%; text-align: center; }
 @media (max-width: 600px) {
