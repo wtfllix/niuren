@@ -90,6 +90,23 @@ try {
       expect(phrases[1].time - phrases[0].time).toBeGreaterThan(phrases[0].duration / 1.05 * 1000);
       console.log("PASS real recordings finish and switch without repeating");
     }
+    await page.locator("#voice").click();
+    await expect(page.locator("#voiceMenu")).toBeVisible();
+    await expect(page.locator("#voiceMenu button")).toHaveCount(expectedDurations.length + 1);
+    await page.locator("#voiceMenu button", { hasText: "短版" }).click();
+    await expect(page.locator("#voice")).toHaveText("短版");
+    await expect(page.locator("#voiceMenu")).toBeHidden();
+    await expect.poll(async () => (await inspectAudio(page)).duration).toBeGreaterThan(8.1);
+    expect((await inspectAudio(page)).duration).toBeLessThan(8.4);
+    expect(await page.evaluate(() => localStorage.getItem("niuren-swing-voice-v1"))).toBe("1");
+    const pinnedStarts = await page.evaluate(() => window.__swingTestAudio.starts.length);
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => window.__swingTestAudio.starts.length)).toBe(pinnedStarts);
+    await page.locator("#voice").click();
+    await page.locator("#voiceMenu button", { hasText: "随机播放" }).click();
+    await expect(page.locator("#voice")).toHaveText("随机");
+    expect(await page.evaluate(() => localStorage.getItem("niuren-swing-voice-v1"))).toBe("-1");
+    console.log("PASS fixed voice keeps one phrase and returns to random");
     await page.locator("#sound").click();
     await expect(page.locator("#sound")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => (await inspectAudio(page)).rms).toBeLessThan(.0001);

@@ -111,3 +111,67 @@ describe("swing voice playlist", () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("fixed voice playback", () => {
+  it("keeps one pinned phrase looping instead of rotating", async () => {
+    const { voice } = prepare(3);
+    voice.unlock(); await voice.loading;
+    voice.setPinned(1);
+    voice.update(2.3, true);
+    expect(voice.source.buffer.duration).toBe(2);
+    expect(voice.source.loop).toBe(true);
+    voice.source.onended();
+    expect(voice.source.buffer.duration).toBe(2);
+  });
+
+  it("switches to the pinned phrase as soon as it is chosen", async () => {
+    const { voice } = prepare(3);
+    voice.unlock(); await voice.loading; voice.update(2.3, true);
+    const previous = voice.source;
+    voice.setPinned(2);
+    expect(previous.stop).toHaveBeenCalledTimes(1);
+    expect(voice.source.buffer.duration).toBe(3);
+    expect(voice.source.loop).toBe(true);
+  });
+
+  it("keeps the current phrase when a new gesture starts while pinned", async () => {
+    const { voice } = prepare(3);
+    voice.unlock(); await voice.loading; voice.update(2.3, true);
+    voice.setPinned(0);
+    const pinnedSource = voice.source;
+    voice.trigger();
+    expect(voice.source).toBe(pinnedSource);
+    expect(pinnedSource.stop).not.toHaveBeenCalled();
+  });
+
+  it("returns to the rotating playlist when unpinned", async () => {
+    const { voice } = prepare(3);
+    voice.unlock(); await voice.loading;
+    voice.setPinned(2);
+    voice.update(2.3, true);
+    voice.setPinned(-1);
+    expect(voice.source.loop).toBe(false);
+    // lastIndex stays on the previously pinned clip, so rotation skips it once.
+    expect([1, 2]).toContain(voice.source.buffer.duration);
+  });
+
+  it("applies a choice made before the audio context exists", async () => {
+    const { voice } = prepare(3);
+    voice.setPinned(2);
+    voice.unlock(); await voice.loading;
+    voice.update(2.3, true);
+    expect(voice.source.buffer.duration).toBe(3);
+    expect(voice.source.loop).toBe(true);
+  });
+
+  it("falls back to a decoded phrase when the pinned one failed", async () => {
+    const { voice, error } = prepare(2);
+    AudioContextStub.outcomes[1] = new Error("Bad recording");
+    voice.unlock(); await voice.loading;
+    voice.setPinned(1);
+    voice.update(2.3, true);
+    expect(voice.source.buffer.duration).toBe(1);
+    expect(voice.source.loop).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+  });
+});

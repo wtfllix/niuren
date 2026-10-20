@@ -21,6 +21,15 @@ button:hover { background: rgb(42 62 84 / 90%); }
 button:focus-visible, a:focus-visible { outline: 3px solid #ffd794; outline-offset: 5px; }
 .sound { font-size: 12px; min-height: 40px; padding: 0 16px; }
 .sound[aria-pressed="true"] { color: #c7cdd2; }
+.sound-controls { position: relative; display: flex; align-items: flex-start; gap: 8px; }
+.sound-controls { pointer-events: none; }
+.sound-controls button { pointer-events: auto; }
+#voice { max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-menu { position: absolute; top: calc(100% + 9px); right: 0; z-index: 20; display: grid; gap: 3px; width: 218px; padding: 9px; border: 1px solid rgb(242 231 211 / 22%); border-radius: 18px; background: rgb(11 27 47 / 94%); box-shadow: 0 18px 42px rgb(3 10 22 / 55%); pointer-events: auto; }
+.voice-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 38px; padding: 0 11px; border: 1px solid transparent; border-radius: 12px; background: transparent; font-size: 13px; text-align: left; }
+.voice-menu button:hover { background: rgb(255 255 255 / 9%); }
+.voice-menu button[aria-checked="true"] { border-color: #efc18a; color: #ffe0ab; }
+.voice-menu small { color: #c6d0d5; font-size: 10px; white-space: nowrap; }
 .invitation { position: fixed; left: 20px; right: 20px; top: 64%; margin: 0; text-align: center; font-size: 17px; letter-spacing: .12em; pointer-events: none; text-shadow: 0 2px 12px #102444; transition: opacity .5s; }
 .invitation span { display: block; margin-top: 10px; font-size: 11px; letter-spacing: .06em; color: #d1dbe0; }
 .invitation.dismissed { opacity: 0; }

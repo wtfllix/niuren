@@ -12,6 +12,7 @@ export class Voice {
     this.lastIndex = -1;
     this.speed = 0;
     this.enabled = false;
+    this.pinned = -1;
   }
 
   unlock() {
@@ -53,7 +54,18 @@ export class Voice {
 
   trigger() {
     // A new swing gesture chooses a new phrase; speed changes keep it intact.
+    if (this.pinned >= 0) return;
     if (recordings.length > 1) this.stop();
+  }
+
+  setPinned(index) {
+    const next = Number.isInteger(index) && index >= 0 && index < recordings.length ? index : -1;
+    if (next === this.pinned) return;
+    this.pinned = next;
+    if (next >= 0) this.lastIndex = next;
+    // Restart on the chosen phrase right away instead of waiting for the clip to end.
+    this.stop();
+    if (this.context?.state === "running") this.update(this.speed, this.enabled);
   }
 
   update(speed, enabled) {
@@ -65,11 +77,16 @@ export class Voice {
     const rate = Math.max(.7, Math.min(2, speed / 2.3));
     if (audible && !this.source) {
       const available = this.buffers.map((buffer, index) => buffer ? index : -1).filter((index) => index >= 0);
-      const candidates = available.length > 1 ? available.filter((index) => index !== this.lastIndex) : available;
-      this.lastIndex = candidates[Math.floor(Math.random() * candidates.length)];
+      const pinnedIndex = this.pinned >= 0 && available.includes(this.pinned) ? this.pinned : -1;
+      let index = pinnedIndex;
+      if (index < 0) {
+        const candidates = available.length > 1 ? available.filter((candidate) => candidate !== this.lastIndex) : available;
+        index = candidates[Math.floor(Math.random() * candidates.length)];
+      }
+      this.lastIndex = index;
       const source = this.context.createBufferSource();
-      source.buffer = this.buffers[this.lastIndex];
-      source.loop = recordings.length === 1;
+      source.buffer = this.buffers[index];
+      source.loop = pinnedIndex >= 0 || recordings.length === 1;
       source.playbackRate.value = rate;
       source.connect(this.volume);
       source.onended = () => {

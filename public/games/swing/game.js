@@ -1,16 +1,24 @@
 import { Swing, limit } from "./physics.js";
 import { Voice } from "./audio.js";
+import { recordings } from "./recordings.js";
 
 const canvas = document.querySelector("#playfield");
 const painter = canvas.getContext("2d");
-const controls = Object.fromEntries(["sound", "automatic", "motion", "pause", "unlock", "status", "turns", "speed", "invitation"].map((id) => [id, document.getElementById(id)]));
+const controls = Object.fromEntries(["voice", "sound", "automatic", "motion", "pause", "unlock", "status", "turns", "speed", "invitation"].map((id) => [id, document.getElementById(id)]));
 const simulation = new Swing(innerWidth, innerHeight);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const portrait = new Image();
 portrait.src = "./assets/portrait-ed6afb067a.webp";
 const storageKey = "niuren-swing-turns-v1";
+const voiceStorageKey = "niuren-swing-voice-v1";
 let turns = 0;
 try { turns = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, Math.floor(Number(localStorage.getItem(storageKey)) || 0))); } catch { /* Storage is optional. */ }
+let pinned = -1;
+try {
+  const stored = localStorage.getItem(voiceStorageKey);
+  const index = stored === null ? -1 : Math.trunc(Number(stored));
+  if (Number.isInteger(index) && index >= -1 && index < recordings.length) pinned = index;
+} catch { /* Storage is optional. */ }
 let mode = "idle";
 let paused = false;
 let pointerId = null;
@@ -31,6 +39,42 @@ let errorMessage = "";
 const motionForce = { x: 0, y: 0 };
 const trail = [];
 const voice = new Voice((message) => { errorMessage = message; updateControls(); });
+voice.setPinned(pinned);
+
+const voiceMenu = document.getElementById("voiceMenu");
+const voiceOptions = [
+  { index: -1, name: "随机播放", hint: "每句换一条" },
+  ...recordings.map((recording, index) => ({ index, name: recording.name, hint: "循环播放" })),
+];
+const voiceButtons = voiceOptions.map((option) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("role", "menuitemradio");
+  const label = document.createElement("span");
+  label.textContent = option.name;
+  const hint = document.createElement("small");
+  hint.textContent = option.hint;
+  button.append(label, hint);
+  button.addEventListener("click", () => chooseVoice(option.index));
+  voiceMenu.append(button);
+  return button;
+});
+
+function setVoiceMenu(open) {
+  controls.voice.setAttribute("aria-expanded", String(open));
+  voiceMenu.hidden = !open;
+  if (open) voiceButtons[Math.max(0, voiceOptions.findIndex((option) => option.index === pinned))]?.focus();
+}
+
+function chooseVoice(index) {
+  pinned = Number.isInteger(index) && index >= 0 && index < recordings.length ? index : -1;
+  voice.setPinned(pinned);
+  try { localStorage.setItem(voiceStorageKey, String(pinned)); } catch { /* Storage is optional. */ }
+  setVoiceMenu(false);
+  updateControls();
+  controls.voice.focus();
+  play();
+}
 
 function updateControls() {
   controls.turns.textContent = turns.toLocaleString("zh-CN");
@@ -42,6 +86,13 @@ function updateControls() {
   controls.pause.setAttribute("aria-pressed", String(paused));
   controls.sound.textContent = voice.muted ? "已静音" : "声音开";
   controls.sound.setAttribute("aria-pressed", String(voice.muted));
+  const pinnedRecording = pinned >= 0 ? recordings[pinned] : null;
+  controls.voice.textContent = pinnedRecording ? pinnedRecording.short : "随机";
+  controls.voice.setAttribute("aria-pressed", String(pinned >= 0));
+  const voiceDescription = pinnedRecording ? `固定播放：${pinnedRecording.name}，点击更换` : "声音随机播放，点击选择固定一条";
+  controls.voice.title = voiceDescription;
+  controls.voice.setAttribute("aria-label", voiceDescription);
+  voiceButtons.forEach((button, position) => button.setAttribute("aria-checked", String(voiceOptions[position].index === pinned)));
   controls.status.textContent = errorMessage || (paused ? "歇一会儿，点「继续」再玩" : mode === "auto" ? "自动体验中 · 不计入个人圈数" : mode === "motion" ? "握稳手机，轻轻画圈 · 体感甩动也计数" : "手动甩动才计数 · 记录保存在这台设备");
 }
 
@@ -210,6 +261,17 @@ controls.sound.addEventListener("click", () => {
   voice.muted = !voice.muted;
   if (voice.muted) voice.stop(); else voice.unlock();
   updateControls(); play();
+});
+controls.voice.addEventListener("click", () => setVoiceMenu(voiceMenu.hidden));
+voiceMenu.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  setVoiceMenu(false);
+  controls.voice.focus();
+});
+document.addEventListener("pointerdown", (event) => {
+  if (voiceMenu.hidden || voiceMenu.contains(event.target) || controls.voice.contains(event.target)) return;
+  setVoiceMenu(false);
 });
 controls.unlock.addEventListener("click", () => { voice.unlock(); play(); });
 

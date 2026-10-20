@@ -20,7 +20,11 @@
   <header>
     <a class="back" href="/" aria-label="返回牛棚首页">← <span>回牛棚</span></a>
     <div class="heading"><p>牛棚 · 牛知了</p><h1>甩起来<span>。</span></h1></div>
-    <button id="sound" class="sound" aria-pressed="false" title="切换声音">声音开</button>
+    <div class="sound-controls">
+      <button id="voice" class="sound" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-controls="voiceMenu" title="声音随机播放，点击选择固定一条">随机</button>
+      <button id="sound" class="sound" aria-pressed="false" title="切换声音">声音开</button>
+      <div class="voice-menu" id="voiceMenu" role="menu" aria-label="选择固定播放的人声" hidden></div>
+    </div>
   </header>
   <main>
     <p class="invitation" id="invitation">按住画圈，听它叫起来<span>也可以点下方「自动甩」试试看</span></p>
