@@ -25,7 +25,7 @@ export class Swing {
   }
 
   demonstrate(phase, revolutions) {
-    // A steady demonstration orbit; seed Verlet velocity for a natural release.
+    // Follow the automatic orbit; seed Verlet velocity for a natural release.
     const orbit = Math.min(this.width * .025, 18);
     const radius = this.length + orbit;
     const center = { x: this.width / 2, y: this.height * .40 };

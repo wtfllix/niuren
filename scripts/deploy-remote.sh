@@ -98,6 +98,9 @@ rsync -avh -e "$rsync_ssh" \
   "$root_dir/compose.yaml" "$deploy_target:$remote_dir/compose.yaml"
 rsync -avh -e "$rsync_ssh" \
   "$root_dir/deploy/" "$deploy_target:$remote_dir/deploy/"
+ssh "${ssh_options[@]}" "$deploy_target" install -d "$remote_dir/scripts/sql/event-stickers"
+rsync -avh -e "$rsync_ssh" \
+  "$root_dir/scripts/sql/event-stickers/" "$deploy_target:$remote_dir/scripts/sql/event-stickers/"
 rsync -avh --exclude='.gitkeep' -e "$rsync_ssh" \
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
 if [[ "$voice_release" == "true" ]]; then
@@ -682,6 +685,8 @@ if [[ "$note_rewards_schema_ready" != "true" && "$note_rewards_schema_ready" != 
   note_rewards_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$note_rewards_schema_query" </dev/null)"
   [[ "$note_rewards_schema_ready" == "true" || "$note_rewards_schema_ready" == "t" ]] || { echo "039 便利贴奖励迁移校验失败。" >&2; exit 1; }
 fi
+bash deploy/backfill-event-stickers.sh "$short_sha"
+
 # Preserve the deployed domain/certificate configuration; install only new rules.
 python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-announcement-image-locations.py "$remote_dir" "$short_sha"

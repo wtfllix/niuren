@@ -3,6 +3,9 @@
 -- Rule: same event, logged-in account, rating exists, and at least one approved comment.
 BEGIN;
 
+-- Serialize with interaction writes and account merges, bans and deletion.
+SELECT pg_advisory_xact_lock(731126, 11);
+
 WITH sticker(event_id) AS (
   VALUES
     ('event_mtenmsde'),

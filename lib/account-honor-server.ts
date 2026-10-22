@@ -58,7 +58,7 @@ export function buildUserHonorCollection(
         requirements: eventActivity
           ? [
               { label: "行程评分", done: eventActivity.rated },
-              { label: "行程留言", done: eventActivity.commented },
+              { label: "留言审核通过", done: eventActivity.commented },
             ]
           : undefined,
       };

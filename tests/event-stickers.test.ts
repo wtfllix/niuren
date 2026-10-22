@@ -36,7 +36,7 @@ describe("event sticker definitions", () => {
     expect(sticker?.owned).toBe(false);
     expect(sticker?.requirements).toEqual([
       { label: "行程评分", done: true },
-      { label: "行程留言", done: false },
+      { label: "留言审核通过", done: false },
     ]);
   });
 
@@ -55,7 +55,7 @@ describe("event sticker definitions", () => {
     const sticker = collection.find((honor) => honor.id === eventId);
     expect(sticker?.requirements).toEqual([
       { label: "行程评分", done: false },
-      { label: "行程留言", done: false },
+      { label: "留言审核通过", done: false },
     ]);
   });
 });

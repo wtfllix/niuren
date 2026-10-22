@@ -13,6 +13,19 @@ export class Voice {
     this.speed = 0;
     this.enabled = false;
     this.pinned = -1;
+    this.playedSeconds = 0;
+    this.playbackAt = 0;
+    this.phraseGeneration = 0;
+  }
+
+  get caption() {
+    if (!this.source || !this.enabled || this.muted || this.speed <= .65) return null;
+    const captions = recordings[this.lastIndex]?.captions;
+    if (!captions?.length) return null;
+    const duration = this.source.buffer.duration;
+    const cycle = Math.floor(this.playedSeconds / duration);
+    const index = Math.min(captions.length - 1, Math.floor(this.playedSeconds % duration / duration * captions.length));
+    return { key: `${this.phraseGeneration}:${cycle}:${index}`, text: captions[index] };
   }
 
   unlock() {
@@ -39,7 +52,10 @@ export class Voice {
           const buffer = await context.decodeAudioData(data.buffer);
           if (this.context === context && buffer.duration > 0) this.buffers[index] = buffer;
         })).then(() => {
-          if (this.context === context && !this.buffers.some(Boolean)) this.fail();
+          if (this.context === context) {
+            this.loading = null;
+            if (!this.buffers.some(Boolean)) this.fail();
+          }
         });
       }
       // Call resume inside the gesture, before waiting for recording decoding.
@@ -71,9 +87,11 @@ export class Voice {
   update(speed, enabled) {
     this.speed = speed;
     this.enabled = enabled;
-    if (!this.context || !this.buffers.some(Boolean) || this.context.state !== "running") return;
+    if (!this.context || this.loading || !this.buffers.some(Boolean) || this.context.state !== "running") return;
     const audible = enabled && !this.muted && speed > .65;
     const time = this.context.currentTime;
+    if (this.source) this.playedSeconds += Math.max(0, time - this.playbackAt) * this.source.playbackRate.value;
+    this.playbackAt = time;
     const rate = Math.max(.7, Math.min(2, speed / 2.3));
     if (audible && !this.source) {
       const available = this.buffers.map((buffer, index) => buffer ? index : -1).filter((index) => index >= 0);
@@ -96,6 +114,8 @@ export class Voice {
         this.update(this.speed, this.enabled);
       };
       this.source = source;
+      this.playedSeconds = 0;
+      this.phraseGeneration++;
       source.start();
     }
     this.volume.gain.setTargetAtTime(audible ? Math.min(.8, (speed - .65) * .55) : 0, time, .06);

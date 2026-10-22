@@ -1,4 +1,5 @@
 import { Swing, limit } from "./physics.js";
+import { AutomaticSwing } from "./automatic.js";
 import { Voice } from "./audio.js";
 import { recordings } from "./recordings.js";
 
@@ -6,6 +7,7 @@ const canvas = document.querySelector("#playfield");
 const painter = canvas.getContext("2d");
 const controls = Object.fromEntries(["voice", "sound", "automatic", "motion", "pause", "unlock", "status", "turns", "speed", "invitation"].map((id) => [id, document.getElementById(id)]));
 const simulation = new Swing(innerWidth, innerHeight);
+const automatic = new AutomaticSwing();
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const portrait = new Image();
 portrait.src = "./assets/portrait-ed6afb067a.webp";
@@ -22,7 +24,6 @@ try {
 let mode = "idle";
 let paused = false;
 let pointerId = null;
-let phase = 0;
 let manualDistance = 0;
 let pixelRatio = 1;
 let frameId = 0;
@@ -38,6 +39,11 @@ let motionBase = null;
 let errorMessage = "";
 const motionForce = { x: 0, y: 0 };
 const trail = [];
+const ripples = [];
+const floatingTexts = [];
+let rippleIn = 0;
+let captionIn = 0;
+let lastCaptionKey = "";
 const voice = new Voice((message) => { errorMessage = message; updateControls(); });
 voice.setPinned(pinned);
 
@@ -107,6 +113,7 @@ function changeMode(next) {
   clearTimeout(motionTimeout);
   window.removeEventListener("devicemotion", onMotion);
   mode = next;
+  if (mode === "auto") automatic.reset(simulation.angle);
   manualDistance = 0;
   motionBase = null;
   motionForce.x = motionForce.y = 0;
@@ -132,19 +139,100 @@ function resize() {
   simulation.resize(width, height);
   manualDistance = 0;
   trail.length = 0;
+  ripples.length = 0;
+  floatingTexts.length = 0;
+  rippleIn = 0;
+  captionIn = 0;
+  lastCaptionKey = "";
   play();
 }
 
-function draw(time) {
+function drawRipples(dt) {
+  if (reducedMotion) return;
+  const { ball, radius, speed } = simulation;
+  for (let index = ripples.length - 1; index >= 0; index--) {
+    ripples[index].age += dt;
+    if (ripples[index].age >= 1.25) ripples.splice(index, 1);
+  }
+  if (speed > .75 && dt > 0) {
+    rippleIn -= dt;
+    if (rippleIn <= 0) {
+      const energy = limit((speed - .75) / 3.85, 0, 1);
+      ripples.push({ x: ball.x, y: ball.y, radius, age: 0, energy });
+      rippleIn = .27 - energy * .13;
+    }
+  } else if (speed <= .75) rippleIn = 0;
+
+  painter.save();
+  // Each wave stays where it was released while the portrait moves onward.
+  for (const ripple of ripples) {
+    const progress = ripple.age / 1.25;
+    const spread = ripple.radius * (2.3 + ripple.energy * 2.4);
+    const alpha = (.33 + ripple.energy * .12) * Math.pow(1 - progress, 1.25);
+    painter.strokeStyle = `rgba(255,218,151,${alpha})`;
+    painter.lineWidth = 1.15 * (1 - progress * .45);
+    painter.beginPath();
+    painter.arc(ripple.x, ripple.y, ripple.radius + 3 + progress * spread, 0, Math.PI * 2);
+    painter.stroke();
+  }
+  painter.restore();
+}
+
+function drawCaptions(dt) {
+  if (reducedMotion) return;
+  for (let index = floatingTexts.length - 1; index >= 0; index--) {
+    floatingTexts[index].age += dt;
+    if (floatingTexts[index].age >= 1.5) floatingTexts.splice(index, 1);
+  }
+  const caption = dt > 0 ? voice.caption : null;
+  captionIn = Math.max(0, captionIn - dt);
+  if (caption && (caption.key !== lastCaptionKey || captionIn <= 0)) {
+    lastCaptionKey = caption.key;
+    const energy = limit((simulation.speed - .75) / 3.85, 0, 1);
+    captionIn = .48 - energy * .26;
+    floatingTexts.push({
+      text: caption.text, age: 0, x: simulation.ball.x,
+      y: simulation.ball.y - simulation.radius - 12,
+      size: 19 + energy * 13, drift: (Math.random() - .5) * 48,
+      tilt: (Math.random() - .5) * .3,
+    });
+    if (floatingTexts.length > 6) floatingTexts.shift();
+  }
+  painter.save();
+  painter.textAlign = "center";
+  painter.textBaseline = "middle";
+  for (const phrase of floatingTexts) {
+    const progress = phrase.age / 1.5;
+    const alpha = Math.min(1, phrase.age / .08) * Math.pow(1 - progress, .8);
+    painter.font = `700 ${phrase.size}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
+    const width = Math.min(painter.measureText(phrase.text).width, simulation.width - 48);
+    const margin = width / 2 + 20;
+    painter.save();
+    painter.translate(
+      limit(phrase.x + phrase.drift * progress, margin, simulation.width - margin),
+      Math.max(phrase.size, phrase.y - progress * 64),
+    );
+    painter.rotate(phrase.tilt);
+    painter.fillStyle = `rgba(255,170,101,${alpha})`;
+    painter.shadowColor = `rgba(255,133,65,${alpha * .4})`;
+    painter.shadowBlur = 9;
+    painter.fillText(phrase.text, 0, 0, simulation.width - 48);
+    painter.restore();
+  }
+  painter.restore();
+}
+
+function draw(dt) {
   const { anchor, ball, radius, speed } = simulation;
   painter.clearRect(0, 0, simulation.width, simulation.height);
+  drawRipples(paused ? 0 : dt);
   if (!reducedMotion && speed > .7) {
     trail.push({ ...ball });
-    if (trail.length > 14) trail.shift();
+    if (trail.length > 20) trail.shift();
     trail.forEach((point, index) => {
       painter.beginPath();
       painter.fillStyle = `rgba(255,211,151,${index / trail.length * .24})`;
-      painter.arc(point.x, point.y, 1 + index / trail.length * 2, 0, Math.PI * 2);
+      painter.arc(point.x, point.y, 1 + index / trail.length * 3, 0, Math.PI * 2);
       painter.fill();
     });
   } else trail.length = 0;
@@ -183,12 +271,7 @@ function draw(time) {
     painter.drawImage(portrait, inset, inset, portrait.naturalWidth - inset * 2, portrait.naturalHeight - inset * 2, -radius, -radius, radius * 2, radius * 2);
   }
   painter.restore();
-  if (!reducedMotion && speed > 1) {
-    const pulse = (time / 900) % 1;
-    painter.strokeStyle = `rgba(255,220,161,${(1 - pulse) * .3})`;
-    painter.lineWidth = 1;
-    painter.beginPath(); painter.arc(ball.x, ball.y, radius + 8 + pulse * 27, 0, Math.PI * 2); painter.stroke();
-  }
+  drawCaptions(paused ? 0 : dt);
 }
 
 function frame(time) {
@@ -197,8 +280,8 @@ function frame(time) {
   previousTime = time;
   if (!paused && dt > 0) {
     if (mode === "auto") {
-      phase += dt * Math.PI * 2 * 2.25;
-      simulation.demonstrate(phase, 2.25);
+      automatic.step(dt);
+      simulation.demonstrate(automatic.phase, automatic.speed);
     }
     if (mode === "motion") {
       if (receivedMotion && time - lastMotionAt > 3000) {
@@ -220,7 +303,7 @@ function frame(time) {
     }
     voice.update(simulation.speed, true);
   }
-  draw(time);
+  draw(dt);
   if (time - hudAt > 150) {
     hudAt = time;
     controls.speed.textContent = paused ? "0.0" : simulation.speed.toFixed(1);

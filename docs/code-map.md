@@ -40,7 +40,7 @@
 | 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
 | 上海冠军赛淘汰赛竞猜 | `app/games/shanghai-2026-playoffs/page.tsx` | `components/shanghai-playoff-prediction.tsx`, `components/shanghai-prediction-shared.tsx`; `lib/shanghai-playoff-bracket.ts`, `lib/shanghai-playoff-server.ts` |
 | 盲排小游戏 | `app/games/blind/page.tsx` | `components/blind-ranking-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
-| 欺负一头牛 / 牛棚夏夜小游戏 | `/games/swing` -> `public/games/swing/index.html` | 独立全屏静态页；`game.js` 交互与绘制、`physics.js` 绳约束、`audio.js` 人声；`style.css` 界面；`assets/` 横竖背景、首页头像衍生图和用户录音数据。跳转在 `next.config.ts`；来源说明 `docs/SWING_GAME.md` |
+| 欺负一头牛 / 牛棚夏夜小游戏 | `/games/swing` -> `public/games/swing/index.html` | 独立全屏静态页；`game.js` 交互与绘制、`automatic.js` 自动甩随机变速、`physics.js` 绳约束、`audio.js` 人声；`style.css` 界面；`assets/` 横竖背景、首页头像衍生图和用户录音数据。跳转在 `next.config.ts`；来源说明 `docs/SWING_GAME.md` |
 | 赛程/淘汰赛小游戏 | `app/games/bracket/page.tsx` | `components/bracket-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
 | 隐私页 | `app/privacy/page.tsx` | 页面自身；`lib/copy.ts` |
@@ -116,7 +116,7 @@ Server / business logic:
 - `lib/account-checkin-server.ts`: 每日打卡和连续/累计天数。
 - `lib/account-live-checkin-token-server.ts`: 直播联动码生成、轮换、撤销及有效用户解析。
 - `lib/account-honor-server.ts`, `lib/account-honors.ts`: 荣誉解锁、展示和荣誉定义。活动纪念贴纸以 `event_*` 为荣誉 ID，一一对应 `content/timeline-events.json`，素材在 `public/images/account/honors/events/<eventId>.webp`；未发放时公开显示为未解锁，展示仍受 8 个槽位限制。
-- `lib/event-sticker-server.ts`: 活动贴纸资格与授予。同一 event 的登录账号评分 + 审核通过留言才算完成；评分提交、单条/批量审核和匿名合并时授予，账号接口读取两步进度；历史补发在 `scripts/sql/event-stickers/`。
+- `lib/event-sticker-server.ts`: 活动贴纸资格与授予。同一 event 的登录账号评分 + 审核通过留言才算完成；评分提交、单条/批量审核和匿名合并时授予，账号接口读取两步进度；历史补发在 `scripts/sql/event-stickers/`，标准发布同步 SQL 后调用 `deploy/backfill-event-stickers.sh`，在 Web 切换前预览、验证备份并幂等补发。
 - `lib/account-resident-status.ts`, `lib/account-resident-status-server.ts`, `lib/account-residences.ts`: 居民身份和牛棚住址。
 
 Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`, `026-account-live-checkin.sql`。

@@ -37,6 +37,60 @@ beforeEach(() => vi.stubGlobal("window", { AudioContext: AudioContextStub }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("swing voice playlist", () => {
+  it("waits for a saved fixed voice to finish decoding before starting playback", async () => {
+    const { voice } = prepare(2);
+    let finishDecoding;
+    AudioContextStub.outcomes[0] = new Promise((resolve) => { finishDecoding = resolve; });
+    voice.setPinned(0);
+    voice.unlock();
+    await Promise.resolve(); await Promise.resolve();
+    voice.update(2.3, true);
+    expect(voice.source).toBeNull();
+    finishDecoding({ duration: 1 });
+    await voice.loading;
+    voice.update(2.3, true);
+    expect(voice.source.buffer.duration).toBe(1);
+    expect(voice.source.loop).toBe(true);
+  });
+
+  it("advances user captions with variable playback speed and repeats them on a loop", async () => {
+    const { voice } = prepare(1);
+    clips[0].captions = ["我下了", "我受不了了"];
+    voice.unlock(); await voice.loading;
+    voice.update(2.3, true);
+    const first = voice.caption;
+    expect(first.text).toBe("我下了");
+    voice.context.currentTime = .2;
+    voice.update(4.6, true);
+    expect(voice.caption.text).toBe("我下了");
+    voice.context.currentTime = .4;
+    voice.update(4.6, true);
+    expect(voice.caption.text).toBe("我受不了了");
+    voice.context.currentTime = .65;
+    voice.update(4.6, true);
+    expect(voice.caption.text).toBe("我下了");
+    expect(voice.caption.key).not.toBe(first.key);
+    voice.muted = true;
+    expect(voice.caption).toBeNull();
+    voice.muted = false;
+    voice.suspend();
+    expect(voice.caption).toBeNull();
+  });
+
+  it("resets captions to the selected recording when switching fixed voices", async () => {
+    const { voice } = prepare(2);
+    clips[0].captions = ["我下了", "我受不了了"];
+    clips[1].captions = ["太狂咯", "I got ring", "下游戏"];
+    voice.setPinned(0);
+    voice.unlock(); await voice.loading;
+    voice.update(2.3, true);
+    voice.context.currentTime = .7;
+    voice.update(2.3, true);
+    expect(voice.caption.text).toBe("我受不了了");
+    voice.setPinned(1);
+    expect(voice.caption.text).toBe("太狂咯");
+  });
+
   it("waits for each clip to end and never repeats consecutive clips", async () => {
     const { voice } = prepare(3);
     voice.unlock(); await voice.loading;

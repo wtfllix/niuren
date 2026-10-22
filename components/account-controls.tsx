@@ -535,7 +535,7 @@ export function AccountPanel() {
                 setPermitSaveError("");
               }}><Shuffle size={15} aria-hidden="true" />换一个</button>
             </div>
-            <small>{mapAddress ? `可使用地图页填写的地址（${mapAddress}），或选择一个硬编码的牛棚住址。` : "尚未在牛棚地图填写地址，可选择一个硬编码的牛棚住址。"}</small>
+            <small>{mapAddress ? `可使用地图页填写的地址（${mapAddress}），或选择一个预设牛棚住址。` : "尚未在牛棚地图填写地址，可选择一个预设牛棚住址。"}</small>
           </section>
           {residentStatus && <section className="account-permit-resident-status" aria-labelledby="account-permit-resident-status-title">
             <header><div><strong id="account-permit-resident-status-title">居民身份</strong></div><span>累计签到 {residentStatus.totalCheckinDays} 天</span></header>

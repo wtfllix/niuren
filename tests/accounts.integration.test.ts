@@ -1002,7 +1002,7 @@ describe("event sticker acquisition with PostgreSQL", () => {
     const locked = profile.honors.collection.find((honor: { id: string }) => honor.id === "event_mtengzhh");
     expect(locked.requirements).toEqual([
       { label: "行程评分", done: false },
-      { label: "行程留言", done: false },
+      { label: "留言审核通过", done: false },
     ]);
   });
 
@@ -1055,23 +1055,33 @@ describe("event sticker approval paths with PostgreSQL", () => {
 
   it("backfills existing eligible accounts with the preview/apply scripts", async () => {
     const account = await login("event-sticker-backfill@example.com");
+    const pending = await login("event-sticker-backfill-pending@example.com");
+    const banned = await login("event-sticker-backfill-banned@example.com");
     const eventId = "event_demo_002";
     await pool.query("INSERT INTO event_ratings (event_id,device_id_hash,score) VALUES ($1,$2,4)", [eventId, account.hash]);
     await pool.query("INSERT INTO event_comments (event_id,device_id_hash,content,status,reviewed_at) VALUES ($1,$2,'历史留言','approved',NOW())", [eventId, account.hash]);
+    for (const [member, status] of [[pending, "pending"], [banned, "approved"]] as const) {
+      await pool.query("INSERT INTO event_ratings (event_id,device_id_hash,score) VALUES ($1,$2,4)", [eventId, member.hash]);
+      await pool.query("INSERT INTO event_comments (event_id,device_id_hash,content,status) VALUES ($1,$2,'历史留言',$3)", [eventId, member.hash, status]);
+    }
+    await pool.query("UPDATE auth_users SET banned=true WHERE id=$1", [banned.session.user.id]);
 
     const preview = await pool.query<{ event_id: string; new_grants: string | number }>(
       await readFile("scripts/sql/event-stickers/10-preview.sql", "utf8"),
     );
     const row = preview.rows.find((entry) => entry.event_id === eventId);
-    expect(Number(row?.new_grants ?? 0)).toBeGreaterThanOrEqual(1);
+    expect(Number(row?.new_grants ?? 0)).toBe(1);
 
     const applySql = await readFile("scripts/sql/event-stickers/20-apply.sql", "utf8");
     await pool.query(applySql);
-    const first = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    const first = await pool.query("SELECT unlocked_at, source, metadata FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
     expect(first.rowCount).toBe(1);
     await pool.query(applySql);
-    const second = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    const second = await pool.query("SELECT unlocked_at, source, metadata FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
     expect(second.rowCount).toBe(1);
+    expect(second.rows).toEqual(first.rows);
+    const ineligible = await pool.query("SELECT 1 FROM user_honors WHERE user_id=ANY($1::text[]) AND honor_id=$2", [[pending.session.user.id, banned.session.user.id], eventId]);
+    expect(ineligible.rowCount).toBe(0);
   });
 
   it("grants when event comments are approved in a bulk moderation action", async () => {

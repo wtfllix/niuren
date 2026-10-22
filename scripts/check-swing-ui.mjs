@@ -85,11 +85,22 @@ try {
     expect(audio.rate).toBeGreaterThanOrEqual(.7);
     expect(audio.rate).toBeLessThanOrEqual(2);
     await expect(page.locator("#turns")).toHaveText("0");
+    await expect.poll(async () => Number(await page.locator("#speed").textContent())).toBeGreaterThanOrEqual(1.2);
+    const automaticSpeeds = [];
+    await expect.poll(async () => {
+      automaticSpeeds.push(Number(await page.locator("#speed").textContent()));
+      return Math.max(...automaticSpeeds) - Math.min(...automaticSpeeds);
+    }, { timeout: 12000 }).toBeGreaterThan(.4);
+    expect(automaticSpeeds.every((speed) => speed >= 1.2 && speed <= 4.6)).toBe(true);
+    console.log(`PASS automatic speed varies (${Math.min(...automaticSpeeds)}–${Math.max(...automaticSpeeds)} turns/s)`);
+    await page.screenshot({ path: `${artifacts}/${size.name}-swinging.png`, animations: "disabled" });
+    await expect(page.locator("#turns")).toHaveText("0");
     if (!size.touch) {
       await expect.poll(() => page.evaluate(() => window.__swingTestAudio.starts.length), { timeout: 16000 }).toBeGreaterThanOrEqual(2);
       const phrases = await page.evaluate(() => window.__swingTestAudio.starts.slice(0, 2));
       expect(phrases[0].duration).not.toBeCloseTo(phrases[1].duration, 1);
-      expect(phrases[1].time - phrases[0].time).toBeGreaterThan(phrases[0].duration / 1.05 * 1000);
+      // Variable playback can reach 2x; the next clip must still wait for completion.
+      expect(phrases[1].time - phrases[0].time).toBeGreaterThan(phrases[0].duration / 2 * 1000 - 50);
       console.log("PASS real recordings finish and switch without repeating");
     }
     await page.locator("#voice").click();
