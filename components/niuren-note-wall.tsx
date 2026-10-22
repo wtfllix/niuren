@@ -97,12 +97,14 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
     void loadPage(controller.signal).then((result) => {
       setNotes(result.notes);
       setCount(result.count);
       const lastPage = Math.max(0, Math.ceil(result.count / NIUREN_NOTES_PER_PAGE) - 1);
-      if (boardPage > lastPage) setBoardPage(lastPage);
+      if (boardPage > lastPage) {
+        setBoardPage(lastPage);
+        setPageInput(String(lastPage + 1));
+      }
       setEnabled(true);
       setUsingFallback(false);
     }).catch((error: unknown) => {
@@ -113,7 +115,10 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
         setNotes(fallback);
         setCount(fallback.length);
         const lastPage = Math.max(0, Math.ceil(fallback.length / NIUREN_NOTES_PER_PAGE) - 1);
-        if (boardPage > lastPage) setBoardPage(lastPage);
+        if (boardPage > lastPage) {
+          setBoardPage(lastPage);
+          setPageInput(String(lastPage + 1));
+        }
         setUsingFallback(true);
         setMessage("");
       } else {
@@ -131,13 +136,10 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   const changePage = (page: number) => {
     if (loading || !Number.isInteger(page)) return;
     const nextPage = Math.max(0, Math.min(boardPageCount - 1, page));
+    if (nextPage !== boardPage) setLoading(true);
     setBoardPage(nextPage);
     setPageInput(String(nextPage + 1));
   };
-
-  useEffect(() => {
-    setPageInput(String(boardPage + 1));
-  }, [boardPage]);
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 761px)");
@@ -304,6 +306,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     setLoading(true);
     setMessage("");
     setBoardPage(0);
+    setPageInput("1");
   };
 
   const applyNicknameFilter = (value: string) => {
@@ -315,6 +318,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     setLoading(true);
     setMessage("");
     setBoardPage(0);
+    setPageInput("1");
   };
 
   return (
