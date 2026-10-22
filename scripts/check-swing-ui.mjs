@@ -6,7 +6,7 @@ const artifacts = "/tmp/niuren-swing-preview";
 await mkdir(artifacts, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const reports = [];
-const expectedDurations = [6.52, 8.22, 2.81, 4.50];
+const expectedDurations = [6.52, 8.22, 2.81, 4.50, 7.13];
 
 async function inspectAudio(page) {
   return page.evaluate(() => {
