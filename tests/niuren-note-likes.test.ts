@@ -104,6 +104,35 @@ describe("便利贴点赞排序", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
+  it("按页跳转使用六张分页，并在最早优先时保留置顶和稳定时间排序", async () => {
+    const rows = Array.from({ length: 7 }, (_, index) => ({
+      id: String(index + 1), nickname: "小牛", content: "牛人加油",
+      created_at: new Date("2026-08-27T12:00:00Z"), pinned_at: null,
+    }));
+    database.query.mockImplementation(async (sql: string) => (
+      sql.includes("SELECT COUNT(*) AS count FROM niuren_notes")
+        ? { rows: [{ count: "100" }] } : { rows }
+    ));
+    const result = await getNiurenNotes(undefined, "viewer", "oldest", "小牛", 12);
+    expect(result.notes).toHaveLength(6);
+    expect(result.count).toBe(100);
+    expect(result.hasMore).toBe(true);
+    const query = database.query.mock.calls.find(([sql]) => sql.includes("ORDER BY"));
+    expect(query?.[0]).toContain("note.pinned_at DESC NULLS LAST, note.created_at ASC, note.id ASC");
+    expect(query?.[0]).toContain("LIMIT $3 OFFSET $4");
+    expect(query?.[1]).toEqual(["%小牛%", "viewer", 7, 66]);
+    expect(validNiurenNoteCursor(result.nextCursor!, "oldest")).toBe(true);
+  });
+
+  it("最早优先的游标按更晚时间继续读取，并允许跨出置顶区域", async () => {
+    database.query.mockResolvedValue({ rows: [] });
+    await getNiurenNotes("p:1787911200000:1787832000000:20", undefined, "oldest");
+    const query = database.query.mock.calls.find(([sql]) => sql.includes("ORDER BY"));
+    expect(query?.[0]).toContain("note.pinned_at < $2::timestamptz");
+    expect(query?.[0]).toContain("(note.created_at, note.id) > ($3::timestamptz, $4::bigint)");
+    expect(validNiurenNoteCursor("20", "oldest")).toBe(false);
+  });
+
   it("按点赞数、时间和 ID 稳定排序并生成复合游标", async () => {
     const createdAt = new Date("2026-08-27T12:00:00.000Z");
     const rows = Array.from({ length: 21 }, (_, index) => ({

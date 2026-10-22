@@ -11,6 +11,7 @@ import {
 import {
   NIUREN_NOTE_NICKNAME_MAX_LENGTH,
   NIUREN_NOTE_SORTS,
+  NIUREN_NOTES_PER_PAGE,
   type NiurenNoteSort,
 } from "@/lib/niuren-note-types";
 import { niurenNoteSubmissionSchema } from "@/lib/niuren-note-validation";
@@ -40,12 +41,20 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "昵称搜索条件过长。" }, { status: 400 });
   }
   const cursor = request.nextUrl.searchParams.get("cursor") ?? undefined;
+  const requestedPage = request.nextUrl.searchParams.get("page");
+  const page = requestedPage === null ? undefined : Number(requestedPage);
+  if (page !== undefined && (!/^[1-9]\d*$/.test(requestedPage!) || !Number.isSafeInteger(page)
+    || page > Math.floor(Number.MAX_SAFE_INTEGER / NIUREN_NOTES_PER_PAGE) || cursor)) {
+    return NextResponse.json({ error: "页码无效。" }, { status: 400 });
+  }
   if (cursor && !validNiurenNoteCursor(cursor, sort)) {
     return NextResponse.json({ error: "分页参数无效。" }, { status: 400 });
   }
   try {
     const device = await ratingDevice(request);
-    const result = nickname
+    const result = page !== undefined
+      ? await getNiurenNotes(undefined, device.deviceHash, sort, nickname, page)
+      : nickname
       ? await getNiurenNotes(cursor, device.deviceHash, sort, nickname)
       : await getNiurenNotes(cursor, device.deviceHash, sort);
     const response = NextResponse.json({ enabled: true, ...result });

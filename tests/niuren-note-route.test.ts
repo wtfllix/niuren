@@ -80,6 +80,20 @@ describe("便利贴列表排序接口", () => {
     expect(noteServer.getNotes).not.toHaveBeenCalled();
   });
 
+  it("直接读取目标页并传递时间升序和昵称过滤", async () => {
+    const response = await GET(new NextRequest(
+      "https://niu123.net/api/v1/notes?sort=oldest&page=12&nickname=小牛",
+    ));
+    expect(response.status).toBe(200);
+    expect(noteServer.getNotes).toHaveBeenCalledWith(undefined, "d".repeat(64), "oldest", "小牛", 12);
+  });
+
+  it.each(["0", "-1", "1.5", "", "NaN", "9007199254740992", "2&cursor=20"])("拒绝无效页码或混用游标：%s", async (page) => {
+    const response = await GET(new NextRequest(`https://niu123.net/api/v1/notes?page=${page}`));
+    expect(response.status).toBe(400);
+    expect(noteServer.getNotes).not.toHaveBeenCalled();
+  });
+
   it("拒绝未知排序方式和不匹配的游标", async () => {
     const invalidSort = await GET(new NextRequest(
       "https://niu123.net/api/v1/notes?sort=popular",

@@ -9,6 +9,7 @@ import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import type { CommentStatus } from "@/lib/comment-types";
 import {
   NIUREN_NOTE_NICKNAME_MAX_LENGTH,
+  NIUREN_NOTES_PER_PAGE,
   type AdminNiurenNote,
   type NiurenNote,
   type NiurenNoteSort,
@@ -88,15 +89,15 @@ function parseLikedCursor(cursor: string): LikedCursor | null {
 }
 
 export function validNiurenNoteCursor(cursor: string, sort: NiurenNoteSort) {
-  return sort === "recent"
-    ? /^\d+$/.test(cursor) || Boolean(parseRecentCursor(cursor))
-    : Boolean(parseLikedCursor(cursor));
+  return sort === "liked"
+    ? Boolean(parseLikedCursor(cursor))
+    : (sort === "recent" && /^\d+$/.test(cursor)) || Boolean(parseRecentCursor(cursor));
 }
 
 function nextNiurenNoteCursor(row: NiurenNoteRow | undefined, sort: NiurenNoteSort) {
   if (!row) return null;
   const pinPrefix = row.pinned_at ? `p:${row.pinned_at.getTime()}:` : "u:";
-  if (sort === "recent") return `${pinPrefix}${row.created_at.getTime()}:${row.id}`;
+  if (sort !== "liked") return `${pinPrefix}${row.created_at.getTime()}:${row.id}`;
   return `${pinPrefix}${Number(row.like_count ?? 0)}:${row.created_at.getTime()}:${row.id}`;
 }
 
@@ -110,7 +111,12 @@ export async function getNiurenNotes(
   deviceHash?: string,
   sort: NiurenNoteSort = "recent",
   nickname?: string,
+  page?: number,
 ) {
+  if (page !== undefined && (!Number.isSafeInteger(page) || page < 1 || cursor)) {
+    throw new Error("便利贴分页参数无效。");
+  }
+  const pageSize = page === undefined ? NIUREN_NOTE_PAGE_SIZE : NIUREN_NOTES_PER_PAGE;
   const pool = niurenNotesEnabled() ? getDatabasePool() : null;
   if (!pool) {
     return { notes: [] as NiurenNote[], count: 0, nextCursor: null, hasMore: false };
@@ -147,6 +153,19 @@ export async function getNiurenNotes(
         parsedCursor.createdAt,
         parsedCursor.id,
       );
+    } else if (sort === "oldest") {
+      const parsedCursor = parseRecentCursor(cursor);
+      if (!parsedCursor) throw new Error("便利贴分页参数无效。");
+      filters.push(`(
+        ($1::boolean AND (
+          note.pinned_at IS NULL OR note.pinned_at < $2::timestamptz
+          OR (note.pinned_at = $2::timestamptz
+            AND (note.created_at, note.id) > ($3::timestamptz, $4::bigint))
+        ))
+        OR (NOT $1::boolean AND note.pinned_at IS NULL
+          AND (note.created_at, note.id) > ($3::timestamptz, $4::bigint))
+      )`);
+      values.push(Boolean(parsedCursor.pinnedAt), parsedCursor.pinnedAt, parsedCursor.createdAt, parsedCursor.id);
     } else {
       if (/^\d+$/.test(cursor)) {
         filters.push(
@@ -196,12 +215,19 @@ export async function getNiurenNotes(
     )`;
   }
 
-  values.push(NIUREN_NOTE_PAGE_SIZE + 1);
+  values.push(pageSize + 1);
   const limitParameter = `$${values.length}`;
+  let offsetClause = "";
+  if (page !== undefined) {
+    values.push((page - 1) * pageSize);
+    offsetClause = ` OFFSET $${values.length}`;
+  }
 
   const orderBy = sort === "liked"
     ? "note.pinned_at DESC NULLS LAST, note.like_count DESC, note.created_at DESC, note.id DESC"
-    : "note.pinned_at DESC NULLS LAST, note.created_at DESC, note.id DESC";
+    : sort === "oldest"
+      ? "note.pinned_at DESC NULLS LAST, note.created_at ASC, note.id ASC"
+      : "note.pinned_at DESC NULLS LAST, note.created_at DESC, note.id DESC";
   const countValues: string[] = [];
   let countFilter = "status = 'approved'";
   if (nicknameFilter) {
@@ -224,7 +250,7 @@ export async function getNiurenNotes(
        FROM niuren_notes AS note
        WHERE ${filters.join(" AND ")}
        ORDER BY ${orderBy}
-       LIMIT ${limitParameter}`,
+       LIMIT ${limitParameter}${offsetClause}`,
       values,
     ),
     pool.query<{ count: string | number }>(
@@ -232,8 +258,8 @@ export async function getNiurenNotes(
       countValues,
     ),
   ]);
-  const hasMore = notesResult.rows.length > NIUREN_NOTE_PAGE_SIZE;
-  const visibleRows = notesResult.rows.slice(0, NIUREN_NOTE_PAGE_SIZE);
+  const hasMore = notesResult.rows.length > pageSize;
+  const visibleRows = notesResult.rows.slice(0, pageSize);
   return {
     notes: visibleRows.map(toNiurenNote),
     count: Number(countResult.rows[0]?.count ?? 0),

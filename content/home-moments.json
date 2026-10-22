@@ -1,16 +1,16 @@
 {
   "intervalMs": 15000,
   "promotion": {
-    "id": "popmart",
+    "id": "1000",
     "enabled": true,
     "placement": "first",
-    "eyebrow": "泡泡玛特 · 三千牛棚",
-    "shortTitle": "公仔商店已上线",
-    "headline": "快来领取你的小牛崽！",
-    "description": "直播伴侣",
-    "imageSrc": "/images/home-promotions/shanghai-2026-prediction/hero-1792260285078.png",
-    "href": "/companion",
-    "actionLabel": "进入商店",
+    "eyebrow": "千牛集结 · 三千牛棚",
+    "shortTitle": "三千牛棚注册用户破千啦！",
+    "headline": "千牛集结 · 一路同行",
+    "description": "用户数破千",
+    "imageSrc": "/images/home-promotions/popmart/hero-1792672995757.png",
+    "href": "/say",
+    "actionLabel": "来留个言吧！",
     "focus": {
       "desktop": "64% 50%",
       "mobile": "68% 50%"

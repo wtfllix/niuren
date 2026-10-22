@@ -5,6 +5,7 @@ import type { InteractionReward } from "@/lib/interaction-rewards";
 import { notifyPointReward } from "@/lib/point-feedback";
 import {
   NIUREN_NOTE_MAX_LENGTH,
+  NIUREN_NOTES_PER_PAGE,
   NIUREN_NOTE_NICKNAME_MAX_LENGTH,
   type NiurenNote,
   type NiurenNoteSort,
@@ -12,8 +13,6 @@ import {
 } from "@/lib/niuren-note-types";
 
 type SubmissionResponse = { pending?: boolean; message?: string; error?: string; reward?: InteractionReward };
-
-const NOTES_PER_BOARD_PAGE = 6;
 
 function formatNoteDate(value: string) {
   const date = new Date(value);
@@ -38,7 +37,9 @@ function orderNotes(notes: NiurenNote[], sort: NiurenNoteSort) {
     if (sort === "liked" && left.likeCount !== right.likeCount) {
       return right.likeCount - left.likeCount;
     }
-    return new Date(right.createdAt).valueOf() - new Date(left.createdAt).valueOf();
+    const timeDifference = new Date(right.createdAt).valueOf() - new Date(left.createdAt).valueOf();
+    const idDifference = right.id.localeCompare(left.id, undefined, { numeric: true });
+    return (sort === "oldest" ? -1 : 1) * (timeDifference || idDifference);
   });
 }
 
@@ -59,10 +60,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   const [notes, setNotes] = useState<NiurenNote[]>([]);
   const [count, setCount] = useState(0);
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [content, setContent] = useState("");
   const [nickname, setNickname] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -77,89 +75,69 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerInviting, setComposerInviting] = useState(false);
   const [boardPage, setBoardPage] = useState(0);
-  const loadMoreAnchor = useRef<HTMLDivElement>(null);
+  const [pageInput, setPageInput] = useState("1");
   const noteList = useRef<HTMLOListElement>(null);
   const likingIdsRef = useRef(new Set<string>());
   const sortRef = useRef<NiurenNoteSort>("recent");
-  const nicknameFilterRef = useRef("");
   const nicknameSearchId = useId();
-  const displayedNotes = filterNotesByNickname(notes, nicknameFilter);
-  const boardPageCount = Math.max(1, Math.ceil(count / NOTES_PER_BOARD_PAGE));
+  const filteredNotes = filterNotesByNickname(notes, nicknameFilter);
+  const displayedNotes = usingFallback
+    ? filteredNotes.slice(boardPage * NIUREN_NOTES_PER_PAGE, (boardPage + 1) * NIUREN_NOTES_PER_PAGE)
+    : filteredNotes;
+  const boardPageCount = Math.max(1, Math.ceil(count / NIUREN_NOTES_PER_PAGE));
 
-  const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
-    const parameters = new URLSearchParams({ sort });
+  const loadPage = useCallback(async (signal?: AbortSignal) => {
+    const parameters = new URLSearchParams({ sort, page: String(boardPage + 1) });
     if (nicknameFilter) parameters.set("nickname", nicknameFilter);
-    if (cursor) parameters.set("cursor", cursor);
     const response = await fetch(`/api/v1/notes?${parameters}`, { cache: "no-store", signal });
     const result = await response.json() as NiurenNotesResponse;
     if (!response.ok || !result.enabled) throw new Error(result.error ?? "便利贴暂时无法读取。");
     return result;
-  }, [nicknameFilter, sort]);
+  }, [boardPage, nicknameFilter, sort]);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadPage(undefined, controller.signal).then((result) => {
+    setLoading(true);
+    void loadPage(controller.signal).then((result) => {
       setNotes(result.notes);
       setCount(result.count);
-      setNextCursor(result.nextCursor);
-      setHasMore(result.hasMore);
+      const lastPage = Math.max(0, Math.ceil(result.count / NIUREN_NOTES_PER_PAGE) - 1);
+      if (boardPage > lastPage) setBoardPage(lastPage);
       setEnabled(true);
       setUsingFallback(false);
     }).catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (controller.signal.aborted) return;
       setEnabled(false);
       if (fallbackNotes.length) {
         const fallback = orderNotes(filterNotesByNickname(fallbackNotes, nicknameFilter), sort);
         setNotes(fallback);
         setCount(fallback.length);
+        const lastPage = Math.max(0, Math.ceil(fallback.length / NIUREN_NOTES_PER_PAGE) - 1);
+        if (boardPage > lastPage) setBoardPage(lastPage);
         setUsingFallback(true);
         setMessage("");
       } else {
+        setNotes([]);
+        setCount(0);
+        setUsingFallback(false);
         setMessage(error instanceof Error ? error.message : "便利贴暂时无法读取。");
       }
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [fallbackNotes, loadPage, nicknameFilter, sort]);
+  }, [boardPage, fallbackNotes, loadPage, nicknameFilter, sort]);
 
-  const loadMore = useCallback(async () => {
-    if (!enabled || !hasMore || !nextCursor || loadingMore) return false;
-    const requestedSort = sort;
-    const requestedNickname = nicknameFilter;
-    setLoadingMore(true);
-    try {
-      const result = await loadPage(nextCursor);
-      if (sortRef.current !== requestedSort || nicknameFilterRef.current !== requestedNickname) return;
-      setNotes((current) => {
-        const known = new Set(current.map((note) => note.id));
-        return [...current, ...result.notes.filter((note) => !known.has(note.id))];
-      });
-      setCount(result.count);
-      setNextCursor(result.nextCursor);
-      setHasMore(result.hasMore);
-      return true;
-    } catch (error) {
-      if (sortRef.current !== requestedSort || nicknameFilterRef.current !== requestedNickname) return;
-      setMessage(error instanceof Error ? error.message : "更多便利贴加载失败。");
-      return false;
-    } finally {
-      if (sortRef.current === requestedSort && nicknameFilterRef.current === requestedNickname) {
-        setLoadingMore(false);
-      }
-    }
-  }, [enabled, hasMore, loadPage, loadingMore, nextCursor, nicknameFilter, sort]);
-
-  const turnBoardForward = async () => {
-    if (loadingMore || boardPage >= boardPageCount - 1) return;
-    const nextPage = boardPage + 1;
-    const notesNeeded = (nextPage + 1) * NOTES_PER_BOARD_PAGE;
-    if (notesNeeded > displayedNotes.length && hasMore) {
-      const loaded = await loadMore();
-      if (!loaded && nextPage * NOTES_PER_BOARD_PAGE >= displayedNotes.length) return;
-    }
+  const changePage = (page: number) => {
+    if (loading || !Number.isInteger(page)) return;
+    const nextPage = Math.max(0, Math.min(boardPageCount - 1, page));
     setBoardPage(nextPage);
+    setPageInput(String(nextPage + 1));
   };
+
+  useEffect(() => {
+    setPageInput(String(boardPage + 1));
+  }, [boardPage]);
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 761px)");
@@ -184,16 +162,6 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
   }, []);
 
   useEffect(() => {
-    const anchor = loadMoreAnchor.current;
-    if (!anchor || !hasMore || !enabled || isDesktopLayout) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-    }, { rootMargin: "300px 0px" });
-    observer.observe(anchor);
-    return () => observer.disconnect();
-  }, [enabled, hasMore, isDesktopLayout, loadMore]);
-
-  useEffect(() => {
     const list = noteList.current;
     if (!list) return;
     if (isDesktopLayout) {
@@ -216,7 +184,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     }, { threshold: 0.16, rootMargin: "0px 0px -7% 0px" });
     items.forEach((item) => observer.observe(item));
     return () => observer.disconnect();
-  }, [boardPage, displayedNotes.length, isDesktopLayout]);
+  }, [boardPage, displayedNotes, isDesktopLayout]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -232,7 +200,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
         likedByViewer: false,
       };
       const matchesNickname = filterNotesByNickname([localNote], nicknameFilter).length > 0;
-      setNotes((current) => [localNote, ...current]);
+      setNotes((current) => orderNotes([localNote, ...current], sort));
       setCount((current) => current + (matchesNickname ? 1 : 0));
       setContent("");
       setNickname("");
@@ -333,9 +301,6 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     sortRef.current = nextSort;
     setSort(nextSort);
     setNotes([]);
-    setNextCursor(null);
-    setHasMore(false);
-    setLoadingMore(false);
     setLoading(true);
     setMessage("");
     setBoardPage(0);
@@ -345,12 +310,8 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
     const nextNicknameFilter = value.trim();
     setNicknameSearch(nextNicknameFilter);
     if (nextNicknameFilter === nicknameFilter) return;
-    nicknameFilterRef.current = nextNicknameFilter;
     setNicknameFilter(nextNicknameFilter);
     setNotes([]);
-    setNextCursor(null);
-    setHasMore(false);
-    setLoadingMore(false);
     setLoading(true);
     setMessage("");
     setBoardPage(0);
@@ -470,7 +431,14 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
                     aria-pressed={sort === "recent"}
                     onClick={() => changeSort("recent")}
                   >
-                    按时间
+                    最晚到最早
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={sort === "oldest"}
+                    onClick={() => changeSort("oldest")}
+                  >
+                    最早到最晚
                   </button>
                   <button
                     type="button"
@@ -485,7 +453,28 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
           ) : null}
         </header>
 
-        {loading ? <p className="niuren-notes-state">正在翻开留言墙…</p> : null}
+        {count > 0 && (enabled || usingFallback) ? (
+          <form
+            className="niuren-note-board-pagination"
+            aria-label="便利贴翻页"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (pageInput.trim()) changePage(Number(pageInput) - 1);
+            }}
+          >
+            <button type="button" disabled={loading || boardPage === 0} aria-label="上一页便利贴" onClick={() => changePage(boardPage - 1)}>← 上一页</button>
+            <span aria-live="polite">第 {boardPage + 1} / {boardPageCount} 页</span>
+            <button type="button" disabled={loading || boardPage >= boardPageCount - 1} aria-label="下一页便利贴" onClick={() => changePage(boardPage + 1)}>下一页 →</button>
+            <label>
+              跳至
+              <input type="number" aria-label="跳转页码" min={1} max={boardPageCount} step={1} value={pageInput} disabled={loading} onChange={(event) => setPageInput(event.target.value)} />
+              页
+            </label>
+            <button type="submit" disabled={loading}>跳转</button>
+          </form>
+        ) : null}
+
+        {loading && !displayedNotes.length ? <p className="niuren-notes-state">正在翻开留言墙…</p> : null}
         {!loading && enabled === false && !usingFallback ? (
           <p className="niuren-notes-state">便利贴墙暂时没有开放，请稍后再来看看。</p>
         ) : null}
@@ -516,7 +505,7 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
             {displayedNotes.map((note, index) => (
               <li
                 key={note.id}
-                className={Math.floor(index / NOTES_PER_BOARD_PAGE) === boardPage ? "is-on-board-page" : undefined}
+                className="is-on-board-page"
                 style={{
                   "--board-span": estimateBoardSpan(note, index),
                   "--reveal-delay": `${(index % 3) * 80}ms`,
@@ -555,37 +544,8 @@ export function NiurenNoteWall({ fallbackNotes = [] }: { fallbackNotes?: NiurenN
               </li>
             ))}
           </ol>
-            <div className="niuren-note-board-pagination" role="group" aria-label="便利贴翻页">
-              <button
-                type="button"
-                className="niuren-note-board-previous"
-                disabled={boardPage === 0}
-                aria-label="上一页便利贴"
-                onClick={() => setBoardPage((current) => Math.max(0, current - 1))}
-              >
-                <span aria-hidden="true">←</span>
-              </button>
-              <span>第 {boardPage + 1} / {boardPageCount} 页</span>
-              <button
-                type="button"
-                className="niuren-note-board-next"
-                disabled={loadingMore || boardPage >= boardPageCount - 1}
-                aria-label="下一页便利贴"
-                onClick={() => void turnBoardForward()}
-              >
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
           </div>
         ) : null}
-
-        <div ref={loadMoreAnchor} className="niuren-notes-more" aria-live="polite">
-          {loadingMore
-            ? "正在取来更多便利贴…"
-            : hasMore
-              ? "继续往下看"
-              : displayedNotes.length ? "— 已经看到最早的一张了 —" : ""}
-        </div>
       </section>
     </div>
   );
