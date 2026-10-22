@@ -105,37 +105,25 @@ nav a:hover::after { left: 0; width: 100%; }
 .timeline-stage::before, .timeline-stage::after { content: ""; position: absolute; inset: 20px; pointer-events: none; border: 1px solid rgba(40,49,40,.07); border-radius: 26px; }
 .timeline-stage::after { inset: 27px; border-style: dashed; }
 .timeline-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.timeline-line path { vector-effect: non-scaling-stroke; fill: none; stroke-linecap: round; }
+/* Keep the dashed progress in user space: non-scaling-stroke makes pathLength-based offsets drift from getTotalLength when the SVG is stretched by preserveAspectRatio="none". */
+.timeline-line path { fill: none; stroke-linecap: round; }
 .timeline-line-base { stroke: rgba(68,125,114,.2); stroke-width: 4; }
+.timeline-line-future { stroke: rgba(68,125,114,.55); stroke-width: 4; stroke-dasharray: 6 8; vector-effect: non-scaling-stroke; }
+.timeline-future-cutout { stroke: #000; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .timeline-line-progress { stroke: var(--forest); stroke-width: 4; stroke-dasharray: 1; stroke-dashoffset: 1; }
 .timeline-traveler {
   position: absolute;
   z-index: 5;
   display: block;
-  width: 58px;
-  height: 58px;
+  width: 96px;
+  height: 96px;
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%,-50%);
   transition: opacity .2s ease;
   will-change: left, top;
 }
-.timeline-traveler > span {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  place-items: center;
-  color: #fff8e8;
-  background:
-    radial-gradient(circle at 35% 28%, rgba(255,255,255,.18), transparent 24%),
-    linear-gradient(145deg, #456f69, #263b47);
-  border: 4px solid #fff4df;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #27334a, 4px 5px 0 rgba(244,173,67,.75), 0 12px 25px rgba(32,37,43,.22);
-  font: 900 25px/1 "KaiTi", "STKaiti", serif;
-}
-.timeline-traveler img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.timeline-traveler img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .timeline-year { position: absolute; z-index: 1; color: rgba(40,49,40,.13); font: 800 68px/1 sans-serif; letter-spacing: -.07em; }
 .timeline-node { position: absolute; z-index: 2; width: clamp(240px, 27vw, 320px); transform: translate(-50%,-50%); opacity: 0; transition: opacity .7s ease; }
 .timeline-node.is-visible { opacity: 1; }
@@ -264,8 +252,6 @@ nav a:hover::after { left: 0; width: 100%; }
   .timeline-stage::before { inset: 15px; }
   .timeline-stage::after { display: none; }
   .timeline-line { display: none; }
-  .timeline-traveler { width: 48px; height: 48px; }
-  .timeline-traveler > span { border-width: 3px; box-shadow: 0 0 0 2px #27334a, 3px 4px 0 rgba(244,173,67,.75), 0 9px 20px rgba(32,37,43,.18); font-size: 21px; }
   .timeline-stage::marker { display: none; }
   .timeline-stage > div { position: relative; }
   .timeline-stage > div::before { content: ""; position: absolute; left: -32px; top: 0; bottom: -1px; width: 2px; background: var(--forest); }
@@ -1180,7 +1166,8 @@ body::before { opacity: .08; }
 .person-comment-message { margin: 8px 0 0; color: #5f653f; font-size: 9px; line-height: 1.55; }
 
 @media (max-width: 760px) {
-  .person-modal { width: calc(100vw - 18px); height: calc(100dvh - 18px); border-radius: 17px; box-shadow: 5px 6px 0 rgba(244,173,67,.72); }
+  .person-modal-backdrop { padding: 12px; }
+  .person-modal { width: 100%; height: 100%; border-radius: 17px; box-shadow: 5px 6px 0 rgba(244,173,67,.72); }
   .person-modal-shell { overflow-y: auto; }
   .person-modal-grid { display: block; height: auto; }
   .person-modal-profile,
@@ -1191,6 +1178,11 @@ body::before { opacity: .08; }
   .person-modal-video-heading { padding-right: 0; }
   .person-modal-video-heading h3 { font-size: 25px; }
   .person-modal-video-list li { grid-template-columns: 86px 1fr; padding: 14px 12px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .person-modal-shell { scrollbar-width: none; -ms-overflow-style: none; }
+  .person-modal-shell::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

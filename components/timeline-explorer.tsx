@@ -77,6 +77,13 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
       {events.length ? (
         <div ref={stageRef} className="timeline-stage" style={{ height: stageHeight }}>
           <svg className="timeline-line" viewBox={`0 0 1000 ${stageHeight}`} preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <mask id="timeline-future-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height={stageHeight}>
+                <rect x="0" y="0" width="1000" height={stageHeight} fill="white" />
+                <path className="timeline-future-cutout" d={path} fill="none" />
+              </mask>
+            </defs>
+            <path className="timeline-line-future" d={path} mask="url(#timeline-future-mask)" />
             <path data-journey-segment data-journey-order="2" className="timeline-line-progress" d={path} pathLength="1" />
           </svg>
 

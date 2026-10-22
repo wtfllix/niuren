@@ -576,7 +576,7 @@ export type PageConfig = {
 | 位置 | 当前角色 | 分类 |
 | --- | --- | --- |
 | `public/images/site-brand.png` | 导航品牌图片 | Branding |
-| `public/images/timeline-traveler.png` | 沿路径移动角色 | Branding/theme |
+| `public/images/timeline-traveler-car.png` | 沿路径移动角色（小车头像） | Branding/theme |
 | `public/images/say-note-cow.png` | 便利贴插画 | Branding/theme |
 | `app/icon.svg` | 应用图标 | Branding |
 | `public/images/decor/koboyo/` | 装饰图形和说明文件 | 当前 theme 的 UI 装饰资源 |

@@ -138,9 +138,7 @@ export function TimelineJourneyTraveler() {
         />
       </svg>
       <span ref={travelerRef} className="timeline-traveler" aria-hidden="true">
-        <span>
-          <Image src="/images/timeline-traveler.png" alt="" width={58} height={58} sizes="58px" />
-        </span>
+        <Image src="/images/timeline-traveler-car.png" alt="" width={96} height={96} sizes="96px" />
       </span>
     </>
   );
