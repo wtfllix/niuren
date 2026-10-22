@@ -15,12 +15,12 @@ import { AccountPointsGuide } from "@/components/account-points-guide";
 import { AccountShareDialog } from "@/components/account-share-dialog";
 import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
 import type { ResidentStatusState } from "@/lib/account-resident-status";
-import { randomNiuResidence, type NiuResidence } from "@/lib/account-residences";
+import { NIU_RESIDENCES, mapResidenceAddress, randomNiuResidence } from "@/lib/account-residences";
 import { getHighestUnlockedResidentStatus, getNextResidentStatus, RESIDENT_STATUSES, type ResidentStatusId } from "@/lib/account-resident-status";
 
 type PendingImport = { id: string; createdAt: string; counts: Record<string, number> };
-type AccountState = { enabled: boolean; user: { id: string; name: string; email: string; publicNumber: number; joinedAt?: string; avatarUrl?: string | null; niuAddress?: NiuResidence | null } | null; revealNumber?: boolean; pending?: PendingImport[]; honors?: { owned: { id: string; unlockedAt: string; source: string }[]; display: string[]; collection: AccountHonorCollectionItem[] }; residentStatus?: ResidentStatusState };
-type PermitState = { userId: string; savedName: string; draftName: string; savedHonors: Honor[]; draftHonors: Honor[]; savedNiuAddress: NiuResidence; draftNiuAddress: NiuResidence; savedResidentStatusId: ResidentStatusId | null; draftResidentStatusId: ResidentStatusId | null };
+type AccountState = { enabled: boolean; user: { id: string; name: string; email: string; publicNumber: number; joinedAt?: string; avatarUrl?: string | null; niuAddress?: string | null; locationProvince?: string | null; locationCity?: string | null } | null; revealNumber?: boolean; pending?: PendingImport[]; honors?: { owned: { id: string; unlockedAt: string; source: string }[]; display: string[]; collection: AccountHonorCollectionItem[] }; residentStatus?: ResidentStatusState };
+type PermitState = { userId: string; savedName: string; draftName: string; savedHonors: Honor[]; draftHonors: Honor[]; savedNiuAddress: string; draftNiuAddress: string; savedResidentStatusId: ResidentStatusId | null; draftResidentStatusId: ResidentStatusId | null };
 const ACCOUNT_AVATAR_EVENT = "niuren:account-avatar-changed";
 const sections = { notes: "便利贴", personComments: "人物留言", eventComments: "事件留言", personRatings: "人物评分", eventRatings: "事件评分", noteLikes: "便利贴点赞", danmuLikes: "弹幕点赞", danmuFavorites: "弹幕收藏" };
 type Section = keyof typeof sections;
@@ -371,6 +371,14 @@ export function AccountPanel() {
   const draftResidentStatusLabel = permitName?.draftResidentStatusId
     ? residentStatus?.unlocked.find((status) => status.id === permitName.draftResidentStatusId)?.label
     : residentStatus?.unlocked.at(-1)?.label;
+  const mapAddress = mapResidenceAddress(state?.user?.locationProvince, state?.user?.locationCity);
+  const permitAddressChoices = [
+    ...(mapAddress ? [{ value: mapAddress, label: mapAddress }] : []),
+    ...NIU_RESIDENCES.filter((residence) => residence !== mapAddress).map((residence) => ({ value: residence, label: residence })),
+  ];
+  if (permitName && !permitAddressChoices.some((choice) => choice.value === permitName.draftNiuAddress)) {
+    permitAddressChoices.unshift({ value: permitName.draftNiuAddress, label: permitName.draftNiuAddress });
+  }
   function avatarSaved(avatarUrl: string) {
     setState((current) => updateAvatar(current, avatarUrl));
     window.dispatchEvent(new CustomEvent(ACCOUNT_AVATAR_EVENT, { detail: { avatarUrl } }));
@@ -407,7 +415,7 @@ export function AccountPanel() {
       }
       let savedNiuAddress = permitName.savedNiuAddress;
       if (isAddressDirty) {
-        const result = await requestJson("/api/account", { action: "update-niu-address", niuAddress: permitName.draftNiuAddress }) as { niuAddress: NiuResidence };
+        const result = await requestJson("/api/account", { action: "update-niu-address", niuAddress: permitName.draftNiuAddress }) as { niuAddress: string };
         savedNiuAddress = result.niuAddress;
         setState((current) => current?.user ? { ...current, user: { ...current.user, niuAddress: result.niuAddress } } : current);
         setPermitNameState((current) => current?.userId === permitName.userId ? { ...current, savedNiuAddress: result.niuAddress, draftNiuAddress: result.niuAddress } : current);
@@ -514,16 +522,20 @@ export function AccountPanel() {
             setPermitSaveError("");
           }} /></label>
           <section className="account-permit-address" aria-labelledby="account-permit-address-title">
-            <header><div><strong id="account-permit-address-title">牛棚住址</strong></div></header>
+            <header><div><strong id="account-permit-address-title">牛棚住址</strong><small>NIU ADDRESS</small></div></header>
             <div className="account-permit-address-field">
-              <output>{permitName.draftNiuAddress}</output>
+              <select aria-label="选择牛棚住址" value={permitName.draftNiuAddress} disabled={permitSaveStatus === "saving"} onChange={(event) => {
+                setPermitNameState({ ...permitName, draftNiuAddress: event.target.value });
+                setPermitSaveStatus("idle");
+                setPermitSaveError("");
+              }}>{permitAddressChoices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
               <button type="button" aria-label="随机换一个牛棚住址" disabled={permitSaveStatus === "saving"} onClick={() => {
                 setPermitNameState({ ...permitName, draftNiuAddress: randomNiuResidence(permitName.draftNiuAddress) });
                 setPermitSaveStatus("idle");
                 setPermitSaveError("");
               }}><Shuffle size={15} aria-hidden="true" />换一个</button>
             </div>
-            <small>随机生成一个牛棚住址</small>
+            <small>{mapAddress ? `可使用地图页填写的地址（${mapAddress}），或选择一个硬编码的牛棚住址。` : "尚未在牛棚地图填写地址，可选择一个硬编码的牛棚住址。"}</small>
           </section>
           {residentStatus && <section className="account-permit-resident-status" aria-labelledby="account-permit-resident-status-title">
             <header><div><strong id="account-permit-resident-status-title">居民身份</strong></div><span>累计签到 {residentStatus.totalCheckinDays} 天</span></header>

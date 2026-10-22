@@ -569,6 +569,19 @@ describe("account lifecycle with PostgreSQL", () => {
     expect(await saved.json()).toEqual({ ok: true, niuAddress: "芜湖团播基地" });
     expect((await pool.query("SELECT niu_address FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].niu_address).toBe("芜湖团播基地");
     expect(await (await accountRoute.GET(request(path, undefined, account.cookie))).json()).toMatchObject({ user: { niuAddress: "芜湖团播基地" } });
+
+    // A map address can be used as a snapshot, but only when it matches this account's current location.
+    const saveLocation = (body: object) => locationRoute.PUT(new NextRequest("http://localhost:3000/api/v1/profile/location", {
+      method: "PUT",
+      headers: { origin: "http://localhost:3000", "content-type": "application/json", cookie: account.cookie },
+      body: JSON.stringify(body),
+    }));
+    expect((await saveLocation({ province: "浙江省", city: "杭州市" })).status).toBe(200);
+    expect((await accountRoute.POST(request(path, { action: "update-niu-address", niuAddress: "广东省深圳市" }, account.cookie))).status).toBe(400);
+    const mapSaved = await accountRoute.POST(request(path, { action: "update-niu-address", niuAddress: "浙江省杭州市" }, account.cookie));
+    expect(mapSaved.status).toBe(200);
+    expect(await mapSaved.json()).toEqual({ ok: true, niuAddress: "浙江省杭州市" });
+    expect((await pool.query("SELECT niu_address FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].niu_address).toBe("浙江省杭州市");
   });
 
   it("rejects invalid account names without changing the stored name", async () => {

@@ -8,7 +8,6 @@ import { accountDisplayNameSchema } from "@/lib/account-profile-validation";
 import { buildUserHonorCollection, getUserHonorDisplay, getUserHonors, saveUserHonorDisplay } from "@/lib/account-honor-server";
 import { getUserCheckinStats } from "@/lib/account-checkin-server";
 import { buildResidentStatusState } from "@/lib/account-resident-status";
-import { NIU_RESIDENCES } from "@/lib/account-residences";
 import { saveSelectedResidentStatus } from "@/lib/account-resident-status-server";
 import { newRatingDevice, attachRatingCookie } from "@/lib/rating-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
@@ -27,7 +26,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sign-out"), all: z.boolean() }).strict(),
   z.object({ action: z.literal("delete-account"), otp: z.string().regex(/^\d{6}$/) }).strict(),
   z.object({ action: z.literal("update-name"), name: accountDisplayNameSchema }).strict(),
-  z.object({ action: z.literal("update-niu-address"), niuAddress: z.enum(NIU_RESIDENCES) }).strict(),
+  z.object({ action: z.literal("update-niu-address"), niuAddress: z.string().trim().min(1).max(40) }).strict(),
   z.object({ action: z.literal("update-honor-display"), honorIds: honorDisplaySchema }).strict(),
   z.object({ action: z.literal("update-resident-status"), selectedResidentStatusId: z.string().max(64).nullable() }).strict(),
 ]);

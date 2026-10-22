@@ -5,7 +5,7 @@ import { accountInteractionHash, getAuth } from "@/lib/auth";
 import { authEnabled } from "@/lib/auth-config";
 import { people } from "@/lib/content";
 import { timelineEvents } from "@/lib/timeline-events";
-import type { NiuResidence } from "@/lib/account-residences";
+import { isValidNiuAddress } from "@/lib/account-residences";
 
 export type AccountSession = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>>;
 export class AccountError extends Error {
@@ -81,7 +81,7 @@ export async function pendingImports(userId: string) {
 }
 
 export async function accountProfile(userId: string) {
-  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: NiuResidence | null; locationProvince: string | null; locationCity: string | null; locationUpdatedAt: Date | null }>(
+  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: string | null; locationProvince: string | null; locationCity: string | null; locationUpdatedAt: Date | null }>(
     'SELECT name, public_number, public_number_revealed_at, selected_resident_status_id, niu_address,"locationProvince","locationCity","locationUpdatedAt" FROM auth_users WHERE id=$1',
     [userId],
   );
@@ -98,9 +98,16 @@ export async function accountProfile(userId: string) {
   };
 }
 
-export async function updateAccountNiuAddress(session: AccountSession, niuAddress: NiuResidence) {
+export async function updateAccountNiuAddress(session: AccountSession, niuAddress: string) {
   return accountLifecycle(session, async (client) => {
-    const result = await client.query<{ niu_address: NiuResidence }>(
+    // Accept either a curated NIU residence or the map address snapshot for this account.
+    const profile = await client.query<{ province: string | null; city: string | null }>(
+      'SELECT "locationProvince" AS province,"locationCity" AS city FROM auth_users WHERE id=$1',
+      [session.user.id],
+    );
+    if (!profile.rowCount) throw new AccountError("账号不存在。", 404);
+    if (!isValidNiuAddress(niuAddress, profile.rows[0].province, profile.rows[0].city)) throw new AccountError("请选择有效的牛棚住址。", 400);
+    const result = await client.query<{ niu_address: string }>(
       'UPDATE auth_users SET niu_address=$1,"updatedAt"=NOW() WHERE id=$2 RETURNING niu_address',
       [niuAddress, session.user.id],
     );

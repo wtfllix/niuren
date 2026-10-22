@@ -34,6 +34,8 @@
 .account-permit-address, .account-permit-resident-status { display: grid; gap: 9px; min-width: 0; }
 .account-permit-address-field { display: flex; align-items: center; gap: 4px; height: var(--permit-control-height); min-height: var(--permit-control-height); min-width: 0; padding: 4px 8px; background: #fffcf5; border: 1px solid rgba(111,61,32,.28); border-radius: 9px; }
 .account-permit-address-field > output { min-width: 0; flex: 1; overflow: hidden; color: #6f3d20; font-size: 13px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.account-panel .account-permit-address-field > select { min-width: 0; max-width: 100%; flex: 1; height: 31px; padding: 0 4px; color: #6f3d20; background: transparent; border: 0; border-radius: 6px; font-size: 13px; font-weight: 800; text-overflow: ellipsis; }
+.account-panel .account-permit-address-field > select:focus-visible { outline: 2px solid #a8793f; outline-offset: 1px; }
 .account-panel .account-permit-address-field > button { flex: none; height: 31px; min-height: 31px; padding: 0 12px; color: #875127; background: #f8edd9; border: 1px solid rgba(111,61,32,.16); border-radius: 8px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .account-panel .account-permit-address-field > button:hover { background: #f2dfbd; }
 .account-permit-address > small { color: var(--ink-soft); font-size: 10px; line-height: 1.4; }

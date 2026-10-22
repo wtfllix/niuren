@@ -98,7 +98,7 @@ try {
       } else if (url.searchParams.has("section")) {
         await route.fulfill({ json: { items: deleted ? [] : [{ id: "1", nickname: "旧昵称", content: "历史便利贴内容保持原样。", createdAt: "2026-09-06T09:00:00Z", status: "pending" }], hasMore: false } });
       } else {
-        await route.fulfill({ json: { enabled: true, user: loggedIn ? { id: "b".repeat(64), name: residentName, email: "a.long.email.address.for.mobile.check@example.com", publicNumber: 2600100, joinedAt: "2026-09-10T06:00:00.000Z", avatarUrl, niuAddress: residentAddress } : null, revealNumber: loggedIn && !numberAcknowledged, pending: merged ? [] : pending, honors: loggedIn ? { owned: ownedHonorIds.map((id) => ({ id, unlockedAt: "2026-09-10T06:00:00.000Z", source: "ui-test" })), display: displayedHonorIds, collection } : undefined, residentStatus: loggedIn ? mockResidentStatus() : undefined } });
+        await route.fulfill({ json: { enabled: true, user: loggedIn ? { id: "b".repeat(64), name: residentName, email: "a.long.email.address.for.mobile.check@example.com", publicNumber: 2600100, joinedAt: "2026-09-10T06:00:00.000Z", avatarUrl, niuAddress: residentAddress, locationProvince: "浙江省", locationCity: "杭州市" } : null, revealNumber: loggedIn && !numberAcknowledged, pending: merged ? [] : pending, honors: loggedIn ? { owned: ownedHonorIds.map((id) => ({ id, unlockedAt: "2026-09-10T06:00:00.000Z", source: "ui-test" })), display: displayedHonorIds, collection } : undefined, residentStatus: loggedIn ? mockResidentStatus() : undefined } });
       }
     });
     await page.route("**/api/auth/**", async (route) => {
@@ -206,16 +206,20 @@ try {
     await expect(passport.getByLabel("通行证背面内容页")).toBeVisible();
     const passportFooterBox = await passport.locator(".account-passport-footer").boundingBox();
     expect(passportFooterBox.y + passportFooterBox.height).toBeLessThanOrEqual(passportBox.y + passportBox.height + 1);
-    const addressPool = ["海洋公园", "三哥田螺", "杭州出租屋", "海底捞", "芜湖团播基地", "丫海悬城"];
-    const addressOutput = page.locator(".account-permit-address output");
-    const initialAddress = (await addressOutput.textContent()).trim();
+    const addressPool = ["海洋公园", "三哥田螺", "杭州出租屋", "海底捞", "芜湖团播基地", "丫海悬城", "童话小镇"];
+    const addressSelect = page.getByLabel("选择牛棚住址");
+    const initialAddress = await addressSelect.inputValue();
     expect(addressPool).toContain(initialAddress);
     await expect(passport.getByText(initialAddress, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "随机换一个牛棚住址" }).click();
-    const changedAddress = (await addressOutput.textContent()).trim();
+    const changedAddress = await addressSelect.inputValue();
     expect(addressPool).toContain(changedAddress);
     expect(changedAddress).not.toBe(initialAddress);
     await expect(passport.getByText(changedAddress, { exact: true })).toBeVisible();
+    await expect(addressSelect.locator('option[value="浙江省杭州市"]')).toHaveCount(1);
+    await addressSelect.selectOption("浙江省杭州市");
+    await expect(passport.getByText("浙江省杭州市", { exact: true })).toBeVisible();
+    await addressSelect.selectOption(changedAddress);
     const shareButton = page.getByRole("button", { name: "分享我的居住许可", exact: true });
     await shareButton.click();
     const shareDialog = page.getByRole("dialog", { name: "分享我的居住许可" });
@@ -254,7 +258,7 @@ try {
     await expect(page.locator(".account-permit-saved")).toHaveText("已保存");
     await expect(saveButton).toBeDisabled();
     await page.reload();
-    await expect(addressOutput).toHaveText(changedAddress);
+    await expect(addressSelect).toHaveValue(changedAddress);
     await passportCard.click();
     await expect(passport.getByRole("status")).toHaveText("通行证背面已显示");
     await expect(passport.getByText(changedAddress, { exact: true })).toBeVisible();

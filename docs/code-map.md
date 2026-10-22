@@ -102,7 +102,7 @@ Primary components:
 
 - `components/account-controls.tsx`: `AccountPanel`、登录对话框、账号侧栏、账号内容列表、资料编辑入口；`components/account-live-checkin.tsx` 管理直播联动码。
 - 账号菜单“积分体系” -> `components/account-points-guide.tsx`；获取方式、去重条件与公仔商店入口，金额引用 `lib/interaction-rewards.ts` 和 `lib/companion/config.ts`。
-- `components/account-passport.tsx`: 用户“社区通行证/居住许可”正反面、头像、昵称、NIU ID、地址、居民身份、荣誉、二维码、印章和 footer slogan。
+- `components/account-passport.tsx`: 用户“社区通行证/居住许可”正反面、头像、昵称、NIU ID、地址、居民身份、荣誉、二维码、印章和 footer slogan。住址可为 `lib/account-residences.ts` 的硬编码牛棚住址，或保存时取 `locationProvince/locationCity` 的地图地址快照。
 - `components/account-avatar-editor.tsx`: 头像裁剪和上传。
 - `components/account-honor-art.tsx`, `components/account-honor-library-dialog.tsx`: 荣誉图标和荣誉库选择器。
 

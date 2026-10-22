@@ -6,12 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Share2, X } from "lucide-react";
 import { AccountPassport } from "@/components/account-passport";
 import type { Honor } from "@/lib/account-honors";
-import type { NiuResidence } from "@/lib/account-residences";
 
 type AccountShareDialogProps = {
   email: string;
   memberName: string;
-  niuAddress: NiuResidence;
+  niuAddress: string;
   honors: Honor[];
   publicNumber: number;
   joinedAt?: string;

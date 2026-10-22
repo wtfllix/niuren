@@ -127,13 +127,21 @@ describe("account workspace", () => {
   });
 
   it("keeps the NIU address in the permit draft and saves it with the account", () => {
-    for (const residence of ["海洋公园", "三哥田螺", "杭州出租屋", "海底捞", "芜湖团播基地", "丫海悬城"]) expect(residenceData).toContain(`"${residence}"`);
+    for (const residence of ["海洋公园", "三哥田螺", "杭州出租屋", "海底捞", "芜湖团播基地", "丫海悬城", "童话小镇"]) expect(residenceData).toContain(`"${residence}"`);
     expect(residenceData).toContain("residence !== current");
+    expect(residenceData).toContain("mapResidenceAddress");
+    expect(residenceData).toContain("isValidNiuAddress");
     expect(component).toContain("savedNiuAddress");
     expect(component).toContain("draftNiuAddress");
     expect(component).toContain("randomNiuResidence(permitName.draftNiuAddress)");
+    expect(component).toContain("mapResidenceAddress(state?.user?.locationProvince, state?.user?.locationCity)");
+    expect(component).toContain("可使用地图页填写的地址");
+    expect(component).not.toContain("使用地图地址 ·");
+    expect(component).toContain("选择牛棚住址");
     expect(component).toContain("draftNiuAddress: permitName.savedNiuAddress");
     expect(component).toContain('action: "update-niu-address"');
+    expect(accountRoute).toContain("niuAddress: z.string().trim()");
+    expect(accountRoute).not.toContain("z.enum(NIU_RESIDENCES)");
     expect(passport).toContain("niuAddress: string");
     expect(passport).toContain('{ label: "牛棚住址", labelEn: "NIU ADDRESS", icon: House');
     expect(passport).toContain('{ label: "居民昵称", labelEn: "NICKNAME", icon: UserRound');
