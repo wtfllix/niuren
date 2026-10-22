@@ -5,6 +5,7 @@ import { databaseConfigured, getDatabasePool } from "@/lib/database";
 import { emptyRatingSummary, type RatingSummary, type StarDistribution } from "@/lib/rating-types";
 import type { AccountSession } from "@/lib/account-server";
 import { awardInteractionPoints, lockRewardWallet, recordRewardSubmission } from "@/lib/interaction-reward-server";
+import { eventStickerUnlock, grantEventStickerForAccount } from "@/lib/event-sticker-server";
 
 type EventAggregateRow = QueryResultRow & {
   event_id: string;
@@ -125,9 +126,12 @@ export async function saveEventRating(eventId: string, deviceHash: string, score
     await refreshEventAggregate(client, eventId);
     const submissionId = await recordRewardSubmission(client, "event_rating", eventId, JSON.stringify([eventId, deviceHash]), deviceHash, wallet);
     const reward = await awardInteractionPoints(client, previous.rowCount ? null : wallet, "event_rating", eventId, { activity_id: eventId, submission_id: submissionId });
+    const unlockedHonor = session
+      ? eventStickerUnlock(await grantEventStickerForAccount(client, { userId: session.user.id, deviceHash, eventId }))
+      : null;
     const rating = await getSummaryInTransaction(client, eventId, score);
     await client.query("COMMIT");
-    return { ...rating, reward };
+    return { ...rating, reward, unlockedHonor };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

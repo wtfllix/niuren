@@ -10,6 +10,7 @@ type RatingResponse = {
   error?: string;
   rating?: RatingSummary;
   reward?: InteractionReward;
+  unlockedHonor?: { id: string; label: string } | null;
 };
 
 type RatingControlProps = {
@@ -27,6 +28,7 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
   const [saving, setSaving] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [message, setMessage] = useState("");
+  const [unlockMessage, setUnlockMessage] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,6 +55,7 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
     if (!enabled || saving) return;
     setSaving(true);
     setMessage("");
+    setUnlockMessage("");
     try {
       const response = await fetch(endpoint, {
         method: "PUT",
@@ -63,6 +66,7 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
       if (!response.ok || !result.rating) throw new Error(result.error ?? "默契评分保存失败");
       setRating(result.rating);
       if (showAverage) notifyPointReward(result.reward, "评分成功，");
+      if (result.unlockedHonor) setUnlockMessage(`已解锁活动贴纸「${result.unlockedHonor.label}」`);
       setMessage("默契评分已保存");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "默契评分保存失败");
@@ -105,6 +109,7 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
           <span>评分人数 <strong>{!loading && enabled ? rating.count : "—"}</strong> 人</span>
         </div>
       ) : null}
+      {unlockMessage ? <p className="rating-widget-unlock" role="status">{unlockMessage}</p> : null}
       <p className="sr-only" role="status">
         {loading ? "正在读取默契评分…" : message || (rating.viewerScore ? `你给这组互动评了 ${rating.viewerScore} 星，再次点击可以修改` : "点击星星为互动默契打分")}
       </p>

@@ -6,6 +6,7 @@ import { getDatabasePool } from "@/lib/database";
 import type { AdminEventComment, CommentStatus, PersonComment } from "@/lib/comment-types";
 import type { AccountSession } from "@/lib/account-server";
 import { awardInteractionPoints, lockRewardWallet, recordRewardSubmission } from "@/lib/interaction-reward-server";
+import { grantEventStickerForApprovedComment } from "@/lib/event-sticker-server";
 
 type EventCommentRow = QueryResultRow & {
   id: string | number;
@@ -139,9 +140,32 @@ export async function getEventCommentsForReview(status: CommentStatus) {
 export async function reviewEventComment(id: string, status: Exclude<CommentStatus, "pending">, reviewedBy: string) {
   const pool = commentsEnabled() ? getDatabasePool() : null;
   if (!pool) throw new Error("留言功能尚未启用。");
-  const result = await pool.query(
-    `UPDATE event_comments SET status = $2, reviewed_at = NOW(), reviewed_by = $3 WHERE id = $1`,
-    [id, status, reviewedBy],
-  );
-  return Boolean(result.rowCount);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await lockInteractionWrite(client);
+    const result = await client.query<{ event_id: string; device_id_hash: string }>(
+      `UPDATE event_comments SET status = $2, reviewed_at = NOW(), reviewed_by = $3
+       WHERE id = $1
+       RETURNING event_id, device_id_hash`,
+      [id, status, reviewedBy],
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    if (status === "approved") {
+      await grantEventStickerForApprovedComment(client, {
+        eventId: result.rows[0].event_id,
+        deviceHash: result.rows[0].device_id_hash,
+      });
+    }
+    await client.query("COMMIT");
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

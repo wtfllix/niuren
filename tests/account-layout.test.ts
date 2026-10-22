@@ -100,9 +100,10 @@ describe("account workspace", () => {
     expect(honorDialog).toContain("moveHonor(index, -1)");
     expect(honorDialog).toContain("moveHonor(index, 1)");
     expect(honorDialog).toContain("<dialog");
+    expect(honorDialog).toContain("account-honor-requirements");
     expect(honorDialog).toContain('onCancel={(event) =>');
     expect(honorData.match(/type: "medal"/g)).toHaveLength(10);
-    expect(honorData.match(/type: "sticker"/g)).toHaveLength(11);
+    expect(honorData.match(/type: "sticker"/g)).toHaveLength(27);
     expect(honorData).toContain("Honor IDs are persistent database identifiers");
     expect(honorData).not.toContain("lucide-react");
     expect(honorArt).toContain("lucide-react");
@@ -113,8 +114,10 @@ describe("account workspace", () => {
     expect(accountRoute).toContain("getUserHonorDisplay(session.user.id)");
     expect(honorServer).toContain("DELETE FROM user_honor_display WHERE user_id=$1");
     expect(honorServer).toContain("WITH ORDINALITY");
+    expect(honorServer).toContain("eventProgress");
     expect(honorMigration).toContain("FOREIGN KEY (user_id, honor_id)");
     expect(honorMigration).toContain("REFERENCES user_honors(user_id, honor_id)");
+    expect(css).toContain(".account-honor-requirements");
     expect(css).toMatch(/@media\s*\(max-width:\s*640px\)[^]*\.account-honor-library-grid\s*\{[^}]*repeat\(2/);
   });
 

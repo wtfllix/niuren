@@ -115,7 +115,8 @@ Server / business logic:
 - `lib/account-avatar-server.ts`:头像规范化、数据库存储和版本读取。
 - `lib/account-checkin-server.ts`: 每日打卡和连续/累计天数。
 - `lib/account-live-checkin-token-server.ts`: 直播联动码生成、轮换、撤销及有效用户解析。
-- `lib/account-honor-server.ts`, `lib/account-honors.ts`: 荣誉解锁、展示和荣誉定义。
+- `lib/account-honor-server.ts`, `lib/account-honors.ts`: 荣誉解锁、展示和荣誉定义。活动纪念贴纸以 `event_*` 为荣誉 ID，一一对应 `content/timeline-events.json`，素材在 `public/images/account/honors/events/<eventId>.webp`；未发放时公开显示为未解锁，展示仍受 8 个槽位限制。
+- `lib/event-sticker-server.ts`: 活动贴纸资格与授予。同一 event 的登录账号评分 + 审核通过留言才算完成；评分提交、单条/批量审核和匿名合并时授予，账号接口读取两步进度；历史补发在 `scripts/sql/event-stickers/`。
 - `lib/account-resident-status.ts`, `lib/account-resident-status-server.ts`, `lib/account-residences.ts`: 居民身份和牛棚住址。
 
 Database: `deploy/postgres/011-users.sql`, `013-account-public-numbers.sql`, `020-account-avatars.sql`, `021-account-honors.sql`, `022-account-checkins.sql`, `023-account-resident-status.sql`, `024-account-niu-address.sql`, `026-account-live-checkin.sql`。

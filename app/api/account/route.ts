@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authEnabled } from "@/lib/auth-config";
-import { getAuth } from "@/lib/auth";
+import { accountInteractionHash, getAuth } from "@/lib/auth";
 import { AuthLimitError, consumeAuthLimits } from "@/lib/auth-limits";
 import { acknowledgePublicNumber, accountItems, accountProfile, accountSections, accountSession, AccountError, deleteAccount, deleteAccountContent, mergeAnonymousData, pendingImports, requireAccount, revokeSessions, updateAccountName, updateAccountNiuAddress, type AccountSection } from "@/lib/account-server";
 import { accountDisplayNameSchema } from "@/lib/account-profile-validation";
@@ -11,6 +11,7 @@ import { buildResidentStatusState } from "@/lib/account-resident-status";
 import { saveSelectedResidentStatus } from "@/lib/account-resident-status-server";
 import { newRatingDevice, attachRatingCookie } from "@/lib/rating-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
+import { getEventStickerProgress } from "@/lib/event-sticker-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,19 +50,20 @@ export async function GET(request: NextRequest) {
       const page = z.coerce.number().int().min(0).max(10000).parse(request.nextUrl.searchParams.get("page") || 0);
       return reply(await accountItems(session.user.id, sectionSchema.parse(section), page));
     }
-    const [profile, pending, ownedHonors, displayedHonors, checkin] = await Promise.all([
+    const [profile, pending, ownedHonors, displayedHonors, checkin, eventProgress] = await Promise.all([
       accountProfile(session.user.id),
       pendingImports(session.user.id),
       getUserHonors(session.user.id),
       getUserHonorDisplay(session.user.id),
       getUserCheckinStats(session.user.id),
+      getEventStickerProgress(accountInteractionHash(session.user.id)),
     ]);
     return reply({
       enabled: true,
       user: { id: session.user.id, name: profile.name, email: session.user.email, publicNumber: profile.publicNumber, joinedAt: session.user.createdAt, avatarUrl: session.user.image || undefined, niuAddress: profile.niuAddress, locationProvince: profile.locationProvince, locationCity: profile.locationCity, locationUpdatedAt: profile.locationUpdatedAt },
       revealNumber: profile.revealNumber,
       pending,
-      honors: { owned: ownedHonors, display: displayedHonors, collection: buildUserHonorCollection(ownedHonors, checkin.totalDays) },
+      honors: { owned: ownedHonors, display: displayedHonors, collection: buildUserHonorCollection(ownedHonors, checkin.totalDays, undefined, eventProgress) },
       residentStatus: buildResidentStatusState(checkin.totalDays, profile.selectedResidentStatusId),
     });
   } catch (error) { return failure(error); }

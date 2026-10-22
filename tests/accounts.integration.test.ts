@@ -29,6 +29,10 @@ let accountHonors: typeof import("@/lib/account-honor-server");
 let auth: typeof import("@/lib/auth");
 let devices: typeof import("@/lib/rating-device");
 let interaction: typeof import("@/lib/interaction-device");
+let eventStickers: typeof import("@/lib/event-sticker-server");
+let eventComments: typeof import("@/lib/event-comment-server");
+let eventRatings: typeof import("@/lib/event-rating-server");
+let moderation: typeof import("@/lib/moderation-server");
 
 async function unusedPort() {
   const server = createServer();
@@ -49,6 +53,7 @@ beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   vi.stubEnv("RATING_COOKIE_SECRET", "integration-only-rating-cookie-secret-2026");
   vi.stubEnv("RATINGS_ENABLED", "true");
+  vi.stubEnv("COMMENTS_ENABLED", "true");
   const database = await import("@/lib/database");
   pool = database.getDatabasePool()!;
   for (const file of (await readdir("deploy/postgres")).filter((name) => name.endsWith(".sql")).sort()) {
@@ -70,6 +75,10 @@ beforeAll(async () => {
   auth = await import("@/lib/auth");
   devices = await import("@/lib/rating-device");
   interaction = await import("@/lib/interaction-device");
+  eventStickers = await import("@/lib/event-sticker-server");
+  eventComments = await import("@/lib/event-comment-server");
+  eventRatings = await import("@/lib/event-rating-server");
+  moderation = await import("@/lib/moderation-server");
 }, 60000);
 
 beforeEach(async () => {
@@ -956,5 +965,120 @@ describe("account lifecycle with PostgreSQL", () => {
     expect((await accounts.accountItems(account.session.user.id, "personRatings", 0)).items[0].score).toBe(4);
     const ratings = await import("@/lib/rating-server");
     await expect(ratings.saveRating("concurrent", source.deviceHash, 1)).rejects.toThrow("no longer writable");
+  });
+});
+
+describe("event sticker acquisition with PostgreSQL", () => {
+  it("grants only after a logged-in rating and an approved comment on the same event", async () => {
+    const account = await login("event-sticker@example.com");
+    const eventId = "event_mtenmsde";
+    await pool.query("INSERT INTO event_ratings (event_id,device_id_hash,score) VALUES ($1,$2,5)", [eventId, account.hash]);
+    await pool.query("INSERT INTO event_comments (event_id,device_id_hash,content,status) VALUES ($1,$2,'活动留言','pending')", [eventId, account.hash]);
+
+    const pending = await pool.connect();
+    await pending.query("BEGIN");
+    expect(await eventStickers.grantEventStickerForAccount(pending, {
+      userId: account.session.user.id, deviceHash: account.hash, eventId,
+    })).toBeNull();
+    await pending.query("COMMIT");
+    pending.release();
+
+    await pool.query("UPDATE event_comments SET status='approved', reviewed_at=NOW() WHERE event_id=$1 AND device_id_hash=$2", [eventId, account.hash]);
+    const approved = await pool.connect();
+    await approved.query("BEGIN");
+    expect(await eventStickers.grantEventStickerForAccount(approved, {
+      userId: account.session.user.id, deviceHash: account.hash, eventId,
+    })).toBe(eventId);
+    expect(await eventStickers.grantEventStickerForAccount(approved, {
+      userId: account.session.user.id, deviceHash: account.hash, eventId,
+    })).toBeNull();
+    await approved.query("COMMIT");
+    approved.release();
+
+    const profile = await (await accountRoute.GET(request("/api/account", undefined, account.cookie))).json();
+    const unlocked = profile.honors.collection.find((honor: { id: string }) => honor.id === eventId);
+    expect(unlocked.owned).toBe(true);
+    expect(unlocked.requirements).toBeUndefined();
+    const locked = profile.honors.collection.find((honor: { id: string }) => honor.id === "event_mtengzhh");
+    expect(locked.requirements).toEqual([
+      { label: "行程评分", done: false },
+      { label: "行程留言", done: false },
+    ]);
+  });
+
+  it("reconciles stickers after anonymous rating and approved comment are merged", async () => {
+    const account = await login("event-sticker-merge@example.com");
+    const source = anonymous();
+    const eventId = "event_demo_001";
+    await pool.query("INSERT INTO interaction_identities (id,kind) VALUES ($1,'anonymous')", [source.deviceHash]);
+    await pool.query("INSERT INTO auth_pending_imports (user_id,anonymous_hash) VALUES ($1,$2)", [account.session.user.id, source.deviceHash]);
+    await pool.query("INSERT INTO event_ratings (event_id,device_id_hash,score) VALUES ($1,$2,4)", [eventId, source.deviceHash]);
+    await pool.query("INSERT INTO event_comments (event_id,device_id_hash,content,status,reviewed_at) VALUES ($1,$2,'匿名留言','approved',NOW())", [eventId, source.deviceHash]);
+
+    await accounts.mergeAnonymousData(account.session, source.deviceHash);
+
+    const honor = await pool.query("SELECT honor_id FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    expect(honor.rowCount).toBe(1);
+    const sourceRows = await pool.query("SELECT 1 FROM event_ratings WHERE device_id_hash=$1", [source.deviceHash]);
+    expect(sourceRows.rowCount).toBe(0);
+  });
+});
+
+describe("event sticker approval paths with PostgreSQL", () => {
+  async function pendingEventInteraction(email: string, eventId: string) {
+    const account = await login(email);
+    await pool.query("INSERT INTO event_ratings (event_id,device_id_hash,score) VALUES ($1,$2,5)", [eventId, account.hash]);
+    const comment = await pool.query<{ id: string }>(
+      "INSERT INTO event_comments (event_id,device_id_hash,content,status) VALUES ($1,$2,'待审核留言','pending') RETURNING id::text",
+      [eventId, account.hash],
+    );
+    return { account, commentId: comment.rows[0].id };
+  }
+
+  it("unlocks from the rating write when an approved comment already exists", async () => {
+    const account = await login("event-sticker-rating@example.com");
+    const eventId = "event_demo_004";
+    await pool.query("INSERT INTO event_comments (event_id,device_id_hash,content,status,reviewed_at) VALUES ($1,$2,'已审核留言','approved',NOW())", [eventId, account.hash]);
+    const result = await eventRatings.saveEventRating(eventId, account.hash, 5, account.session);
+    expect(result.unlockedHonor).toEqual({ id: eventId, label: "不问深冬" });
+    const honor = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    expect(honor.rowCount).toBe(1);
+  });
+
+  it("grants when a single event comment is approved", async () => {
+    const eventId = "event_mviv1syp";
+    const { account, commentId } = await pendingEventInteraction("event-sticker-approve@example.com", eventId);
+    expect(await eventComments.reviewEventComment(commentId, "approved", "test-admin")).toBe(true);
+    const honor = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    expect(honor.rowCount).toBe(1);
+  });
+
+  it("backfills existing eligible accounts with the preview/apply scripts", async () => {
+    const account = await login("event-sticker-backfill@example.com");
+    const eventId = "event_demo_002";
+    await pool.query("INSERT INTO event_ratings (event_id,device_id_hash,score) VALUES ($1,$2,4)", [eventId, account.hash]);
+    await pool.query("INSERT INTO event_comments (event_id,device_id_hash,content,status,reviewed_at) VALUES ($1,$2,'历史留言','approved',NOW())", [eventId, account.hash]);
+
+    const preview = await pool.query<{ event_id: string; new_grants: string | number }>(
+      await readFile("scripts/sql/event-stickers/10-preview.sql", "utf8"),
+    );
+    const row = preview.rows.find((entry) => entry.event_id === eventId);
+    expect(Number(row?.new_grants ?? 0)).toBeGreaterThanOrEqual(1);
+
+    const applySql = await readFile("scripts/sql/event-stickers/20-apply.sql", "utf8");
+    await pool.query(applySql);
+    const first = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    expect(first.rowCount).toBe(1);
+    await pool.query(applySql);
+    const second = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    expect(second.rowCount).toBe(1);
+  });
+
+  it("grants when event comments are approved in a bulk moderation action", async () => {
+    const eventId = "event_mvfeyu5b";
+    const { account, commentId } = await pendingEventInteraction("event-sticker-bulk@example.com", eventId);
+    expect(await moderation.reviewModerationItems([{ id: commentId, source: "event" }], "approved", "test-admin")).toBe(1);
+    const honor = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
+    expect(honor.rowCount).toBe(1);
   });
 });

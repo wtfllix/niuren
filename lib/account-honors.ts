@@ -16,12 +16,16 @@ export type HonorDefinition = {
   sortOrder?: number;
 };
 
+export type HonorRequirement = { label: string; done: boolean };
+export type EventStickerProgress = { rated: boolean; commented: boolean };
+
 export type AccountHonorCollectionItem = Pick<HonorDefinition, "id" | "label" | "english" | "type" | "shape" | "imageUrl" | "limited" | "category"> & {
   owned: boolean;
   unlockedAt: string | null;
   unlockDescription: string;
   secret: boolean;
   progress: { current: number; target: number; unit?: string } | null;
+  requirements?: HonorRequirement[];
 };
 
 // Honor IDs are persistent database identifiers. Never rename or reuse an ID after release.
@@ -47,10 +51,34 @@ export const ACCOUNT_HONORS = [
   { id: "regular", label: "牛棚常驻", english: "REGULAR", type: "sticker", shape: "circle", unlockDescription: "暂未开放获取", public: false },
   { id: "special", label: "特别纪念", english: "SPECIAL", type: "sticker", shape: "square", limited: true, unlockDescription: "暂未开放获取", public: false },
   { id: "shanghai-champion", label: "上海冠军赛", english: "SHANGHAI", type: "sticker", shape: "circle", limited: true, unlockDescription: "暂未开放获取", public: false },
+  // 活动纪念贴纸：一张对应一个 timeline event，ID 直接复用稳定的 event ID。
+  // 即使 event 从内容中移除，也先保留定义，避免已发放的荣誉变成孤儿记录。
+  { id: "event_mtenmsde", label: "太古里之行", english: "2024.01.02", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mtenmsde.webp", unlockDescription: "成都太古里 · 活动纪念", category: "event", sortOrder: 1000 },
+  { id: "event_mtengzhh", label: "虎牙三小只 · 成都行", english: "2024.01.04", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mtengzhh.webp", unlockDescription: "成都 · 活动纪念", category: "event", sortOrder: 1001 },
+  { id: "event_demo_001", label: "Yamzzi · 初次相遇", english: "2024.06.08", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_demo_001.webp", unlockDescription: "上海 · 活动纪念", category: "event", sortOrder: 1002 },
+  { id: "event_demo_002", label: "Kita", english: "2024.08.10", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_demo_002.webp", unlockDescription: "活动纪念贴纸", category: "event", sortOrder: 1003 },
+  { id: "event_demo_004", label: "不问深冬", english: "2026.07.28", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_demo_004.webp", unlockDescription: "活动纪念贴纸", category: "event", sortOrder: 1004 },
+  { id: "event_demo_003", label: "冷水鱼 · 户外团播", english: "2026.08.16", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_demo_003.webp", unlockDescription: "活动纪念贴纸", category: "event", sortOrder: 1005 },
+  { id: "event_mteo65jr", label: "牛来team · 户外团播", english: "2026.08.17", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mteo65jr.webp", unlockDescription: "芜湖 · 活动纪念", category: "event", sortOrder: 1006 },
+  { id: "event_demo_006", label: "乔乔乔大王 · 七夕", english: "2026.08.19", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_demo_006.webp", unlockDescription: "三哥田螺 · 活动纪念", category: "event", sortOrder: 1007 },
+  { id: "event_mtenvyxk", label: "乔乔乔大王 · 海洋公园", english: "2026.08.24", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mtenvyxk.webp", unlockDescription: "成都 · 活动纪念", category: "event", sortOrder: 1008 },
+  { id: "event_mu9mfysp", label: "小妍 · 户外团播", english: "2026.09.20", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mu9mfysp.webp", unlockDescription: "苏州 · 活动纪念", category: "event", sortOrder: 1009 },
+  { id: "event_mu9zait8", label: "🐑妈 · 首次线下碰面", english: "2026.09.20", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mu9zait8.webp", unlockDescription: "苏州 · 活动纪念", category: "event", sortOrder: 1010 },
+  { id: "event_muep09ry", label: "🐑妈迷你锅盖 · 烤肉1", english: "2026.09.22", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_muep09ry.webp", unlockDescription: "苏州 · 活动纪念", category: "event", sortOrder: 1011 },
+  { id: "event_mv6zhzlt", label: "唯嘉 · 引导型户外", english: "2026.10.13", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mv6zhzlt.webp", unlockDescription: "上海 · 活动纪念", category: "event", sortOrder: 1012 },
+  { id: "event_mviv1syp", label: "蔓越莓 · 小芳芳的由来", english: "2026.10.17", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mviv1syp.webp", unlockDescription: "上海 · 活动纪念", category: "event", sortOrder: 1013 },
+  { id: "event_mvfeyu5b", label: "牛人 · 童话小镇", english: "2026.10.19", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mvfeyu5b.webp", unlockDescription: "童话小镇 · 活动纪念", category: "event", sortOrder: 1014 },
+  { id: "event_mviacu7v", label: "图一双烟超苏芙 · 童话小镇", english: "2026.10.21", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mviacu7v.webp", unlockDescription: "童话小镇 · 活动纪念", category: "event", sortOrder: 1015 },
 ] as const satisfies readonly HonorDefinition[];
 
 export type Honor = HonorDefinition;
 export type AccountHonorId = (typeof ACCOUNT_HONORS)[number]["id"];
+
+// Event stickers share their honor ID with the timeline event ID.
+export const ACCOUNT_EVENT_STICKER_IDS = ACCOUNT_HONORS
+  .filter((honor) => (honor as HonorDefinition).category === "event" && honor.type === "sticker")
+  .map((honor) => honor.id);
+const eventStickerIds = new Set<string>(ACCOUNT_EVENT_STICKER_IDS);
 
 const honorById = new Map<string, HonorDefinition>(ACCOUNT_HONORS.map((honor) => [honor.id, honor]));
 
@@ -60,4 +88,8 @@ export function getHonorById(id: string) {
 
 export function isKnownHonorId(id: string): id is AccountHonorId {
   return honorById.has(id);
+}
+
+export function isEventStickerId(id: string) {
+  return eventStickerIds.has(id);
 }

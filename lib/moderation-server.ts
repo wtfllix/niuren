@@ -1,5 +1,7 @@
 import "server-only";
 import { getDatabasePool } from "@/lib/database";
+import { lockInteractionWrite } from "@/lib/interaction-guard";
+import { grantEventStickerForApprovedComment } from "@/lib/event-sticker-server";
 import type {
   CommentStatus,
   ModerationReviewItem,
@@ -26,6 +28,7 @@ export async function reviewModerationItems(
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await lockInteractionWrite(client);
     let updated = 0;
 
     const personIds = grouped.get("person") ?? [];
@@ -40,14 +43,17 @@ export async function reviewModerationItems(
     }
 
     const eventIds = grouped.get("event") ?? [];
+    const approvedEventComments: Array<{ event_id: string; device_id_hash: string }> = [];
     if (eventIds.length) {
-      const result = await client.query(
+      const result = await client.query<{ event_id: string; device_id_hash: string }>(
         `UPDATE event_comments
          SET status = $2, reviewed_at = NOW(), reviewed_by = $3
-         WHERE id = ANY($1::bigint[])`,
+         WHERE id = ANY($1::bigint[])
+         RETURNING event_id, device_id_hash`,
         [eventIds, status, reviewedBy],
       );
       updated += result.rowCount ?? 0;
+      if (status === "approved") approvedEventComments.push(...(result.rows ?? []));
     }
 
     const noteIds = grouped.get("note") ?? [];
@@ -62,6 +68,17 @@ export async function reviewModerationItems(
         [noteIds, status, reviewedBy],
       );
       updated += result.rowCount ?? 0;
+    }
+
+    const grantedEventStickers = new Set<string>();
+    for (const comment of approvedEventComments) {
+      const key = `${comment.event_id}:${comment.device_id_hash}`;
+      if (grantedEventStickers.has(key)) continue;
+      grantedEventStickers.add(key);
+      await grantEventStickerForApprovedComment(client, {
+        eventId: comment.event_id,
+        deviceHash: comment.device_id_hash,
+      });
     }
 
     if (updated !== items.length) {

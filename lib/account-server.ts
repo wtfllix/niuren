@@ -6,6 +6,7 @@ import { authEnabled } from "@/lib/auth-config";
 import { people } from "@/lib/content";
 import { timelineEvents } from "@/lib/timeline-events";
 import { isValidNiuAddress } from "@/lib/account-residences";
+import { reconcileEventStickers } from "@/lib/event-sticker-server";
 
 export type AccountSession = NonNullable<Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>>;
 export class AccountError extends Error {
@@ -202,6 +203,7 @@ export async function mergeAnonymousData(session: AccountSession, source: string
       }
     }
     await refreshCounts(client, targets);
+    await reconcileEventStickers(client, { userId: session.user.id, deviceHash: target });
     await client.query("UPDATE interaction_identities SET kind='retired', user_id=$2 WHERE id=$1", [source, session.user.id]);
     await client.query("DELETE FROM auth_pending_imports WHERE anonymous_hash=$1", [source]);
     await client.query("INSERT INTO auth_audit_events (action,user_id,actor,details) VALUES ('merge',$1,$1,$2)", [session.user.id, JSON.stringify({ counts })]);

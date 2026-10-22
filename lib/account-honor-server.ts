@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { getDatabasePool } from "@/lib/database";
-import { ACCOUNT_HONORS, isKnownHonorId, type AccountHonorCollectionItem, type HonorDefinition } from "@/lib/account-honors";
+import { ACCOUNT_HONORS, isKnownHonorId, type AccountHonorCollectionItem, type EventStickerProgress, type HonorDefinition } from "@/lib/account-honors";
 import { AccountError, accountLifecycle, type AccountSession } from "@/lib/account-server";
 
 export type UserHonor = {
@@ -16,6 +16,7 @@ export function buildUserHonorCollection(
   ownedHonors: UserHonor[],
   totalCheckinDays: number,
   definitions: readonly HonorDefinition[] = ACCOUNT_HONORS,
+  eventProgress?: ReadonlyMap<string, EventStickerProgress>,
 ): AccountHonorCollectionItem[] {
   const ownedMap = new Map(ownedHonors.map((honor) => [honor.id, honor]));
   return definitions
@@ -37,6 +38,9 @@ export function buildUserHonorCollection(
         progress: null,
       };
       const target = !owned ? checkinTargets[definition.id] : undefined;
+      const eventActivity = !owned && definition.category === "event" && definition.type === "sticker"
+        ? eventProgress?.get(definition.id) ?? { rated: false, commented: false }
+        : undefined;
       return {
         id: definition.id,
         label: definition.label,
@@ -51,6 +55,12 @@ export function buildUserHonorCollection(
         unlockDescription: definition.unlockDescription,
         secret: Boolean(definition.secret),
         progress: target ? { current: Math.min(Math.max(0, totalCheckinDays), target), target, unit: "天" } : null,
+        requirements: eventActivity
+          ? [
+              { label: "行程评分", done: eventActivity.rated },
+              { label: "行程留言", done: eventActivity.commented },
+            ]
+          : undefined,
       };
     });
 }
