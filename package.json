@@ -46,6 +46,7 @@
     "test:companion-theme-ui": "node scripts/check-companion-theme-ui.mjs",
     "test:pubg-rangefinder-ui": "node scripts/check-pubg-rangefinder-ui.mjs",
     "test:swing-ui": "node scripts/check-swing-ui.mjs",
+    "test:merge-calf-ui": "node scripts/check-merge-calf-ui.mjs",
     "build:pubg-rangefinder": "node scripts/build-pubg-rangefinder.mjs"
   },
   "dependencies": {
@@ -55,6 +56,7 @@
     "html-to-image": "^1.11.13",
     "jose": "^6.2.10",
     "lucide-react": "^1.41.0",
+    "matter-js": "0.20.0",
     "next": "^16.1.0",
     "pg": "^8.23.0",
     "qrcode": "^1.5.4",
@@ -74,6 +76,7 @@
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.1.0",
+    "@types/matter-js": "0.20.2",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

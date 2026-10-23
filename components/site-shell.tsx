@@ -18,7 +18,8 @@ export function SiteShell({
   const pathname = usePathname();
   const studioMode = pathname.startsWith("/danmu/studio");
   const companionMode = pathname === "/companion";
-  const toolMode = studioMode || companionMode;
+  const gameMode = pathname === "/games/merge-calf";
+  const toolMode = studioMode || companionMode || gameMode;
   return <>
     {toolMode ? null : header}
     <main id="main-content" className={`site-main${studioMode ? " is-studio-workspace" : ""}${companionMode ? " is-companion-workspace" : ""}`}>

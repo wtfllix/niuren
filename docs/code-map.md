@@ -40,12 +40,13 @@
 | 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
 | 上海冠军赛淘汰赛竞猜 | `app/games/shanghai-2026-playoffs/page.tsx` | `components/shanghai-playoff-prediction.tsx`, `components/shanghai-prediction-shared.tsx`; `lib/shanghai-playoff-bracket.ts`, `lib/shanghai-playoff-server.ts` |
 | 盲排小游戏 | `app/games/blind/page.tsx` | `components/blind-ranking-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
+| 合成大牛崽原型 | `app/games/merge-calf/page.tsx` | `components/merge-calf/merge-calf-game.tsx`、局部 `merge-calf.module.css`；`lib/merge-calf/core/` 规则与输入记录、`physics/matter-adapter.ts` 固定步物理、`browser/` 生命周期/绘制/输入；仅直接网址、独立玩具箱UI、本地计分，无登录、API或奖励 |
 | 欺负一头牛 / 牛棚夏夜小游戏 | `/games/swing` -> `public/games/swing/index.html` | 独立全屏静态页；`game.js` 交互与绘制、`automatic.js` 自动甩随机变速、`physics.js` 绳约束、`audio.js` 人声；`style.css` 界面；`assets/` 横竖背景、首页头像衍生图和用户录音数据。跳转在 `next.config.ts`；来源说明 `docs/SWING_GAME.md` |
 | 赛程/淘汰赛小游戏 | `app/games/bracket/page.tsx` | `components/bracket-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
 | 隐私页 | `app/privacy/page.tsx` | 页面自身；`lib/copy.ts` |
 
-全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
+全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。`SiteShell` 在 `/games/merge-calf` 精确隐藏 Header/Footer/背景装饰/音乐，游戏 CSS Module 自有背景与配色，其他路径外壳不变。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
 
 ## Feature Map
 
@@ -271,6 +272,7 @@ Purpose: 夯拉榜、盲排、淘汰赛小游戏和结果海报。
 - 夯拉榜：`app/ranking/page.tsx` -> `components/ranking-board.tsx` -> `lib/ranking-items.ts` -> `content/ranking-items.json`；海报生成在 `lib/ranking-poster.ts`。
 - 盲排：`app/games/blind/page.tsx` -> `components/blind-ranking-game.tsx` -> `lib/games.ts`；分享弹窗 `components/game-share-dialog.tsx`。
 - 淘汰赛：`app/games/bracket/page.tsx` -> `components/bracket-game.tsx` -> `lib/games.ts`。
+- 合成大牛崽：`app/games/merge-calf/page.tsx` -> `components/merge-calf/merge-calf-game.tsx` -> 浏览器按需加载 `lib/merge-calf/browser/runtime.ts` -> 独立规则核心与 Matter.js 适配层；占位圆形、本地计分，未接导航、登录、榜单、数据库或钱包。规则/试玩说明 `docs/MERGE_CALF_PROTOTYPE.md`；规则测试 `tests/merge-calf*.test.ts`、浏览器回归 `scripts/check-merge-calf-ui.mjs`。
 - 通用海报：`lib/game-posters.ts`、`lib/ranking-poster.ts`；候选图片位于 `public/images/ranking/`。
 
 Admin page/API: `app/manage/ranking/page.tsx` -> `components/ranking-manager.tsx` -> `app/api/manage/ranking/route.ts`, `app/api/manage/images/route.ts`。
