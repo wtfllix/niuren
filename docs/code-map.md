@@ -308,6 +308,7 @@ Admin pages:
 - `/manage/danmu-hot` -> `components/danmu-hot-manager.tsx` -> `/api/manage/danmu-hot`。
 - `/manage/shanghai-2026` -> `components/shanghai-prediction-manager.tsx` -> `/api/manage/tournaments/shanghai-2026`。
 - `/manage/users` -> `components/user-manager.tsx` -> `/api/manage/users`。
+- `/manage/analytics` -> `components/analytics/analytics-dashboard.tsx` -> `/api/manage/analytics`；只读聚合在 `lib/analytics/queries.ts`，口径与卡片在 `lib/analytics/cards.ts`、`lib/analytics/time.ts`，样式 `app/manage/analytics/analytics.css`。
 
 Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security.ts`（本地同源限制）、`lib/comment-admin.ts`（站内会话 + 数据库实时管理员角色）、`app/api/manage/images/route.ts`（people/events/videos/ranking/home-promotions 图片上传）。
 
@@ -375,6 +376,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 - Content JSON writes: `/api/manage/people` -> `lib/content.ts`; `/api/manage/videos` and `/api/manage/bilibili` -> `lib/videos.ts`; `/api/manage/timeline-events` -> `lib/timeline-events.ts`; `/api/manage/home-moments` -> `lib/home-moments.ts`; `/api/manage/music` -> `lib/music.ts`; `/api/manage/ranking` -> `lib/ranking-items.ts`。
 - Media uploads/transcoding: `/api/manage/images` -> `lib/local-image-storage.ts`; `/api/manage/audio` and `/api/manage/home-video` use `ffmpeg-static` and write under `public/`。
 - Moderation: `/api/manage/comments` -> comment/note moderation libs; `/api/manage/danmu-hot` -> `lib/danmu-hot-server.ts`; `/api/manage/tournaments/shanghai-2026` -> `lib/shanghai-prediction-server.ts`; `/api/manage/users` -> `lib/account-server.ts`。
+- Operations analytics: `/api/manage/analytics` -> `lib/analytics/queries.ts` (read-only aggregate snapshot), `lib/analytics/cards.ts`, with `scope=live` for the 30-second companion block。
 
 ## Data Flow Shortcuts
 
