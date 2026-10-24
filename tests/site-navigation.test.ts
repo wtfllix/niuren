@@ -26,7 +26,12 @@ describe("mobile navigation", () => {
     expect(navigation).toMatch(/interactionItems[^]*label: "地图", href: "\/map", kind: "interactive"/);
     expect(navigation).toMatch(/interactionItems[^]*label: "牛知了", href: "\/games\/swing", kind: "interactive"/);
     expect(navigation).toMatch(/danmuItems[^]*navigation\.danmu[^]*navigation\.danmuHot/);
-    expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.liveRoom[^]*navigation\.community/);
+    expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.calfNote[^]*navigation\.liveRoom[^]*navigation\.community/);
+  });
+
+  it("links the calf note from the more menu instead of the home hero", () => {
+    expect(navigation).toMatch(/label: copy\.navigation\.calfNote, href: "\/calf-note"/);
+    expect(readFileSync("app/page.tsx", "utf8")).not.toContain('href="/calf-note"');
   });
 
   it("keeps the account avatar as the sixth mobile navigation item", () => {

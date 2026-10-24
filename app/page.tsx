@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { JsonLd } from "@/components/json-ld";
 import { MomentReplay } from "@/components/moment-replay";
 import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
@@ -40,11 +39,6 @@ export default function HomePage() {
                 <circle cx="18" cy="30" r="7" />
               </svg>
             </div>
-            <Link className="calf-note-link" href="/calf-note">
-              <span aria-hidden="true">🐮</span>
-              <span>{copy.home.calfNoteLink}</span>
-              <span className="calf-note-link-arrow" aria-hidden="true">→</span>
-            </Link>
           </div>
           <MomentReplay {...homeMoments} />
         </section>

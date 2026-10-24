@@ -35,6 +35,7 @@ const toolsItems: readonly NavigationItem[] = [
 ];
 const moreItems: readonly NavigationItem[] = [
   { label: copy.navigation.stats, href: "/stats", kind: "static" },
+  { label: copy.navigation.calfNote, href: "/calf-note", kind: "static" },
   { label: copy.navigation.liveRoom, href: "https://www.huya.com/116864", kind: "external" },
   { label: copy.navigation.community, href: "https://kook.vip/2LFfNQ", kind: "external" },
 ];

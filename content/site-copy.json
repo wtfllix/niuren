@@ -18,6 +18,7 @@
     "danmu": "直播弹幕",
     "danmuHot": "弹幕热榜",
     "say": "想对牛人说",
+    "calfNote": "小牛崽有话说",
     "community": "反馈建议"
   },
   "accessibility": {
@@ -35,8 +36,7 @@
     "primaryButton": "开始顺藤摸瓜",
     "secondaryButton": "直接看嘉宾列表",
     "visitorPrefix": "已经有",
-    "visitorSuffix": "位小牛崽来过",
-    "calfNoteLink": "往下逛之前，小牛崽有话说……"
+    "visitorSuffix": "位小牛崽来过"
   },
   "calfNote": {
     "eyebrow": "写在继续往下逛之前",

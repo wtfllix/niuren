@@ -2622,27 +2622,6 @@ body::before { opacity: .17; }
   stroke-dashoffset: 1;
 }
 .moment-intro-route circle { fill: #ed756d; stroke: #fff1d7; stroke-width: 4; vector-effect: non-scaling-stroke; }
-.calf-note-link {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 8px;
-  margin-top: auto;
-  padding: 10px 2px 7px;
-  color: #385f5a;
-  border-bottom: 1.5px dashed rgba(68,125,114,.48);
-  font: 750 16px/1.45 "KaiTi", "STKaiti", "Kaiti SC", "PingFang SC", sans-serif;
-  text-decoration: none;
-  transition: color .2s ease, border-color .2s ease, transform .2s ease;
-}
-.calf-note-link:hover {
-  color: #d95f58;
-  border-color: rgba(217,95,88,.68);
-  transform: translateX(3px);
-}
-.calf-note-link:focus-visible { outline: 3px solid rgba(244,173,67,.45); outline-offset: 5px; border-radius: 4px; }
-.calf-note-link-arrow { color: #d95f58; font-family: system-ui, sans-serif; transition: transform .2s ease; }
-.calf-note-link:hover .calf-note-link-arrow { transform: translateX(3px); }
 .calf-note-page {
   display: grid;
   min-height: calc(100svh - 150px);
@@ -3292,7 +3271,6 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   .moment-hero-subtitle { margin-top: 6px; font-size: 17px; }
   .moment-scroll-cue { top: 38px; left: -22px; transform: scale(.86); }
   .moment-intro-route { width: min(90%, 420px); height: 130px; margin-top: 8px; }
-  .calf-note-link { margin-top: 12px; font-size: 15px; }
   .journey-connector { display: none; }
   .home-journey > .timeline-traveler { display: none; }
   .moment-replay { border-radius: 22px; box-shadow: 6px 8px 0 rgba(244,173,67,.68), 0 22px 52px rgba(32,37,43,.18); }
@@ -3311,7 +3289,6 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
 @media (max-width: 430px) {
   .moment-hero-intro h1 { font-size: 45px; }
   .moment-intro-route { height: 116px; }
-  .calf-note-link { gap: 6px; margin-top: 10px; }
   .moment-replay-header { padding-inline: 18px; }
   .moment-replay-current h2 { font-size: 18px; }
   .moment-replay-footer { padding-inline: 18px; }
