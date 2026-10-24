@@ -1,62 +1,31 @@
 import "server-only";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { getAuth } from "@/lib/auth";
+import { authEnabled } from "@/lib/auth-config";
+import { databaseConfigured, getDatabasePool } from "@/lib/database";
 
 type CommentAdminIdentity = { email: string };
 
-let cachedIssuer = "";
-let cachedJwks: ReturnType<typeof createRemoteJWKSet> | null = null;
-
-function accessIssuer() {
-  const configured = process.env.CF_ACCESS_TEAM_DOMAIN?.trim();
-  if (!configured) return null;
-  try {
-    const url = new URL(configured.startsWith("https://") ? configured : `https://${configured}`);
-    if (url.protocol !== "https:" || !url.hostname.endsWith(".cloudflareaccess.com")) return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
-
-function allowedAdminEmails() {
-  return new Set(
-    (process.env.COMMENT_ADMIN_EMAILS ?? "")
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
-  );
-}
-
 export function commentAdminConfigured() {
-  if (process.env.NODE_ENV !== "production") return true;
-  const audience = process.env.CF_ACCESS_AUD?.trim() ?? "";
-  const emails = [...allowedAdminEmails()];
-  return Boolean(
-    accessIssuer()
-    && audience.length >= 16
-    && !audience.includes("replace-with")
-    && emails.length
-    && emails.every((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !email.endsWith("@example.com")),
-  );
+  if (process.env.NODE_ENV === "development") return true;
+  return authEnabled() && databaseConfigured();
 }
 
 export async function getCommentAdminIdentity(headers: Headers): Promise<CommentAdminIdentity | null> {
-  if (process.env.NODE_ENV !== "production") return { email: "local-development" };
-  const issuer = accessIssuer();
-  const audience = process.env.CF_ACCESS_AUD?.trim();
-  const allowedEmails = allowedAdminEmails();
-  const token = headers.get("cf-access-jwt-assertion");
-  if (!issuer || !audience || !allowedEmails.size || !token) return null;
-
+  if (process.env.NODE_ENV === "development") return { email: "local-development" };
+  if (!commentAdminConfigured()) return null;
   try {
-    if (!cachedJwks || cachedIssuer !== issuer) {
-      cachedIssuer = issuer;
-      cachedJwks = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
-    }
-    const { payload } = await jwtVerify(token, cachedJwks, { issuer, audience });
-    const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
-    if (!allowedEmails.has(email)) return null;
-    return { email };
+    const session = await getAuth().api.getSession({ headers });
+    if (!session) return null;
+    // Read current permissions and session validity on every request. Never trust
+    // a client role, a Cloudflare header, or a cached role in the session.
+    const result = await getDatabasePool()!.query<{ email: string }>(
+      `SELECT account.email FROM auth_users account
+       JOIN auth_sessions session ON session."userId" = account.id
+       WHERE account.id = $1 AND session.id = $2 AND session."expiresAt" > NOW()
+         AND account.role = 'admin' AND NOT account.banned AND account."emailVerified"`,
+      [session.user.id, session.session.id],
+    );
+    return result.rows[0] ?? null;
   } catch {
     return null;
   }

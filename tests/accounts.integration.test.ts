@@ -534,7 +534,7 @@ describe("account lifecycle with PostgreSQL", () => {
     await pool.query("INSERT INTO ratings (person_id,device_id_hash,score) VALUES ('person_demo_001',$1,5)", [source.deviceHash]);
     const account = await login("first@example.com", source.cookie);
     expect(account.session.user.id).toBe(source.deviceHash);
-    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null, niuAddress: null, locationProvince: null, locationCity: null, locationUpdatedAt: null });
+    expect(await accounts.accountProfile(account.session.user.id)).toEqual({ role: "user", name: "", publicNumber: 2600100, revealNumber: true, selectedResidentStatusId: null, niuAddress: null, locationProvince: null, locationCity: null, locationUpdatedAt: null });
     expect((await accounts.accountItems(account.session.user.id, "personRatings", 0)).items).toHaveLength(0);
     expect((await accounts.pendingImports(account.session.user.id))[0].counts.personRatings).toBe(1);
     await accounts.mergeAnonymousData(account.session, source.deviceHash);
@@ -553,7 +553,7 @@ describe("account lifecycle with PostgreSQL", () => {
     expect(await before.json()).toMatchObject({ user: { publicNumber: 2600100 }, revealNumber: true });
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
     expect((await accountRoute.POST(request("/api/account", { action: "acknowledge-number" }, first.cookie))).status).toBe(200);
-    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null, niuAddress: null, locationProvince: null, locationCity: null, locationUpdatedAt: null });
+    expect(await accounts.accountProfile(first.session.user.id)).toEqual({ role: "user", name: "", publicNumber: 2600100, revealNumber: false, selectedResidentStatusId: null, niuAddress: null, locationProvince: null, locationCity: null, locationUpdatedAt: null });
     await expect(pool.query("UPDATE auth_users SET public_number=2600999 WHERE id=$1", [first.session.user.id])).rejects.toThrow(/cannot be changed/);
   });
 
@@ -1091,4 +1091,24 @@ describe("event sticker approval paths with PostgreSQL", () => {
     const honor = await pool.query("SELECT 1 FROM user_honors WHERE user_id=$1 AND honor_id=$2", [account.session.user.id, eventId]);
     expect(honor.rowCount).toBe(1);
   });
+});
+
+it("uses a real OTP session for admin APIs and rejects client role escalation", async () => {
+  const account = await login("site-admin@example.com");
+  expect((await pool.query("SELECT role FROM auth_users WHERE id=$1", [account.session.user.id])).rows[0].role).toBe("user");
+  const escalation = await accountRoute.POST(request("/api/account", { action: "update-name", name: "普通用户", role: "admin" }, account.cookie));
+  expect(escalation.status).toBe(400);
+  const adminUsers = await import("@/app/api/manage/users/route");
+  const originalEnvironment = process.env.NODE_ENV;
+  vi.stubEnv("NODE_ENV", "production");
+  try {
+    expect((await adminUsers.GET(request("/api/manage/users"))).status).toBe(401);
+    expect((await adminUsers.GET(request("/api/manage/users", undefined, account.cookie))).status).toBe(401);
+    await pool.query("UPDATE auth_users SET role='admin' WHERE id=$1", [account.session.user.id]);
+    const allowed = await adminUsers.GET(request("/api/manage/users", undefined, account.cookie));
+    expect(allowed.status).toBe(200);
+    expect((await allowed.json()).users).toEqual(expect.arrayContaining([expect.objectContaining({ id: account.session.user.id, role: "admin" })]));
+    await pool.query("UPDATE auth_users SET role='user' WHERE id=$1", [account.session.user.id]);
+    expect((await adminUsers.GET(request("/api/manage/users", undefined, account.cookie))).status).toBe(401);
+  } finally { vi.stubEnv("NODE_ENV", originalEnvironment); }
 });

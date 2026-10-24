@@ -100,6 +100,8 @@ rsync -avh -e "$rsync_ssh" \
   "$root_dir/deploy/" "$deploy_target:$remote_dir/deploy/"
 ssh "${ssh_options[@]}" "$deploy_target" install -d "$remote_dir/scripts/sql/event-stickers"
 rsync -avh -e "$rsync_ssh" \
+  "$root_dir/scripts/set-account-role.mjs" "$deploy_target:$remote_dir/scripts/set-account-role.mjs"
+rsync -avh -e "$rsync_ssh" \
   "$root_dir/scripts/sql/event-stickers/" "$deploy_target:$remote_dir/scripts/sql/event-stickers/"
 rsync -avh --exclude='.gitkeep' -e "$rsync_ssh" \
   "$root_dir/public/audio/" "$deploy_target:$remote_dir/public/audio/"
@@ -563,6 +565,21 @@ if [[ "$announcements_schema_ready" != "true" && "$announcements_schema_ready" !
   docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/029-announcements.sql
   announcements_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "SELECT (to_regclass('public.announcements') IS NOT NULL AND to_regclass('public.announcement_acknowledgements') IS NOT NULL AND to_regclass('public.announcements_current_idx') IS NOT NULL AND to_regclass('public.announcement_acknowledgements_user_idx') IS NOT NULL)::text" </dev/null)"
   [[ "$announcements_schema_ready" == "true" || "$announcements_schema_ready" == "t" ]] || { echo "029 公告迁移校验失败。" >&2; exit 1; }
+fi
+
+admin_roles_schema_query="SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_users' AND column_name='role') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.auth_audit_events'::regclass AND conname='auth_audit_events_action_check' AND pg_get_constraintdef(oid) LIKE '%set-role%'))::text"
+admin_roles_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$admin_roles_schema_query" </dev/null)"
+if [[ "$admin_roles_schema_ready" != "true" && "$admin_roles_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-041-account-admin-roles-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "041 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/041-account-admin-roles.sql
+  admin_roles_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$admin_roles_schema_query" </dev/null)"
+  [[ "$admin_roles_schema_ready" == "true" || "$admin_roles_schema_ready" == "t" ]] || { echo "041 管理员角色迁移校验失败。" >&2; exit 1; }
 fi
 
 announcement_images_schema_query="SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.announcements'::regclass AND conname='announcements_image_url_check' AND pg_get_constraintdef(oid) LIKE '%/api/announcement-images/%')::text"

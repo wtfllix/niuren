@@ -117,18 +117,19 @@ describe("生产运行配置", () => {
     expect(runtimeConfigurationErrors()).toHaveLength(2);
   });
 
-  it("启用留言时要求 Cloudflare Access 审核配置", () => {
+  it("启用留言时要求站内登录审核配置", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("RATINGS_ENABLED", "false");
     vi.stubEnv("VISITOR_COUNTER_ENABLED", "false");
     vi.stubEnv("COMMENTS_ENABLED", "true");
     vi.stubEnv("DATABASE_URL", "postgresql://niuren:strong-password@db:5432/niuren");
     vi.stubEnv("RATING_COOKIE_SECRET", "a-secure-cookie-secret-with-32-characters");
+    vi.stubEnv("AUTH_ENABLED", "false");
     vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "");
     vi.stubEnv("CF_ACCESS_AUD", "");
     vi.stubEnv("COMMENT_ADMIN_EMAILS", "");
     expect(runtimeConfigurationErrors()).toEqual([
-      "启用公开留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。",
+      "启用公开留言时必须开启站内登录，以便管理员审核。",
     ]);
   });
 
@@ -140,11 +141,12 @@ describe("生产运行配置", () => {
     vi.stubEnv("NIUREN_NOTES_ENABLED", "true");
     vi.stubEnv("DATABASE_URL", "postgresql://niuren:strong-password@db:5432/niuren");
     vi.stubEnv("RATING_COOKIE_SECRET", "a-secure-cookie-secret-with-32-characters");
+    vi.stubEnv("AUTH_ENABLED", "false");
     vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "");
     vi.stubEnv("CF_ACCESS_AUD", "");
     vi.stubEnv("COMMENT_ADMIN_EMAILS", "");
     expect(runtimeConfigurationErrors()).toEqual([
-      "启用公开留言时必须配置 Cloudflare Access 团队域名、AUD 和管理员邮箱。",
+      "启用公开留言时必须开启站内登录，以便管理员审核。",
     ]);
   });
 
@@ -167,9 +169,12 @@ describe("生产运行配置", () => {
     vi.stubEnv("COMMENTS_ENABLED", "true");
     vi.stubEnv("DATABASE_URL", "postgresql://niuren:strong-password@db:5432/niuren");
     vi.stubEnv("RATING_COOKIE_SECRET", "a-secure-cookie-secret-with-32-characters");
-    vi.stubEnv("CF_ACCESS_TEAM_DOMAIN", "niuren.cloudflareaccess.com");
-    vi.stubEnv("CF_ACCESS_AUD", "0123456789abcdef0123456789abcdef");
-    vi.stubEnv("COMMENT_ADMIN_EMAILS", "owner@niu123.net");
+    vi.stubEnv("AUTH_ENABLED", "true");
+    vi.stubEnv("BETTER_AUTH_SECRET", "independent-auth-secret-at-least-32-characters");
+    vi.stubEnv("BETTER_AUTH_URL", "https://niu123.net");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://niu123.net");
+    for (const key of ["TENCENT_SES_SECRET_ID", "TENCENT_SES_SECRET_KEY", "TENCENT_SES_REGION", "TENCENT_SES_FROM"]) vi.stubEnv(key, "test-setting");
+    vi.stubEnv("TENCENT_SES_TEMPLATE_ID", "1");
     expect(runtimeConfigurationErrors()).toEqual([]);
   });
 

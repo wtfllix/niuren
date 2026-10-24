@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     ]);
     return reply({
       enabled: true,
-      user: { id: session.user.id, name: profile.name, email: session.user.email, publicNumber: profile.publicNumber, joinedAt: session.user.createdAt, avatarUrl: session.user.image || undefined, niuAddress: profile.niuAddress, locationProvince: profile.locationProvince, locationCity: profile.locationCity, locationUpdatedAt: profile.locationUpdatedAt },
+      user: { id: session.user.id, role: profile.role, name: profile.name, email: session.user.email, publicNumber: profile.publicNumber, joinedAt: session.user.createdAt, avatarUrl: session.user.image || undefined, niuAddress: profile.niuAddress, locationProvince: profile.locationProvince, locationCity: profile.locationCity, locationUpdatedAt: profile.locationUpdatedAt },
       revealNumber: profile.revealNumber,
       pending,
       honors: { owned: ownedHonors, display: displayedHonors, collection: buildUserHonorCollection(ownedHonors, checkin.totalDays, undefined, eventProgress) },

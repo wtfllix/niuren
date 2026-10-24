@@ -19,7 +19,7 @@ import { NIU_RESIDENCES, mapResidenceAddress, randomNiuResidence } from "@/lib/a
 import { getHighestUnlockedResidentStatus, getNextResidentStatus, RESIDENT_STATUSES, type ResidentStatusId } from "@/lib/account-resident-status";
 
 type PendingImport = { id: string; createdAt: string; counts: Record<string, number> };
-type AccountState = { enabled: boolean; user: { id: string; name: string; email: string; publicNumber: number; joinedAt?: string; avatarUrl?: string | null; niuAddress?: string | null; locationProvince?: string | null; locationCity?: string | null } | null; revealNumber?: boolean; pending?: PendingImport[]; honors?: { owned: { id: string; unlockedAt: string; source: string }[]; display: string[]; collection: AccountHonorCollectionItem[] }; residentStatus?: ResidentStatusState };
+type AccountState = { enabled: boolean; user: { id: string; role?: "user" | "admin"; name: string; email: string; publicNumber: number; joinedAt?: string; avatarUrl?: string | null; niuAddress?: string | null; locationProvince?: string | null; locationCity?: string | null } | null; revealNumber?: boolean; pending?: PendingImport[]; honors?: { owned: { id: string; unlockedAt: string; source: string }[]; display: string[]; collection: AccountHonorCollectionItem[] }; residentStatus?: ResidentStatusState };
 type PermitState = { userId: string; savedName: string; draftName: string; savedHonors: Honor[]; draftHonors: Honor[]; savedNiuAddress: string; draftNiuAddress: string; savedResidentStatusId: ResidentStatusId | null; draftResidentStatusId: ResidentStatusId | null };
 const ACCOUNT_AVATAR_EVENT = "niuren:account-avatar-changed";
 const sections = { notes: "便利贴", personComments: "人物留言", eventComments: "事件留言", personRatings: "人物评分", eventRatings: "事件评分", noteLikes: "便利贴点赞", danmuLikes: "弹幕点赞", danmuFavorites: "弹幕收藏" };
@@ -462,6 +462,7 @@ export function AccountPanel() {
         <div><h1>我的账号</h1><p className="account-email">{state.user.email}</p><p className="account-number-inline">NIU ID <strong>{state.user.publicNumber}</strong></p></div>
       </header>
       <nav className="account-nav" aria-label="账号页面">
+        {state.user.role === "admin" && <Link className="account-nav-item" href="/manage/comments"><span><strong>管理后台</strong><small>审核与站点运营</small></span></Link>}
         {accountViews.map((item) => {
           const Icon = item.icon;
           return <button

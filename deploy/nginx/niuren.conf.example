@@ -735,7 +735,7 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
-    # 同时在 Cloudflare Access 中保护上海冠军赛管理页面和 API。
+    # 站内登录和管理员角色验证保护上海冠军赛管理页面和 API。
     location = /manage/shanghai-2026 {
         limit_except GET HEAD { deny all; }
         proxy_pass http://niuren_nextjs;
@@ -761,7 +761,7 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
-    # 同时在 Cloudflare Access 中保护留言审核与弹幕热榜的页面和 API。
+    # 站内登录和管理员角色验证保护留言审核与弹幕热榜的页面和 API。
     location = /manage/comments {
         limit_except GET HEAD { deny all; }
         proxy_pass http://niuren_nextjs;
@@ -812,7 +812,7 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
-    # 同时在 Cloudflare Access 中保护用户管理页面和 API。
+    # 站内登录和管理员角色验证保护用户管理页面和 API。
     location = /manage/users {
         limit_except GET HEAD { deny all; }
         proxy_pass http://niuren_nextjs;

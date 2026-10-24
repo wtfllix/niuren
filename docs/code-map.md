@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `040` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `041` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -98,6 +98,8 @@ Routes:
 - `/api/account/avatar` and `/api/account/avatar/[version]` -> 头像上传/读取
 - `/api/account/check-in` -> 打卡读取/提交
 - `/api/account/check-in/live` -> Bearer Token 直播打卡；`/api/account/live-checkin-token` -> 站内联动码管理
+
+管理员授权：`auth_users.role`（041 迁移），`lib/comment-admin.ts` 校验站内会话、当前角色、封禁和邮箱验证；`scripts/set-account-role.mjs` 指定账号授权/撤权并写审计，流程 `docs/ADMIN_ACCESS.md`。账号 API 返回当前角色供管理入口显示，所有管理 API 独立鉴权。
 
 Primary components:
 
@@ -307,7 +309,7 @@ Admin pages:
 - `/manage/shanghai-2026` -> `components/shanghai-prediction-manager.tsx` -> `/api/manage/tournaments/shanghai-2026`。
 - `/manage/users` -> `components/user-manager.tsx` -> `/api/manage/users`。
 
-Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security.ts`（本地同源限制）、`lib/comment-admin.ts`（管理员身份）、`app/api/manage/images/route.ts`（people/events/videos/ranking/home-promotions 图片上传）。
+Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security.ts`（本地同源限制）、`lib/comment-admin.ts`（站内会话 + 数据库实时管理员角色）、`app/api/manage/images/route.ts`（people/events/videos/ranking/home-promotions 图片上传）。
 
 ### Runtime, styles, and configuration
 

@@ -86,7 +86,7 @@ git commit -m "feat: describe this release"
 
 `public/audio/` 中的音频已被 Git 和 Docker 构建上下文忽略，不会上传 GitHub 或进入 GHCR 镜像。它们单独保存在 VPS，并以只读目录挂载给 Web 容器。上线前仍需确认网站播放这些音乐所需的授权。
 
-人物与音乐管理页仅供本机开发使用。留言审核页是唯一允许在线使用的管理页，并且必须经过 Cloudflare Access 身份验证。不要为了在线编辑而把 `NODE_ENV` 改成 `development` 部署到公网。
+人物与音乐管理页仅供本机开发使用。线上运营管理页统一验证站内登录和管理员角色，详见 docs/ADMIN_ACCESS.md。不要为了在线编辑而把 `NODE_ENV` 改成 `development` 部署到公网。
 
 ## 2. 首次同步到 GitHub
 
@@ -248,9 +248,6 @@ DATABASE_URL=postgresql://niuren:这里填写同一个数据库密码@127.0.0.1:
 DATABASE_SSL=false
 RATING_COOKIE_SECRET=这里填写第二条随机结果
 
-CF_ACCESS_TEAM_DOMAIN=
-CF_ACCESS_AUD=
-COMMENT_ADMIN_EMAILS=
 ```
 
 注意：
@@ -258,14 +255,14 @@ COMMENT_ADMIN_EMAILS=
 - 推荐使用十六进制随机密码，避免 `DATABASE_URL` 出现未编码的特殊字符。
 - `DANMU_EXTERNAL_ROOM_ID` 使用虎牙公开房间号（例如 `998`），不是监听器数据库内部 UUID。切换监听房间后需同步修改 VPS `.env` 并重建 Web 容器；`DANMU_API_TOKEN` 只放在 VPS，禁止提交到仓库。
 - `DANMU_STUDIO_PASSWORD` 只由 Studio 登录接口在服务端校验；`DANMU_STUDIO_SESSION_SECRET` 至少 32 字符。两者都禁止使用 `NEXT_PUBLIC_` 前缀、写入 URL 或打印到日志。
-- `DANMU_HOT_RANKING_ENABLED=true` 会按直播场次保存 Top 50 快照并开放匿名点赞、收藏；启用前必须应用 `009-danmu-hot-ranking.sql` 和 `010-danmu-hot-session-counts.sql`，管理端继续使用 Cloudflare Access 身份验证。
+- `DANMU_HOT_RANKING_ENABLED=true` 会按直播场次保存 Top 50 快照并开放匿名点赞、收藏；启用前必须应用 `009-danmu-hot-ranking.sql` 和 `010-danmu-hot-session-counts.sql`，管理端使用站内登录和管理员角色验证。
 - Compose 中的 Web 容器会自动使用内部主机名 `db`，无需手动修改。
 - `NEXT_PUBLIC_*` 在 GitHub 构建镜像时写入前端产物；VPS `.env` 中的同名值用于运行时，但不能改写已经生成的静态页面。
 - 生产构建会拒绝缺失、localhost 或非 HTTPS 的 `NEXT_PUBLIC_SITE_URL`；容器健康检查会在数据库功能缺少数据库地址或 Cookie 密钥时返回 503。
 - 当前 Actions 工作流将公开域名固定为 `https://niu123.net`。域名变更时必须同时修改工作流构建参数和 VPS `.env`；canonical、sitemap 和分享信息以构建镜像时的值为准。
 - `WEB_PORT` 默认是 `3000`；如果宿主机已有其他服务占用该端口，可改为 `3100`，并同步修改 Nginx upstream 与本机健康检查地址。
 - `IMAGE_TAG=latest` 适合日常更新；需要锁定或回滚时改为 Actions 生成的 `sha-*` 标签。
-- 留言功能应先保持 `COMMENTS_ENABLED=false`；完成第 10 节的 Cloudflare Access 配置和 `003-comments.sql` 迁移后再启用。
+- 留言功能应先保持 `COMMENTS_ENABLED=false`；完成第 10 节的站内管理员配置和 `003-comments.sql` 迁移后再启用。
 - 便利贴墙应先保持 `NIUREN_NOTES_ENABLED=false`；执行 `004-niuren-notes.sql` 并完成第 10 节的统一留言审核 Access 配置后再启用。
 - 不要把 `.env` 粘贴到 Issue、日志、截图或提交记录中。
 
@@ -332,7 +329,7 @@ curl --fail http://127.0.0.1:3000/health
 
 健康接口应返回包含 `"status":"ok"` 的 JSON。
 
-如果返回 503 且包含 `"configuration":"invalid"`，优先检查数据库、Cookie 密钥和已开启功能所需的环境变量。留言开启时还必须提供有效的 Cloudflare Access 团队域名、Audience 和管理员邮箱。
+如果返回 503 且包含 `"configuration":"invalid"`，优先检查数据库、Cookie 密钥和已开启功能所需的环境变量。留言开启时还必须启用站内登录并分配管理员角色。
 
 Compose 的安全边界：
 
@@ -426,7 +423,7 @@ sudo systemctl reload nginx
 - 反向代理真实协议和访客 IP
 - 清除客户端传入的 `CF-Connecting-IP`，应用只采用 Nginx 重写的 `X-Real-IP`
 
-除经过 Cloudflare Access 和源站 JWT 双重验证的 `/api/manage/comments`、`/api/manage/danmu-hot` 外，不要把生产环境的 `/api/manage/*` 放行。Nginx 的方法限制是额外防线。
+除经过站内登录和管理员角色验证的 `/api/manage/comments`、`/api/manage/danmu-hot` 外，不要把生产环境的 `/api/manage/*` 放行。Nginx 的方法限制是额外防线。
 
 ## 10. 配置 Cloudflare
 
@@ -458,33 +455,15 @@ sudo systemctl reload nginx
 - 开启机器人与 DDoS 防护
 - 将源站 80/443 防火墙来源限制为 Cloudflare IP 段
 
-### 留言审核 Access
+### 站内管理员权限
 
-嘉宾留言和“想对牛人说”便利贴提交后都会进入 PostgreSQL 的 `pending` 状态，只有通过 `/manage/comments` 统一审核后才会公开。启用前在 Cloudflare 控制台完成：
+管理后台使用站内邮箱登录和 `auth_users.role='admin'`，不再依赖 Cloudflare Access JWT。首次切换、指定用户授权、撤权和回滚步骤见 [ADMIN_ACCESS.md](docs/ADMIN_ACCESS.md)。发布会备份后应用 041 迁移，现有账号默认 `user`，需要显式给已验证的账号授权；确认站内权限有效后再移除 Access 策略。
 
-1. 进入 `Zero Trust → Access controls → Applications`，创建一个 Self-hosted 应用。
-2. 在同一个应用中添加受保护路径：`niu123.net/manage/comments*`、`niu123.net/api/manage/comments*`、`niu123.net/manage/danmu-hot*`、`niu123.net/api/manage/danmu-hot*`、`niu123.net/manage/announcements*` 和 `niu123.net/api/manage/announcements*`。
-3. Allow 策略只包含实际管理员邮箱，不要允许任意邮箱域名。
-4. 登录方式可选 One-time PIN，管理员访问时通过邮箱验证码登录。
-5. 从应用设置复制 Audience 标签，并确认 Zero Trust 团队域名。
-
-随后填写 VPS `.env`：
-
-```dotenv
-CF_ACCESS_TEAM_DOMAIN=你的团队名.cloudflareaccess.com
-CF_ACCESS_AUD=Access应用的Audience标签
-COMMENT_ADMIN_EMAILS=你的管理员邮箱
-COMMENTS_ENABLED=true
-NIUREN_NOTES_ENABLED=true
-```
-
-两个功能开关可以独立启用，但只要启用其中任意一个，就必须保留完整的 Access 配置。应用会在源站验证 `Cf-Access-Jwt-Assertion` 的签名、签发方、Audience 和管理员邮箱。只检查请求头是否存在是不安全的。配置完成后重建 Web 容器，并分别确认未登录访问审核页会进入 Access 登录页、登录后可以读取待审核列表。
-
-公告管理的页面和 API 必须同时受上述同一个 Access 应用保护，使用与 `CF_ACCESS_AUD` 一致的 Audience。只保护 `/manage/announcements*` 时，页面可以打开，但公告列表读取和保存会因 API 请求缺少 `Cf-Access-Jwt-Assertion` 而提示“没有管理权限”。补充 API 路径后重新通过 Access 登录并刷新页面；仅修改 Access 路径无需重新发布 Web。
+公开留言和便利贴仍先进入 `pending`，通过 `/manage/comments` 审核后公开。生产启用这两个功能前必须开启 `AUTH_ENABLED=true`，并完成管理员授权。
 
 ### 主播工作台登录
 
-主播工作台使用站内共享密码和 HttpOnly 会话 Cookie，不再依赖 Cloudflare Access。Cloudflare Access 应继续保护管理后台，但不要拦截以下路径：
+主播工作台使用站内共享密码和 HttpOnly 会话 Cookie，不再依赖 Cloudflare Access。Cloudflare Access 可作为额外入口保护；若保留，不要拦截以下路径：
 
 - `niu123.net/danmu/studio*`
 - `niu123.net/api/v1/danmu/studio/*`
@@ -693,7 +672,7 @@ docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren
 2. 拉取 v1.1.0 代码，但暂时保持 `NIUREN_NOTES_ENABLED=false`。
 3. 手动执行 `004-niuren-notes.sql`。
 4. 对照新版 Nginx 模板加入 `/api/v1/notes` 路由，并执行 `sudo nginx -t` 后重载。
-5. 确认 Cloudflare Access 同时保护 `/manage/comments*` 和 `/api/manage/comments*`，填写管理员环境变量。
+5. 确认站内邮箱登录可用，应用 041 迁移并给指定账号分配管理员角色。
 6. 设置 `NIUREN_NOTES_ENABLED=true`，拉取并重建 Web 容器。
 7. 按第11节验证便利贴提交、统一审核和公开展示的完整流程。
 
@@ -734,7 +713,7 @@ curl --fail http://127.0.0.1:3000/health
 | 节点弹窗不显示留言区 | DB 是否健康、`COMMENTS_ENABLED`、`003-comments.sql` 和 Access 环境变量是否配置 |
 | 便利贴墙提示尚未开放 | DB 是否健康、`NIUREN_NOTES_ENABLED`、`004-niuren-notes.sql` 和 Access 环境变量是否配置 |
 | 弹幕热榜提示尚未开放 | DB 是否健康、`DANMU_HOT_RANKING_ENABLED`、`009` 和 `010` 迁移是否执行 |
-| 留言审核页返回 404/401 | Cloudflare Access 是否覆盖页面和 API 两个路径、JWT Audience 与管理员邮箱是否一致 |
+| 留言审核页返回 404/401 | 站内会话是否有效，用户 role 是否为 admin、邮箱是否验证且未封禁 |
 | 公告管理页可打开，但提示没有管理权限 | 同一个 Access 应用是否同时覆盖 `/manage/announcements*` 与 `/api/manage/announcements*`；补充 API 路径后重新通过 Access 登录并刷新 |
 | 页面还是旧内容 | `IMAGE_TAG`、是否拉取新镜像、是否命中 Cloudflare HTML 缓存 |
 | 发布后旧标签页提示页面无法加载 | `runtime/next-static/current` 是否包含当前与上一构建、Nginx 是否仍把 `/_next/static/` 代理到单一 Web 容器 |
@@ -782,7 +761,7 @@ sudo journalctl -u nginx --since "30 minutes ago"
 - [ ] 同一浏览器刷新首页不会重复增加小牛崽人数
 - [ ] 便利贴提交后进入待审核，审核通过后才公开，昵称重复不影响提交
 - [ ] 统一审核页能够筛选并处理嘉宾留言和便利贴
-- [ ] 正式环境人物和音乐管理页返回 404，统一留言审核页必须通过 Cloudflare Access 登录
+- [ ] 正式环境人物和音乐管理页返回 404，统一留言审核页必须通过站内管理员权限检查
 - [ ] 手机和桌面端均已检查
 - [ ] 发行提交完成且本地工作区干净
 - [ ] 已创建 `v1.1.0` Git 标签

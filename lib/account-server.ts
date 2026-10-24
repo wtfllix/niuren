@@ -82,12 +82,13 @@ export async function pendingImports(userId: string) {
 }
 
 export async function accountProfile(userId: string) {
-  const result = await getDatabasePool()!.query<{ name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: string | null; locationProvince: string | null; locationCity: string | null; locationUpdatedAt: Date | null }>(
-    'SELECT name, public_number, public_number_revealed_at, selected_resident_status_id, niu_address,"locationProvince","locationCity","locationUpdatedAt" FROM auth_users WHERE id=$1',
+  const result = await getDatabasePool()!.query<{ role: "user" | "admin"; name: string; public_number: number; public_number_revealed_at: Date | null; selected_resident_status_id: string | null; niu_address: string | null; locationProvince: string | null; locationCity: string | null; locationUpdatedAt: Date | null }>(
+    'SELECT role, name, public_number, public_number_revealed_at, selected_resident_status_id, niu_address,"locationProvince","locationCity","locationUpdatedAt" FROM auth_users WHERE id=$1',
     [userId],
   );
   if (!result.rowCount) throw new AccountError("账号不存在。", 404);
   return {
+    role: result.rows[0].role,
     name: result.rows[0].name,
     publicNumber: result.rows[0].public_number,
     revealNumber: result.rows[0].public_number_revealed_at === null,

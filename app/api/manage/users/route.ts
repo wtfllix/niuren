@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const query = z.string().max(254).parse(request.nextUrl.searchParams.get("q") || "");
     const page = z.coerce.number().int().min(0).max(10000).parse(request.nextUrl.searchParams.get("page") || 0);
     const result = await getDatabasePool()!.query(
-      `SELECT id,email,banned,"createdAt",public_number AS "publicNumber" FROM auth_users
+      `SELECT id,email,role,banned,"createdAt",public_number AS "publicNumber" FROM auth_users
        WHERE $1='' OR POSITION(LOWER($1) IN email)>0 OR id=$1 OR public_number::text=$1
        ORDER BY "createdAt" DESC,id LIMIT 51 OFFSET $2`, [query, page * 50],
     );

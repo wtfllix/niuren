@@ -32,6 +32,7 @@ function createAuth() {
       modelName: "auth_users",
       additionalFields: {
         interactionHash: { type: "string", required: false, input: false, returned: false },
+        role: { type: "string", defaultValue: "user", input: false },
         banned: { type: "boolean", defaultValue: false, input: false },
         publicNumber: { type: "number", required: false, input: false, fieldName: "public_number" },
       },
