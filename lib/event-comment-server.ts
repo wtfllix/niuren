@@ -3,7 +3,7 @@ import { lockInteractionWrite } from "@/lib/interaction-guard";
 import type { PoolClient, QueryResultRow } from "pg";
 import { commentsEnabled, CommentRateLimitError, DuplicateCommentError, PUBLIC_COMMENT_PAGE_SIZE } from "@/lib/comment-server";
 import { getDatabasePool } from "@/lib/database";
-import type { AdminEventComment, CommentStatus, PersonComment } from "@/lib/comment-types";
+import type { AdminEventComment, CommentStatus, CommentTimeOrder, PersonComment } from "@/lib/comment-types";
 import type { AccountSession } from "@/lib/account-server";
 import { awardInteractionPoints, lockRewardWallet, recordRewardSubmission } from "@/lib/interaction-reward-server";
 import { grantEventStickerForApprovedComment } from "@/lib/event-sticker-server";
@@ -29,16 +29,18 @@ function toPublicComment(row: EventCommentRow): PersonComment {
   };
 }
 
-export async function getApprovedEventComments(eventId: string, cursor?: string) {
+export async function getApprovedEventComments(eventId: string, cursor?: string, order: CommentTimeOrder = "desc") {
   const pool = commentsEnabled() ? getDatabasePool() : null;
   if (!pool) return { comments: [] as PersonComment[], count: 0, nextCursor: null, hasMore: false };
 
   const values: Array<string | number> = [eventId];
+  const direction = order === "asc" ? "ASC" : "DESC";
+  const comparison = order === "asc" ? ">" : "<";
   let cursorFilter = "";
   if (cursor) {
     values.push(cursor);
-    cursorFilter = `AND (reviewed_at, id) < (
-      SELECT reviewed_at, id FROM event_comments
+    cursorFilter = `AND (created_at, id) ${comparison} (
+      SELECT created_at, id FROM event_comments
       WHERE id = $2 AND event_id = $1 AND status = 'approved'
     )`;
   }
@@ -49,7 +51,7 @@ export async function getApprovedEventComments(eventId: string, cursor?: string)
        FROM event_comments
        WHERE event_id = $1 AND status = 'approved'
        ${cursorFilter}
-       ORDER BY reviewed_at DESC, id DESC
+       ORDER BY created_at ${direction}, id ${direction}
        LIMIT $${values.length}`,
       values,
     ),

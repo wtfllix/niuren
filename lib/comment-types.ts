@@ -1,6 +1,7 @@
 export const COMMENT_MAX_LENGTH = 50;
 
 export type CommentStatus = "pending" | "approved" | "rejected";
+export type CommentTimeOrder = "asc" | "desc";
 export type ModerationSource = "person" | "event" | "note";
 export const MODERATION_BATCH_MAX_ITEMS = 400;
 

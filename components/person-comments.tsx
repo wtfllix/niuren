@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { COMMENT_MAX_LENGTH, type PublicCommentsResponse } from "@/lib/comment-types";
+import { COMMENT_MAX_LENGTH, type CommentTimeOrder, type PublicCommentsResponse } from "@/lib/comment-types";
 import type { InteractionReward } from "@/lib/interaction-rewards";
 import { notifyPointReward } from "@/lib/point-feedback";
 
@@ -32,9 +32,11 @@ type CommentsBoardProps = {
   heading: string;
   formLabel: string;
   ariaLabel: string;
+  sortable?: boolean;
 };
 
-function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel }: CommentsBoardProps) {
+function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sortable = false }: CommentsBoardProps) {
+  const [order, setOrder] = useState<CommentTimeOrder>("desc");
   const [comments, setComments] = useState<PublicCommentsResponse["comments"]>([]);
   const [count, setCount] = useState(0);
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -49,19 +51,22 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel }: Co
   const [message, setMessage] = useState("");
 
   const loadPage = useCallback(async (cursor?: string, signal?: AbortSignal) => {
-    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-    const response = await fetch(`${endpoint}${query}`, {
+    const query = new URLSearchParams();
+    if (cursor) query.set("cursor", cursor);
+    if (sortable) query.set("order", order);
+    const response = await fetch(`${endpoint}${query.size ? `?${query}` : ""}`, {
       cache: "no-store",
       signal,
     });
     const result = await response.json() as PublicCommentsResponse;
     if (!response.ok || !result.enabled) throw new Error(result.error ?? "留言暂时无法读取。");
     return result;
-  }, [endpoint]);
+  }, [endpoint, order, sortable]);
 
   useEffect(() => {
     const controller = new AbortController();
     void loadPage(undefined, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
       setComments(result.comments);
       setCount(result.count);
       setNextCursor(result.nextCursor);
@@ -70,6 +75,7 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel }: Co
       setCurrentPage(0);
       setEnabled(true);
     }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
       if (error instanceof DOMException && error.name === "AbortError") return;
       setEnabled(false);
     }).finally(() => {
@@ -156,6 +162,27 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel }: Co
         <small>审核后展示</small>
       </header>
 
+      {sortable ? (
+        <div className="person-comments-sort" role="group" aria-label="留言时间排序">
+          {(["desc", "asc"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={order === value}
+              disabled={loading || loadingMore}
+              onClick={() => {
+                if (order === value) return;
+                setLoading(true);
+                setMessage("");
+                setOrder(value);
+              }}
+            >
+              {value === "desc" ? "最新在前" : "最早在前"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {loading ? <p className="person-comments-loading">正在翻留言簿…</p> : (
         <>
           {comments.length ? (
@@ -239,6 +266,7 @@ export function EventComments({ eventId, eventTitle }: { eventId: string; eventT
     entityId={eventId}
     endpoint={`/api/v1/events/${encodeURIComponent(eventId)}/comments`}
     heading="行程留言板"
+    sortable
     formLabel="聊聊这个行程节点"
     ariaLabel={`${eventTitle}的行程留言`}
   />;

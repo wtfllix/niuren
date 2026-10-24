@@ -1142,6 +1142,11 @@ body::before { opacity: .08; }
 .person-comments > header strong { font-size: 13px; }
 .person-comments > header span,
 .person-comments > header small { color: var(--ink-soft); font-size: 9px; }
+.person-comments-sort { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.person-comments-sort button { min-height: 32px; padding: 5px 11px; color: var(--ink-soft); background: rgba(255,250,240,.72); border: 1px solid rgba(39,51,74,.2); border-radius: 999px; font: inherit; font-size: 10px; cursor: pointer; }
+.person-comments-sort button[aria-pressed="true"] { color: white; background: var(--forest); border-color: var(--forest); }
+.person-comments-sort button:focus-visible { outline: 3px solid rgba(63,116,108,.3); outline-offset: 2px; }
+.person-comments-sort button:disabled { cursor: default; opacity: .6; }
 .person-comments-loading,
 .person-comments-empty { margin: 11px 0 0; padding: 13px; color: var(--ink-soft); background: rgba(255,250,240,.58); border: 1px dashed rgba(39,51,74,.2); border-radius: 8px; font-size: 10px; text-align: center; }
 .person-comment-list { display: grid; gap: 7px; margin: 11px 0 0; padding: 0; list-style: none; }

@@ -28,8 +28,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!commentsEnabled()) return unavailable();
   const cursor = request.nextUrl.searchParams.get("cursor") ?? undefined;
   if (cursor && !/^\d+$/.test(cursor)) return NextResponse.json({ error: "分页参数无效。" }, { status: 400 });
+  const order = request.nextUrl.searchParams.get("order") ?? "desc";
+  if (order !== "asc" && order !== "desc") return NextResponse.json({ error: "排序参数无效。" }, { status: 400 });
   try {
-    const result = await getApprovedEventComments(id, cursor);
+    const result = await getApprovedEventComments(id, cursor, order);
     const response = NextResponse.json({ enabled: true, ...result });
     response.headers.set("Cache-Control", "private, no-store");
     return response;

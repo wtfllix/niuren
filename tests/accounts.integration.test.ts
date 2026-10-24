@@ -88,6 +88,47 @@ beforeEach(async () => {
     person_comments, event_comments, niuren_notes, danmu_hot_items RESTART IDENTITY CASCADE`);
 });
 
+describe("event comment time ordering", () => {
+  it("paginates both directions by submission time with tied timestamps, independently of review time", async () => {
+    const { timelineEvents } = await import("@/lib/timeline-events");
+    const { GET } = await import("@/app/api/v1/events/[id]/comments/route");
+    const eventId = timelineEvents[0].id;
+    const ids: string[] = [];
+    for (let index = 0; index < 29; index++) {
+      const result = await pool.query<{ id: string }>(
+        `INSERT INTO event_comments (event_id, device_id_hash, content, status, created_at, reviewed_at)
+         VALUES ($1, $2, $3, 'approved', $4, $5) RETURNING id::text`,
+        [eventId, "a".repeat(64), `留言 ${index}`, new Date(Date.UTC(2026, 9, 1, 0, Math.floor(index / 3))),
+          new Date(Date.UTC(2026, 9, 2, 0, 29 - index))],
+      );
+      ids.push(result.rows[0].id);
+    }
+    await pool.query(`INSERT INTO event_comments (event_id, device_id_hash, content, status)
+      VALUES ($1, $2, '待审核留言', 'pending'), ('another-event', $2, '其他活动留言', 'approved')`, [eventId, "b".repeat(64)]);
+    for (const order of ["asc", "desc"] as const) {
+      const received: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const query = new URLSearchParams({ order });
+        if (cursor) query.set("cursor", cursor);
+        const response = await GET(request(`/api/v1/events/${eventId}/comments?${query}`), { params: Promise.resolve({ id: eventId }) });
+        expect(response.status).toBe(200);
+        const page = await response.json();
+        expect(page.count).toBe(29);
+        received.push(...page.comments.map((comment: { id: string }) => comment.id));
+        cursor = page.nextCursor;
+        expect(page.hasMore).toBe(cursor !== null);
+        expect(received.length).toBeLessThanOrEqual(29);
+      } while (cursor);
+      expect(received).toEqual(order === "asc" ? ids : [...ids].reverse());
+    }
+    const context = { params: Promise.resolve({ id: eventId }) };
+    const defaultPage = await (await GET(request(`/api/v1/events/${eventId}/comments`), context)).json();
+    expect(defaultPage.comments[0].id).toBe(ids.at(-1));
+    expect((await GET(request(`/api/v1/events/${eventId}/comments?order=invalid`), context)).status).toBe(400);
+  });
+});
+
 describe("voluntary profile location", () => {
   const path = "/api/v1/profile/location";
   function put(body: unknown, cookie = "") {
