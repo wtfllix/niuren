@@ -1,4 +1,5 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { getDatabasePool } from "@/lib/database";
 import { AccountError, accountLifecycle, type AccountSession } from "@/lib/account-server";
 import { MIN_PUBLIC_CITY_COUNT, validateLocation, type MapLocationStats, type UserLocation } from "@/lib/profile-location";
@@ -25,8 +26,8 @@ export async function saveMyLocation(session: AccountSession, body: unknown): Pr
   });
 }
 
-export async function getMapLocationStats(): Promise<MapLocationStats> {
-  const pool = getDatabasePool();
+export async function getMapLocationStats(database?: Pick<PoolClient, "query">): Promise<MapLocationStats> {
+  const pool = database ?? getDatabasePool();
   if (!pool) throw new AccountError("地区统计暂时不可用。", 503);
   // A single statement provides a consistent snapshot. No identity fields leave SQL.
   const result = await pool.query<{ province: string; city: string | null; count: number }>(

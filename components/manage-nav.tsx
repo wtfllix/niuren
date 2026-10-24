@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 type ManageSection =
+  | "analytics"
   | "companions"
   | "comments"
   | "danmu-hot"
@@ -37,6 +38,7 @@ export function ManageNav({ active }: { active: ManageSection }) {
         <ManageLink active={active} section="home" href="/manage/home">首页轮播</ManageLink>
         <ManageLink active={active} section="ranking" href="/manage/ranking">夯拉榜</ManageLink>
       </> : null}
+      <ManageLink active={active} section="analytics" href="/manage/analytics">运营监控</ManageLink>
       <ManageLink active={active} section="comments" href="/manage/comments">留言审核</ManageLink>
       <ManageLink active={active} section="danmu-hot" href="/manage/danmu-hot">弹幕热榜</ManageLink>
       <ManageLink active={active} section="users" href="/manage/users">用户管理</ManageLink>
