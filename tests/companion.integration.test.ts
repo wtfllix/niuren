@@ -150,6 +150,11 @@ async function login() {
   const cookie = [...jar].map(([key, value]) => `${key}=${value}`).join("; ");
   return { cookie, session: await accounts.requireAccount(new Headers({ cookie })) };
 }
+async function loginAdmin() {
+  const user = await login();
+  await pool.query("UPDATE auth_users SET role='admin' WHERE id=$1", [user.session.user.id]);
+  return user;
+}
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
 const create = (session: AccountSession, key = randomUUID(), value = authority()) => repository.createSession(session, key, value);
 const heartbeat = (session: AccountSession, id: string, seq: number, value: DanmuRoomLiveStatus | null = authority()) => repository.heartbeat(session, id, seq, value);
@@ -637,6 +642,7 @@ async function fundedStoreUser(balance = 8280) {
 }
 describe("companion store PostgreSQL transactions and HTTP authorization", () => {
   it.each(["idle-and-work", "idle-only", "work-only", "new-active"])("reads %s catalogs as active/sleep in public and Manage APIs without rewriting files or changing purchases/selection", async (format) => {
+    const { cookie: adminCookie } = await loginAdmin();
     const idle = "/companion/cow/idle.png?v=3";
     const work = "/companion/cow/active.png?v=3";
     const legacyAssets = { store: defaultCompanion.assets.store, sleep: defaultCompanion.assets.sleep,
@@ -650,7 +656,9 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
     ]);
     const publicState = await (await storeRoute.GET(request(`${base}/store`))).json();
     for (const product of publicState.products) expect(product.assets).toEqual(expectedAssets);
-    const managed = await (await manageStoreRoute.GET(request("/api/manage/companions"))).json();
+    const managedResponse = await manageStoreRoute.GET(request("/api/manage/companions", undefined, adminCookie));
+    expect(managedResponse.status, await managedResponse.clone().text()).toBe(200);
+    const managed = await managedResponse.json();
     expect(managed.products[1].assets).toEqual(expectedAssets);
     const { cookie } = await fundedStoreUser();
     const purchased = await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }, cookie));
@@ -660,15 +668,16 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
     expect((await equipped.json()).selectedCompanion.assets).toEqual(expectedAssets);
     expect(JSON.parse(await readFile(join(catalogDirectory, "catalog.json"), "utf8"))[1].assets).toEqual(legacyAssets);
     const rejected = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama",
-      revision: managed.revision, product: { ...storeProduct, assets: legacyAssets } }));
+      revision: managed.revision, product: { ...storeProduct, assets: legacyAssets } }, adminCookie));
     expect(rejected.status).toBe(400);
   });
   it.each(["idle", "work"])("rejects legacy %s as a new upload purpose", async (key) => {
+    const { cookie: adminCookie } = await loginAdmin();
     const upload = await import("@/app/api/manage/companions/assets/route");
     const bytes = await readFile("public/companion/cow/idle.png");
     const form = new FormData(); form.set("companionId", "pajama"); form.set("key", key);
     form.set("file", new File([new Uint8Array(bytes)], "image.png", { type: "image/png" }));
-    const result = await upload.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin }, body: form }));
+    const result = await upload.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin, cookie: adminCookie }, body: form }));
     expect(result.status).toBe(400);
   });
   it("purchases at server price, writes accounting metadata and ownership, exposes mine and keeps selection separate", async () => {
@@ -760,14 +769,15 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
     expect((await storeRoute.GET(request(`${base}/store`))).status).toBe(200);
     expect((await purchaseRoute.POST(request(`${base}/store/purchase`, { companionId: "pajama" }))).status).toBe(401);
     expect((await equipRoute.POST(request(`${base}/store/equip`, { companionId: "default" }))).status).toBe(401);
-    const admin = await import("@/lib/comment-admin");
-    const reject = vi.spyOn(admin, "getCommentAdminIdentity").mockResolvedValue(null);
-    try {
-      expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product" }))).status).toBe(403);
-      expect((await manageStoreRoute.GET(request("/api/manage/companions"))).status).toBe(403);
-      const upload = await import("@/app/api/manage/companions/assets/route");
-      expect((await upload.POST(request("/api/manage/companions/assets", {}))).status).toBe(403);
-    } finally { reject.mockRestore(); }
+    const { cookie } = await login();
+    const catalog = await readCatalog();
+    const upload = await import("@/app/api/manage/companions/assets/route");
+    for (const deniedCookie of ["", cookie]) {
+      expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product" }, deniedCookie))).status).toBe(403);
+      expect((await manageStoreRoute.GET(request("/api/manage/companions", undefined, deniedCookie))).status).toBe(403);
+      expect((await upload.POST(request("/api/manage/companions/assets", {}, deniedCookie))).status).toBe(403);
+    }
+    expect((await readCatalog()).revision).toBe(catalog.revision);
   });
   it("rejects client prices and foreign origins and invalid sessions", async () => {
     const { cookie, session } = await fundedStoreUser();
@@ -779,22 +789,24 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
     expect((await storedStats()).available_points).toBe("8280");
   });
   it.each(["store", "active", "sleep"] as const)("Manage cannot publish without %s", async (key) => {
+    const { cookie: adminCookie } = await loginAdmin();
     const catalog = await readCatalog();
     const response = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama", revision: catalog.revision,
-      product: { ...storeProduct, assets: { ...storeProduct.assets, [key]: "" } } }));
+      product: { ...storeProduct, assets: { ...storeProduct.assets, [key]: "" } } }, adminCookie));
     expect(response.status).toBe(400);
     expect((await readCatalog()).revision).toBe(catalog.revision);
   });
   it("Manage locks published ids, forbids default archive/deletion, supports category disable and preserves revisions", async () => {
+    const { cookie: adminCookie } = await loginAdmin();
     let catalog = await readCatalog();
-    const renamed = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama", revision: catalog.revision, product: { ...storeProduct, id: "renamed" } }));
+    const renamed = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "pajama", revision: catalog.revision, product: { ...storeProduct, id: "renamed" } }, adminCookie));
     expect(renamed.status).toBe(400);
     expect((await renamed.json()).error).toContain("ID");
-    const archive = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "default", revision: catalog.revision, product: { ...defaultCompanion, status: "archived" } }));
+    const archive = await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: "default", revision: catalog.revision, product: { ...defaultCompanion, status: "archived" } }, adminCookie));
     expect(archive.status).toBe(400);
-    expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "delete", companionId: "default" }))).status).toBe(400);
+    expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "delete", companionId: "default" }, adminCookie))).status).toBe(400);
     const category = catalog.categories.find((c) => c.id === "daily")!;
-    const disabled = await manageStoreRoute.POST(request("/api/manage/companions", { action: "category", originalId: category.id, category: { ...category, enabled: false }, revision: catalog.revision }));
+    const disabled = await manageStoreRoute.POST(request("/api/manage/companions", { action: "category", originalId: category.id, category: { ...category, enabled: false }, revision: catalog.revision }, adminCookie));
     expect(disabled.status).toBe(200);
     expect((await storeState(null)).products.some((p) => p.id === "default")).toBe(true);
     catalog = await readCatalog();
@@ -804,22 +816,23 @@ describe("companion store PostgreSQL transactions and HTTP authorization", () =>
 });
 
 it("Manage uploads three persistent images, publishes a draft, replaces hash assets and serves immutable raster bytes", async () => {
+  const { cookie: adminCookie } = await loginAdmin();
   const adminAssets = await import("@/app/api/manage/companions/assets/route");
   const imageRoute = await import("@/app/api/companion-assets/[id]/[file]/route");
   const draft = { ...storeProduct, id: "winter", status: "draft", publishedOnce: false, assets: { store: "", active: "", sleep: "" } };
   let catalog = await readCatalog();
-  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: null, product: draft, revision: catalog.revision }))).status).toBe(200);
+  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: null, product: draft, revision: catalog.revision }, adminCookie))).status).toBe(200);
   const assets = { ...draft.assets };
   for (const key of ["store", "active", "sleep"] as const) {
     const bytes = await readFile(`public/companion/cow/${key === "store" ? "idle" : key}.png`);
     const form = new FormData(); form.set("companionId", draft.id); form.set("key", key); form.set("file", new File([new Uint8Array(bytes)], `${key}.png`, { type: "image/png" }));
-    const response = await adminAssets.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin }, body: form }));
+    const response = await adminAssets.POST(new NextRequest(`${origin}/api/manage/companions/assets`, { method: "POST", headers: { origin, cookie: adminCookie }, body: form }));
     expect(response.status, await response.clone().text()).toBe(200);
     assets[key] = (await response.json()).url;
   }
   catalog = await readCatalog();
   const published = { ...draft, status: "published", assets };
-  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: draft.id, product: published, revision: catalog.revision }))).status).toBe(200);
+  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: draft.id, product: published, revision: catalog.revision }, adminCookie))).status).toBe(200);
   expect((await readCatalog()).products.find((p) => p.id === draft.id)?.publishedOnce).toBe(true);
   expect((await storeState(null)).products.some((p) => p.id === draft.id)).toBe(true);
   const [, , , id, file] = assets.store.split("/");
@@ -831,5 +844,5 @@ it("Manage uploads three persistent images, publishes a draft, replaces hash ass
   const traversal = await imageRoute.GET(new Request(origin), { params: Promise.resolve({ id: "..", file: "script.php" }) });
   expect(traversal.status).toBe(404);
   catalog = await readCatalog();
-  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: draft.id, product: { ...published, id: "renamed", status: "archived" }, revision: catalog.revision }))).status).toBe(400);
+  expect((await manageStoreRoute.POST(request("/api/manage/companions", { action: "product", originalId: draft.id, product: { ...published, id: "renamed", status: "archived" }, revision: catalog.revision }, adminCookie))).status).toBe(400);
 });
