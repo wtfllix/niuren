@@ -327,16 +327,44 @@ describe("analytics snapshot", () => {
       "announcements", "checkin", "companion", "danmu", "event-comments", "event-ratings",
       "feature-usage", "map", "notes", "operations", "predictions", "store", "traffic", "users", "voice",
     ].sort());
-    expect(payload.kpis.find((kpi) => kpi.key === "new-users")?.value).toBe(1);
+    expect(payload.kpis.find((kpi) => kpi.key === "new-users")?.value).toBe(3);
     expect(payload.kpis.find((kpi) => kpi.key === "companion-eligible")?.value).toBe(1);
-    expect(payload.kpis.find((kpi) => kpi.key === "checkin-users")?.value).toBe(1);
-    expect(payload.kpis.find((kpi) => kpi.key === "interaction-actions")?.value).toBe(8);
+    expect(payload.kpis.find((kpi) => kpi.key === "checkin-users")?.value).toBe(2);
+    expect(payload.kpis.find((kpi) => kpi.key === "interaction-actions")?.value).toBe(9);
     const featureCard = cards.find((card) => card.key === "feature-usage");
     expect(featureCard?.details.some((detail) => detail.label === "全站独立互动用户")).toBe(true);
     expect(featureCard?.details.some((detail) => detail.label === "全站独立互动用户" && detail.value !== "不做汇总")).toBe(false);
     const companionCard = cards.find((card) => card.key === "companion");
     expect(companionCard?.details.some((detail) => detail.label === "主题 · 牛棚牛崽" && detail.value === 2)).toBe(true);
     expect(companionCard?.series.map((series) => series.points.length)).toEqual([7, 7, 7, 7, 7]);
+  });
+
+  it("switches KPI and card totals between today, 7 days and 30 days", async () => {
+    const { readAnalyticsSnapshot } = await import("@/lib/analytics/queries");
+    const { buildAnalyticsPayload } = await import("@/lib/analytics/cards");
+    // This account distinguishes the 30-day total from the 7-day total.
+    await createUser("range@example.com", `(($5::date - 10)::timestamp AT TIME ZONE 'Asia/Shanghai')`, [today]);
+    try {
+      for (const [key, registrations, checkins, actions, label] of [
+        ["today", 1, 1, 8, "今日"],
+        ["7d", 3, 2, 9, "最近 7 天"],
+        ["30d", 4, 2, 9, "最近 30 天"],
+      ] as const) {
+        const payload = buildAnalyticsPayload(await readAnalyticsSnapshot(key));
+        const cards = payload.groups.flatMap((group) => group.cards);
+        expect(payload.kpis.find((kpi) => kpi.key === "new-users")).toMatchObject({ value: registrations, label: `${label}新增注册用户` });
+        expect(payload.kpis.find((kpi) => kpi.key === "checkin-users")).toMatchObject({ value: checkins, label: `${label}签到人数` });
+        expect(payload.kpis.find((kpi) => kpi.key === "interaction-actions")?.value).toBe(actions);
+        expect(cards.find((card) => card.key === "users")?.primary).toMatchObject({ value: registrations, label: `${label}新增注册` });
+        expect(cards.find((card) => card.key === "checkin")?.primary).toMatchObject({ value: checkins, label: `${label}签到人数` });
+        expect(cards.find((card) => card.key === "feature-usage")?.primary?.value).toBe(actions);
+        expect(cards.find((card) => card.key === "checkin")?.series[0].points).toHaveLength(payload.range.days);
+        expect(cards.find((card) => card.key === "companion")?.primary?.label).toBe("当前积分资格");
+        expect(cards.find((card) => card.key === "users")?.secondary[0]).toMatchObject({ label: "注册总量", value: 4 });
+      }
+    } finally {
+      await pool.query('DELETE FROM auth_users WHERE email=$1', ["range@example.com"]);
+    }
   });
 
   it("fills a complete 30-day series with zeros instead of missing dates", async () => {

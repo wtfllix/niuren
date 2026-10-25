@@ -110,13 +110,18 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
     predictions.series,
   );
 
+  // Historical metrics follow the selected range; current state and lifetime totals stay explicit.
+  const period = range.key === "today" ? "今日" : range.label;
+  const selectedValue = <T,>(todayValue: T, rangeValue: T): T => range.key === "today" ? todayValue : rangeValue;
+  const registrations = users.series.reduce((sum, row) => sum + row.value, 0);
+
   const kpis: AnalyticsKpi[] = [
     {
       key: "new-users",
-      label: "今日新增注册用户",
-      value: users.today,
+      label: `${period}新增注册用户`,
+      value: selectedValue(users.today, registrations),
       unit: "人",
-      note: "按 auth_users.createdAt 的北京时间自然日统计；删号会使历史回算减少。",
+      note: "按 auth_users.createdAt 的北京时间所选自然日区间统计；删号会使历史回算减少。",
       status: "ok",
     },
     {
@@ -129,16 +134,16 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
     },
     {
       key: "checkin-users",
-      label: "今日签到人数",
-      value: checkin.todayUsers,
+      label: `${period}签到人数`,
+      value: selectedValue(checkin.todayUsers, checkin.rangeUsers),
       unit: "人",
       note: "user_checkins 去重账号；包含伴侣自动打卡。",
       status: "ok",
     },
     {
       key: "interaction-actions",
-      label: "今日功能互动次数",
-      value: interactionActions,
+      label: `${period}功能互动次数`,
+      value: selectedValue(interactionActions, rangeInteractionActions),
       unit: "次",
       note: "仅合计已覆盖功能：签到、事件评分、事件留言、便利贴发布/点赞、竞猜保存。不代表全站独立用户数。",
       status: "ok",
@@ -151,14 +156,14 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "用户",
       eyebrow: "ACCOUNTS",
       status: "ok",
-      primary: { label: "今日新增注册", value: users.today, unit: "人" },
+      primary: { label: `${period}新增注册`, value: selectedValue(users.today, registrations), unit: "人" },
       secondary: [
         { label: "注册总量", value: users.total, unit: "人" },
         { label: "昨日新增", value: users.yesterday, unit: "人" },
-        { label: "今日登录会话", value: users.logins.todaySessions, unit: "个" },
+        { label: `${period}登录会话`, value: selectedValue(users.logins.todaySessions, users.logins.rangeSessions), unit: "个" },
       ],
       details: [
-        { label: "今日登录用户", value: users.logins.todayUsers, unit: "人" },
+        { label: `${period}登录用户`, value: selectedValue(users.logins.todayUsers, users.logins.rangeUsers), unit: "人" },
         { label: "区间登录会话", value: users.logins.rangeSessions, unit: "个" },
         { label: "区间登录用户", value: users.logins.rangeUsers, unit: "人" },
         { label: "全站 DAU / 当前在线", value: "暂不支持", note: "没有页面访问、登录续期或在线心跳记录；不能用注册数或 30 天会话代替。" },
@@ -171,7 +176,7 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "流量",
       eyebrow: "TRAFFIC",
       status: "partial",
-      primary: { label: "今日新访客设备", value: traffic.todayNew, unit: "个" },
+      primary: { label: `${period}新访客设备`, value: selectedValue(traffic.todayNew, traffic.rangeNew), unit: "个" },
       secondary: [
         { label: "累计访客设备", value: traffic.totalDevices, unit: "个" },
         { label: "区间新设备", value: traffic.rangeNew, unit: "个" },
@@ -191,7 +196,7 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       status: map.unavailable ? "partial" : "ok",
       primary: { label: "已登记地区用户", value: map.locatedUsers, unit: "人" },
       secondary: [
-        { label: "今日更新", value: map.todayUpdated, unit: "人" },
+        { label: `${period}更新`, value: selectedValue(map.todayUpdated, map.rangeUpdated), unit: "人" },
         { label: "区间更新", value: map.rangeUpdated, unit: "人" },
         { label: "海外登记", value: map.overseas, unit: "人" },
       ],
@@ -212,10 +217,10 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "直播伴侣商城",
       eyebrow: "COMPANION STORE",
       status: "ok",
-      primary: { label: "今日购买次数", value: store.todayPurchases, unit: "次" },
+      primary: { label: `${period}购买次数`, value: selectedValue(store.todayPurchases, store.rangePurchases), unit: "次" },
       secondary: [
-        { label: "今日购买人数", value: store.todayBuyers, unit: "人" },
-        { label: "今日积分消费", value: store.todaySpend, unit: "分" },
+        { label: `${period}购买人数`, value: selectedValue(store.todayBuyers, store.rangeBuyers), unit: "人" },
+        { label: `${period}积分消费`, value: selectedValue(store.todaySpend, store.rangeSpend), unit: "分" },
         { label: "累计持有", value: store.holdings, unit: "件" },
       ],
       details: [
@@ -238,9 +243,9 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "签到",
       eyebrow: "DAILY CHECK-IN",
       status: "ok",
-      primary: { label: "今日签到人数", value: checkin.todayUsers, unit: "人" },
+      primary: { label: `${period}签到人数`, value: selectedValue(checkin.todayUsers, checkin.rangeUsers), unit: "人" },
       secondary: [
-        { label: "今日签到次数", value: checkin.todayActions, unit: "次" },
+        { label: `${period}签到次数`, value: selectedValue(checkin.todayActions, checkin.rangeActions), unit: "次" },
         { label: "区间人数", value: checkin.rangeUsers, unit: "人" },
         { label: "区间次数", value: checkin.rangeActions, unit: "次" },
       ],
@@ -257,7 +262,7 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "弹幕",
       eyebrow: "DANMU",
       status: danmu.available ? "partial" : "unsupported",
-      primary: { label: "今日消息量", value: danmu.todayMessages, unit: "条" },
+      primary: { label: `${period}消息量`, value: selectedValue(danmu.todayMessages, danmu.rangeMessages), unit: "条" },
       secondary: [
         { label: "区间消息量", value: danmu.rangeMessages, unit: "条" },
         { label: "去重发送者", value: "暂不支持", unit: "" },
@@ -274,9 +279,9 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "事件评分",
       eyebrow: "EVENT RATINGS",
       status: "ok",
-      primary: { label: "今日评分人数", value: ratings.todayUsers, unit: "人" },
+      primary: { label: `${period}评分人数`, value: selectedValue(ratings.todayUsers, ratings.rangeUsers), unit: "人" },
       secondary: [
-        { label: "今日评分记录", value: ratings.todayActions, unit: "条" },
+        { label: `${period}评分记录`, value: selectedValue(ratings.todayActions, ratings.rangeActions), unit: "条" },
         { label: "区间人数", value: ratings.rangeUsers, unit: "人" },
         { label: "区间提交记录", value: ratings.submissions, unit: "条" },
       ],
@@ -293,9 +298,9 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "事件留言",
       eyebrow: "EVENT COMMENTS",
       status: "ok",
-      primary: { label: "今日留言人数", value: comments.todayUsers, unit: "人" },
+      primary: { label: `${period}留言人数`, value: selectedValue(comments.todayUsers, comments.rangeUsers), unit: "人" },
       secondary: [
-        { label: "今日留言条数", value: comments.todayActions, unit: "条" },
+        { label: `${period}留言条数`, value: selectedValue(comments.todayActions, comments.rangeActions), unit: "条" },
         { label: "区间人数", value: comments.rangeUsers, unit: "人" },
         { label: "区间条数", value: comments.rangeActions, unit: "条" },
       ],
@@ -313,10 +318,10 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "便利贴",
       eyebrow: "NOTES",
       status: "ok",
-      primary: { label: "今日发布", value: notes.todayNotes, unit: "条" },
+      primary: { label: `${period}发布`, value: selectedValue(notes.todayNotes, notes.rangeNotes), unit: "条" },
       secondary: [
-        { label: "今日发布人数", value: notes.todayUsers, unit: "人" },
-        { label: "今日点赞", value: notes.todayLikes, unit: "次" },
+        { label: `${period}发布人数`, value: selectedValue(notes.todayUsers, notes.rangeUsers), unit: "人" },
+        { label: `${period}点赞`, value: selectedValue(notes.todayLikes, notes.rangeLikes), unit: "次" },
         { label: "区间发布", value: notes.rangeNotes, unit: "条" },
       ],
       details: [
@@ -337,7 +342,7 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       secondary: [
         { label: "当前保存预测", value: predictions.savedPredictions, unit: "条" },
         { label: "已结算用户", value: predictions.scoredUsers, unit: "人" },
-        { label: "今日活跃", value: predictions.todayUsers, unit: "人" },
+        { label: `${period}活跃`, value: selectedValue(predictions.todayUsers, predictions.rangeUsers), unit: "人" },
       ],
       details: [
         { label: "小组赛预测", value: predictions.groupRows, unit: "条" },
@@ -361,7 +366,7 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       primary: { label: "当前活跃频道", value: voice.activeSessions, unit: "个" },
       secondary: [
         { label: "当前成员", value: voice.activeMembers, unit: "人" },
-        { label: "今日新建", value: voice.todaySessions, unit: "个" },
+        { label: `${period}新建`, value: selectedValue(voice.todaySessions, voice.rangeSessions), unit: "个" },
         { label: "区间新建", value: voice.rangeSessions, unit: "个" },
       ],
       details: [
@@ -380,8 +385,8 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       status: "ok",
       primary: { label: "当前生效公告", value: announcements.active, unit: "个" },
       secondary: [
-        { label: "今日确认人数", value: announcements.todayUsers, unit: "人" },
-        { label: "今日确认次数", value: announcements.todayActions, unit: "次" },
+        { label: `${period}确认人数`, value: selectedValue(announcements.todayUsers, announcements.rangeUsers), unit: "人" },
+        { label: `${period}确认次数`, value: selectedValue(announcements.todayActions, announcements.rangeActions), unit: "次" },
         { label: "区间确认", value: announcements.rangeActions, unit: "次" },
       ],
       details: [
@@ -396,18 +401,18 @@ export function buildAnalyticsPayload(snapshot: AnalyticsSnapshot): AnalyticsPay
       title: "功能使用",
       eyebrow: "FEATURE USAGE",
       status: "ok",
-      primary: { label: "今日互动次数", value: interactionActions, unit: "次" },
+      primary: { label: `${period}互动次数`, value: selectedValue(interactionActions, rangeInteractionActions), unit: "次" },
       secondary: [
         { label: "覆盖功能", value: 6, unit: "个" },
         { label: "区间互动次数", value: rangeInteractionActions, unit: "次" },
       ],
       details: [
-        { label: "签到", value: `${checkin.todayUsers} 人 / ${checkin.todayActions} 次` },
-        { label: "事件评分", value: `${ratings.todayUsers} 人 / ${ratings.todayActions} 条` },
-        { label: "事件留言", value: `${comments.todayUsers} 人 / ${comments.todayActions} 条` },
-        { label: "便利贴发布", value: `${notes.todayUsers} 人 / ${notes.todayNotes} 条` },
-        { label: "便利贴点赞", value: `${notes.todayLikes} 次` },
-        { label: "竞猜", value: `${predictions.todayUsers} 人 / ${predictions.todayActions} 条` },
+        { label: "签到", value: `${selectedValue(checkin.todayUsers, checkin.rangeUsers)} 人 / ${selectedValue(checkin.todayActions, checkin.rangeActions)} 次` },
+        { label: "事件评分", value: `${selectedValue(ratings.todayUsers, ratings.rangeUsers)} 人 / ${selectedValue(ratings.todayActions, ratings.rangeActions)} 条` },
+        { label: "事件留言", value: `${selectedValue(comments.todayUsers, comments.rangeUsers)} 人 / ${selectedValue(comments.todayActions, comments.rangeActions)} 条` },
+        { label: "便利贴发布", value: `${selectedValue(notes.todayUsers, notes.rangeUsers)} 人 / ${selectedValue(notes.todayNotes, notes.rangeNotes)} 条` },
+        { label: "便利贴点赞", value: `${selectedValue(notes.todayLikes, notes.rangeLikes)} 次` },
+        { label: "竞猜", value: `${selectedValue(predictions.todayUsers, predictions.rangeUsers)} 人 / ${selectedValue(predictions.todayActions, predictions.rangeActions)} 条` },
         { label: "全站独立互动用户", value: "不做汇总", note: "不同功能的去重键不同，简单相加会重复计数；V1 不提供该数字。" },
       ],
       series: [line("actions", "互动次数", "次", interactionSeries)],

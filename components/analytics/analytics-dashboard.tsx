@@ -424,7 +424,7 @@ export function AnalyticsDashboard() {
         <div className="analytics-toolbar-meta">
           <span className="analytics-freshness">
             {lastUpdated ? `更新于 ${formatClock(lastUpdated)}` : "正在读取"}
-            <i>实时 30s · 普通 60s</i>
+            <i>{data ? `${data.range.label} · ${data.range.startDate} 至 ${data.range.endDate} · ` : ""}实时 30s · 普通 60s</i>
           </span>
           <button type="button" className="analytics-refresh" onClick={refresh} disabled={refreshing}>
             <RefreshCw size={15} className={refreshing ? "is-spinning" : ""} aria-hidden="true" />
