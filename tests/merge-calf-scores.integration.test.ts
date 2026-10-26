@@ -82,8 +82,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool?.end();
+  global.niurenDatabasePool = undefined;
+  await new Promise((resolve) => setTimeout(resolve, 100));
   await postgres?.stop();
-});
+  vi.unstubAllEnvs();
+}, 30_000);
 
 beforeEach(async () => {
   await pool.query("TRUNCATE merge_calf_scores, auth_users, auth_identity_ids CASCADE");
