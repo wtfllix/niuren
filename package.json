@@ -47,6 +47,18 @@
     "test:pubg-rangefinder-ui": "node scripts/check-pubg-rangefinder-ui.mjs",
     "test:swing-ui": "node scripts/check-swing-ui.mjs",
     "test:merge-calf-ui": "node scripts/check-merge-calf-ui.mjs",
+    "test:merge-calf-scores-ui": "node scripts/check-merge-calf-scores-ui.mjs",
+    "test:merge-calf-fx-ui": "node scripts/check-merge-calf-fx-ui.mjs",
+    "test:merge-calf-combo-assets": "node scripts/check-merge-calf-combo-assets.mjs",
+    "test:merge-calf-combo-sound-ui": "node scripts/check-merge-calf-combo-sound-ui.mjs",
+    "export:merge-calf-combo-audio": "node scripts/export-merge-calf-combo-audio.mjs",
+    "test:merge-calf-clear-ui": "node scripts/check-merge-calf-clear-ui.mjs",
+    "test:merge-calf-clear-layout": "node scripts/check-merge-calf-clear-layout.mjs",
+    "test:merge-calf-layout": "node scripts/check-merge-calf-layout.mjs",
+    "test:merge-calf-mobile-layout": "node scripts/check-merge-calf-mobile-layout.mjs",
+    "record:merge-calf-clear": "node scripts/record-merge-calf-clear.mjs",
+    "export:merge-calf-combo": "node scripts/export-merge-calf-combo-assets.mjs",
+    "export:merge-calf-characters": "node scripts/export-merge-calf-characters.mjs",
     "build:pubg-rangefinder": "node scripts/build-pubg-rangefinder.mjs"
   },
   "dependencies": {

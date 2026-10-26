@@ -1,6 +1,6 @@
 # 合成大牛崽：阶段一原型
 
-入口 `/games/merge-calf`，只通过直接网址访问。11级程序绘制占位圆形，无正式美术、音效、登录、API、数据库、排行榜或奖励。计分只存在当前组件内存中；刷新、离开和重开均不保存成绩。无20分钟强制结束。
+入口 `/games/merge-calf`，只通过直接网址访问。1–11级均使用圆形角色照片（排行榜原图及用户提供的社牛苏）；无正式美术或奖励；氛围音乐为用户提供的三首MP3，初始音量20%，点击开始后播放。进行中的对局只存在内存中，不提供存档续玩；已结束但未上传成功的成绩按runId写入浏览器补传队列，刷新、离开和重开后保留，上传成功才删除。登录账号的个人最佳由服务端保存并展示在左侧排行榜。无20分钟强制结束。
 
 ## 本地试玩与检查
 
@@ -11,31 +11,154 @@ ALLOW_MISSING_AUDIO_FILES=true npm run dev -- --hostname 127.0.0.1 --port 4189
 访问 `http://127.0.0.1:4189/games/merge-calf`。鼠标移动瞄准，点击/触屏拖动后松手投放；键盘方向键瞄准，空格或 Enter 投放，P 暂停。后台、失焦和网站模态弹窗出现时暂停，手动继续。棋盘控制手势，其余页面保持滚动。通过底部「规则」查看完整说明；打开规则立即暂停，关闭后需要明确点击继续。本页采用独立的雾蓝玩具箱外壳，隐藏主站Header、Footer、背景装饰和音乐，不改变站点主题变量。暂停层提供继续/重开，结束层展示得分与最高等级；重开直接开始新局。
 
 ```sh
-npm test -- tests/merge-calf.test.ts tests/merge-calf-lifecycle.test.ts
+npm test -- tests/merge-calf.test.ts tests/merge-calf-lifecycle.test.ts tests/merge-calf-effects.test.ts
 npm run typecheck
 npm run test:merge-calf-ui
+npm run test:merge-calf-scores-ui
+npm run test:merge-calf-fx-ui
+npm run test:merge-calf-combo-assets
+npm run test:merge-calf-clear-ui
+npm run test:merge-calf-clear-layout
+npm run test:merge-calf-layout
+npm run test:merge-calf-mobile-layout
 ```
 
-浏览器回归默认连接4189，可用 `MERGE_CALF_UI_URL` 覆盖；截图存入 `/tmp/niuren-merge-calf-toybox`。需要已安装 Playwright Chromium。缺本地私有音乐时使用仓库既有的 `ALLOW_MISSING_AUDIO_FILES=true` 验证选项，不涉及上传/同步。
+范围清除录屏（真实时间，输出 `artifacts/merge-calf-bomb/bomb-demo.mp4`）：
+
+```sh
+node scripts/record-merge-calf-clear.mjs
+```
+
+反馈层录屏（真实时间，输出 `artifacts/merge-calf-fx.mp4`）：
+
+```sh
+node scripts/record-merge-calf-fx.mjs
+```
+
+基础浏览器回归默认连接4189，可用 `MERGE_CALF_UI_URL` 覆盖；截图存入 `/tmp/niuren-merge-calf-toybox`。`test:merge-calf-scores-ui` 自动创建隔离的临时PostgreSQL与开发服务，使用仅开发环境生效的AUTH_DEV_OTP真实走通邮箱OTP/会话/终局入队/同seed重玩/断网重开刷新/补传落库/503恢复，绝不发送真实邮件或修改本机.env；截图与服务日志保留在 `/tmp/niuren-calf-scores-ui-*`。不要同时运行生产构建或typecheck，以免与开发服务重建.next类型文件冲突。需要已安装 Playwright Chromium。缺本地私有音乐时使用仓库既有的 `ALLOW_MISSING_AUDIO_FILES=true` 验证选项，不涉及上传/同步。
 
 ## 当前规则
 
-配置集中于 `lib/merge-calf/core/rules.ts`，版本 `merge-calf-prototype-1`。
+配置集中于 `lib/merge-calf/core/rules.ts` 和 `profiles.ts`，默认 B，版本 `merge-calf-pace-v1-B`。
 
 - 逻辑尺寸480×720，左右墙厚8，出生圆心y=64，警戒线y=120。
 - 固定60Hz，时间累积推进；单次浏览器间隔最多累计100ms。暂停/恢复清空积累，不补跑后台时间。
 - 11级半径：14、19、25、32、40、49、59、70、82、95、110。
-- 初始生成1–5级，权重35/30/20/10/5。每局浏览器随机seed和独立PRNG，棋盘显示当前待投放圆球，HUD展示下一只。
-- 冷却24帧（400ms）；每次接受的投放记录模拟帧号和横坐标×16后的整数。仅内存记录，无上传。
+- 初始生成1–5级，默认 B 权重20/20/20/20/20。每局浏览器随机seed和独立PRNG，棋盘显示当前待投放圆球，HUD展示下一只。
+- 冷却24帧（400ms）；每次接受的投放记录模拟帧号和横坐标×16后的整数。位置日志仅在内存中，终局上传生成/合成/清除的汇总账本。
 - 合成至k级加 `k*(k-1)/2` 分；无投放分。11级留在场内、不继续合并。
 - 新投放体前60帧（1秒）出生豁免；之后圆顶持续在线上方120帧（2秒）失败。每个刚体独立计时，投放不重置旧体计时。
 - 碰撞Start/Active只收集候选；按局内实体ID排序贪心配对，每体每帧最多一次。物理推进结束后统一替换。新体下一帧再合并。
 - 合成体不获得新出生豁免，继承父体较大的越线计时；本帧全部合并后再检查圆顶，回到线下才清零。
 
+## 碰撞与合成反馈（2026-10-24）
+
+这一层只画，不参与规则、物理和计分；视觉随机数来自 `seed + ":fx"` 的独立 PRNG，不消耗 `levelGenerator` 的状态。开关特效不会改变生成序列、落点或合成结果，`tests/merge-calf-effects.test.ts` 用相同 seed 和投放脚本对比了开关前后的 HUD、输入日志、实体与刚体位置。
+
+- 普通碰撞：`physics/matter-adapter.ts` 在 collisionStart/Active 中读取碰撞法线和相对法向速度。法向速度低于 2.2 的静置/微抖不触发；同一实体 10 帧内只响应一次。绘制层沿法线做非等比挤压（最大 0.15），9 帧（150ms）二次衰减恢复。Matter 刚体、半径、弹性、摩擦、阻尼均未改动。
+- 合成弹出：新刚体创建和计分在同一帧完成；绘制从 0.7 倍在 16 帧内长到 1.075 倍再回到 1，以刚体中心缩放，位置和碰撞半径不变。
+- 合成特效：载入素材后使用 `merge-ring` 光圈和 `sparkle-star` 星星粒子，未载入时回退到程序圆环/星星；颜色由黄橙素材和等级色共同构成。等级越高粒子越多，首次达到本局新最高等级额外加环、粒子和更大的浮字。上限 140 粒子、12 个环、8 条浮字。
+- 连击：60 帧（约 1 秒）窗口内再次合并则显示图片组合的 `连击 ×2、×3…`，始终只有一条并带一次放大；窗口按模拟帧计算，暂停时冻结，重开清空。连击不增加得分倍率，计分仍只有 `mergePoints`。
+- 分数反馈：每次成功合并在合成位置浮出 `+分数`，HUD 分数用 key 重挂载播放一次 380ms 放大。
+- 瞄准线：指针移动/键盘方向键瞄准时显示淡虚线，释放、移出棋盘或暂停后隐藏；只表示横向投放位置。
+- 开关：规则弹窗内的「动态特效」开关，或 URL `?fx=0|1`；系统 `prefers-reduced-motion: reduce` 会强制关闭并禁用开关。关闭时清空当前所有粒子/浮字/环并停止新特效，玩法继续。
+- 生命周期：特效帧来自 `GameSession.frame`，暂停时自然冻结；重开创建新的 `Effects`；卸载 `dispose()` 清空全部图层。特效只由 adapter 已经完成的碰撞/合并事件驱动，不会反向触发合并或计分。
+
+## 连击素材 v1（2026-10-24）
+
+素材包 `merge-calf-combo-v1` 的 15 张高清母版保留在仓库外（`.local`，约 14MB），不进入 `public/`。网页版由 `scripts/export-merge-calf-combo-assets.mjs` 依据 `manifest.json` 的 `sourceRect` 裁切、等比缩放并以无损 PNG 导出；导出后不再复用原始坐标，`manifest.json` 记录的是导出图的完整尺寸。
+
+- 输出：`public/images/games/merge-calf/effects/combo-v1/`，15 张 RGBA PNG 加一个尺寸清单，合计约 398KB。数字/标题/乘号高 112/103/67px，`merge-ring` 245×240，`burst-rays` 289×256，`sparkle-star` 94×96。
+- 组合：`lib/merge-calf/browser/combo-layout.ts` 只用导出图的宽高比排版：数字 100、标题 92、乘号 60 逻辑单位，底部对齐，间距 5；整体高 52、最大宽 70% 棋盘（336/480），位数增加时按宽自动缩小，数字宽度各自按素材比例；组合绘制在棋盘几何中心（240,360），只轻微上浮淡出，不压警戒线。2～999 连对应宽度约 161～249px。
+- 绘制：`effects.ts` 的连击状态仍是唯一计数来源；`sprites.ts` 的 `SpriteBank` 只加载一次并在重开间复用解码结果。图片未就绪、缺图或加载失败时，保留简洁的 `连击 ×N` 文字胶囊，游戏和计分不受影响。
+- 装饰：2～4 连 2 颗星星；5～9 连加 `burst-rays` 与 4 颗星星；10 连以上 6 颗星星并加大幅度。只使用统一黄橙素材，不做整图换色。载入 `merge-ring` 后替换程序圆环，不叠加两套。
+- 射线位置：`comboRayPlacement()` 以**最后一位数字的可见右边界**为基准，左边缘留数字高度 8% 的间距，放在数字**右上侧**；底边保持在数字上半区、右中星星上方，素材保持原朝向（尖端朝内、宽端朝外）。绘制在连击组合的同一个 transform 内，跟随组合缩放、升降和淡出，不再单独旋转/脉冲。按最大 1.08 超调计算，若右边缘会超出棋盘安全边距，则整条射线隐藏，不会回压到字形上。
+- 动画：快速出现（约 100ms）、轻微超调到 1.08、短暂停留、80ms 内上浮淡出，总时长 54 帧（约 900ms）；连击增加时更新数字并重新强调。素材随机、缩放都由现有 `Effects.update/draw` 的模拟帧驱动。
+- 验证：`npm run test:merge-calf-combo-assets` 检查 alpha 角、透明内孔（digit-0 中心 alpha=2）、白边比例、无暗色底，并生成 2/5/10/12/100 的排版图；`tests/merge-calf-combo-layout.test.ts` 校验宽度、底部对齐和比例宽度。
+
+## 范围清除：炸弹投放（2026-10-24）
+
+范围清除替换下一次普通投放，不再进入区域选择、描边高亮或确认/取消选区界面。点击道具装填炸弹，再点切回牛崽；沿用 Canvas 横向瞄准、点击/触屏松手/键盘投放。装填和购买不暂停物理。购买立即扣分并装填，没有确认弹窗。落地或首次碰到存活牛崽后引爆，侧墙只产生正常物理碰撞。
+
+- 次数：每局免费 1 次，之后以本局净得分按 50/100/150 分购买，最多 3 次购买、4 次投出。持有、装填、待处理投放或飞行中不能购买；不足额/终局拒绝。装填和取消不消耗机会，固定步实际生成炸弹时才消费一次。已付款取消不退款，机会保留；空炸也消费。
+- 队列：独立 `Bomb` 实体不进入 `pieces`、等级/最高等级/合并集合。`current/next` 在炸弹投出前后原样保留，不调用生成器，不占用牛崽 id；下一次普通投放继续原有队列。输入日志以 `kind: "bomb"` 区分炸弹，沿用普通投放冷却。飞行期间允许正常投牛崽，但不能再装填另一颗炸弹。
+- 物理：`BOMB_RULES` 集中配置半径 18、质量 1.2、材质及 720 帧（12 秒模拟时间）保险引爆；牛崽物理参数、重力不变。每帧 `Engine.update` 完成后处理一次爆炸，圆心取该次触发时炸弹中心；回调只标记碰撞，不能删除刚体。
+- 同帧顺序：**爆炸清除 → 剩余牛崽正常合并 → 失败检测**。清除半径为内部逻辑宽度 18%（83.52），`距离 ≤ 爆炸半径 + 牛崽真实碰撞半径`；所有等级含 11 级和边缘相交。每只按等级回收 1–11 分，炸弹自身 0 分；清除及碰撞候选同步删除，同一牛崽不会获得清除分和合并分，不施加额外冲量。
+- 生命周期：普通暂停/失焦/隐藏/规则弹窗撤销未投出的装填和待处理输入（不消费机会）；已飞行炸弹保留并冻结模拟时间，恢复后继续。终局立即清理炸弹且不延迟改分；重开/卸载清理炸弹、世界和监听。保险计时只用 `session.frame`，没有后台计时器。
+- 界面：待投放图形替换为带引线的炸弹，`下一只` 始终为真实队列；按钮显示“炸弹已就绪 / 再点切回牛崽”或飞行等待态。引爆复用光圈、粒子、“回收 +M”浮字，不增加连击；提示不截获输入。没有账号积分、服务器钱包、硬币或奖励调用。
+- 验证：`tests/merge-calf-clear.test.ts` 覆盖序列/次数/价格/碰撞/保险计时/同帧顺序，`merge-calf-lifecycle.test.ts` 覆盖后台/重新挂载；`check-merge-calf-clear-ui.mjs` 验证免费及三档购买、触屏取消/多指/松手与队列恢复；布局脚本覆盖 320/横屏/桌面/DPR=2。`record-merge-calf-clear.mjs` 录制完整炸弹投放，输出 `artifacts/merge-calf-bomb/bomb-demo.mp4`。
+
+## cos 角色素材（2026-10-25）
+
+- 映射源：`data/merge-calf/characters.json`。当前1–11级：1 苏三国、2 詹姆苏、3 无极苏、4 花泽苏、5 女装苏、6 保安苏、7 社牛苏、8 赌神苏、9 苏永仁、10 火男苏、11 苏浩南；社牛苏原图保存于public/images/games/merge-calf/sources/she-niu-su-v1.jpg，保留原图动作，无AI生成或补画。
+- 原始素材来自「牛人cos榜」照片，保留人物与背景并圆形裁剪，无AI生成或人物抠图。`scripts/export-merge-calf-characters.mjs` 调用 `scripts/build-merge-calf-heads.mjs`，读取 `data/merge-calf/head-crops.json` 导出300×300圆形PNG、2px内描边；无外部透明边距，可见圆周与碰撞圆贴合。输出至 `public/images/games/merge-calf/characters/cos-v1/`，文件名前缀对应等级，并同步生成 `characters.json`。
+- 浏览器 `browser/characters.ts` 预加载11张图；`renderer.ts` 在1–11级用图片替换圆形，图片保持正向、不随刚体旋转，仅保留碰撞挤压/出生缩放；未加载时回退原圆形。HUD“下一只”和图鉴缩略图也读取同一映射。物理半径、碰撞、输入和计分不变。
+- 调整顺序：修改 `head-crops.json` 的 `assets` 顺序、等级和文件名后执行 `npm run export:merge-calf-characters`，再刷新页面。视觉随机性与玩法随机性仍分离。
+
 ## 模块及边界
 
-`core/` 不依赖React、DOM或Matter；`physics/` 负责世界、碰撞和固定步；`browser/` 负责RAF、Canvas和输入；React只接收离散HUD变化。重开先销毁旧runtime，再创建独立session。卸载清除动画、全局及Canvas监听、ResizeObserver、模态观察器和Matter世界；异步import完成前卸载不会初始化。
+`core/` 不依赖React、DOM或Matter；`physics/` 负责世界、碰撞和固定步；`browser/` 负责RAF、Canvas、输入、`effects.ts` 反馈层和普通指针输入；React只接收离散HUD/工具状态变化。重开先销毁旧runtime，再创建独立session。卸载清除动画、全局及Canvas监听、ResizeObserver、模态观察器和Matter世界；异步import完成前卸载不会初始化。
 
 Matter.js精确锁定0.20.0，类型定义0.20.2，均为MIT。Node24导入、真实碰撞、Next16.3.1类型检查及生产打包作为兼容性门槛。当前仅为独立玩法原型，固定步长、seed和输入日志**不代表已经验证跨环境确定性或可信成绩**。
 
-新模块不调用任何业务API。独立外壳不挂载主站Header及其访客/账号入口、Footer、装饰和音乐。根布局仍保留既有公告与历史积分通知机制，不由游戏发起奖励。正式榜和原创素材留待后续授权。
+规则、物理和绘制模块不调用业务API；React外壳调用排行榜接口。独立外壳不挂载主站Header及其访客/账号入口、Footer、装饰和音乐。根布局仍保留既有公告与历史积分通知机制，不由游戏发起奖励。游戏未接入全站导航或奖励体系。
+
+## 参数对照（2026-10-24）
+
+集中配置 `lib/merge-calf/core/profiles.ts`，默认 B。A/B 使用原半径 `[14,19,25,32,40,49,59,70,82,95,110]`；C/D 使用完整逻辑宽度480的 `(2+2k)%`，即 `[19.2,28.8,38.4,48,57.6,67.2,76.8,86.4,96,105.6,115.2]`。A/C 权重 `[35,30,20,10,5]`，B/D 为 `[20,20,20,20,20]`。
+
+试玩开发服务 `/games/merge-calf?profile=B&seed=pace-01`；底部“实验”可切换 A/B/C/D、编辑 seed 并按同 seed 重开。切换立即结束旧实验局，销毁整个运行时和物理世界。常规重开使用新种子。选择与seed写入当前网址便于分享；不写localStorage。生产默认隐藏选择器、忽略实验URL参数并使用B；只有开发环境或显式测试环境变量 `MERGE_CALF_EXPERIMENTS=true` 开放选择器（测试构建/启动均设置）。
+
+A 保留原规则版本 `merge-calf-prototype-1`；B/C/D 分别为 `merge-calf-pace-v1-B/C/D`。本机仍不保存历史成绩；服务端排行榜按账号、规则组和版本分别保存个人最佳，并以 `profile`（默认B）和 `rule_version` 隔离规则组，A/C/D 实验成绩不进入默认榜。以后如增加本机纪录，同样必须以 `session.rulesVersion` 作为隔离键，A旧版本不得混入D。
+
+尺寸通过会话配置进入碰撞、绘图/预览、横向限制、失败顶部与炸弹半径相交判定；CSS/DPR不参与尺寸。浮点半径的横向1/16量化向内限制，范围判定只增加机器精度容差保证恰好边缘相交。重力、材质、求解、步长、冷却、失败条件、计分、炸弹次数价格范围不变。离线对照工具仅放/tmp，不加入仓库。
+
+## 游乐场界面（2026-10-25）
+
+桌面1280px及以上且高度至少660px使用紧凑三栏：左220px、中栏最大360px（棋盘334px + 20px边框/内边距）、右356px，列间距16px、外框内边距16px，整体约994px宽并水平居中。1280×720 时外框约989×676，1920×1080/900、1536×864 约994×683，均完整落在首屏并保留上下留白。棋盘宽度同时受中栏宽度和高度预算限制：`--board-width = min(334px, (100dvh - 226px) × 2/3)`，内部逻辑比例仍480:720，输入按canvas CSS矩形映射，不改变物理坐标。
+
+左侧排行榜展示登录账号的Top 20最高分（名次、头像、昵称、最高等级、分数、“我”的行）和底部的本局得分/我的最佳，卡片约323px；未登录时显示登录入口，数据库未启用时保留“排行榜暂未开放”空态；为容纳450px高的网易云播放器，图鉴移到左栏排行榜下方（缩略图32px，下方显示Lv等级与名称），右栏只放音乐卡（约545px，顶部“网易云/氛围音”音源切换 + 330×450播放器完整显示）。侧栏不再等高拉伸，内容自然排列；外框不再绘制边框、底色和阴影，三栏直接落在页面背景上。窄屏/横屏（<1280px 或 <660px 高）收起两侧，通过底部入口打开面板，打开暂停，关闭后手动继续。逻辑画布、边界和玩法不变。默认B，保留已有URL的seed，不硬编码试玩种子。主界面非必要说明已移除，操作教学统一在规则弹层；实验面板固定在左下角，不参与高度预算。
+
+连击在fixed视口叠加画布上用原素材/排版/射线计算绘制，按棋盘getBoundingClientRect的中心定位，避免桌面不等宽侧栏造成向右偏移；pointer-events:none，不受棋盘容器裁切。窗口尺寸变化、页面滚动时按当前棋盘位置重算。普通粒子和挤压仍在原棋盘绘制。不会消费玩法随机数。
+
+音乐卡默认氛围音乐，歌单为用户提供的「のら猫ミケ太の日常」「のんびりマンボ」「さがしもの」。`browser/ambient-playlist.ts` 管理单一audio元素、顺序循环、手动切歌/暂停、初始20%与0–100%音量调节。`game-music.tsx` 通过ref在开始/继续/重开按钮的用户手势中播放；初始页面不加载歌曲，主动暂停不会被继续游戏覆盖。手机关闭面板后继续播放，切后台暂停，返回时仅恢复此前播放中的氛围音乐；离页卸载时暂停并清空src。
+
+网易云播放器只有手动选择网易云时才挂载，仍使用330×450、auto=0，用户在播放器内手动播放。切换网易云会暂停本地audio，切回氛围音乐会卸载iframe，保证互斥。文件位于public/games/merge-calf/music/ambient-v1/，来源校验见同目录sources.json，均保留用户MP3字节；不修改首页音乐/视频清单。图鉴头像下方统一显示Lv1 苏三国、Lv7 社牛苏等名称；未达到等级仅淡化头像，名称始终清晰可读。
+
+## 游戏音效（2026-10-26）
+
+浏览器层 `lib/merge-calf/browser/sound.ts` 使用用户指定的 tangxiangmin/cocos-big-watermelon 固定版本842a85f的三段MP3，来源、原作者说明和校验值见 `public/games/merge-calf/audio/watermelon-842a85f/README.md`。素材约65KB，随Web静态资源交付；不修改首页音乐/视频清单或原BGM。
+
+- 碰撞用knock，合成叠加boom和water（沿用上游搭配），炸弹用boom。只消费物理层已经完成的事件，不改变规则、随机种子、物理、计分或队列。
+- 默认开启，点击开始/继续/投放后才解锁AudioContext并加载素材；初始页面静音。规则弹层新增“游戏音效”开关，独立于动态特效和音乐，重开保留当前选择。
+- 碰撞速度阈值2.2，最短间隔8帧；合成最短间隔3帧；最多8个并发声部。加载失败不阻断游戏，不补播之前事件。
+- 暂停、失焦、切后台、打开规则时立即停止当前音效；重开/卸载关闭旧AudioContext，清理声部和异步加载结果。
+- 验证：`npm test -- tests/merge-calf-sound.test.ts tests/merge-calf-lifecycle.test.ts tests/merge-calf-effects.test.ts tests/merge-calf-clear.test.ts tests/merge-calf-profiles.test.ts tests/merge-calf.test.ts`。真实Chromium验证点击前静音、三段MP3解码、实际碰撞和合成播放、静音、重开保留开关和旧context关闭。
+
+## 连击语音播报（2026-10-26）
+
+- 用户提供的Good / Amazing / Excellent / Unbelievable分别对应2 / 4 / 6 / 8连击；同一条连击每档最多触发一次，超过8连击不再重复最高档。
+- `browser/combo.ts` 统一60模拟帧窗口和chainId；`Effects.merged()` 返回同一个连击快照供 `GameSound.combo()` 使用，音效不受动态特效开关或“减少动态效果”影响，也不参与物理、生成随机数和计分。
+- 150ms内快速升档只播最高档，不排队补播被跳过的低档。播报单声道；更高档以40ms淡出替换较低档，新声音在旧声音停止后开始。新连击的低档不会打断仍在播放的高档。
+- 播报期间普通碰撞/合成/炸弹总线降至45%，结束后80ms恢复，保留原有合成叠音。共用“游戏音效”开关；暂停、静音、结束、重开和卸载停止所有声音并取消待播计时。加载失败不阻断游戏，也不会补播加载前的事件。
+- 素材位于 `public/games/merge-calf/audio/combo-v1/`，约60KB；统一−18LUFS、去除首尾空白并保留音高/速度。原始及导出SHA、裁剪点保存在sources.json，复现 `npm run export:merge-calf-combo-audio -- /tmp`，拒绝覆盖不同内容的历史路径。
+- 回归：`tests/merge-calf-sound.test.ts` 覆盖门槛、同档去重、升档合并、防重叠、音量恢复、静音/暂停清理及特效关闭；`npm run test:merge-calf-combo-sound-ui` 自建本机临时服务，通过真实Chromium解码并播放四段MP3，验证声音起止时间，不依赖数据库或修改正式页面。普通音效仍只在用户点击后初始化和加载。
+
+## 排行榜（2026-10-26）
+
+只有登录账号（邮箱验证码）能上榜，匿名设备和游客成绩不直接上榜；未登录时终局成绩先保存在浏览器，点击“登录并保存成绩”复用站内邮箱登录弹窗，成功后留在游戏内并补交授权的游客成绩。一局 `status === "ended"` 且分数大于0时按runId入队；重开只清理显示状态，不删除未上传记录。
+
+- 客户端：`lib/merge-calf/browser/leaderboard.ts` 负责 GET 榜单与 POST 成绩（12秒超时，严格检查上传成功回执）；`game-panels.tsx` 渲染榜单、空态、错误重试和我的名次，`merge-calf-game.tsx` 在结束态调用 `runtime.summary()`。
+- 补传：`browser/score-outbox.ts` 每局使用独立localStorage键；`browser/score-sync.ts` 串行处理队列，加载页面、恢复网络、返回窗口时检查补传。临时故障指数退避，429遵守Retry-After，400/403/409账本冲突/422保留错误原因并停止自动重试。存储不可用时保留本页内存副本并提示不要关闭；游戏内登录通过成功回调完成，不强制刷新，因此内存成绩也能补交。运行中的棋盘不持久化。
+- 账号边界：榜单仅向当前会话返回自己的accountId；入队时记录账号，游客记录需要明确点击登录/保存授权后才能认领。POST携带预期账号头，服务端核对实际会话，切换账号返回409/account并保留原账号记录，不能将旧成绩记入新账号。
+- 未上传记录管理：排行榜内“管理未上传成绩”展示每局分数、时间和处理原因；永久拒绝及需原账号处理的记录不计入当前“待上传”数量，可逐条确认移除或取消。仅清理本机记录，不修改服务端榜单；正常等待/正在上传的记录不能移除。浏览器删除失败时保留记录并提示重试。快速界面验收可用 `npm run test:merge-calf-scores-ui -- --records-only`。
+- 前端去重：每次新开局都创建独立runId，即使按相同seed或切换实验参数重玩也会独立上传；普通模式每局随机seed，固定seed只在实验入口使用，本轮未新增每日挑战模式。
+- 账本：`GameSession` 每次创建独立 `runId` UUID；记录普通投放数量、逐级合成/清除数量、清除机会消耗、清除收益、购买总价和模拟帧数。相同seed重玩也有不同对局编号。`summary()` 是不可变副本，重试沿用同一编号。
+- 校验：`core/score.ts` 按seed和对应规则组重建投放等级，验证每级库存 `spawn[k] + merges[k] - 2*merges[k+1] - cleared[k] >= 0`，清除收益必须等于逐级清除数量乘等级之和。清除次数受免费机会和购买次数约束，普通投放与炸弹合计受24帧冷却约束，最高等级必须与生成/合成记录一致。计分重建 `score = Σ merges[k]·k(k−1)/2 + clearGain − spent`。单局上传上限为6小时模拟时长（1,296,000帧），暂停不计时，原6分钟误限制已修正。
+- 可信度边界：以上是资源及结构校验，不验证空间碰撞、操作时间线、实际游玩时间或seed来源。构造一份资源自洽的虚拟对局仍有可能；当前适用于无奖励的娱乐榜，不可作为竞技奖励或资产发放依据。完整反作弊需要服务端签发对局、记录操作并进行权威物理回放。
+- 服务端：`score-server.ts` 在事务内串行化同账号提交；最佳主键为 `(user_id, profile, rule_version)`，默认榜只读取当前B版本。只有严格更高分才刷新最佳及时间，同分保留最早记录。排名按 `score DESC, updated_at ASC, user_id ASC`，时间比较全部在PostgreSQL内完成，封禁账号不计入。
+- 重试与限流：提交回执表以 `(user_id, run_id)` 唯一，存储规范化账本指纹及首次返回结果。响应丢失后重试不增加 `plays`；同编号换账本返回409。首次有效提交在数据库内限制每账号每分钟10次，多进程共享；已有回执可复用。路由层另保留内存限流。
+- 读取：Top 20、我的名次和人数在一条SQL中读取同一快照；个人名次按领先行数计算，不再对全榜做窗口排序。索引 `(profile, rule_version, score DESC, updated_at, user_id)` 与排序一致。匿名读取不返回账号ID/seed/账本，响应为 `private, no-store`，反向代理也禁用缓存。
+- 迁移：042创建初始表；043保留已有最佳、调整复合主键、增加排名索引和提交回执表，可重复执行。Compose初次初始化按顺序挂载；既有库由发布脚本备份、检查备份目录、迁移并核验实际字段/主键/关键约束/索引。`lib/merge-calf/schema.ts` 与 `deploy/check-merge-calf-schema.sql` 的查询由测试保证一致，健康检查在认证开启时要求043完整。
+- 发布：`deploy/nginx/merge-calf-locations.conf` 仅允许成绩精确路径POST及榜单精确路径GET；installer保留域名/证书并备份，`nginx -t` 或reload失败恢复旧配置。发布脚本在撤销镜像回滚保护前通过本机TLS虚拟主机探测GET榜单和匿名POST JSON 401，再执行公网探测；不创建测试成绩、不使用真实账号。回滚保留新增数据库结构和回执，不自动恢复整库。043更改042的主键，因此如需回退到使用042单账号存储的中间实现，需要先审核应用兼容性；本分支原有无排行榜版本不读取这些新表。
+- 测试：`tests/merge-calf-score.test.ts`（资源校验与实际session账本）、`merge-calf-score-sync.test.ts`（队列持久化、账号隔离、退避及超时）、`merge-calf-scores-route.test.ts`（请求契约）、`merge-calf-scores.integration.test.ts`（真实Postgres升级/幂等/并发/限流/版本隔离/微秒排序）、`merge-calf-deploy.test.ts`（发布契约和探针）、`companion-store-deploy.test.ts`（包含本功能Nginx安装/重复安装/失败恢复）、`health.test.ts`（迁移缺失阻断）。

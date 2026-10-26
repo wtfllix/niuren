@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DEFAULT_PROFILE, profileId } from "@/lib/merge-calf/core/profiles";
 import { MergeCalfGame } from "@/components/merge-calf/merge-calf-game";
 
 export const metadata: Metadata = {
@@ -13,6 +14,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function MergeCalfPage() {
-  return <MergeCalfGame />;
+export default async function MergeCalfPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const experiments = process.env.NODE_ENV !== "production" || process.env.MERGE_CALF_EXPERIMENTS === "true";
+  const params = experiments ? await searchParams : {};
+  const initialProfile = experiments ? profileId(params.profile) : DEFAULT_PROFILE.id;
+  const initialSeed = experiments && typeof params.seed === "string" ? params.seed.trim().slice(0, 128) : "";
+  return <MergeCalfGame experiments={experiments} initialProfile={initialProfile} initialSeed={initialSeed} />;
 }

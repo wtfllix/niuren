@@ -21,9 +21,9 @@ try {
     await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
     await expect(page.locator(".site-header, .site-footer, .music-player, .site-doodles")).toHaveCount(0);
     await expect(page.getByText("本机最佳", { exact: true })).toHaveCount(0);
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(229, 239, 245)");
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(237, 246, 243)");
     const sitePaper = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper").trim());
-    const board = page.locator("canvas");
+    const board = page.locator('[data-testid="calf-board"]');
     const box = await board.boundingBox();
     expect(Math.abs(box.height / box.width - 1.5)).toBeLessThan(.02);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -106,13 +106,13 @@ try {
       await page.clock.runFor(40);
       expect(await page.evaluate(() => window.__calfRaf.size)).toBe(1);
     }
-    expect(writes.slice(baselineWrites)).toEqual([]);
+    expect(writes.slice(baselineWrites).filter(path => path !== "/api/v1/merge-calf/scores")).toEqual([]);
     await page.getByRole("link", { name: "返回网站", exact: true }).click();
     await page.locator(".site-header").waitFor();
     await page.clock.runFor(100);
     expect(await page.evaluate(() => window.__calfRaf.size)).toBe(0);
     await expect(page.locator(".site-footer")).toHaveCount(1);
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe("rgb(229, 239, 245)");
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe("rgb(237, 246, 243)");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper").trim())).toBe(sitePaper);
     expect(errors).toEqual([]);
     reports.push({ viewport, dropsUntilFailure: drops, merged, errors, shellRestored: true });

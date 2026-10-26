@@ -9,7 +9,7 @@
 - `lib/`: 内容 loader、类型、客户端 API 封装、认证、数据库访问和服务端业务逻辑。
 - `content/`: 经过 `lib/*` schema 校验的 JSON 内容源。
 - `public/`: 图片、视频、音频和静态素材。
-- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `041` 递增。
+- `deploy/postgres/`: PostgreSQL 迁移，当前按 `001` 到 `043` 递增。
 - `scripts/`: 内容校验、UI 检查和远程发布脚本。
 - `tests/`: Vitest 测试；`package.json` 的 `build` 还会执行内容校验和 typecheck。
 - `next.config.ts`: standalone 构建、安全响应头和媒体 CSP；没有 `middleware` 或 `proxy` 文件。
@@ -40,7 +40,7 @@
 | 上海冠军赛小组赛竞猜 | `app/games/shanghai-2026-group/page.tsx` | `components/shanghai-prediction.tsx`, `components/shanghai-prediction-summary.tsx`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
 | 上海冠军赛淘汰赛竞猜 | `app/games/shanghai-2026-playoffs/page.tsx` | `components/shanghai-playoff-prediction.tsx`, `components/shanghai-prediction-shared.tsx`; `lib/shanghai-playoff-bracket.ts`, `lib/shanghai-playoff-server.ts` |
 | 盲排小游戏 | `app/games/blind/page.tsx` | `components/blind-ranking-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
-| 合成大牛崽原型 | `app/games/merge-calf/page.tsx` | `components/merge-calf/merge-calf-game.tsx`、局部 `merge-calf.module.css`；`lib/merge-calf/core/` 规则与输入记录、`physics/matter-adapter.ts` 固定步物理、`browser/` 生命周期/绘制/输入；仅直接网址、独立玩具箱UI、本地计分，无登录、API或奖励 |
+| 合成大牛崽原型 | `app/games/merge-calf/page.tsx` | `components/merge-calf/merge-calf-game.tsx`、局部 `merge-calf.module.css` 三栏游乐场外壳；`game-panels.tsx` 登录账号最高分排行榜（Top 20 与我的最佳）/历史进化图鉴，`game-music.tsx` 三首氛围音乐与网易云互斥切换（歌单 `browser/music-config.ts`、播放生命周期 `browser/ambient-playlist.ts`，默认20%音量，点击开始播放氛围音乐，网易云仅手动启用），窄屏底部面板暂停并需手动继续；`lib/merge-calf/core/profiles.ts` A/B/C/D 尺寸与生成权重（默认B），`core/` 规则与输入记录、`physics/matter-adapter.ts` 固定步物理与碰撞/合成事件、`browser/sound.ts` 独立碰撞/合成/炸弹音效与生命周期（素材 `public/games/merge-calf/audio/watermelon-842a85f/`，规则面板独立开关），`browser/combo.ts` 共用连击计数驱动画面与2/4/6/8档语音，素材 `public/games/merge-calf/audio/combo-v1/`，处理脚本 `scripts/export-merge-calf-combo-audio.mjs`，真实浏览器播放验收 `scripts/check-merge-calf-combo-sound-ui.mjs`、`browser/effects.ts` 碰撞挤压/弹出/粒子/连击/浮字/清除反馈、`browser/combo-layout.ts` 连击图片排版、`browser/sprites.ts` 素材加载、`browser/` 生命周期/绘制/输入；炸弹装填/队列状态在 `core/session.ts`，首次触牛崽/地面引爆及安全边界删除在 `physics/matter-adapter.ts`，炸弹预览/实体绘制在 `browser/renderer.ts`，连击由同一特效实例绘制到非交互视口叠加画布，以棋盘容器中心定位；连击/光圈/星星素材在 `public/images/games/merge-calf/effects/combo-v1/`；仅直接网址、独立玩具箱UI；对局结束自动向 `/api/v1/merge-calf/scores` 提交成绩（`lib/merge-calf/score-server.ts`、迁移 `042-merge-calf-scores.sql` + `043-merge-calf-score-integrity.sql`，服务端按种子生成序列和合成/清除/购买账本校验，以账号/规则组/版本保存个人最佳，`merge_calf_score_submissions` 按对局UUID去重；结构检查 `lib/merge-calf/schema.ts` / `deploy/check-merge-calf-schema.sql`，Nginx 精确路由 `deploy/nginx/merge-calf-locations.conf` 及同目录 installer，发布探针 `deploy/check-merge-calf-api.py`），榜单读取 `/api/v1/merge-calf/leaderboard`；`browser/score-outbox.ts` 持久化未完成提交，`browser/score-sync.ts` 管理账号绑定/补传/退避，`AccountLoginDialog` 支持游戏内登录成功回调；浏览器全链路验收 `scripts/check-merge-calf-scores-ui.mjs` 自建临时库及开发服务，未登录成绩先暂存；无导航入口或奖励 |
 | 欺负一头牛 / 牛棚夏夜小游戏 | `/games/swing` -> `public/games/swing/index.html` | 独立全屏静态页；`game.js` 交互与绘制、`automatic.js` 自动甩随机变速、`physics.js` 绳约束、`audio.js` 人声；`style.css` 界面；`assets/` 横竖背景、首页头像衍生图和用户录音数据。跳转在 `next.config.ts`；来源说明 `docs/SWING_GAME.md` |
 | 赛程/淘汰赛小游戏 | `app/games/bracket/page.tsx` | `components/bracket-game.tsx`, `components/game-share-dialog.tsx`; `lib/games.ts`, `lib/game-posters.ts` |
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
@@ -274,7 +274,7 @@ Purpose: 夯拉榜、盲排、淘汰赛小游戏和结果海报。
 - 夯拉榜：`app/ranking/page.tsx` -> `components/ranking-board.tsx` -> `lib/ranking-items.ts` -> `content/ranking-items.json`；海报生成在 `lib/ranking-poster.ts`。
 - 盲排：`app/games/blind/page.tsx` -> `components/blind-ranking-game.tsx` -> `lib/games.ts`；分享弹窗 `components/game-share-dialog.tsx`。
 - 淘汰赛：`app/games/bracket/page.tsx` -> `components/bracket-game.tsx` -> `lib/games.ts`。
-- 合成大牛崽：`app/games/merge-calf/page.tsx` -> `components/merge-calf/merge-calf-game.tsx` -> 浏览器按需加载 `lib/merge-calf/browser/runtime.ts` -> 独立规则核心与 Matter.js 适配层；占位圆形、本地计分，未接导航、登录、榜单、数据库或钱包。规则/试玩说明 `docs/MERGE_CALF_PROTOTYPE.md`；规则测试 `tests/merge-calf*.test.ts`、浏览器回归 `scripts/check-merge-calf-ui.mjs`。
+- 合成大牛崽：`app/games/merge-calf/page.tsx` -> `components/merge-calf/merge-calf-game.tsx` -> 浏览器按需加载 `lib/merge-calf/browser/runtime.ts` -> 独立规则核心与 Matter.js 适配层；`browser/effects.ts` 只消费 adapter 已完成的碰撞/合成事件，负责挤压、弹出、粒子、连击、浮字与瞄准线；`sprites.ts` 加载 `combo-v1` 的连击/数字/光圈/星星素材，`combo-layout.ts` 按导出图比例组合，缺图时回退文字。范围清除将下一次普通投放替换为独立炸弹，不暂停物理、不推进牛崽生成器；`session.toggleBomb/buyClear/explodeBomb` 管理装填、机会、购买及结算，`matter-adapter` 在物理更新后先引爆清除再合并剩余牛崽，`renderer` 绘制炸弹，HUD 按钮在 `merge-calf-game.tsx`；页面服务端仅在开发环境或 `MERGE_CALF_EXPERIMENTS=true` 时开放配置/seed选择，切换销毁并重建物理世界。开关或关闭特效不改变玩法。圆形头像、本地计分；登录账号的终局成绩自动提交并由服务端校验，个人最佳进入排行榜；未接导航入口或钱包。规则/试玩说明 `docs/MERGE_CALF_PROTOTYPE.md`；规则测试 `tests/merge-calf*.test.ts`、浏览器回归 `scripts/check-merge-calf-ui.mjs`、反馈层检查 `scripts/check-merge-calf-fx-ui.mjs`。
 - 通用海报：`lib/game-posters.ts`、`lib/ranking-poster.ts`；候选图片位于 `public/images/ranking/`。
 
 Admin page/API: `app/manage/ranking/page.tsx` -> `components/ranking-manager.tsx` -> `app/api/manage/ranking/route.ts`, `app/api/manage/images/route.ts`。
@@ -370,6 +370,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 - `/api/v1/notes`, `/api/v1/notes/[id]/like`: `lib/niuren-note-server.ts`。
 - `/api/v1/tournaments/shanghai-2026/*`: `lib/shanghai-prediction-server.ts`。
 - `/api/v1/danmu/*`: upstream access in `lib/danmu/client.ts`; hot ranking persistence in `lib/danmu-hot-server.ts`。
+- `/api/v1/merge-calf/leaderboard` (GET) and `/api/v1/merge-calf/scores` (POST): `lib/merge-calf/score-server.ts`, validation in `lib/merge-calf/core/score.ts`, table `merge_calf_scores`。
 
 ### Management
 

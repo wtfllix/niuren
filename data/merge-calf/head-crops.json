@@ -1,0 +1,161 @@
+{
+  "canvas": 300,
+  "content": 300,
+  "assets": [
+    {
+      "level": 1,
+      "name": "苏三国",
+      "slug": "su-san-guo",
+      "source": "1-item-mtg27ibq-jwoxi/cover-1788109478494.png",
+      "note": "原图156×110，放大仍模糊。",
+      "filename": "01-su-sanguo.png",
+      "crop": {
+        "left": 34,
+        "top": 0,
+        "width": 110,
+        "height": 110
+      }
+    },
+    {
+      "level": 2,
+      "name": "詹姆苏",
+      "slug": "zhan-mu-su",
+      "source": "1-item-mtg1qduh-fwyxx/cover-1788108776573.png",
+      "note": "原图头顶截断，未补画。",
+      "filename": "02-zhanmu-su.png",
+      "crop": {
+        "left": 150,
+        "top": 0,
+        "width": 115,
+        "height": 115
+      }
+    },
+    {
+      "level": 3,
+      "name": "无极苏",
+      "slug": "wu-ji-su",
+      "source": "1-item-mtg1sv74-armta/cover-1788108957027.png",
+      "note": "保留原图侧身回头视角，不生成正脸。",
+      "filename": "03-wuji-su.png",
+      "crop": {
+        "left": 95,
+        "top": 35,
+        "width": 120,
+        "height": 120
+      }
+    },
+    {
+      "level": 4,
+      "name": "花泽苏",
+      "slug": "hua-ze-su",
+      "source": "1-item-mtg20pmc-v28f7/cover-1788109182234.png",
+      "note": "保留原图自然头部姿态，不旋转。",
+      "filename": "04-huaze-su.png",
+      "crop": {
+        "left": 93,
+        "top": 0,
+        "width": 130,
+        "height": 130
+      }
+    },
+    {
+      "level": 5,
+      "name": "女装苏",
+      "slug": "nv-zhuang-su",
+      "source": "1-item-mtg29xy4-8778o/cover-1788109587004.png",
+      "filename": "05-nvzhuang-su.png",
+      "crop": {
+        "left": 1,
+        "top": 0,
+        "width": 249,
+        "height": 249
+      }
+    },
+    {
+      "level": 6,
+      "name": "保安苏",
+      "slug": "bao-an-su",
+      "source": "1-item-mtg2br47-7dslg/cover-1788109676494.png",
+      "note": "原图帽顶截断，未补画；圆形区域内保留原图和手部。",
+      "filename": "06-baoan-su.png",
+      "crop": {
+        "left": 4,
+        "top": 0,
+        "width": 438,
+        "height": 438
+      }
+    },
+    {
+      "level": 7,
+      "name": "社牛苏",
+      "slug": "she-niu-su",
+      "source": "/images/games/merge-calf/sources/she-niu-su-v1.jpg",
+      "filename": "07-sheniu-su.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 350,
+        "height": 350
+      },
+      "note": "用户提供原图，圆形裁剪保留人物动作，不旋转、不补画。"
+    },
+    {
+      "level": 8,
+      "name": "赌神苏",
+      "slug": "du-shen-su",
+      "source": "1-item-mtg1xo8v-21fz1/cover-1788109138318.png",
+      "filename": "08-dushen-su.png",
+      "crop": {
+        "left": 76,
+        "top": 0,
+        "width": 190,
+        "height": 190
+      }
+    },
+    {
+      "level": 9,
+      "name": "苏永仁",
+      "slug": "su-yong-ren",
+      "source": "1-item-mtg1wnqw-xpxfz/cover-1788109130557.png",
+      "filename": "09-su-yongren.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 340,
+        "height": 340
+      }
+    },
+    {
+      "level": 10,
+      "name": "火男苏",
+      "slug": "huo-nan-su",
+      "source": "1-item-mtg296jl-al8cp/cover-1788109552200.png",
+      "note": "原图顶部发束截断，未补画。",
+      "filename": "10-huonan-su.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 481,
+        "height": 481
+      }
+    },
+    {
+      "level": 11,
+      "name": "苏浩南",
+      "slug": "su-hao-nan",
+      "source": "1-item-mtg21ian-5dlhm/cover-1788109365621.png",
+      "note": "原图顶部头发截断，未补画。",
+      "filename": "11-su-haonan.png",
+      "crop": {
+        "left": 106,
+        "top": 0,
+        "width": 550,
+        "height": 550
+      }
+    }
+  ],
+  "border": {
+    "width": 2,
+    "color": "#344e68"
+  }
+}

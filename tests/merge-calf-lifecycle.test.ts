@@ -101,7 +101,7 @@ describe("runtime lifecycle", () => {
 describe("pointer input", () => {
   it("cancels gestures on pointercancel, multi-touch and pause reset", () => {
     const canvas = new FakeCanvas(); const drop = vi.fn(), aim = vi.fn();
-    const input = attachInput(canvas.element(), { drop, aim, move: () => {}, toggle: () => {} });
+    const input = attachInput(canvas.element(), { drop, aim, move: () => {}, toggle: () => {}, aiming: () => {} });
     const send = (type: string, id: number) => canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: id, pointerType: "touch", clientX: 100, button: 0 }));
     send("pointerdown", 1); send("pointercancel", 1); send("pointerup", 1);
     expect(drop).not.toHaveBeenCalled();
@@ -112,5 +112,46 @@ describe("pointer input", () => {
     send("pointerdown", 3); send("pointerup", 3);
     expect(drop).toHaveBeenCalledTimes(1); expect(aim).toHaveBeenLastCalledWith(120);
     input.dispose(); expect(canvas.count()).toBe(0); expect(canvas.captures.size).toBe(0);
+  });
+
+  it("shows the aim line only while a pointer is aiming", () => {
+    const canvas = new FakeCanvas(); const aiming = vi.fn();
+    const input = attachInput(canvas.element(), { drop: () => {}, aim: () => {}, move: () => {}, toggle: () => {}, aiming });
+    const send = (type: string) => canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: "mouse", clientX: 100, button: 0 }));
+    send("pointermove"); expect(aiming).toHaveBeenLastCalledWith(true);
+    send("pointerleave"); expect(aiming).toHaveBeenLastCalledWith(false);
+    send("pointerdown"); send("pointerup"); expect(aiming).toHaveBeenLastCalledWith(false);
+    send("pointerdown"); send("pointercancel"); expect(aiming).toHaveBeenLastCalledWith(false);
+    input.dispose();
+  });
+});
+
+describe("bomb runtime lifecycle", () => {
+  it("keeps simulation running while armed, freezes a flying bomb in background and cleans on remount", () => {
+    const env = environment(); const canvas = new FakeCanvas(); let hud: Hud | undefined;
+    const runtime = createRuntime(canvas.element(), "bomb-life", next => { hud = next; }, () => {});
+    runtime.play(); env.tick(0);
+    const original = { current: hud!.current, next: hud!.next };
+    expect(runtime.toggleBomb()).toBe(true); expect(env.frames.size).toBe(1);
+    expect(hud!.clear).toMatchObject({ armed: true, available: 1, uses: 0 });
+    expect(runtime.toggleBomb()).toBe(true); expect(hud!.clear.armed).toBe(false);
+    runtime.toggleBomb();
+    const send = (type: string) => canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: "touch", clientX: 100, button: 0 }));
+    send("pointerdown"); send("pointerup"); env.tick(20);
+    expect(hud!.clear).toMatchObject({ inFlight: true, uses: 1, armed: false });
+    expect([hud!.current, hud!.next]).toEqual([original.current, original.next]);
+    env.doc.hidden = true; env.doc.dispatchEvent(new Event("visibilitychange"));
+    expect(hud!.status).toBe("paused"); expect(env.frames.size).toBe(0);
+    expect(hud!.clear.inFlight).toBe(true);
+    env.doc.hidden = false; env.doc.dispatchEvent(new Event("visibilitychange"));
+    expect(env.frames.size).toBe(0); runtime.play(); env.tick(100000);
+    expect(hud!.clear.inFlight).toBe(true); // no elapsed-background catch-up
+    for (let t = 100020; t < 103500; t += 20) env.tick(t);
+    expect(hud!.clear.inFlight).toBe(false); expect(hud!.clear.uses).toBe(1);
+    runtime.dispose(); expect(runtime.toggleBomb()).toBe(false);
+    expect(env.frames.size).toBe(0); expect(env.observations()).toBe(0);
+    const fresh = createRuntime(canvas.element(), "new-life", next => { hud = next; }, () => {});
+    expect(hud!.clear).toMatchObject({ inFlight: false, armed: false, available: 1, uses: 0 }); fresh.dispose();
+    expect(canvas.captures.size).toBe(0); expect(env.win.count() + env.doc.count() + canvas.count()).toBe(0);
   });
 });

@@ -27,7 +27,7 @@ describe("健康检查", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("数据库和点赞迁移就绪时返回成功", async () => {
-    database.query.mockResolvedValue({ rows: [{ schema_ready: true }] });
+    database.query.mockResolvedValue({ rows: [{ schema_ready: true, ready: "true" }] });
 
     const response = await GET();
 
@@ -60,4 +60,10 @@ describe("健康检查", () => {
     expect(consoleError).toHaveBeenCalledWith("[health] Database health check failed.", error);
     consoleError.mockRestore();
   });
+  it("排行榜迁移不完整时阻止上线", async () => {
+    database.query.mockResolvedValueOnce({ rows: [{ schema_ready: true }] });
+    database.query.mockResolvedValueOnce({ rows: [{ ready: "false" }] });
+    expect((await GET()).status).toBe(503);
+  });
+
 });

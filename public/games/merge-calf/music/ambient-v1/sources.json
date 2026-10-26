@@ -1,0 +1,23 @@
+{
+  "source": "用户提供的/tmp本地MP3，保留原始音频字节。",
+  "tracks": [
+    {
+      "title": "のら猫ミケ太の日常",
+      "file": "noraneko-miketa-no-nichijou.mp3",
+      "bytes": 645141,
+      "sha256": "799a820a2f92dc727b15e07b14b25a68989fd8a85a2c91239d5837884500e452"
+    },
+    {
+      "title": "のんびりマンボ",
+      "file": "nonbiri-mambo.mp3",
+      "bytes": 3525323,
+      "sha256": "87e9a8ac709c2f634a9ac1e176899f4f3fc168bf69ec4219180c98f558d1ebcd"
+    },
+    {
+      "title": "さがしもの",
+      "file": "sagashimono.mp3",
+      "bytes": 2319139,
+      "sha256": "7f89544dd2af1e8ae6b8845e52a5fef5b31a0bbd1dabaf053a3fe83eb0992c02"
+    }
+  ]
+}

@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "derivedFrom": "merge-calf-combo-gold-v1",
+  "exportedAt": "2026-10-23",
+  "layout": {
+    "digitHeight": 100,
+    "labelHeight": 92,
+    "multiplyHeight": 60,
+    "gap": 5,
+    "alignment": "bottom",
+    "bounds": "exported full image"
+  },
+  "assets": [
+    {
+      "id": "combo-label",
+      "file": "combo-label.png",
+      "width": 173,
+      "height": 103,
+      "role": "combo-label",
+      "bytes": 33668,
+      "sourceRect": [
+        0,
+        0,
+        173,
+        103
+      ]
+    },
+    {
+      "id": "multiply",
+      "file": "multiply.png",
+      "width": 72,
+      "height": 67,
+      "role": "multiply",
+      "bytes": 11488,
+      "sourceRect": [
+        0,
+        0,
+        72,
+        67
+      ]
+    },
+    {
+      "id": "digit-0",
+      "file": "digit-0.png",
+      "width": 94,
+      "height": 112,
+      "role": "digit",
+      "bytes": 19436,
+      "sourceRect": [
+        0,
+        0,
+        94,
+        112
+      ]
+    },
+    {
+      "id": "digit-1",
+      "file": "digit-1.png",
+      "width": 80,
+      "height": 112,
+      "role": "digit",
+      "bytes": 15249,
+      "sourceRect": [
+        0,
+        0,
+        80,
+        112
+      ]
+    },
+    {
+      "id": "digit-2",
+      "file": "digit-2.png",
+      "width": 90,
+      "height": 112,
+      "role": "digit",
+      "bytes": 20039,
+      "sourceRect": [
+        0,
+        0,
+        90,
+        112
+      ]
+    },
+    {
+      "id": "digit-3",
+      "file": "digit-3.png",
+      "width": 85,
+      "height": 112,
+      "role": "digit",
+      "bytes": 19926,
+      "sourceRect": [
+        0,
+        0,
+        85,
+        112
+      ]
+    },
+    {
+      "id": "digit-4",
+      "file": "digit-4.png",
+      "width": 99,
+      "height": 112,
+      "role": "digit",
+      "bytes": 17503,
+      "sourceRect": [
+        0,
+        0,
+        99,
+        112
+      ]
+    },
+    {
+      "id": "digit-5",
+      "file": "digit-5.png",
+      "width": 93,
+      "height": 112,
+      "role": "digit",
+      "bytes": 20840,
+      "sourceRect": [
+        0,
+        0,
+        93,
+        112
+      ]
+    },
+    {
+      "id": "digit-6",
+      "file": "digit-6.png",
+      "width": 87,
+      "height": 112,
+      "role": "digit",
+      "bytes": 19296,
+      "sourceRect": [
+        0,
+        0,
+        87,
+        112
+      ]
+    },
+    {
+      "id": "digit-7",
+      "file": "digit-7.png",
+      "width": 89,
+      "height": 112,
+      "role": "digit",
+      "bytes": 16448,
+      "sourceRect": [
+        0,
+        0,
+        89,
+        112
+      ]
+    },
+    {
+      "id": "digit-8",
+      "file": "digit-8.png",
+      "width": 86,
+      "height": 112,
+      "role": "digit",
+      "bytes": 19544,
+      "sourceRect": [
+        0,
+        0,
+        86,
+        112
+      ]
+    },
+    {
+      "id": "digit-9",
+      "file": "digit-9.png",
+      "width": 90,
+      "height": 112,
+      "role": "digit",
+      "bytes": 19833,
+      "sourceRect": [
+        0,
+        0,
+        90,
+        112
+      ]
+    },
+    {
+      "id": "sparkle-star",
+      "file": "sparkle-star.png",
+      "width": 94,
+      "height": 96,
+      "role": "sparkle-star",
+      "bytes": 11054,
+      "sourceRect": [
+        0,
+        0,
+        94,
+        96
+      ]
+    },
+    {
+      "id": "merge-ring",
+      "file": "merge-ring.png",
+      "width": 245,
+      "height": 240,
+      "role": "merge-ring",
+      "bytes": 69091,
+      "sourceRect": [
+        0,
+        0,
+        245,
+        240
+      ]
+    },
+    {
+      "id": "burst-rays",
+      "file": "burst-rays.png",
+      "width": 289,
+      "height": 256,
+      "role": "burst-rays",
+      "bytes": 94520,
+      "sourceRect": [
+        0,
+        0,
+        289,
+        256
+      ]
+    }
+  ]
+}

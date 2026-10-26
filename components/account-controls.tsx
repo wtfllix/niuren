@@ -14,6 +14,7 @@ import { AccountPassport } from "@/components/account-passport";
 import { AccountPointsGuide } from "@/components/account-points-guide";
 import { AccountShareDialog } from "@/components/account-share-dialog";
 import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
+import { accountDisplayName } from "@/lib/account-profile-validation";
 import type { ResidentStatusState } from "@/lib/account-resident-status";
 import { NIU_RESIDENCES, mapResidenceAddress, randomNiuResidence } from "@/lib/account-residences";
 import { getHighestUnlockedResidentStatus, getNextResidentStatus, RESIDENT_STATUSES, type ResidentStatusId } from "@/lib/account-resident-status";
@@ -46,14 +47,6 @@ function AccountAvatarContent({ avatarUrl, sizes, placeholderSize }: { avatarUrl
 
 function updateAvatar(state: AccountState | null, avatarUrl: string) {
   return state?.user ? { ...state, user: { ...state.user, avatarUrl } } : state;
-}
-
-function fallbackAccountName(publicNumber: number) {
-  return `小牛崽${String(publicNumber).slice(-3)}`;
-}
-
-function accountDisplayName(name: string | null | undefined, publicNumber: number) {
-  return name?.trim() || fallbackAccountName(publicNumber);
 }
 
 function initialPermitState(user: NonNullable<AccountState["user"]>, honors: AccountState["honors"], residentStatus?: ResidentStatusState): PermitState {
@@ -148,7 +141,7 @@ function NumberRevealDialog({ publicNumber, onDone }: { publicNumber: number; on
   </AccountDialog>;
 }
 
-export function AccountLoginDialog({ onClose, returnTo = "/account" }: { onClose: () => void; returnTo?: string }) {
+export function AccountLoginDialog({ onClose, returnTo = "/account", onSignedIn }: { onClose: () => void; returnTo?: string; onSignedIn?: () => void }) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
@@ -157,8 +150,8 @@ export function AccountLoginDialog({ onClose, returnTo = "/account" }: { onClose
   const [account, setAccount] = useState<AccountState | null>(null);
   const [publicNumber, setPublicNumber] = useState<number | null>(null);
   const code = useCodeSender();
-  // A full navigation discards all anonymous interaction state after login.
-  const enterAccount = () => { window.location.assign(returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/account"); };
+  // Default callers navigate after login; games can retain an in-memory run via a callback.
+  const enterAccount = () => { if (onSignedIn) onSignedIn(); else window.location.assign(returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/account"); };
   function finishLogin(data: AccountState) {
     if (data.revealNumber && data.user?.publicNumber) {
       setAccount(null);

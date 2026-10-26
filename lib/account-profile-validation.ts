@@ -8,6 +8,14 @@ export function normalizeAccountDisplayName(value: string) {
   return value.replace(/\s+/gu, " ").trim();
 }
 
+export function fallbackAccountName(publicNumber: number) {
+  return `小牛崽${String(publicNumber).slice(-3)}`;
+}
+
+export function accountDisplayName(name: string | null | undefined, publicNumber: number) {
+  return name?.trim() || fallbackAccountName(publicNumber);
+}
+
 export const accountDisplayNameSchema = z.string({ error: "昵称必须是文本。" })
   .max(100, { error: "昵称长度需为 2～16 个字符。" })
   .superRefine((value, context) => {

@@ -1,0 +1,72 @@
+{
+  "version": "cos-v1",
+  "sourceBoard": "牛人cos榜",
+  "levels": [
+    {
+      "level": 1,
+      "name": "苏三国",
+      "source": "/images/ranking/1-item-mtg27ibq-jwoxi/cover-1788109478494.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/01-su-sanguo.png"
+    },
+    {
+      "level": 2,
+      "name": "詹姆苏",
+      "source": "/images/ranking/1-item-mtg1qduh-fwyxx/cover-1788108776573.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/02-zhanmu-su.png"
+    },
+    {
+      "level": 3,
+      "name": "无极苏",
+      "source": "/images/ranking/1-item-mtg1sv74-armta/cover-1788108957027.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/03-wuji-su.png"
+    },
+    {
+      "level": 4,
+      "name": "花泽苏",
+      "source": "/images/ranking/1-item-mtg20pmc-v28f7/cover-1788109182234.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/04-huaze-su.png"
+    },
+    {
+      "level": 5,
+      "name": "女装苏",
+      "source": "/images/ranking/1-item-mtg29xy4-8778o/cover-1788109587004.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/05-nvzhuang-su.png"
+    },
+    {
+      "level": 6,
+      "name": "保安苏",
+      "source": "/images/ranking/1-item-mtg2br47-7dslg/cover-1788109676494.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/06-baoan-su.png"
+    },
+    {
+      "level": 7,
+      "name": "社牛苏",
+      "source": "/images/games/merge-calf/sources/she-niu-su-v1.jpg",
+      "image": "/images/games/merge-calf/characters/cos-v1/07-sheniu-su.png"
+    },
+    {
+      "level": 8,
+      "name": "赌神苏",
+      "source": "/images/ranking/1-item-mtg1xo8v-21fz1/cover-1788109138318.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/08-dushen-su.png"
+    },
+    {
+      "level": 9,
+      "name": "苏永仁",
+      "source": "/images/ranking/1-item-mtg1wnqw-xpxfz/cover-1788109130557.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/09-su-yongren.png"
+    },
+    {
+      "level": 10,
+      "name": "火男苏",
+      "source": "/images/ranking/1-item-mtg296jl-al8cp/cover-1788109552200.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/10-huonan-su.png"
+    },
+    {
+      "level": 11,
+      "name": "苏浩南",
+      "source": "/images/ranking/1-item-mtg21ian-5dlhm/cover-1788109365621.png",
+      "image": "/images/games/merge-calf/characters/cos-v1/11-su-haonan.png"
+    }
+  ]
+}

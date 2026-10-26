@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { accountDisplayName } from "@/lib/account-profile-validation";
 
 const component = readFileSync("components/account-controls.tsx", "utf8");
 const passport = readFileSync("components/account-passport.tsx", "utf8");
@@ -64,7 +65,8 @@ describe("account workspace", () => {
 
   it("edits the persisted account name with a local live preview and fallback", () => {
     expect(component).toContain("name: string");
-    expect(component).toContain('return `小牛崽${String(publicNumber).slice(-3)}`');
+    expect(accountDisplayName("  ", 123456)).toBe("小牛崽456");
+    expect(accountDisplayName("  牛崽昵称  ", 123456)).toBe("牛崽昵称");
     expect(component).toContain('action: "update-name"');
     expect(component).toContain('value={permitName.draftName}');
     expect(component).toContain('memberName={permitName.draftName}');
@@ -84,7 +86,7 @@ describe("account workspace", () => {
     expect(passport).toContain('value: residentStatusLabel');
     expect(passport).not.toContain("<dd>小牛崽</dd>");
     expect(passport).toContain("const daysInNiu123 = daysSinceJoining(joinedAt)");
-    expect(component).toContain('return `小牛崽${String(publicNumber).slice(-3)}`');
+    expect(accountDisplayName(null, 100027)).toBe("小牛崽027");
   });
 
   it("keeps honor-library edits isolated until apply and previews ordered slots", () => {

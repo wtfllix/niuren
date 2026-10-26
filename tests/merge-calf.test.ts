@@ -22,6 +22,7 @@ describe("merge calf rules", () => {
     expect(game.queueDrop(-100)).toBe(true);
     expect(game.queueDrop(200)).toBe(false);
     const drop = game.advance()!;
+    if (drop.kind !== "calf") throw new Error("Expected calf");
     expect(drop.input).toEqual({ frame: 1, xQ: quantizeX(-100, drop.piece.level) });
     expect(game.queueDrop(200)).toBe(false);
     for (let i = 0; i < RULES.cooldownFrames - 2; i++) game.advance();

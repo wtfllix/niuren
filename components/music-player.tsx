@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { releaseAudio } from "@/lib/music-playback";
 import { usePathname } from "next/navigation";
 import {
   DEFAULT_AUDIO_ROUTE_INDEX,
@@ -167,9 +168,15 @@ export function MusicPlayer({ enabled, buttonLabel, emptyText, neteaseEmbedUrl, 
     };
   }, []);
 
-  useEffect(() => () => {
-    if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
-    if (stallTimeoutRef.current !== null) window.clearTimeout(stallTimeoutRef.current);
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => {
+      shouldPlayRef.current = false;
+      resumeAfterLeavingRef.current = false;
+      if (loadTimeoutRef.current !== null) window.clearTimeout(loadTimeoutRef.current);
+      if (stallTimeoutRef.current !== null) window.clearTimeout(stallTimeoutRef.current);
+      releaseAudio(audio);
+    };
   }, []);
 
   useEffect(() => {

@@ -1,6 +1,8 @@
 import { runtimeConfigurationErrors } from "@/lib/runtime-config";
 import { getDatabasePool } from "@/lib/database";
 
+import { MERGE_CALF_SCHEMA_QUERY } from "@/lib/merge-calf/schema";
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -139,7 +141,10 @@ export async function GET() {
           process.env.AUTH_ENABLED === "true",
         ],
       );
-      if (!result.rows[0]?.schema_ready) {
+      const calfSchema = process.env.AUTH_ENABLED === "true"
+        ? await pool.query<{ ready: string }>(MERGE_CALF_SCHEMA_QUERY)
+        : null;
+      if (!result.rows[0]?.schema_ready || (calfSchema && calfSchema.rows[0]?.ready !== "true")) {
         return Response.json(
           { status: "error", service: "niuren-tanhua", database: "migration-required" },
           { status: 503, headers: { "Cache-Control": "no-store" } },

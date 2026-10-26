@@ -112,12 +112,13 @@ if [[ "$voice_release" == "true" ]]; then
 fi
 
 echo "[5/6] VPS 切换到 sha-$short_sha"
-ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" "$image_ref" "$voice_release" <<'REMOTE_SCRIPT'
+ssh "${ssh_options[@]}" "$deploy_target" bash -s -- "$remote_dir" "$short_sha" "$image_ref" "$voice_release" "$site_url" <<'REMOTE_SCRIPT'
 set -Eeuo pipefail
 remote_dir="$1"
 short_sha="$2"
 expected_image_ref="$3"
 voice_release="$4"
+site_url="$5"
 cd "$remote_dir"
 
 install -d -m 755 runtime
@@ -582,6 +583,37 @@ if [[ "$admin_roles_schema_ready" != "true" && "$admin_roles_schema_ready" != "t
   [[ "$admin_roles_schema_ready" == "true" || "$admin_roles_schema_ready" == "t" ]] || { echo "041 管理员角色迁移校验失败。" >&2; exit 1; }
 fi
 
+merge_calf_scores_schema_query="SELECT (to_regclass('public.merge_calf_scores') IS NOT NULL AND to_regclass('public.merge_calf_scores_rank_idx') IS NOT NULL)::text"
+merge_calf_scores_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$merge_calf_scores_schema_query" </dev/null)"
+if [[ "$merge_calf_scores_schema_ready" != "true" && "$merge_calf_scores_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-042-merge-calf-scores-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  echo "合成大牛崽排行榜尚未建表，先备份到 $migration_backup"
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "042 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql --single-transaction -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/042-merge-calf-scores.sql
+  merge_calf_scores_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$merge_calf_scores_schema_query" </dev/null)"
+  [[ "$merge_calf_scores_schema_ready" == "true" || "$merge_calf_scores_schema_ready" == "t" ]] || { echo "042 合成大牛崽排行榜迁移校验失败。" >&2; exit 1; }
+fi
+
+# Check full 043 structure, not just the presence of a table/index name.
+merge_calf_integrity_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren < deploy/check-merge-calf-schema.sql)"
+if [[ "$merge_calf_integrity_ready" != "true" && "$merge_calf_integrity_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-043-merge-calf-integrity-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "043 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/043-merge-calf-score-integrity.sql
+  merge_calf_integrity_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren < deploy/check-merge-calf-schema.sql)"
+  [[ "$merge_calf_integrity_ready" == "true" || "$merge_calf_integrity_ready" == "t" ]] || { echo "043 排行榜结构校验失败。" >&2; exit 1; }
+fi
+
 announcement_images_schema_query="SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.announcements'::regclass AND conname='announcements_image_url_check' AND pg_get_constraintdef(oid) LIKE '%/api/announcement-images/%')::text"
 announcement_images_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$announcement_images_schema_query" </dev/null)"
 if [[ "$announcement_images_schema_ready" != "true" && "$announcement_images_schema_ready" != "t" ]]; then
@@ -707,6 +739,7 @@ bash deploy/backfill-event-stickers.sh "$short_sha"
 # Preserve the deployed domain/certificate configuration; install only new rules.
 python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-announcement-image-locations.py "$remote_dir" "$short_sha"
+python3 deploy/nginx/install-merge-calf-locations.py "$remote_dir" "$short_sha" "$site_url"
 
 if [[ "$voice_release" == "true" ]]; then
   voice_schema_query="SELECT (to_regclass('voice_codes') IS NOT NULL AND to_regclass('voice_sessions') IS NOT NULL AND to_regclass('voice_worker_sessions') IS NOT NULL AND to_regclass('voice_worker_events') IS NOT NULL AND to_regclass('voice_request_limits') IS NOT NULL AND to_regclass('voice_admin_audit') IS NOT NULL AND to_regclass('voice_one_fixed_per_user') IS NOT NULL AND to_regclass('voice_one_temporary_per_browser') IS NOT NULL AND to_regclass('voice_one_live_session_per_code') IS NOT NULL)::text"
@@ -763,6 +796,7 @@ web_port="${web_port:-3000}"
 for _ in {1..12}; do
   if curl --fail --silent --show-error "http://127.0.0.1:${web_port}/health"; then
     echo
+    python3 deploy/check-merge-calf-api.py "$site_url" "127.0.0.1"
     trap - EXIT
     current_static_target="$(readlink -f "$static_root/current")"
     current_static_release="$(basename "$current_static_target")"
@@ -798,5 +832,6 @@ VERIFY_REMOTE_IMAGE
 echo "[6/6] 公网健康检查"
 curl --fail --silent --show-error "$site_url/health"
 echo
+python3 "$root_dir/deploy/check-merge-calf-api.py" "$site_url"
 echo "发布完成：$short_sha → $site_url"
 echo "Actions：https://github.com/${github_repo}/actions"

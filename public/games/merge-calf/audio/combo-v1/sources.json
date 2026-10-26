@@ -1,0 +1,51 @@
+{
+  "version": "combo-v1",
+  "source": "User-provided combo voice clips",
+  "processing": "Trim -42dB silence with 15ms leading/25ms trailing padding; 2ms/8ms fades; mono 44.1kHz MP3 VBR q2; -18 LUFS, -2dBTP target; preserve pitch and speed",
+  "clips": {
+    "good": {
+      "source": "good.mp3",
+      "sourceSha256": "ea768eb905e12e4edc6f686752e3d1ee31d98353d07659f2962a676d3ce3c5f5",
+      "sourceDuration": 0.504036,
+      "trimStart": 0,
+      "trimEnd": 0.475295,
+      "file": "good.mp3",
+      "bytes": 5096,
+      "sha256": "29d315de680137c0cc32f4e39c2cc3cf6682421f95134654fe7da0c5f852d20e",
+      "duration": 0.475283
+    },
+    "amazing": {
+      "source": "amazing.wav",
+      "sourceSha256": "14ec1613be43da6a17a055a83c5c06359ed7ba3702d2791afc79b4956f5d8fe0",
+      "sourceDuration": 0.975238,
+      "trimStart": 0,
+      "trimEnd": 0.8822340000000001,
+      "file": "amazing.mp3",
+      "bytes": 10243,
+      "sha256": "a6dbeb6d6b45f1cb9007a37220f3ddc12912cc1ae3eb0aa3206b3b2602f63503",
+      "duration": 0.882245
+    },
+    "excellent": {
+      "source": "excellent.wav",
+      "sourceSha256": "03c4d805c7a131d78ce4341675cebd2e863bb02ae782cc8762f232f9d1dc69d1",
+      "sourceDuration": 0.907029,
+      "trimStart": 0.109898,
+      "trimEnd": 0.907029,
+      "file": "excellent.mp3",
+      "bytes": 9252,
+      "sha256": "577e5396ef09912b77a13e74c5ad9ffc181d4292c62e5279cd5efce3f7cc62e7",
+      "duration": 0.797143
+    },
+    "unbelievable": {
+      "source": "unbelievable.wav",
+      "sourceSha256": "3d410264e305ccf298e53d0ad1bd37ceea30557603b4490f47c0f6102eacc60f",
+      "sourceDuration": 2.809615,
+      "trimStart": 0,
+      "trimEnd": 2.809615,
+      "file": "unbelievable.mp3",
+      "bytes": 35177,
+      "sha256": "5db062c3bb9799db24ea5040351303e1c087aaa12ee6d8905054d6384ee71d22",
+      "duration": 2.809615
+    }
+  }
+}

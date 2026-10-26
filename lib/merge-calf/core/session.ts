@@ -1,27 +1,95 @@
-import { levelGenerator, mergePoints, quantizeX, RULES } from "./rules";
+import { DEFAULT_PROFILE, type GameProfile } from "./profiles";
+import { clearRecoveryFor, CLEAR_RULES, levelGenerator, mergePoints, quantizeX, quantizeBombX, RULES } from "./rules";
+import type { MergeCalfRun } from "./score";
 
 export type GameStatus = "ready" | "running" | "paused" | "ended";
-export type DropInput = { frame: number; xQ: number };
+export type DropInput = { frame: number; xQ: number; kind?: "bomb" };
 export type Piece = { id: number; level: number; bornFrame: number; overFrames: number };
-export type Hud = { status: GameStatus; score: number; current: number; next: number; highest: number; warning: boolean };
+export type Bomb = { kind: "bomb"; bornFrame: number };
+export type SpawnedDrop = { kind: "calf"; piece: Piece; input: DropInput } | { kind: "bomb"; bomb: Bomb; input: DropInput };
+export type ClearHud = {
+  available: number;
+  purchases: number;
+  uses: number;
+  nextPrice: number | null;
+  canBuy: boolean;
+  maxed: boolean;
+  armed: boolean;
+  inFlight: boolean;
+};
+export type Hud = { status: GameStatus; score: number; current: number; next: number; highest: number; warning: boolean; clear: ClearHud };
 
 /** Rules and input log only. No React, DOM, physics-engine globals or network. */
 export class GameSession {
+  readonly runId = crypto.randomUUID();
+  private readonly cleared = Array.from({ length: RULES.radii.length + 1 }, () => 0);
   readonly pieces = new Map<number, Piece>();
   readonly inputs: DropInput[] = [];
-  readonly rulesVersion = RULES.version;
+  readonly rulesVersion: string;
   frame = 0;
   private nextId = 1;
   private lastDrop = -RULES.cooldownFrames;
-  private pendingX: number | null = null;
+  private pending: { xQ: number; kind: "calf" | "bomb" } | null = null;
+  private armed = false;
+  bomb: Bomb | null = null;
   private readonly generate: () => number;
   private hud: Hud;
-  constructor(readonly seed: string, private readonly notify: (hud: Hud) => void = () => {}) {
-    this.generate = levelGenerator(seed);
-    this.hud = { status: "ready", score: 0, current: this.generate(), next: this.generate(), highest: 1, warning: false };
+  private clearAvailable: number = CLEAR_RULES.freeUses;
+  private clearPurchases = 0;
+  private clearUses = 0;
+  /** Public ledger for score verification: merges[k] produced a level-k calf. */
+  readonly mergeCounts: number[] = Array.from({ length: RULES.radii.length + 1 }, () => 0);
+  clearGain = 0;
+  spent = 0;
+  constructor(readonly seed: string, private readonly notify: (hud: Hud) => void = () => {}, readonly profile: GameProfile = DEFAULT_PROFILE) {
+    this.rulesVersion = profile.version;
+    this.generate = levelGenerator(seed, profile);
+    this.hud = {
+      status: "ready", score: 0, current: this.generate(), next: this.generate(), highest: 1, warning: false,
+      clear: { available: CLEAR_RULES.freeUses, purchases: 0, uses: 0, nextPrice: CLEAR_RULES.prices[0], canBuy: false, maxed: false, armed: false, inFlight: false },
+    };
   }
-  snapshot(): Hud { return { ...this.hud }; }
-  private publish() { this.notify(this.snapshot()); }
+  snapshot(): Hud { return { ...this.hud, clear: { ...this.hud.clear } }; }
+  /** Final score with the ledger that lets the server rebuild it. */
+  summary(): MergeCalfRun {
+    return {
+      runId: this.runId,
+      drops: this.inputs.filter((input) => input.kind !== "bomb").length,
+      cleared: [...this.cleared],
+      clearUses: this.clearUses,
+      score: this.hud.score,
+      highestLevel: this.hud.highest,
+      frames: this.frame,
+      merges: [...this.mergeCounts],
+      clearGain: this.clearGain,
+      spent: this.spent,
+      seed: this.seed,
+      profile: this.profile.id,
+      ruleVersion: this.rulesVersion,
+    };
+  }
+  private clearState(): ClearHud {
+    const nextPrice = this.clearPurchases < CLEAR_RULES.maxPurchases ? CLEAR_RULES.prices[this.clearPurchases] : null;
+    const canBuy = this.hud.status === "running"
+      && this.clearAvailable === 0
+      && !this.armed && !this.bomb
+      && nextPrice !== null
+      && this.hud.score >= nextPrice;
+    return {
+      available: this.clearAvailable,
+      purchases: this.clearPurchases,
+      uses: this.clearUses,
+      nextPrice,
+      canBuy,
+      maxed: nextPrice === null,
+      armed: this.armed,
+      inFlight: this.bomb !== null,
+    };
+  }
+  private publish() {
+    this.hud.clear = this.clearState();
+    this.notify(this.snapshot());
+  }
   play() {
     if (this.hud.status === "ready" || this.hud.status === "paused") {
       this.hud.status = "running";
@@ -29,29 +97,41 @@ export class GameSession {
     }
   }
   pause() {
-    this.pendingX = null;
+    this.pending = null;
+    this.armed = false;
     if (this.hud.status !== "running") return;
     this.hud.status = "paused";
     this.publish();
   }
   queueDrop(x: number) {
-    if (!Number.isFinite(x) || this.hud.status !== "running" || this.pendingX !== null || this.frame + 1 - this.lastDrop < RULES.cooldownFrames) return false;
-    this.pendingX = quantizeX(x, this.hud.current);
+    if (!Number.isFinite(x) || this.hud.status !== "running" || this.pending !== null || this.frame + 1 - this.lastDrop < RULES.cooldownFrames) return false;
+    if (this.armed && (!this.hasClear() || this.bomb)) return false;
+    this.pending = { xQ: this.armed ? quantizeBombX(x) : quantizeX(x, this.hud.current, this.profile), kind: this.armed ? "bomb" : "calf" };
     return true;
   }
-  advance(): { piece: Piece; input: DropInput } | null {
+  advance(): SpawnedDrop | null {
     if (this.hud.status !== "running") return null;
     this.frame++;
-    if (this.pendingX === null) return null;
-    const input = { frame: this.frame, xQ: this.pendingX };
+    if (this.pending === null) return null;
+    const pending = this.pending;
+    const input: DropInput = { frame: this.frame, xQ: pending.xQ, ...(pending.kind === "bomb" ? { kind: "bomb" as const } : {}) };
     this.inputs.push(input);
-    this.pendingX = null;
+    this.pending = null;
     this.lastDrop = this.frame;
+    if (pending.kind === "bomb") {
+      this.bomb = { kind: "bomb", bornFrame: this.frame };
+      this.armed = false;
+      this.clearAvailable -= 1;
+      this.clearUses += 1;
+      this.publish();
+      // Keep current/next and RNG completely untouched, including the calf id sequence.
+      return { kind: "bomb", bomb: this.bomb, input };
+    }
     const piece = this.spawn(this.hud.current);
     this.hud.current = this.hud.next;
     this.hud.next = this.generate();
     this.publish();
-    return { piece, input };
+    return { kind: "calf", piece, input };
   }
   spawn(level: number, bornFrame = this.frame): Piece {
     if (!Number.isInteger(level) || level < 1 || level > RULES.radii.length) throw new Error("Invalid level");
@@ -80,10 +160,66 @@ export class GameSession {
     // Merging does not grant another birth exemption or reset an existing danger timer.
     const piece = this.spawn(left.level + 1, this.frame - RULES.birthGraceFrames);
     piece.overFrames = Math.max(left.overFrames, right.overFrames);
+    this.mergeCounts[piece.level] += 1;
     this.hud.score += mergePoints(piece.level);
     this.publish();
     return piece;
   }
+  /** Buy one held clear when none is held; price index follows successful purchases. */
+  buyClear(): boolean {
+    if (this.hud.status !== "running" || this.clearAvailable > 0 || this.armed || this.bomb || this.pending || this.clearPurchases >= CLEAR_RULES.maxPurchases) return false;
+    const price = CLEAR_RULES.prices[this.clearPurchases];
+    if (this.hud.score < price) return false;
+    this.hud.score -= price;
+    this.spent += price;
+    this.clearAvailable = 1;
+    this.clearPurchases += 1;
+    this.publish();
+    return true;
+  }
+
+  hasClear(): boolean {
+    return this.hud.status === "running" && this.clearAvailable > 0;
+  }
+
+  toggleBomb(): boolean {
+    if (this.hud.status !== "running" || this.bomb || this.pending || !this.hasClear()) return false;
+    this.armed = !this.armed;
+    this.publish();
+    return true;
+  }
+
+  /** End/dispose never award delayed explosion points. Pause retains a flying body. */
+  discardBomb() {
+    this.armed = false;
+    this.bomb = null;
+    this.pending = null;
+    this.hud.clear = this.clearState();
+  }
+
+  /**
+   * Settle one flying bomb at a safe step boundary, including an empty explosion.
+   * Its opportunity was already consumed at launch. Duplicate callbacks cannot pay twice.
+   */
+  explodeBomb(ids: readonly number[]): { points: number; pieces: Piece[] } | null {
+    if (this.hud.status !== "running" || !this.bomb) return null;
+    this.bomb = null;
+    const selected: Piece[] = [];
+    const seen = new Set<number>();
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const piece = this.pieces.get(id);
+      if (piece) selected.push(piece);
+    }
+    const points = selected.reduce((sum, piece) => sum + clearRecoveryFor(piece.level), 0);
+    for (const piece of selected) { this.pieces.delete(piece.id); this.cleared[piece.level]++; }
+    this.clearGain += points;
+    this.hud.score += points;
+    this.publish();
+    return { points, pieces: selected };
+  }
+
   /** Called AFTER all merges. Each piece owns its continuous overflow timer. */
   checkOverflow(tops: ReadonlyMap<number, number>) {
     if (this.hud.status !== "running") return;
@@ -97,6 +233,7 @@ export class GameSession {
       if (piece.overFrames >= RULES.overflowFrames) this.hud.status = "ended";
     }
     if (warning !== this.hud.warning || this.hud.status === "ended") {
+      if (this.hud.status === "ended") this.discardBomb();
       this.hud.warning = warning;
       this.publish();
     }
