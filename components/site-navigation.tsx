@@ -62,10 +62,20 @@ function NavigationLink({ item, pathname, onNavigate }: { item: NavigationItem; 
 }
 
 export function SiteNavigation() {
+  const [communityEnabled, setCommunityEnabled] = useState(false);
   const pathname = usePathname();
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/community/status", { signal: controller.signal, cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((status) => { if (!controller.signal.aborted) setCommunityEnabled(status?.enabled === true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   function supportsDesktopHover() {
     return window.matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine)").matches;
@@ -113,6 +123,7 @@ export function SiteNavigation() {
   return (
     <nav ref={navRef} className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
       <NavigationLink item={homeItem} pathname={pathname} />
+      {communityEnabled && <NavigationLink item={{ label: "牛棚社区", href: "/community", kind: "interactive" }} pathname={pathname} />}
       {menus.map((menu) => {
         const isOpen = openMenu === menu.name;
         const isCurrent = menu.items.some((item) => item.kind !== "external" && isCurrentPath(pathname, item.href, item.exact));

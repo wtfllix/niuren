@@ -1,0 +1,84 @@
+# Independent project: never merge this stack into the main site's Compose.
+name: niuren-community
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: xiaoshiliu
+      MYSQL_USER: community
+      MYSQL_PASSWORD: ${DB_PASSWORD:?required}
+      TZ: Asia/Shanghai
+    volumes:
+      - community-db:/var/lib/mysql
+      - ../../.local/community/source/express-project/scripts/init-database.sql:/docker-entrypoint-initdb.d/001-upstream.sql:ro
+      - ./bridge.sql:/docker-entrypoint-initdb.d/002-niuren.sql:ro
+      - ./media.sql:/docker-entrypoint-initdb.d/003-media.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SELECT 1"']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  backend:
+    build:
+      context: ../../.local/community/source
+      dockerfile: backend.Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DB_HOST: mysql
+      DB_NAME: xiaoshiliu
+      DB_USER: community
+      DB_PASSWORD: ${DB_PASSWORD:?required}
+      JWT_SECRET: ${JWT_SECRET:?required}
+      NIUREN_SITE_URL: ${NIUREN_SITE_URL:-https://niu123.net}
+      COMMUNITY_URL: ${COMMUNITY_URL:?required}
+      COMMUNITY_SSO_SECRET: ${COMMUNITY_SSO_SECRET:?required}
+      CORS_ORIGIN: ${COMMUNITY_URL:?required}
+      API_BASE_URL: ${COMMUNITY_URL:?required}
+      LOCAL_BASE_URL: ${COMMUNITY_URL:?required}
+      IMAGE_UPLOAD_STRATEGY: local
+      VIDEO_UPLOAD_STRATEGY: local
+      COMMUNITY_VIDEO_ENABLED: ${COMMUNITY_VIDEO_ENABLED:-false}
+      COMMUNITY_MEDIA_DIR: /app/uploads
+      COMMUNITY_MEDIA_WRITE_STORAGE: ${COMMUNITY_MEDIA_WRITE_STORAGE:-local}
+      COMMUNITY_MEDIA_PUBLIC_ORIGIN: ${COMMUNITY_MEDIA_PUBLIC_ORIGIN:-}
+      COMMUNITY_IMAGE_MAX_BYTES: ${COMMUNITY_IMAGE_MAX_BYTES:-10485760}
+      COMMUNITY_VIDEO_MAX_BYTES: ${COMMUNITY_VIDEO_MAX_BYTES:-31457280}
+      COMMUNITY_MEDIA_RESERVE_BYTES: ${COMMUNITY_MEDIA_RESERVE_BYTES:-536870912}
+      IMAGE_MAX_SIZE: 10mb
+      VIDEO_MAX_SIZE: 30mb
+      COMMUNITY_MEDIA_OSS_BUCKET: ${COMMUNITY_MEDIA_OSS_BUCKET:-}
+      COMMUNITY_MEDIA_OSS_REGION: ${COMMUNITY_MEDIA_OSS_REGION:-}
+      COMMUNITY_MEDIA_OSS_PREFIX: ${COMMUNITY_MEDIA_OSS_PREFIX:-community}
+      COMMUNITY_MEDIA_OSS_ACCESS_KEY_ID: ${COMMUNITY_MEDIA_OSS_ACCESS_KEY_ID:-}
+      COMMUNITY_MEDIA_OSS_ACCESS_KEY_SECRET: ${COMMUNITY_MEDIA_OSS_ACCESS_KEY_SECRET:-}
+      COMMUNITY_MEDIA_OSS_STS_TOKEN: ${COMMUNITY_MEDIA_OSS_STS_TOKEN:-}
+      EMAIL_ENABLED: "false"
+      TRUST_PROXY: "false"
+      TZ: Asia/Shanghai
+    volumes:
+      - community-uploads:/app/uploads
+      - ../../.local/community/source/doc:/doc:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  frontend:
+    build:
+      context: ../../.local/community/source
+      dockerfile: frontend.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${COMMUNITY_PORT:-3080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  community-db:
+  community-uploads:

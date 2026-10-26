@@ -20,6 +20,8 @@
 | --- | --- | --- |
 | 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts` |
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
+| 牛棚社区跳转 / 主站账号登录桥接 | `app/community/page.tsx` | `components/community-login.tsx` 复用主站邮箱登录；`components/site-navigation.tsx` 读取 `/api/community/status`，在社区部署验收就绪后显示入口；`app/api/community/{authorize,session,status}/route.ts`、`lib/community-sso.ts`；`deploy/nginx/community-locations.conf` 与 installer；独立构建 `scripts/prepare-community.mjs`、发布镜像 `.github/workflows/ci.yml`、运行配置 `deploy/community/compose.production.yaml`，说明 `docs/COMMUNITY.md` |
+| 社区本地媒体与 OSS 迁移 | 社区 `/api/files/:kind/:filename` | `deploy/community/media.cjs` 接管上传与读取；MySQL `media.sql`、CLI `media-cli.cjs`、下线保留 `media-cleanup.cjs`、一致性备份 `backup.sh`；说明 `docs/COMMUNITY_MEDIA.md`；独立于主站音视频清单 |
 | 牛棚语音、号码分享入口 | `app/kook/page.tsx`, `app/kook/[code]/page.tsx` | `components/voice-room.tsx`; `app/voice/voice.css`; `lib/voice/*` |
 | 牛棚语音管理 | `app/manage/voice/page.tsx` | `components/voice-manager.tsx`; `app/manage/voice/voice-manager.css`; `/api/manage/voice` |
 | 直播助手使用指南 | `app/account/live-checkin-guide/page.tsx` | 渲染 `docs/LIVE_CHECKIN_USER_GUIDE.md`；样式 `app/account/live-checkin-guide/guide.css`；`script.user.js/route.ts` 提供当前油猴脚本下载 |

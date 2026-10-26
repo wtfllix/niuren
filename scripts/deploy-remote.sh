@@ -739,6 +739,7 @@ bash deploy/backfill-event-stickers.sh "$short_sha"
 # Preserve the deployed domain/certificate configuration; install only new rules.
 python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-announcement-image-locations.py "$remote_dir" "$short_sha"
+python3 deploy/nginx/install-community-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-merge-calf-locations.py "$remote_dir" "$short_sha" "$site_url"
 
 if [[ "$voice_release" == "true" ]]; then

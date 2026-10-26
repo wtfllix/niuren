@@ -67,3 +67,32 @@ jobs:
             ALLOW_MISSING_AUDIO_FILES=true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare pinned community source
+        run: node scripts/prepare-community.mjs
+      - name: Community image tag
+        id: community-tag
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Publish community backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .local/community/source
+          file: .local/community/source/backend.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ github.repository }}-community-backend:${{ steps.community-tag.outputs.tag }}
+          cache-from: type=gha,scope=community-backend
+          cache-to: type=gha,mode=max,scope=community-backend
+      - name: Publish community frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .local/community/source
+          file: .local/community/source/frontend.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/${{ github.repository }}-community-frontend:${{ steps.community-tag.outputs.tag }}
+          cache-from: type=gha,scope=community-frontend
+          cache-to: type=gha,mode=max,scope=community-frontend

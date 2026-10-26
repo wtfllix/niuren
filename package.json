@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "community:prepare": "node scripts/prepare-community.mjs",
     "db:local": "node scripts/start-local-db.mjs",
     "db:demo-playoffs": "node scripts/seed-local-playoff-demo.mjs",
     "build": "npm run verify:content && npm run typecheck && next build --webpack",

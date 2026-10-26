@@ -75,6 +75,8 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      COMMUNITY_URL: ${COMMUNITY_URL:-}
+      COMMUNITY_SSO_SECRET: ${COMMUNITY_SSO_SECRET:-}
       COMPANION_DATA_DIR: /app/companion-data
       ANNOUNCEMENT_IMAGE_DIR: /app/announcement-images
       VOICE_ENABLED: ${VOICE_ENABLED:-false}

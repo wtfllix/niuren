@@ -1,0 +1,81 @@
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { access, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const commit = '2a499ffe55ffa5a40bb102c14681fa96199300df';
+const checksum = '151fb1bff0b7438ffd3dc451d1cecd9517c295b145a699005d825367a5cb7634';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const adapter = path.join(root, 'deploy/community');
+const output = path.join(root, '.local/community/source');
+const scratch = await mkdtemp(path.join(tmpdir(), 'niuren-community-'));
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== '--archive')) throw new Error('Usage: node scripts/prepare-community.mjs [--archive file]');
+
+async function patch(file, before, after) {
+  const input = await readFile(file, 'utf8');
+  if (!input.includes(before)) throw new Error(`Upstream patch no longer matches: ${path.basename(file)}`);
+  await writeFile(file, input.replace(before, after));
+}
+
+try {
+  const archive = args.length ? path.resolve(args[1]) : path.join(scratch, 'upstream.tar.gz');
+  if (!args.length) execFileSync('curl', ['-sS', '--fail', '--location', '--output', archive, `https://codeload.github.com/ZTMYO/XiaoShiLiu/tar.gz/${commit}`], { stdio: 'inherit' });
+  if (createHash('sha256').update(await readFile(archive)).digest('hex') !== checksum) throw new Error('Upstream archive checksum mismatch');
+  execFileSync('tar', ['-xzf', archive, '-C', scratch]);
+  const source = path.join(scratch, `XiaoShiLiu-${commit}`);
+  const backend = path.join(source, 'express-project');
+  const frontend = path.join(source, 'vue3-project');
+  await patch(path.join(backend, 'app.js'), '// 导入路由模块', "const niuren = require('./niuren-bridge.cjs');\nniuren.installAuth();\nconst media = require('./niuren-media.cjs');\nmedia.installUploads();\n\n// 导入路由模块");
+  await patch(path.join(backend, 'app.js'), "app.use('/api/auth', authRoutes);", "niuren.mount(app);\napp.use('/api/auth', authRoutes);");
+  await patch(path.join(backend, 'app.js'), "app.use('/api/files', filesRoutes);", "media.mount(app);\napp.use('/api/files', filesRoutes);");
+  // Pending/rejected posts must be visible only to their author.
+  await patch(path.join(backend, 'routes/posts.js'), 'if (status === 1) {', 'if (status !== 0) {');
+  await patch(path.join(backend, 'routes/users.js'), "if (statusFilter === 'all') {", "if (statusFilter === 'all' && currentUserId === userId) {");
+  await patch(path.join(backend, 'app.js'), "app.set('trust proxy', config.server.trustProxy);", "app.set('trust proxy', 1); // Only the private frontend proxy is trusted.");
+  const sql = path.join(backend, 'scripts/init-database.sql');
+  await patch(sql, "INSERT INTO `admin` (`username`, `password`) VALUES \n('admin', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92')\nON DUPLICATE KEY UPDATE `username` = VALUES(`username`);", '-- No default administrator. Provision a unique administrator before launch.');
+  await cp(path.join(adapter, 'bridge.cjs'), path.join(backend, 'niuren-bridge.cjs'));
+  await cp(path.join(adapter, 'media.cjs'), path.join(backend, 'niuren-media.cjs'));
+  await cp(path.join(adapter, 'media-cli.cjs'), path.join(backend, 'niuren-media-cli.cjs'));
+  await cp(path.join(adapter, 'bootstrap-admin.cjs'), path.join(backend, 'niuren-bootstrap-admin.cjs'));
+  await cp(path.join(adapter, 'media-cleanup.cjs'), path.join(backend, 'utils/fileCleanup.js'));
+  await cp(path.join(adapter, 'auth-store.js'), path.join(frontend, 'src/stores/auth.js'));
+  await cp(path.join(adapter, 'bootstrap.js'), path.join(frontend, 'src/niuren-bootstrap.js'));
+  await rename(path.join(frontend, 'src/main.js'), path.join(frontend, 'src/main-upstream.js'));
+  await writeFile(path.join(frontend, 'src/main.js'), `import { bootstrapNiuren } from './niuren-bootstrap.js'\nbootstrapNiuren().then(() => import('./main-upstream.js')).catch(() => {\n  const message = document.createElement('p')\n  message.textContent = '社区登录未完成，请返回主站重试。'\n  document.getElementById('app').replaceChildren(message)\n})\n`);
+  await cp(path.join(adapter, 'nginx.conf'), path.join(frontend, 'nginx.conf'));
+  await patch(path.join(frontend, 'index.html'), '</body>', '<a href="/source.tar.gz" style="position:fixed;bottom:4px;right:8px;z-index:9999;font-size:11px;color:#777">社区源码 · XiaoShiLiu / ZTMYO · AGPL-3.0</a>\n</body>');
+  for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql']) await cp(path.join(adapter, name), path.join(source, name));
+  await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
+  const integration = path.join(source, 'niuren-integration');
+  await mkdir(integration);
+  // Explicit allowlist: never package the operator's ignored .env.local.
+  for (const name of ['bridge.cjs', 'bridge.sql', 'media.cjs', 'media-cli.cjs', 'media-cleanup.cjs', 'media.sql', 'bootstrap-admin.cjs', 'backup.sh', 'auth-store.js', 'bootstrap.js', 'backend.Dockerfile', 'frontend.Dockerfile', 'compose.yaml', 'compose.production.yaml', 'install-site.py', 'release.py', 'smoke.py', 'nginx.conf', 'nginx-site.conf.example']) {
+    await cp(path.join(adapter, name), path.join(integration, name));
+  }
+  await cp(new URL(import.meta.url), path.join(source, 'niuren-integration/prepare-community.mjs'));
+  await cp(path.join(root, 'docs/COMMUNITY_MEDIA.md'), path.join(integration, 'COMMUNITY_MEDIA.md'));
+  await writeFile(path.join(source, 'NIUREN-INTEGRATION.md'), `XiaoShiLiu: https://github.com/ZTMYO/XiaoShiLiu\nUpstream commit: ${commit}\nUpstream archive SHA-256: ${checksum}\nAdapter: niuren-integration/ (AGPL-3.0-or-later)\n\nBuild the adapted source from this directory:\n\ndocker build -f backend.Dockerfile -t community-backend .\ndocker build -f frontend.Dockerfile -t community-frontend .\n\nRuntime: MySQL 8, initialize express-project/scripts/init-database.sql then bridge.sql and media.sql. Backend environment: DB_HOST, DB_NAME=xiaoshiliu, DB_USER, DB_PASSWORD, JWT_SECRET (32+ characters), COMMUNITY_SSO_SECRET (different 32+ character secret), NIUREN_SITE_URL, COMMUNITY_URL, CORS_ORIGIN, API_BASE_URL, LOCAL_BASE_URL. Set COMMUNITY_MEDIA_DIR=/app/uploads and COMMUNITY_MEDIA_WRITE_STORAGE=local. Mount persistent /app/uploads. Stable file URLs, inventory, verified OSS migration and backups are documented in niuren-integration/COMMUNITY_MEDIA.md. Frontend proxies the backend at backend:3001. The main website implements /api/community/authorize and /api/community/session; see adapter code for the protocol. Use HTTPS and keep callback access logs disabled. Create an administrator explicitly; no default account is installed.\n\nThe main website is an independent authentication service. No credentials or main website source are included. This archive is generated before installing dependencies, building dist, or adding runtime configuration.\n`);
+  // This is the exact adapted community source used for the image, without runtime secrets.
+  const sourceArchive = path.join(scratch, 'community-source.tar.gz');
+  execFileSync('tar', ['-czf', sourceArchive, '-C', source, '.']);
+  await mkdir(path.join(frontend, 'public'), { recursive: true });
+  await cp(sourceArchive, path.join(frontend, 'public/source.tar.gz'));
+  await writeFile(path.join(source, '.niuren-generated'), `${commit}\n`);
+  await mkdir(path.dirname(output), { recursive: true });
+  try {
+    await access(output);
+    await access(path.join(output, '.niuren-generated'));
+    await rm(output, { recursive: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    try { await access(output); throw new Error('Refusing to replace an unmarked source directory'); } catch (check) { if (check.code !== 'ENOENT') throw check; }
+  }
+  await cp(source, output, { recursive: true });
+  console.log(`Prepared XiaoShiLiu ${commit} in .local/community/source`);
+} finally {
+  await rm(scratch, { recursive: true, force: true });
+}

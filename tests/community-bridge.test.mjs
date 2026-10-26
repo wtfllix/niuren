@@ -1,0 +1,135 @@
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import vm from 'node:vm';
+import { describe, expect, it, vi } from 'vitest';
+
+const code = readFileSync(new URL('../deploy/community/bridge.cjs', import.meta.url), 'utf8');
+const state = 'a'.repeat(64);
+function setup({ mapped = 7, active = true, replay = false } = {}) {
+  const execute = vi.fn(async (sql) => {
+    if (sql.includes('INSERT INTO niuren_tickets') && replay) throw new Error('duplicate JTI');
+    if (sql.includes('SELECT user_id FROM niuren_accounts')) return [[{ user_id: mapped }]];
+    if (sql.includes('INSERT INTO users')) return [{ insertId: 8 }];
+    if (sql.includes('SELECT is_active')) return [[{ is_active: 1 }]];
+    if (sql.includes('SELECT main_id')) return [[{ main_id: 'account', session_id: 'session' }]];
+    return [{}];
+  });
+  const client = { execute, beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() };
+  const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ active, expiresAt: new Date(Date.now() + 86400000).toISOString() }) }));
+  const auth = { authenticateToken: vi.fn((req, res, next) => next()), optionalAuth: vi.fn((req, res, next) => next()) };
+  const original = { ...auth };
+  const claims = { sub: 'account', sid: 'session', state, jti: 'unique-ticket', exp: Math.floor(Date.now() / 1000) + 60 };
+  const verify = vi.fn(() => claims);
+  const bridgeModule = { exports: {} };
+  vm.runInNewContext(code, {
+    require: name => {
+      if (name === 'node:crypto') return { ...createCrypto() };
+      if (name === 'jsonwebtoken') return { verify, sign: () => 'community-token' };
+      if (name === './config/config') return { pool: { execute, getConnection: async () => client }, jwt: { secret: 'local-jwt' } };
+      if (name === './middleware/auth') return auth;
+      if (name === './utils/jwt') return { verifyToken: token => ({ userId: 7, ...(token === 'admin' ? { type: 'admin' } : {}) }), extractTokenFromHeader: req => req.headers.authorization?.slice(7) };
+      throw new Error(`Unexpected module ${name}`);
+    },
+    process: { env: { NIUREN_SITE_URL: 'https://niu123.net', COMMUNITY_URL: 'https://community.niu123.net', COMMUNITY_SSO_SECRET: 's'.repeat(32), JWT_SECRET: 'j'.repeat(32), NODE_ENV: 'production' } },
+    module: bridgeModule, URL, Buffer, Date, fetch, AbortSignal
+  });
+  const routes = new Map();
+  bridgeModule.exports.mount({ get: (path, handler) => routes.set(`GET ${path}`, handler), use: (path, handler) => routes.set(`USE ${path}`, handler) });
+  const response = () => {
+    const res = {};
+    for (const key of ['status', 'json', 'send', 'cookie', 'clearCookie', 'redirect', 'set']) res[key] = vi.fn(() => res);
+    return res;
+  };
+  return { bridge: bridgeModule.exports, routes, execute, client, response, fetch, auth, original, claims, verify };
+}
+import * as crypto from 'node:crypto';
+function createCrypto() { return crypto; }
+const callbackRequest = () => ({ query: { ticket: 'signed-ticket' }, headers: { cookie: `niu_sso_state=${state}` } });
+
+describe('XiaoShiLiu adapter', () => {
+  it('binds the callback to the initiating browser before any database writes', async () => {
+    const s = setup(); const res = s.response();
+    await s.routes.get('GET /api/niuren/callback')({ query: { ticket: 'signed-ticket' }, headers: {} }, res);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(s.execute).not.toHaveBeenCalled();
+  });
+  it('rejects invalid or expired signatures before any database writes', async () => {
+    const s = setup(); s.verify.mockImplementation(() => { throw new Error('invalid signature'); });
+    const res = s.response();
+    await s.routes.get('GET /api/niuren/callback')(callbackRequest(), res);
+    expect(res.status).toHaveBeenCalledWith(401); expect(s.execute).not.toHaveBeenCalled();
+  });
+  it('rejects a revoked main session during login', async () => {
+    const s = setup({ active: false }); const res = s.response();
+    await s.routes.get('GET /api/niuren/callback')(callbackRequest(), res);
+    expect(res.status).toHaveBeenCalledWith(401); expect(s.execute).not.toHaveBeenCalled();
+  });
+  it('creates an identity without copying email or passwords', async () => {
+    const s = setup({ mapped: null }); const res = s.response();
+    await s.routes.get('GET /api/niuren/callback')(callbackRequest(), res);
+    const insert = s.execute.mock.calls.find(([sql]) => sql.includes('INSERT INTO users'));
+    expect(insert[0]).toContain('NULL, NULL');
+    expect(insert[1][0]).toBe(`niu_${createHash('sha256').update('account').digest('hex').slice(0, 40)}`);
+    expect(s.client.commit).toHaveBeenCalledOnce();
+    expect(res.redirect).toHaveBeenCalledWith(303, '/?niuren=1');
+    expect(res.cookie.mock.calls[0][2]).toMatchObject({ httpOnly: true, secure: true, sameSite: 'lax', maxAge: 60000 });
+  });
+  it('reuses the mapping on repeat login without creating another community user', async () => {
+    const s = setup();
+    await s.routes.get('GET /api/niuren/callback')(callbackRequest(), s.response());
+    expect(s.execute.mock.calls.some(([sql]) => sql.includes('INSERT INTO users'))).toBe(false);
+    expect(s.client.commit).toHaveBeenCalledOnce();
+  });
+  it('rolls back a replay before creating a session', async () => {
+    const s = setup({ replay: true }); const res = s.response();
+    await s.routes.get('GET /api/niuren/callback')(callbackRequest(), res);
+    expect(s.client.rollback).toHaveBeenCalledOnce();
+    expect(s.client.commit).not.toHaveBeenCalled();
+    expect(s.execute.mock.calls.some(([sql]) => sql.includes('INSERT INTO user_sessions'))).toBe(false);
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+  it.each([false, 'outage'])('rejects protected operations when main session is %s', async state => {
+    const s = setup({ active: false }); s.bridge.installAuth();
+    if (state === 'outage') s.fetch.mockRejectedValue(new Error('timeout'));
+    const res = s.response(); const next = vi.fn();
+    await s.auth.authenticateToken({ headers: { authorization: 'Bearer community-token' } }, res, next);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(s.original.authenticateToken).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+  it('keeps public reads anonymous after the main session expires', async () => {
+    const s = setup({ active: false }); s.bridge.installAuth();
+    const req = { headers: { authorization: 'Bearer community-token' } }; const next = vi.fn();
+    await s.auth.optionalAuth(req, s.response(), next);
+    expect(req.user).toBeNull(); expect(req.headers.authorization).toBeUndefined(); expect(next).toHaveBeenCalledOnce();
+  });
+  it('preserves the separate admin authorization path', async () => {
+    const s = setup(); s.bridge.installAuth(); const next = vi.fn();
+    await s.auth.authenticateToken({ headers: { authorization: 'Bearer admin' } }, s.response(), next);
+    expect(s.original.authenticateToken).toHaveBeenCalledOnce(); expect(s.fetch).not.toHaveBeenCalled();
+  });
+  it('blocks local registration, refresh and password changes', () => {
+    const s = setup();
+    for (const path of ['/login', '/register', '/refresh', '/reset-password', '/bind-email']) {
+      const next = vi.fn(); const res = s.response();
+      s.routes.get('USE /api/auth')({ path }, res, next);
+      expect(res.status).toHaveBeenCalledWith(403); expect(next).not.toHaveBeenCalled();
+    }
+  });
+  it('forces public post submissions into review and preserves drafts', () => {
+    const s = setup(); const next = vi.fn();
+    for (const status of [0, '0', 2, 3, undefined]) {
+      const req = { method: 'POST', body: { status, type: 1 } };
+      s.routes.get('USE /api/posts')(req, s.response(), next);
+      expect(req.body.status).toBe(2);
+    }
+    const draft = { method: 'PUT', body: { status: 1, type: 1 } };
+    s.routes.get('USE /api/posts')(draft, s.response(), next);
+    expect(draft.body.status).toBe(1);
+  });
+  it('keeps video submissions closed until explicitly enabled', () => {
+    const s = setup(); const res = s.response(); const next = vi.fn();
+    s.routes.get('USE /api/upload/video')({}, res, next);
+    expect(res.status).toHaveBeenCalledWith(403); expect(next).not.toHaveBeenCalled();
+  });
+});
