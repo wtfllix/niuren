@@ -13,6 +13,7 @@ try {
     const errors = [];
     page.on("pageerror", (error) => { if (!/music\.163\.com|Blocked a frame|play\(\) failed|autoplay/.test(error.message)) errors.push(error.message); });
     await page.goto(`${baseURL}/games/merge-calf`);
+    await page.getByRole("dialog", { name: "先玩个明白", exact: true }).getByRole("button", { name: "先看看", exact: true }).click();
     await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
     // The leaderboard resolves asynchronously; wait for its first paint before measuring.
     await expect(page.getByTestId("calf-leaderboard")).not.toContainText("正在读取榜单", { timeout: 15_000 });

@@ -41,6 +41,7 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
   const [scoreState, setScoreState] = useState(INITIAL_SCORE_SYNC);
   const [loginOpen, setLoginOpen] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [introOpen, setIntroOpen] = useState(true);
   const scoreSync = useRef<ScoreSync | null>(null);
   const submittedRun = useRef("");
   const { board, loading: boardLoading, boardError, submit, pending, storageWarning, records, recordError } = scoreState;
@@ -175,6 +176,11 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
     runtime.current?.play();
     music.current?.startFromGame();
   }
+  function startFromIntro() {
+    music.current?.startFromGame();
+    autoplay.current = true;
+    setIntroOpen(false);
+  }
   function finishGame() {
     if (runtime.current?.finish()) setConfirmFinish(false);
   }
@@ -189,6 +195,11 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
     setSound(next);
   }
   function openTool() { runtime.current?.toggleBomb(); }
+  useEffect(() => {
+    if (introOpen || !autoplay.current || !runtime.current) return;
+    autoplay.current = false;
+    runtime.current.play();
+  }, [introOpen]);
   const overlay = error || !hud || hud.status !== "running";
   const ended = hud?.status === "ended";
   const paused = hud?.status === "paused";
@@ -269,12 +280,38 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
     {narrow && panel && <div className={styles.drawerBackdrop} aria-hidden="true" onClick={() => setPanel(null)} />}
     <canvas ref={comboCanvas} className={styles.comboCanvas} data-testid="calf-combo-overlay" aria-hidden="true" />
     {loginOpen && <AccountLoginDialog returnTo={typeof window !== "undefined" ? window.location.pathname + window.location.search : "/games/merge-calf"} onClose={() => setLoginOpen(false)} onSignedIn={() => { setLoginOpen(false); void scoreSync.current?.sync(true); }} />}
+    {introOpen && <IntroDialog onStart={startFromIntro} onClose={() => setIntroOpen(false)} />}
     {rulesOpen && <RulesDialog debug={experiments} version={profile.version} seed={seed} effects={effects} sound={sound} onToggleSound={toggleSound} reducedMotion={reducedMotion} onToggleEffects={toggleEffects} onClose={() => setRulesOpen(false)} />}
   </div>;
 }
 
 function LevelStrip() {
   return <ol className={styles.levels} aria-label="11级合成顺序">{LEVEL_COLORS.map((color, i) => <li key={color} style={{ "--level-color": color } as CSSProperties}>{i + 1}</li>)}</ol>;
+}
+
+function IntroDialog({ onStart, onClose }: { onStart: () => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    const overflow = document.body.style.overflow;
+    element?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => { element?.close(); document.body.style.overflow = overflow; };
+  }, []);
+  return <dialog ref={dialog} className={`${styles.rulesDialog} ${styles.introDialog}`} aria-labelledby="calf-intro-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <header><div><span className={styles.kicker}>QUICK START</span><h2 id="calf-intro-title">先玩个明白</h2></div><button className={styles.iconButton} aria-label="关闭游戏说明" onClick={onClose}><X size={19} /></button></header>
+    <p className={styles.introLead}>投下牛崽，让相同等级相遇，尽量叠得更高。</p>
+    <ol className={styles.introSteps}>
+      <li><b>1</b><span><strong>瞄准，再投放</strong><small>鼠标跟随，点击或触屏松手；空格 / Enter 也能投放。</small></span></li>
+      <li><b>2</b><span><strong>相同等级会合成</strong><small>两只同等级牛崽碰撞后，合成更高一级并加分。</small></span></li>
+      <li><b>3</b><span><strong>别越过警戒线</strong><small>新牛崽有 1 秒保护；越线持续 2 秒，本局结束。</small></span></li>
+      <li><b>4</b><span><strong>暂停也能结算</strong><small>合成与炸弹清除会得分；暂停后可结束本局并上传当前成绩。</small></span></li>
+    </ol>
+    <div className={styles.introActions}>
+      <button className={styles.primaryButton} autoFocus onClick={onStart}><Play size={17} fill="currentColor" />开始游戏</button>
+      <button className={styles.quietButton} onClick={onClose}>先看看</button>
+    </div>
+  </dialog>;
 }
 
 function RulesDialog({ debug, version, seed, effects, sound, onToggleSound, reducedMotion, onToggleEffects, onClose }: { debug: boolean; version: string; seed: string; effects: boolean; sound: boolean; onToggleSound: (next: boolean) => void; reducedMotion: boolean; onToggleEffects: (next: boolean) => void; onClose: () => void }) {

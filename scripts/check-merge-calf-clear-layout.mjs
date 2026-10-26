@@ -10,6 +10,7 @@ try {
     const page = await context.newPage(); const errors = [];
     page.on("pageerror", error => { if (!/music\.163\.com|Blocked a frame/.test(error.message)) errors.push(error.message); });
     await page.goto(`${baseURL}/games/merge-calf`);
+    await page.getByRole("dialog", { name: "先玩个明白", exact: true }).getByRole("button", { name: "先看看", exact: true }).click();
     await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
     await page.clock.install(); await page.getByRole("button", { name: "开始游戏", exact: true }).click();
     const button = page.getByTestId("calf-clear-button"), canvas = page.locator('[data-testid="calf-board"]');

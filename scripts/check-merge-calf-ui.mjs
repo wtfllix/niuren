@@ -18,6 +18,17 @@ try {
       crypto.getRandomValues = (array) => array instanceof Uint32Array && array.length === 4 ? array.fill(123) : original(array);
     });
     await page.goto(`${baseURL}/games/merge-calf`);
+    const intro = page.getByRole("dialog", { name: "先玩个明白", exact: true });
+    await expect(intro).toContainText("投下牛崽，让相同等级相遇");
+    await expect(intro.getByRole("button", { name: "开始游戏", exact: true })).toBeVisible();
+    const introBox = await intro.boundingBox();
+    expect(introBox.x).toBeGreaterThanOrEqual(0);
+    expect(introBox.y).toBeGreaterThanOrEqual(0);
+    expect(introBox.x + introBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(introBox.y + introBox.height).toBeLessThanOrEqual(viewport.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `${artifacts}/${viewport.width}-intro.png`, fullPage: true });
+    await intro.getByRole("button", { name: "先看看", exact: true }).click();
     await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
     await expect(page.locator(".site-header, .site-footer, .music-player, .site-doodles")).toHaveCount(0);
     await expect(page.getByText("本机最佳", { exact: true })).toHaveCount(0);

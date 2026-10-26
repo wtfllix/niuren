@@ -86,6 +86,7 @@ async function openGame(browser, viewport, { reducedMotion = "no-preference", bl
   if (blockAssets) await page.route("**/effects/combo-v1/*.png", (route) => route.abort());
   await instrument(page);
   await page.goto(`${baseURL}/games/merge-calf`);
+  await page.getByRole("dialog", { name: "先玩个明白", exact: true }).getByRole("button", { name: "先看看", exact: true }).click();
   await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
   await page.clock.install();
   await page.getByRole("button", { name: "开始游戏", exact: true }).click();

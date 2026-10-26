@@ -48,6 +48,11 @@ try {
   const errors = [], submissions = [];
   let failWrites = false, failBoard = false;
   page.on("pageerror", error => errors.push(error.message));
+  const closeIntro = async (start = false) => {
+    const intro = page.getByRole("dialog", { name: "先玩个明白", exact: true });
+    await intro.waitFor({ state: "visible" });
+    await intro.getByRole("button", { name: start ? "开始游戏" : "先看看", exact: true }).click();
+  };
   await page.route("**/api/v1/merge-calf/scores", async route => {
     submissions.push(route.request().postDataJSON());
     if (failWrites) await route.abort("internetdisconnected");
@@ -58,8 +63,9 @@ try {
     else await route.continue();
   });
   await page.goto(base + "/games/merge-calf?profile=B&seed=score-e2e");
-  await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
   await page.clock.install();
+  await closeIntro(true);
+  await expect(page.getByRole("button", { name: "暂停", exact: true })).toBeEnabled();
   if (process.argv.includes("--records-only")) {
     const ids = { rejected: randomUUID(), old: randomUUID(), pending: randomUUID() };
     await page.evaluate((ids) => {
@@ -89,6 +95,7 @@ try {
     await rejected.getByRole("button", { name: "确认移除", exact: true }).click();
     await expect(rejected).toHaveCount(0);
     await page.reload();
+    await closeIntro();
     await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
     await expect(manager.locator("summary")).toContainText("管理未上传成绩（2）");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -165,6 +172,7 @@ try {
   await page.getByRole("button", { name: "再来一局", exact: true }).click();
   await expect(page.getByTestId("calf-pending-scores")).toContainText("待上传 1 局");
   await page.reload();
+  await closeIntro();
   await page.getByRole("button", { name: "开始游戏", exact: true }).waitFor();
   await expect(page.getByTestId("calf-pending-scores")).toContainText("待上传 1 局");
   failWrites = false;
@@ -189,7 +197,7 @@ try {
   expect((await pool.query("SELECT COUNT(*)::integer AS count FROM merge_calf_score_submissions")).rows[0].count).toBe(3);
   console.log("PASS: pause -> confirm manual settlement -> end screen -> score saved");
 
-  failBoard = true; await page.reload();
+  failBoard = true; await page.reload(); await closeIntro();
   await expect(page.getByText("榜单没读出来", { exact: true })).toBeVisible();
   await expect(page.getByText("排行榜暂未开放", { exact: true })).toHaveCount(0);
   failBoard = false; await page.getByRole("button", { name: "重试", exact: true }).click();
