@@ -23,6 +23,15 @@ export type MergeCalfSubmitResult = {
   plays: number;
 };
 
+type StoredMergeCalfSubmitResult = MergeCalfSubmitResult & {
+  analytics?: {
+    comboHits: number[] | null;
+    score: number;
+    frames: number;
+    merges: number[];
+  };
+};
+
 export class MergeCalfScoreError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
@@ -34,10 +43,19 @@ export function mergeCalfScoresEnabled() {
 type RankRow = { user_id: string; name: string; image: string | null; public_number: number; score: number; highest_level: number; updated_at: string; rank: number; plays: number };
 
 function fingerprint(run: MergeCalfRun) {
-  return createHash("sha256").update(JSON.stringify([
+  const fields = [
     run.runId, run.seed, run.profile, run.ruleVersion, run.score, run.highestLevel,
     run.frames, run.merges, run.clearGain, run.spent, run.drops, run.cleared, run.clearUses,
-  ])).digest("hex");
+  ];
+  // Keep fingerprints for legacy pending runs identical to the pre-analytics format.
+  if (run.comboHits !== undefined) fields.push(run.comboHits);
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+}
+
+function publicResult(result: StoredMergeCalfSubmitResult): MergeCalfSubmitResult {
+  const publicFields: StoredMergeCalfSubmitResult = { ...result };
+  delete publicFields.analytics;
+  return publicFields;
 }
 
 export async function submitMergeCalfScore(session: AccountSession, run: MergeCalfRun): Promise<MergeCalfSubmitResult> {
@@ -53,14 +71,14 @@ export async function submitMergeCalfScore(session: AccountSession, run: MergeCa
     // The account lock also serialises receipts for a reused run ID across profiles.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 42))", [`merge-calf:${session.user.id}`]);
     const hash = fingerprint(run);
-    const receipt = await client.query<{ fingerprint: string; result: MergeCalfSubmitResult }>(
+    const receipt = await client.query<{ fingerprint: string; result: StoredMergeCalfSubmitResult }>(
       "SELECT fingerprint, result FROM merge_calf_score_submissions WHERE user_id = $1 AND run_id = $2",
       [session.user.id, run.runId],
     );
     if (receipt.rowCount) {
       if (receipt.rows[0].fingerprint !== hash) throw new MergeCalfScoreError("同一对局编号不能提交不同成绩。", 409);
       await client.query("COMMIT");
-      return receipt.rows[0].result;
+      return publicResult(receipt.rows[0].result);
     }
     const rate = await client.query<{ limited: boolean }>(
       `SELECT COUNT(*) >= $2 AS limited FROM merge_calf_score_submissions
@@ -102,10 +120,19 @@ export async function submitMergeCalfScore(session: AccountSession, run: MergeCa
       [session.user.id, run.profile, run.ruleVersion],
     );
     const result = { improved, rank: Number(ranked.rows[0].rank), total: Number(ranked.rows[0].total), bestScore: own.score, bestLevel: own.highest_level, plays: own.plays };
+    const storedResult: StoredMergeCalfSubmitResult = {
+      ...result,
+      analytics: {
+        comboHits: run.comboHits ? [...run.comboHits] : null,
+        score: run.score,
+        frames: run.frames,
+        merges: [...run.merges],
+      },
+    };
     await client.query(
       `INSERT INTO merge_calf_score_submissions (user_id, run_id, profile, rule_version, fingerprint, result)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [session.user.id, run.runId, run.profile, run.ruleVersion, hash, JSON.stringify(result)],
+      [session.user.id, run.runId, run.profile, run.ruleVersion, hash, JSON.stringify(storedResult)],
     );
     await client.query("COMMIT");
     return result;

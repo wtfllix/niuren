@@ -1,5 +1,5 @@
 import type { ImpactEvent, MergeEvent } from "../physics/matter-adapter";
-import type { ComboState } from "./combo";
+import type { ComboState } from "../core/combo";
 
 export const SOUND_ASSETS = {
   knock: "/games/merge-calf/audio/watermelon-842a85f/knock.mp3",

@@ -250,7 +250,10 @@ describe("bomb physics boundaries", () => {
 
   it("visual clear feedback never increments combo state", () => {
     const effects = new Effects({ seed: "boom" }); effects.update(1);
-    effects.merged({ id: 1, sources: [2, 3], level: 5, x: 200, y: 300, points: 10, newHighest: false, frame: 1 });
+    effects.merged({
+      id: 1, sources: [2, 3], level: 5, x: 200, y: 300, points: 10, newHighest: false, frame: 1,
+      combo: { count: 1, lastMergeAt: 0, chainId: 1 },
+    });
     const combo = structuredClone(effects.combo);
     effects.clearBurst({ x: 200, y: 300, points: 12, count: 3 });
     expect(effects.combo).toEqual(combo); expect(effects.floats.at(-1)?.text).toBe("回收 +12");

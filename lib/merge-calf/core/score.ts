@@ -1,5 +1,6 @@
 import { CLEAR_RULES, levelGenerator, mergePoints, RULES } from "./rules";
 import { DEFAULT_PROFILE, PROFILES, type ProfileId } from "./profiles";
+import { COMBO_STATS_BINS } from "./combo";
 
 /** One finished run exactly as the browser tallies it; every field is derived from GameSession. */
 export type MergeCalfRun = {
@@ -13,6 +14,8 @@ export type MergeCalfRun = {
   merges: readonly number[];
   clearGain: number;
   spent: number;
+  /** Optional for pending runs created before combo analytics shipped. */
+  comboHits?: readonly number[];
   seed: string;
   profile: ProfileId;
   ruleVersion: string;
@@ -60,6 +63,7 @@ export function emptyMergeCalfRun(seed = ""): MergeCalfRun {
     merges: Array.from({ length: MERGE_CALF_MERGE_SLOTS }, () => 0),
     clearGain: 0,
     spent: 0,
+    comboHits: Array.from({ length: COMBO_STATS_BINS }, () => 0),
     seed,
     profile: DEFAULT_PROFILE.id,
     ruleVersion: DEFAULT_PROFILE.version,
@@ -98,6 +102,14 @@ export function validateMergeCalfRun(run: MergeCalfRun): MergeCalfRunCheck {
   let merges = 0;
   for (const count of run.merges) merges += count;
   if (merges > spawned) return { ok: false, field: "merges", message: "合成次数超出对局时长上限。" };
+  if (run.comboHits !== undefined) {
+    if (!Array.isArray(run.comboHits) || run.comboHits.length !== COMBO_STATS_BINS
+      || run.comboHits.some((count) => !isInteger(count) || count < 0)
+      || run.comboHits[0] !== 0
+      || run.comboHits.reduce((sum, count) => sum + count, 0) !== merges) {
+      return { ok: false, field: "comboHits", message: "连击统计无效。" };
+    }
+  }
   if (run.highestLevel > 5 && run.merges[run.highestLevel] === 0) return { ok: false, field: "highestLevel", message: "最高等级缺少对应合成记录。" };
   if (run.clearGain > RULES.radii.length * spawned) return { ok: false, field: "clearGain", message: "清除得分超出对局时长上限。" };
 

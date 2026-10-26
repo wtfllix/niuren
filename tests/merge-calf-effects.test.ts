@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { EFFECT_RULES, Effects, type ImpactEvent, type MergeEvent } from "@/lib/merge-calf/browser/effects";
+import { ComboCounter } from "@/lib/merge-calf/core/combo";
 import { GameSession } from "@/lib/merge-calf/core/session";
 import { CalfPhysics } from "@/lib/merge-calf/physics/matter-adapter";
 
 function merge(overrides: Partial<MergeEvent> = {}): MergeEvent {
-  return { id: 1, sources: [2, 3], level: 2, x: 240, y: 300, points: 1, newHighest: false, frame: 10, ...overrides };
+  return {
+    id: 1, sources: [2, 3], level: 2, x: 240, y: 300, points: 1, newHighest: false, frame: 10,
+    combo: { count: 1, lastMergeAt: 0, chainId: 1 }, ...overrides,
+  };
 }
 function impact(overrides: Partial<ImpactEvent> = {}): ImpactEvent {
   return { a: 1, b: 2, nx: 0, ny: 1, speed: 16, frame: 10, ...overrides };
@@ -75,20 +79,18 @@ describe("merge feedback", () => {
     expect(record.floats[0].size).toBeGreaterThan(normal.floats[0].size);
   });
 
-  it("keeps one combo counter on a 60-frame window and resets it on a pause-long gap", () => {
+  it("renders the real-time combo snapshot produced by the session", () => {
     const fx = new Effects({ seed: "combo" });
+    const counter = new ComboCounter();
     fx.update(0);
-    fx.merged(merge({ frame: 0 }));
+    fx.merged(merge({ frame: 0, combo: counter.merge(0) }));
     expect(fx.combo?.count).toBe(1);
-    fx.merged(merge({ frame: 30 }));
+    fx.merged(merge({ frame: 30, combo: counter.merge(500) }));
     expect(fx.combo?.count).toBe(2);
-    fx.merged(merge({ frame: 60 }));
+    fx.merged(merge({ frame: 60, combo: counter.merge(2_000) }));
     expect(fx.combo?.count).toBe(3);
-    fx.merged(merge({ frame: 61 + EFFECT_RULES.comboWindowFrames }));
+    fx.merged(merge({ frame: 61, combo: counter.merge(3_501) }));
     expect(fx.combo?.count).toBe(1);
-    fx.merged(merge({ frame: 200 }));
-    fx.update(200 + EFFECT_RULES.comboWindowFrames + 1);
-    expect(fx.combo).toBeNull();
   });
 
   it("does not change scoring or physics when effects are enabled", () => {

@@ -1,6 +1,7 @@
 import { DEFAULT_PROFILE, type GameProfile } from "./profiles";
 import { clearRecoveryFor, CLEAR_RULES, levelGenerator, mergePoints, quantizeX, quantizeBombX, RULES } from "./rules";
 import type { MergeCalfRun } from "./score";
+import { ComboCounter, type ComboState } from "./combo";
 
 export type GameStatus = "ready" | "running" | "paused" | "ended";
 export type DropInput = { frame: number; xQ: number; kind?: "bomb" };
@@ -34,6 +35,8 @@ export class GameSession {
   bomb: Bomb | null = null;
   private readonly generate: () => number;
   private hud: Hud;
+  private readonly comboCounter = new ComboCounter();
+  private lastComboState: ComboState | null = null;
   private clearAvailable: number = CLEAR_RULES.freeUses;
   private clearPurchases = 0;
   private clearUses = 0;
@@ -41,7 +44,12 @@ export class GameSession {
   readonly mergeCounts: number[] = Array.from({ length: RULES.radii.length + 1 }, () => 0);
   clearGain = 0;
   spent = 0;
-  constructor(readonly seed: string, private readonly notify: (hud: Hud) => void = () => {}, readonly profile: GameProfile = DEFAULT_PROFILE) {
+  constructor(
+    readonly seed: string,
+    private readonly notify: (hud: Hud) => void = () => {},
+    readonly profile: GameProfile = DEFAULT_PROFILE,
+    private readonly now: () => number = () => typeof performance === "undefined" ? Date.now() : performance.now(),
+  ) {
     this.rulesVersion = profile.version;
     this.generate = levelGenerator(seed, profile);
     this.hud = {
@@ -63,6 +71,7 @@ export class GameSession {
       merges: [...this.mergeCounts],
       clearGain: this.clearGain,
       spent: this.spent,
+      comboHits: this.comboCounter.hitCounts(),
       seed: this.seed,
       profile: this.profile.id,
       ruleVersion: this.rulesVersion,
@@ -171,8 +180,12 @@ export class GameSession {
     piece.overFrames = Math.max(left.overFrames, right.overFrames);
     this.mergeCounts[piece.level] += 1;
     this.hud.score += mergePoints(piece.level);
+    this.lastComboState = this.comboCounter.merge(this.now());
     this.publish();
     return piece;
+  }
+  comboState() {
+    return this.lastComboState ? { ...this.lastComboState } : null;
   }
   /** Buy one held clear when none is held; price index follows successful purchases. */
   buyClear(): boolean {

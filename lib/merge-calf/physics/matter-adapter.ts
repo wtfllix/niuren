@@ -1,6 +1,7 @@
 import Matter from "matter-js";
 import { GameSession, type Piece } from "../core/session";
 import { BOMB_RULES, clearRadius, mergePoints, radiusFor, RULES } from "../core/rules";
+import type { ComboState } from "../core/combo";
 
 export type ImpactEvent = {
   a: number;
@@ -20,6 +21,7 @@ export type MergeEvent = {
   points: number;
   newHighest: boolean;
   frame: number;
+  combo: ComboState;
 };
 
 export type VisualHooks = {
@@ -168,6 +170,7 @@ export class CalfPhysics {
       this.hooks.merged?.({
         id: next.id, sources: [a, b], level: next.level, x, y,
         points: mergePoints(next.level), newHighest: next.level > beforeHighest, frame: this.session.frame,
+        combo: this.session.comboState()!,
       });
     }
     this.session.checkOverflow(new Map([...this.bodies].map(([id, body]) => [id, body.position.y - radiusFor(this.session.pieces.get(id)!.level, this.session.profile)])));

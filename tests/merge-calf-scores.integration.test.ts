@@ -10,6 +10,7 @@ import type { AccountSession } from "@/lib/account-server";
 import type { getMergeCalfLeaderboard, submitMergeCalfScore } from "@/lib/merge-calf/score-server";
 
 import { MERGE_CALF_SCHEMA_QUERY } from "@/lib/merge-calf/schema";
+import { COMBO_STATS_BINS } from "@/lib/merge-calf/core/combo";
 
 let legacyPreserved = false;
 let postgres: EmbeddedPostgres;
@@ -117,6 +118,22 @@ describe("合成大牛崽排行榜存储", () => {
     const board = await scores.getMergeCalfLeaderboard(user);
     expect(board.entries[0].score).toBe(10);
     expect(board.viewer?.plays).toBe(2);
+  });
+
+  it("每次周目提交都保存连击分布，公开响应不泄露分析字段", async () => {
+    const user = await createUser(18, "连击统计小牛");
+    const comboHits = Array.from({ length: COMBO_STATS_BINS }, () => 0);
+    comboHits[1] = 1;
+    const payload = run({ merges: mergesAt(5, 1), comboHits });
+    const result = await scores.submitMergeCalfScore(session(user), payload);
+    expect(result).not.toHaveProperty("analytics");
+    const stored = await pool.query<{ combo_hits: number[]; score: number }>(
+      `SELECT (result->'analytics'->'comboHits')::jsonb AS combo_hits,
+              (result->'analytics'->>'score')::integer AS score
+       FROM merge_calf_score_submissions WHERE user_id = $1 AND run_id = $2`,
+      [user, payload.runId],
+    );
+    expect(stored.rows[0]).toMatchObject({ combo_hits: comboHits, score: 10 });
   });
 
   it("刷新最佳后保留新高分", async () => {

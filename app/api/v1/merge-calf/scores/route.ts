@@ -3,6 +3,7 @@ import { z } from "zod";
 import { accountSession } from "@/lib/account-server";
 import { MergeCalfScoreError, submitMergeCalfScore } from "@/lib/merge-calf/score-server";
 import { MERGE_CALF_MAX_FRAMES, MERGE_CALF_SUBMIT_LIMIT, validateMergeCalfRun, type MergeCalfRun } from "@/lib/merge-calf/core/score";
+import { COMBO_STATS_BINS } from "@/lib/merge-calf/core/combo";
 import { allowRatingWrite, validRatingOrigin } from "@/lib/rating-security";
 import { PROFILES } from "@/lib/merge-calf/core/profiles";
 
@@ -23,6 +24,7 @@ const runSchema = z.object({
   merges: z.array(z.number().int().nonnegative().max(4000)).length(12),
   clearGain: z.number().int().nonnegative().max(100_000),
   spent: z.number().int().nonnegative().max(300),
+  comboHits: z.array(z.number().int().nonnegative()).length(COMBO_STATS_BINS).optional(),
   seed: z.string().min(1).max(128),
   profile: z.enum(profileIds as [MergeCalfRun["profile"], ...MergeCalfRun["profile"][]]),
   ruleVersion: z.string().min(1).max(64),

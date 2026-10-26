@@ -4,6 +4,7 @@ import {
   MERGE_CALF_MERGE_SLOTS,
   validateMergeCalfRun,
 } from "@/lib/merge-calf/core/score";
+import { COMBO_STATS_BINS } from "@/lib/merge-calf/core/combo";
 
 import { scoreRun as run, mergesAt } from "./merge-calf-score-fixtures";
 import { MERGE_CALF_MAX_FRAMES } from "@/lib/merge-calf/core/score";
@@ -55,6 +56,14 @@ describe("合成大牛崽成绩校验", () => {
     expect(validateMergeCalfRun(run({ runId: "bad" }))).toMatchObject({ ok: false, field: "runId" });
     expect(validateMergeCalfRun(run({ score: 0, merges: mergesAt(0, 0) }))).toMatchObject({ ok: false, field: "score" });
     expect(validateMergeCalfRun(run({ merges: [0, 0, 1] }))).toMatchObject({ ok: false, field: "merges" });
+  });
+  it("连击分桶必须覆盖且只覆盖实际成功合成", () => {
+    const valid = Array.from({ length: COMBO_STATS_BINS }, () => 0);
+    valid[1] = 1;
+    expect(validateMergeCalfRun(run({ comboHits: valid }))).toEqual({ ok: true });
+    const invalid = [...valid];
+    invalid[1] = 2;
+    expect(validateMergeCalfRun(run({ comboHits: invalid }))).toMatchObject({ ok: false, field: "comboHits" });
   });
 });
 

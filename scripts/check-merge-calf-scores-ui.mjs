@@ -157,6 +157,8 @@ try {
   await expect.poll(async () => (await pool.query("SELECT SUM(plays)::integer AS plays FROM merge_calf_scores")).rows[0].plays).toBe(1);
   const first = submissions[0];
   expect(first.seed).toBe("score-e2e");
+  expect(first.comboHits).toHaveLength(101);
+  expect(first.comboHits.reduce((sum, count) => sum + count, 0)).toBe(first.merges.reduce((sum, count) => sum + count, 0));
   await expect(page.getByTestId("calf-pending-scores")).toHaveCount(0);
   console.log("PASS: real OTP login -> session cookie -> guest score claimed and saved");
 

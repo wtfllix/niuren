@@ -1,5 +1,5 @@
-import { ComboCounter, COMBO_WINDOW_FRAMES } from "./combo";
 import { LEVEL_COLORS, RULES } from "../core/rules";
+import type { ComboState } from "../core/combo";
 import { COMBO_LAYOUT, comboLayout, comboRayPlacement, type ComboLayout } from "./combo-layout";
 import type { SpriteBank, SpriteId } from "./sprites";
 
@@ -24,7 +24,6 @@ export const EFFECT_RULES = {
   maxParticles: 140,
   maxFloats: 8,
   maxRings: 12,
-  comboWindowFrames: COMBO_WINDOW_FRAMES,
   floatFrames: 46,
 } as const;
 
@@ -46,6 +45,7 @@ export type MergeEvent = {
   points: number;
   newHighest: boolean;
   frame: number;
+  combo: ComboState;
 };
 
 type Particle = {
@@ -67,7 +67,7 @@ type FloatText = {
 
 type Squash = { start: number; angle: number; strength: number };
 type Spawn = { start: number; level: number };
-type Combo = { count: number; lastFrame: number; shownFrame: number };
+type Combo = { count: number; shownFrame: number };
 
 const CREAM = "#fff6e3";
 const GOLD = "#eecb74";
@@ -93,7 +93,6 @@ function visualRandom(seed: string) {
 
 export class Effects {
   private frame = -1;
-  private readonly comboCounter = new ComboCounter();
   private userEnabled: boolean;
   private reduced: boolean;
   private readonly random: () => number;
@@ -138,7 +137,6 @@ export class Effects {
 
   clear() {
     this.clearVisuals();
-    this.comboCounter.clear();
     this.frame = -1;
     this.layouts.clear();
   }
@@ -159,7 +157,7 @@ export class Effects {
 
   /** The merged body already exists and is scored; this only decorates it. */
   merged(event: MergeEvent) {
-    const combo = this.comboCounter.merge(event.frame);
+    const combo = event.combo;
     if (!this.enabled) return combo;
     for (const id of event.sources) {
       this.squashes.delete(id);
@@ -227,7 +225,7 @@ export class Effects {
       size: event.newHighest ? 19 : 16,
     });
 
-    this.combo = { count: combo.count, lastFrame: combo.lastFrame, shownFrame: combo.shownFrame };
+    this.combo = { count: combo.count, shownFrame: event.frame };
     return combo;
   }
 
@@ -262,7 +260,6 @@ export class Effects {
     this.particles = this.particles.filter((particle) => particle.life < particle.maxLife);
     this.rings = this.rings.filter((ring) => frame - ring.start < ring.duration);
     this.floats = this.floats.filter((float) => frame - float.start < float.duration);
-    if (this.combo && frame - this.combo.lastFrame > EFFECT_RULES.comboWindowFrames) this.combo = null;
   }
 
   /** Suppress a frozen combo badge when entering a tool mode. */

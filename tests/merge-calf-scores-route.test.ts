@@ -24,6 +24,7 @@ vi.mock("@/lib/rating-security", () => ({
 
 import { POST } from "@/app/api/v1/merge-calf/scores/route";
 import { scoreRun, mergesAt } from "./merge-calf-score-fixtures";
+import { COMBO_STATS_BINS } from "@/lib/merge-calf/core/combo";
 
 const account = { user: { id: "user-1" } };
 
@@ -85,6 +86,15 @@ describe("合成大牛崽成绩接口", () => {
     const data = await response.json();
     expect(data).toMatchObject({ enabled: true, saved: true, rank: 2, total: 5, bestScore: 3 });
     expect(harness.submit).toHaveBeenCalledWith(account, expect.objectContaining({ score: 3, highestLevel: 5 }));
+  });
+  it("接受固定宽度连击统计并拒绝与合成数不符的数据", async () => {
+    const comboHits = Array.from({ length: COMBO_STATS_BINS }, () => 0);
+    comboHits[1] = 1;
+    expect((await POST(request(body({ comboHits })))).status).toBe(200);
+    comboHits[1] = 2;
+    const invalid = await POST(request(body({ comboHits })));
+    expect(invalid.status).toBe(422);
+    expect((await invalid.json()).field).toBe("comboHits");
   });
 
   it("拒绝与合成账本不一致的分数", async () => {

@@ -9,7 +9,7 @@ import { attachInput } from "./input";
 import { FixedLoop } from "./loop";
 import { GameSound } from "./sound";
 
-export type RuntimeOptions = { effects?: boolean; sound?: boolean; profile?: GameProfile; comboCanvas?: HTMLCanvasElement };
+export type RuntimeOptions = { effects?: boolean; sound?: boolean; profile?: GameProfile; comboCanvas?: HTMLCanvasElement; now?: () => number };
 
 function prefersReducedMotion() {
   return typeof window !== "undefined"
@@ -41,7 +41,7 @@ export function createRuntime(canvas: HTMLCanvasElement, seed: string, notify: (
       sound.pause();
       loop.stop();
     }
-  }, options.profile ?? DEFAULT_PROFILE);
+  }, options.profile ?? DEFAULT_PROFILE, options.now);
   const physics = new CalfPhysics(session, {
     impact: (event) => { effects.impact(event); sound.impact(event); },
     merged: (event) => { const combo = effects.merged(event); sound.merged(event); sound.combo(combo); },

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { ComboCounter } from "@/lib/merge-calf/browser/combo";
+import { ComboCounter } from "@/lib/merge-calf/core/combo";
 import { Effects } from "@/lib/merge-calf/browser/effects";
 import { GameSound, SOUND_ASSETS, COMBO_VOICE_ASSETS, COMBO_VOICE_RULES } from "@/lib/merge-calf/browser/sound";
 
@@ -102,6 +102,9 @@ function spoken(ctx: FakeContext) { return ctx.sources.filter((source) => (sourc
 function words(ctx: FakeContext) { return spoken(ctx).map((source) => (source.buffer as { clip: string }).clip.split("/").at(-1)); }
 
 describe("combo voice callouts", () => {
+  it("keeps the requested 2/4/6/8 voice milestones", () => {
+    expect([...COMBO_VOICE_RULES.thresholds]).toEqual([2, 4, 6, 8]);
+  });
   it("ships all four versioned clips with matching source manifest hashes", () => {
     const manifest = JSON.parse(readFileSync("public/games/merge-calf/audio/combo-v1/sources.json", "utf8"));
     for (const [name, url] of Object.entries(COMBO_VOICE_ASSETS)) {
@@ -120,7 +123,7 @@ describe("combo voice callouts", () => {
       spoken(ctx).at(-1)?.onended?.();
     }
     expect(words(ctx)).toEqual(["good.mp3", "amazing.mp3", "excellent.mp3", "unbelievable.mp3"]);
-    sound.combo(counter.merge(200)); sound.combo(counter.merge(210));
+    sound.combo(counter.merge(2_000)); sound.combo(counter.merge(2_010));
     await vi.advanceTimersByTimeAsync(COMBO_VOICE_RULES.delayMs);
     expect(words(ctx).at(-1)).toBe("good.mp3");
     expect(words(ctx)).toHaveLength(5);
@@ -162,7 +165,7 @@ describe("combo voice callouts", () => {
     const ctx = FakeContext.instances[0], counter = new ComboCounter();
     for (let i = 0; i < 8; i++) sound.combo(counter.merge(0));
     await vi.advanceTimersByTimeAsync(150);
-    sound.combo(counter.merge(100)); sound.combo(counter.merge(110));
+    sound.combo(counter.merge(2_000)); sound.combo(counter.merge(2_010));
     await vi.advanceTimersByTimeAsync(150);
     expect(words(ctx)).toEqual(["unbelievable.mp3"]);
     spoken(ctx)[0].onended?.();
@@ -187,9 +190,12 @@ describe("combo voice callouts", () => {
 
   it("uses the same counter with visual effects disabled and keeps calls independent from merge throttling", async () => {
     vi.useFakeTimers(); environment(); const sound = new GameSound(); sound.start(); await loaded();
-    const ctx = FakeContext.instances[0], effects = new Effects({ enabled: false });
+    const ctx = FakeContext.instances[0], effects = new Effects({ enabled: false }), counter = new ComboCounter();
     for (let i = 0; i < 4; i++) {
-      const combo = effects.merged({ id: i, sources: [10, 11], level: 2, x: 200, y: 300, points: 1, newHighest: false, frame: 0 });
+      const combo = effects.merged({
+        id: i, sources: [10, 11], level: 2, x: 200, y: 300, points: 1, newHighest: false, frame: 0,
+        combo: counter.merge(i * 10),
+      });
       sound.merged({ frame: 0 }); sound.combo(combo);
     }
     expect(effects.combo).toBeNull();
