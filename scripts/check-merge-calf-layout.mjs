@@ -99,6 +99,13 @@ try {
     await ambient.click();
     await expect(ambient).toHaveAttribute("aria-pressed", "true");
     await expect(iframe).toHaveCount(0);
+    const nowPlayingArt = page.getByRole("img", { name: /牛崽吃西瓜循环动画/ });
+    await expect(nowPlayingArt).toBeVisible();
+    expect(await nowPlayingArt.evaluate((image) => [image.naturalWidth, image.naturalHeight])).toEqual([335, 305]);
+    const nowPlayingBox = await nowPlayingArt.boundingBox();
+    expect(nowPlayingBox.width).toBeGreaterThan(100);
+    expect(nowPlayingBox.width).toBeLessThanOrEqual(200);
+    expect(nowPlayingBox.height).toBeLessThan(nowPlayingBox.width);
     expect(errors).toEqual([]);
     await page.screenshot({ path: `${artifacts}/${viewport.width}x${viewport.height}.png` });
     report.push({ viewport, shell: data.shell, shellStyle: data.shellStyle, columns: { ranking: data.ranking.w, game: data.gameColumn.w, right: data.music.w }, canvas: data.canvas, panels: { ranking: data.ranking.h, evolution: data.evolution.h, music: data.music.h }, errors });

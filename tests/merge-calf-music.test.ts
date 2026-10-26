@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { AmbientPlaylist, type PlaylistState } from "@/lib/merge-calf/browser/ambient-playlist";
 import { AMBIENT_TRACKS } from "@/lib/merge-calf/browser/music-config";
 
@@ -24,6 +25,26 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("game ambient playlist", () => {
+  it("ships a cropped transparent animated WebP at half the source speed", () => {
+    const asset = readFileSync("public/images/games/merge-calf/music/cow-eating-watermelon-loop-cropped-v4.webp");
+    expect(asset.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    expect(asset.subarray(8, 12).toString("ascii")).toBe("WEBP");
+    expect(asset[20] & 0x10).toBe(0x10);
+    expect(asset.readUIntLE(24, 3) + 1).toBe(335);
+    expect(asset.readUIntLE(27, 3) + 1).toBe(305);
+    const durations: number[] = [];
+    for (let offset = 12; offset + 8 <= asset.length;) {
+      const id = asset.toString("ascii", offset, offset + 4);
+      const size = asset.readUInt32LE(offset + 4);
+      const data = offset + 8;
+      if (id === "ANMF") durations.push(asset.readUIntLE(data + 12, 3));
+      offset = data + size + (size & 1);
+    }
+    expect(durations).toHaveLength(8);
+    const total = durations.reduce((sum, duration) => sum + duration, 0);
+    expect(total).toBeGreaterThanOrEqual(3_000);
+    expect(total).toBeLessThanOrEqual(3_300);
+  });
   it("starts at 20 percent only after Start and does not restart a manually paused or deselected player", () => {
     const { player, audio } = setup();
     expect(audio.volume).toBe(.2); expect(audio.src).toBe(""); expect(audio.play).not.toHaveBeenCalled();

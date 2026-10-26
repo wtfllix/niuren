@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from "react";
 import { ExternalLink, Pause, Play, Volume2 } from "lucide-react";
 import { AmbientPlaylist, INITIAL_PLAYLIST_STATE } from "@/lib/merge-calf/browser/ambient-playlist";
@@ -57,8 +58,7 @@ export const GameMusic = forwardRef<GameMusicHandle, { visible: boolean }>(funct
         {frameState === "unavailable" && <p className={styles.musicNote} role="status">播放器加载失败，<a className={styles.musicLink} href={NETEASE_PLAYER} target="_blank" rel="noopener noreferrer">在新窗口打开<ExternalLink size={12} /></a></p>}
       </> : <div className={styles.ambientPlaylist}>
         <div className={styles.ambientNowPlaying}>
-          <span className={styles.ambientDisc}><Volume2 size={28} /></span>
-          <strong>{AMBIENT_TRACKS[state.index].title}</strong>
+          <Image className={styles.ambientNowPlayingArt} src="/images/games/merge-calf/music/cow-eating-watermelon-loop-cropped-v4.webp" alt={`牛崽吃西瓜循环动画，当前歌曲：${AMBIENT_TRACKS[state.index].title}`} width={335} height={305} draggable={false} unoptimized />
           <button type="button" className={styles.musicPlay} aria-label={state.playing ? "暂停氛围音乐" : "播放氛围音乐"} onClick={() => playlist.current?.toggle()}>{state.playing ? <Pause size={16} /> : <Play size={16} />}</button>
           <small role="status">{state.error ? "暂时无法播放，请点击播放重试" : state.playing ? "正在播放 · 列表循环" : "点击播放音乐"}</small>
         </div>
