@@ -22,6 +22,7 @@ const interactionItems: readonly NavigationItem[] = [
   { label: "地图", href: "/map", kind: "interactive" },
   { label: copy.navigation.ranking, href: "/ranking", kind: "interactive" },
   { label: "牛知了", href: "/games/swing", kind: "interactive" },
+  { label: "合成大牛崽", href: "/games/merge-calf", kind: "interactive" },
   { label: copy.navigation.shanghaiPrediction, href: "/games/shanghai-2026-group", kind: "interactive" },
   { label: "2026 上海淘汰赛预测", href: "/games/shanghai-2026-playoffs", kind: "interactive" },
 ];

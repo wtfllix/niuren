@@ -25,6 +25,7 @@ describe("mobile navigation", () => {
     expect(navigation).toMatch(/interactionItems[^]*navigation\.say[^]*navigation\.ranking/);
     expect(navigation).toMatch(/interactionItems[^]*label: "地图", href: "\/map", kind: "interactive"/);
     expect(navigation).toMatch(/interactionItems[^]*label: "牛知了", href: "\/games\/swing", kind: "interactive"/);
+    expect(navigation).toMatch(/interactionItems[^]*label: "合成大牛崽", href: "\/games\/merge-calf", kind: "interactive"/);
     expect(navigation).toMatch(/danmuItems[^]*navigation\.danmu[^]*navigation\.danmuHot/);
     expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.calfNote[^]*navigation\.liveRoom[^]*navigation\.community/);
   });
