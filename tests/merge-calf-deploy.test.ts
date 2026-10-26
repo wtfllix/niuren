@@ -25,13 +25,14 @@ describe("排行榜发布边界", () => {
   it("游戏音乐和音效使用版本目录长缓存，页面本身仍重新验证", () => {
     const rules = read("deploy/nginx/merge-calf-locations.conf");
     const staticBlock = rules.slice(
-      rules.indexOf("location ^~ /games/merge-calf/"),
+      rules.indexOf("location ~ ^/games/merge-calf/(?:audio|music|heads)/"),
       rules.indexOf("location = /api/v1/merge-calf/scores"),
     );
+    expect(staticBlock).not.toContain("location ~ ^/games/merge-calf/ {");
     expect(staticBlock).toContain("limit_except GET { deny all; }");
     expect(staticBlock).toContain('Cache-Control "public, max-age=2592000, immutable"');
     expect(staticBlock).not.toContain("always");
-    expect(read("next.config.ts")).toContain('source: "/games/merge-calf/:path+"');
+    expect(read("next.config.ts")).toContain('source: "/games/merge-calf/:folder(audio|music|heads)/:path+"');
   });
   it("发布探针和 Nginx 安装器使用配置的站点地址", () => {
     const deployment = read("scripts/deploy-remote.sh");

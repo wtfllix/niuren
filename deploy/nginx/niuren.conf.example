@@ -838,7 +838,7 @@ server {
         add_header Cache-Control "private, no-store" always;
     }
 
-    location ^~ /games/merge-calf/ {
+    location ~ ^/games/merge-calf/(?:audio|music|heads)/ {
         limit_except GET { deny all; }
         proxy_pass http://niuren_nextjs;
         proxy_http_version 1.1;

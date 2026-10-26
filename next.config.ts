@@ -94,7 +94,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
       },
       {
-        source: "/games/merge-calf/:path+",
+        source: "/games/merge-calf/:folder(audio|music|heads)/:path+",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
       },
       {
