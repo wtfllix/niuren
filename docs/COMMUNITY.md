@@ -4,7 +4,7 @@
 
 ## 生产发布
 
-社区独立镜像由现有 GitHub Actions 在主站镜像之后构建，分别为 `ghcr.io/wtfllix/niuren-community-backend:sha-xxxxxxx` 和 `niuren-community-frontend:sha-xxxxxxx`。正式运行使用 `deploy/community/compose.production.yaml`；开发构建仍使用 `compose.yaml`。
+社区独立镜像由现有 GitHub Actions 在主站镜像之后构建，复用现有镜像仓库的拉取权限，标签分别为 `ghcr.io/wtfllix/niuren:community-backend-sha-xxxxxxx` 和 `community-frontend-sha-xxxxxxx`。正式运行使用 `deploy/community/compose.production.yaml`；开发构建仍使用 `compose.yaml`。
 
 在已提交、干净的 main 发布工作区，使用现有 `.deploy-target`，按顺序执行：
 

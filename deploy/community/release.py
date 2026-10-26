@@ -96,8 +96,8 @@ def main():
     if master.get('IMAGE_TAG') != 'sha-' + sha or not master.get('COMMUNITY_SSO_SECRET'):
         raise ValueError('Run the standard exact-SHA main-site release first')
     compose = ['docker', 'compose', '--env-file', str(community_file), '-f', str(directory / 'compose.production.yaml')]
-    backend = 'ghcr.io/wtfllix/niuren-community-backend:sha-' + sha
-    frontend = 'ghcr.io/wtfllix/niuren-community-frontend:sha-' + sha
+    backend = 'ghcr.io/wtfllix/niuren:community-backend-sha-' + sha
+    frontend = 'ghcr.io/wtfllix/niuren:community-frontend-sha-' + sha
     for image, label in [(backend, 'backend'), (frontend, 'frontend')]:
         print('Waiting for exact-SHA community ' + label + ' image.', flush=True)
         for attempt in range(60):
@@ -121,6 +121,7 @@ def main():
     finally:
         run(['docker', 'rm', container])
     old_tag = settings.get('COMMUNITY_IMAGE_TAG')
+    previous_container = run(compose + ['ps', '-q', 'backend']).strip()
     update_private(community_file, {'COMMUNITY_IMAGE_TAG': 'sha-' + sha})
     try:
         print('Starting independent community database and services.', flush=True)
@@ -147,7 +148,7 @@ def main():
     except Exception:
         # Keep persistent data and all release images. Do not present an unverified community entry.
         subprocess.run(compose + ['exec', '-T', 'backend', 'node', '-e', "require('fs').writeFileSync('/app/uploads/.community-ready','pending\\n',{mode:0o600})"], capture_output=True)
-        if old_tag and old_tag != 'sha-' + sha:
+        if previous_container and old_tag and old_tag != 'sha-' + sha:
             update_private(community_file, {'COMMUNITY_IMAGE_TAG': old_tag})
             subprocess.run(compose + ['up', '-d', '--no-build'], capture_output=True)
         raise

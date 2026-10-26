@@ -71,7 +71,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-    image: ${COMMUNITY_BACKEND_IMAGE:-ghcr.io/wtfllix/niuren-community-backend}:${COMMUNITY_IMAGE_TAG:?required}
+    image: ${COMMUNITY_BACKEND_IMAGE:-ghcr.io/wtfllix/niuren}:community-backend-${COMMUNITY_IMAGE_TAG:?required}
     pull_policy: always
   frontend:
     restart: unless-stopped
@@ -80,7 +80,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    image: ${COMMUNITY_FRONTEND_IMAGE:-ghcr.io/wtfllix/niuren-community-frontend}:${COMMUNITY_IMAGE_TAG:?required}
+    image: ${COMMUNITY_FRONTEND_IMAGE:-ghcr.io/wtfllix/niuren}:community-frontend-${COMMUNITY_IMAGE_TAG:?required}
     pull_policy: always
 volumes:
   community-db: null
