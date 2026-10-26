@@ -61,6 +61,11 @@ try {
     await page.clock.runFor(600);
     await page.getByRole("button", { name: "暂停", exact: true }).click();
     await expect(page.getByRole("button", { name: "继续游戏", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "退出本局", exact: true }).click();
+    const exitDialog = page.getByRole("alertdialog");
+    await expect(exitDialog).toContainText("当前是 0 分，不会上传成绩");
+    await exitDialog.getByRole("button", { name: "取消，继续游戏", exact: true }).click();
+    await expect(page.getByRole("button", { name: "继续游戏", exact: true })).toBeVisible();
     await page.clock.runFor(5000);
     expect(await page.evaluate(() => window.__calfRaf.size)).toBe(0);
     await page.getByRole("button", { name: "继续游戏", exact: true }).click();

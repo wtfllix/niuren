@@ -68,6 +68,10 @@
 .page .quietButton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 10px; padding: 4px 8px; border: 0; border-radius: 10px; color: var(--toy-muted); background: transparent; font-size: 12px; }
 .quietButton:hover { background: #e9f1f5; color: var(--toy-ink); }
 .quietButton:active { transform: translateY(1px); }
+.pauseActions { display: grid; gap: 6px; }
+.pauseActions .quietButton { width: 100%; margin-top: 0; }
+.finishConfirm h3 { margin: 0 0 8px; font-size: 17px; }
+.finishConfirm p { margin-bottom: 16px; }
 .kicker { color: var(--toy-muted); font-size: 10px; letter-spacing: .12em; font-weight: 700; }
 .finalScore { display: block; margin: 4px 0 8px; font-size: 44px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .finalScore small { margin-left: 6px; font-size: 13px; font-weight: 500; color: var(--toy-muted); }

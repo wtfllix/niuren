@@ -79,6 +79,13 @@ export function createRuntime(canvas: HTMLCanvasElement, seed: string, notify: (
     if (disposed) return;
     aiming = false; input?.reset(); loop.stop(); sound.pause(); session.pause(); draw();
   }
+  function finish() {
+    if (disposed || !session.finish()) return false;
+    aiming = false;
+    input?.reset();
+    draw();
+    return true;
+  }
   function play() {
     if (disposed || document.hidden || document.querySelector("dialog[open]")) return;
     session.play();
@@ -124,7 +131,7 @@ export function createRuntime(canvas: HTMLCanvasElement, seed: string, notify: (
     document.addEventListener("visibilitychange", visibility);
     notify(session.snapshot()); draw();
     return {
-      play, pause, dispose, setEffectsEnabled,
+      play, pause, finish, dispose, setEffectsEnabled,
       setSoundEnabled: (enabled: boolean) => { if (!disposed) sound.setEnabled(enabled); },
       effectsEnabled: () => effects.enabled,
       reducedMotion: () => effects.reducedMotion,

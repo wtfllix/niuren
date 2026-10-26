@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Bomb, Pause, Play, RotateCcw, X, CircleHelp, Trophy, BookOpen, Music2 } from "lucide-react";
+import { ArrowLeft, Bomb, Pause, Play, RotateCcw, X, CircleHelp, Trophy, BookOpen, Music2, Flag } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CLEAR_RULES, LEVEL_COLORS } from "@/lib/merge-calf/core/rules";
 import { CHARACTER_LEVEL_MAP } from "@/lib/merge-calf/browser/characters";
@@ -40,6 +40,7 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
   const [view, setView] = useState<{ hud: Hud | null; seed: string; error: boolean }>({ hud: null, seed: "", error: false });
   const [scoreState, setScoreState] = useState(INITIAL_SCORE_SYNC);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const scoreSync = useRef<ScoreSync | null>(null);
   const submittedRun = useRef("");
   const { board, loading: boardLoading, boardError, submit, pending, storageWarning, records, recordError } = scoreState;
@@ -148,6 +149,7 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
     runtime.current?.dispose(); runtime.current = null;
     autoplay.current = true;
     scoreSync.current?.resetDisplay();
+    setConfirmFinish(false);
     setExperiment((current) => ({ ...current, seed: crypto.getRandomValues(new Uint32Array(4)).join("-") }));
     setView({ hud: null, seed: "", error: false }); setGeneration((value) => value + 1);
   }
@@ -156,6 +158,7 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
     runtime.current?.dispose(); runtime.current = null;
     autoplay.current = true; setRulesOpen(false);
     scoreSync.current?.resetDisplay();
+    setConfirmFinish(false);
     const stableSeed = nextSeed.trim().slice(0, 128) || seed;
     setExperiment({ id, seed: stableSeed });
     setView({ hud: null, seed: "", error: false }); setGeneration((value) => value + 1);
@@ -168,8 +171,12 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
     setRulesOpen(true);
   }
   function play() {
+    setConfirmFinish(false);
     runtime.current?.play();
     music.current?.startFromGame();
+  }
+  function finishGame() {
+    if (runtime.current?.finish()) setConfirmFinish(false);
   }
   function toggleEffects(next: boolean) {
     effectsRef.current = next;
@@ -214,8 +221,21 @@ export function MergeCalfGame({ experiments = false, initialProfile = DEFAULT_PR
                 {storageWarning && <span className={styles.scoreNotice} role="alert">{storageWarning}</span>}</>
                 : error ? <p>重新打开，再试一次吧。</p> : null}
               {error || ended ? <button className={styles.primaryButton} onClick={restart}><RotateCcw size={17} />{error ? "重新加载" : "再来一局"}</button>
-                : hud && <button className={styles.primaryButton} onClick={play}><Play size={17} fill="currentColor" />{paused ? "继续游戏" : "开始游戏"}</button>}
-              {paused && !error && <button className={styles.quietButton} onClick={restart}><RotateCcw size={14} />重新开始</button>}
+                : hud && !confirmFinish && <div className={styles.pauseActions}>
+                  <button className={styles.primaryButton} onClick={play}><Play size={17} fill="currentColor" />{paused ? "继续游戏" : "开始游戏"}</button>
+                  {paused && <>
+                    <button className={styles.quietButton} onClick={() => setConfirmFinish(true)}><Flag size={14} />{hud.score > 0 ? "结束本局并结算" : "退出本局"}</button>
+                    <button className={styles.quietButton} onClick={restart}><RotateCcw size={14} />重新开始</button>
+                  </>}
+                </div>}
+              {hud && paused && confirmFinish && <div className={styles.finishConfirm} role="alertdialog" aria-labelledby="calf-finish-title" aria-describedby="calf-finish-description">
+                <h3 id="calf-finish-title">{hud.score > 0 ? "现在结算吗？" : "退出这局吗？"}</h3>
+                <p id="calf-finish-description">{hud.score > 0 ? `将按当前 ${hud.score} 分结算并上传，本局不能继续。` : "当前是 0 分，不会上传成绩。"}</p>
+                <div className={styles.pauseActions}>
+                  <button className={styles.primaryButton} onClick={finishGame}><Flag size={17} />{hud.score > 0 ? "确认结束并结算" : "确认退出"}</button>
+                  <button className={styles.quietButton} autoFocus onClick={() => setConfirmFinish(false)}>取消，继续游戏</button>
+                </div>
+              </div>}
             </div>
           </div>}
         </div></section>

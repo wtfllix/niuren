@@ -121,6 +121,18 @@ try {
     await expect(page.getByRole("region", { name: "本局结束", exact: true })).toBeVisible();
     expect(Number(await page.getByTestId("calf-score").textContent())).toBeGreaterThan(0);
   }
+  async function playUntilScored() {
+    if (await page.getByRole("button", { name: "开始游戏", exact: true }).isVisible()) {
+      await page.getByRole("button", { name: "开始游戏", exact: true }).click();
+    }
+    const canvas = page.getByTestId("calf-board"), box = await canvas.boundingBox();
+    for (let drop = 0; drop < 200; drop++) {
+      if (Number(await page.getByTestId("calf-score").textContent()) > 0) return;
+      await canvas.click({ position: { x: box.width * (.2 + .6 * ((drop * 37) % 101) / 100), y: 65 }, force: true });
+      await page.clock.runFor(650);
+    }
+    throw new Error("Manual-settlement run did not score");
+  }
   await finishGame();
   await expect(page.getByTestId("calf-pending-scores")).toContainText("待上传 1 局");
   expect(submissions).toHaveLength(0); // No anonymous POSTs; preserve the run for login.
@@ -164,6 +176,18 @@ try {
   expect((await board.json()).viewer.plays).toBe(2);
   expect((await pool.query("SELECT COUNT(*)::integer AS count FROM merge_calf_score_submissions")).rows[0].count).toBe(2);
   console.log("PASS: same-seed replay -> offline -> restart -> reload -> recovery; database counts exactly two runs");
+
+  await playUntilScored();
+  await page.getByRole("button", { name: "暂停", exact: true }).click();
+  await page.getByRole("button", { name: "结束本局并结算", exact: true }).click();
+  const settlement = page.getByRole("alertdialog");
+  await expect(settlement).toContainText("本局不能继续");
+  await settlement.getByRole("button", { name: "确认结束并结算", exact: true }).click();
+  await expect(page.getByRole("region", { name: "本局结束", exact: true })).toBeVisible();
+  await expect.poll(async () => (await pool.query("SELECT SUM(plays)::integer AS plays FROM merge_calf_scores")).rows[0].plays).toBe(3);
+  await expect(page.getByTestId("calf-pending-scores")).toHaveCount(0);
+  expect((await pool.query("SELECT COUNT(*)::integer AS count FROM merge_calf_score_submissions")).rows[0].count).toBe(3);
+  console.log("PASS: pause -> confirm manual settlement -> end screen -> score saved");
 
   failBoard = true; await page.reload();
   await expect(page.getByText("榜单没读出来", { exact: true })).toBeVisible();

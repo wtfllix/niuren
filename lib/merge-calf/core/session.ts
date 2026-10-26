@@ -103,6 +103,15 @@ export class GameSession {
     this.hud.status = "paused";
     this.publish();
   }
+  /** Settle the current position exactly once; unfinished bombs do not award points. */
+  finish() {
+    if (this.hud.status !== "running" && this.hud.status !== "paused") return false;
+    this.hud.status = "ended";
+    this.hud.warning = false;
+    this.discardBomb();
+    this.publish();
+    return true;
+  }
   queueDrop(x: number) {
     if (!Number.isFinite(x) || this.hud.status !== "running" || this.pending !== null || this.frame + 1 - this.lastDrop < RULES.cooldownFrames) return false;
     if (this.armed && (!this.hasClear() || this.bomb)) return false;

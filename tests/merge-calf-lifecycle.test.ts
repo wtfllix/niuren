@@ -81,6 +81,18 @@ describe("runtime lifecycle", () => {
     expect(hud?.status).toBe("paused"); runtime.play(); expect(env.frames.size).toBe(0);
     runtime.dispose();
   });
+  it("manual settlement stops the loop and cannot be resumed", () => {
+    const env = environment(); let hud: Hud | undefined;
+    const runtime = createRuntime(new FakeCanvas().element(), "manual-finish", (next) => { hud = next; }, () => {});
+    runtime.play(); env.tick(0); runtime.pause();
+    expect(runtime.finish()).toBe(true);
+    expect(hud?.status).toBe("ended");
+    expect(env.frames.size).toBe(0);
+    expect(runtime.finish()).toBe(false);
+    runtime.play();
+    expect(env.frames.size).toBe(0);
+    runtime.dispose();
+  });
   it("cleans up a partially initialized runtime and a failed animation", () => {
     const env = environment(); const canvas = new FakeCanvas(); canvas.context = null;
     expect(() => createRuntime(canvas.element(), "no-canvas", () => {}, () => {})).toThrow("Canvas unavailable");

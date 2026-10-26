@@ -71,6 +71,23 @@ describe("merge calf rules", () => {
     game.advance(); game.checkOverflow(tops);
     expect(game.snapshot().status).toBe("ended");
   });
+  it("settles once from pause, discards an unfinished bomb and freezes the run", () => {
+    const game = new GameSession("manual-finish");
+    expect(game.finish()).toBe(false);
+    game.play();
+    game.toggleBomb();
+    expect(game.queueDrop(240)).toBe(true);
+    expect(game.advance()?.kind).toBe("bomb");
+    expect(game.snapshot().clear.inFlight).toBe(true);
+    game.pause();
+    expect(game.finish()).toBe(true);
+    expect(game.snapshot()).toMatchObject({ status: "ended", warning: false, clear: { inFlight: false, armed: false } });
+    expect(game.summary()).toMatchObject({ clearUses: 1, clearGain: 0, score: 0 });
+    const frame = game.frame;
+    expect(game.finish()).toBe(false);
+    expect(game.advance()).toBeNull();
+    expect(game.frame).toBe(frame);
+  });
   it("does not let new drops reset another piece's failure timer", () => {
     const game = new GameSession("spam"); game.play();
     const piece = game.spawn(1, -RULES.birthGraceFrames);
