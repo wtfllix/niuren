@@ -1,0 +1,218 @@
+{
+  "src/components/DetailCard.vue": [
+    [
+      "小石榴 - 你的校园图文部落",
+      "小牛书· 分享你的牛棚记忆"
+    ],
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/components/UserInfoCard.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/components/WaterfallFlow.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/components/mention/MentionModal.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/components/menu/CommonMenu.vue": [
+    [
+      "关于小石榴",
+      "关于小牛书"
+    ]
+  ],
+  "src/components/modals/AuthModal.vue": [
+    [
+      "登录小石榴",
+      "登录小牛书"
+    ],
+    [
+      "注册小石榴",
+      "注册小牛书"
+    ],
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/components/modals/SiteSearchModal.vue": [
+    [
+      "搜索「小石榴」文档",
+      "搜索「小牛书」帮助文档"
+    ]
+  ],
+  "src/components/site/SiteHeader.vue": [
+    [
+      "@/assets/imgs/小石榴.png",
+      "@/assets/imgs/brand-logo.png"
+    ],
+    [
+      "alt=\"小石榴\"",
+      "alt=\"三千牛棚社区\""
+    ]
+  ],
+  "src/views/admin/AdminLayout.vue": [
+    [
+      "@/assets/imgs/小石榴.png",
+      "@/assets/imgs/brand-logo.png"
+    ],
+    [
+      "小石榴管理后台",
+      "小牛书管理后台"
+    ]
+  ],
+  "src/views/admin/AdminLogin.vue": [
+    [
+      "@/assets/imgs/小石榴.png",
+      "@/assets/imgs/brand-logo.png"
+    ],
+    [
+      "alt=\"小石榴\"",
+      "alt=\"三千牛棚社区\""
+    ]
+  ],
+  "src/views/admin/AuditManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/CollectionManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/CommentAudit.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/CommentManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/FollowManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/LikeManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/NotificationManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/PostAudit.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/PostManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/ReportAudit.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/SessionManagement.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/UserManagement.vue": [
+    [
+      "搜索小石榴",
+      "搜索小牛书"
+    ],
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/admin/components/CrudTable.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/doc/index.vue": [
+    [
+      "小石榴图文社区",
+      "三千牛棚社区"
+    ]
+  ],
+  "src/views/download/index.vue": [
+    [
+      "小石榴图文社区",
+      "三千牛棚社区"
+    ]
+  ],
+  "src/views/layout/components/LayoutHeader.vue": [
+    [
+      "@/assets/imgs/小石榴.png",
+      "@/assets/imgs/brand-logo.png"
+    ],
+    [
+      "搜索小石榴",
+      "搜索小牛书"
+    ],
+    [
+      "alt=\"小石榴\"",
+      "alt=\"三千牛棚社区\""
+    ]
+  ],
+  "src/views/notification/index.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/search/components/UserCard.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/user/UserProfile.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ],
+  "src/views/user/index.vue": [
+    [
+      "小石榴号",
+      "牛崽ID"
+    ]
+  ]
+}

@@ -1,6 +1,10 @@
 # 牛棚社区接入
 
+品牌适配 V1 的维护入口、素材来源、残留分类、验证范围和后续主站接口契约见 [小牛书 V1 交付](COMMUNITY_BRAND_V1.md)，开始前的文件定位清单见 [品牌审计](COMMUNITY_BRAND_V1_AUDIT.md)。本轮改造只在本地准备，不代表已发布或开放主站入口。
+
 社区独立部署 XiaoShiLiu，主站只增加“牛棚社区”跳转入口和登录桥接。已选域名 `xns.niu123.net`，通过运行时配置确定，不写死在主站。没有完整配置或尚未完成部署验收时不展示入口。
+
+主站账号与社区管理权限的适配及私有授权配置见 [社区管理账号关联](COMMUNITY_ADMIN.md)。是否启用以已部署版本和私有清单为准，不能把普通主站登录等同于已经获得社区管理权。
 
 ## 生产发布
 
@@ -23,6 +27,8 @@ node scripts/deploy-community.mjs release https://xns.niu123.net
 
 首版视频投稿默认关闭；普通图文提交强制进入待审核，草稿与待审帖子只向作者开放。生产管理员凭据保存在 VPS `deploy/community/.env.local` 的 `COMMUNITY_ADMIN_USERNAME` / `COMMUNITY_ADMIN_PASSWORD`，不进入镜像、源码包或发布输出。既有管理员不会因重复部署被重置。
 
+更新已有社区前先备份当前数据库和上传卷。主站入口是否显示由私有 `COMMUNITY_ENTRY_VISIBLE` 控制，默认 `false`；部署验证服务可用后仍保持隐藏，只有明确设为 `true` 才开放导航入口。管理员授权不等于开放社区入口。
+
 上游固定为 [ZTMYO/XiaoShiLiu](https://github.com/ZTMYO/XiaoShiLiu) 的 `2a499ffe55ffa5a40bb102c14681fa96199300df`。构建脚本校验下载包 SHA-256，在 `.local/community/source/` 生成适配后的源码，原仓库不混入主站源码或依赖。社区前端保留原作者与许可证，并提供 `/source.tar.gz` 下载该版本的社区源码及适配代码。
 
 ## 登录流程
@@ -35,6 +41,14 @@ node scripts/deploy-community.mjs release https://xns.niu123.net
 6. 每次社区认证接口调用都向主站后端核对原会话。主站退出、会话到期、封禁或删除账号后，社区认证失效；主站不可达时拒绝认证操作，公开内容仍可匿名读取。主站退出不会主动清除已打开社区页面的显示资料，下一次认证请求会拒绝。
 
 映射按主站 ID 建立，不按邮箱或昵称合并。已有社区昵称、头像、关注关系和内容保留；只在首次进入时初始化昵称，之后社区资料独立编辑。社区退出仅退出社区；重新进入时仍可用有效主站会话登录。社区管理员仍使用独立后台账号，不把主站普通用户提升为管理员。
+
+### 首次进入时完善资料
+
+`deploy/community/ProfileSetup.vue` 在社区用户资料就绪后弹出简短设置，预填当前社区昵称（首次创建时来自主站），支持选择头像、保存并进入或稍后设置。说明明确社区头像、昵称独立使用，不修改主站。头像复用社区图片上传接口，保存复用个人资料接口，之后仍可从个人资料页修改。
+
+`/api/niuren/profile-setup` 的 GET/POST 使用同一社区会话校验，只读取或完成当前账号的设置；`bridge.sql` 中 `niuren_profile_setup` 持久记录保存或跳过，刷新、再次登录、换浏览器均不重复弹出。现有账号升级后尚无记录，会在下次访问时获得一次设置机会。管理员页面和游客不弹出。上传、资料保存或完成记录失败时保留弹窗并允许重试；读取状态失败不阻断浏览。
+
+本地验收：`npm run community:prepare` 后，在生成的 `.local/community/source/vue3-project` 执行 `npm ci`，再从仓库根运行 `node scripts/check-community-profile-ui.mjs`。浏览器验收使用本地隔离页面和模拟接口，不访问生产账号；正式部署的 `smoke.py` 另外检查真实登录、头像资料保存和跨会话完成状态。
 
 ## 配置与首次启动
 

@@ -2,11 +2,14 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import adminBridgeModule from '../deploy/community/admin-bridge.cjs';
 
 const code = readFileSync(new URL('../deploy/community/bridge.cjs', import.meta.url), 'utf8');
 const state = 'a'.repeat(64);
-function setup({ mapped = 7, active = true, replay = false } = {}) {
+function setup({ mapped = 7, active = true, replay = false, profileDone = false } = {}) {
   const execute = vi.fn(async (sql) => {
+    if (sql.includes('LEFT JOIN niuren_profile_setup')) return [mapped ? [{ user_id: mapped, completed_at: profileDone ? '2026-10-27' : null }] : []];
+    if (sql.includes('INSERT INTO niuren_profile_setup')) profileDone = true;
     if (sql.includes('INSERT INTO niuren_tickets') && replay) throw new Error('duplicate JTI');
     if (sql.includes('SELECT user_id FROM niuren_accounts')) return [[{ user_id: mapped }]];
     if (sql.includes('INSERT INTO users')) return [{ insertId: 8 }];
@@ -24,6 +27,7 @@ function setup({ mapped = 7, active = true, replay = false } = {}) {
   vm.runInNewContext(code, {
     require: name => {
       if (name === 'node:crypto') return { ...createCrypto() };
+      if (name === './niuren-admin-bridge.cjs') return adminBridgeModule;
       if (name === 'jsonwebtoken') return { verify, sign: () => 'community-token' };
       if (name === './config/config') return { pool: { execute, getConnection: async () => client }, jwt: { secret: 'local-jwt' } };
       if (name === './middleware/auth') return auth;
@@ -34,19 +38,51 @@ function setup({ mapped = 7, active = true, replay = false } = {}) {
     module: bridgeModule, URL, Buffer, Date, fetch, AbortSignal
   });
   const routes = new Map();
-  bridgeModule.exports.mount({ get: (path, handler) => routes.set(`GET ${path}`, handler), use: (path, handler) => routes.set(`USE ${path}`, handler) });
+  const middleware = new Map();
+  const register = method => (path, ...handlers) => { routes.set(`${method} ${path}`, handlers.at(-1)); middleware.set(`${method} ${path}`, handlers.slice(0, -1)); };
+  bridgeModule.exports.mount({ get: register('GET'), post: register('POST'), use: register('USE') });
   const response = () => {
     const res = {};
     for (const key of ['status', 'json', 'send', 'cookie', 'clearCookie', 'redirect', 'set']) res[key] = vi.fn(() => res);
     return res;
   };
-  return { bridge: bridgeModule.exports, routes, execute, client, response, fetch, auth, original, claims, verify };
+  return { bridge: bridgeModule.exports, routes, middleware, execute, client, response, fetch, auth, original, claims, verify };
 }
 import * as crypto from 'node:crypto';
 function createCrypto() { return crypto; }
 const callbackRequest = () => ({ query: { ticket: 'signed-ticket' }, headers: { cookie: `niu_sso_state=${state}` } });
 
 describe('XiaoShiLiu adapter', () => {
+  it('protects setup state and completion with the community session middleware', () => {
+    const s = setup();
+    for (const method of ['GET', 'POST']) expect(s.middleware.get(`${method} /api/niuren/profile-setup`)).toEqual([s.auth.authenticateToken]);
+  });
+  it('remembers saving or skipping across subsequent account lookups', async () => {
+    const s = setup(); const req = { user: { id: 7 }, body: { userId: 999 } };
+    const initial = s.response();
+    await s.routes.get('GET /api/niuren/profile-setup')(req, initial);
+    expect(initial.json).toHaveBeenCalledWith({ code: 200, data: { needsSetup: true } });
+    await s.routes.get('POST /api/niuren/profile-setup')(req, s.response());
+    await s.routes.get('POST /api/niuren/profile-setup')(req, s.response());
+    const subsequent = s.response();
+    await s.routes.get('GET /api/niuren/profile-setup')(req, subsequent);
+    expect(subsequent.json).toHaveBeenCalledWith({ code: 200, data: { needsSetup: false } });
+    const writes = s.execute.mock.calls.filter(([sql]) => sql.includes('INSERT INTO niuren_profile_setup'));
+    expect(writes).toHaveLength(2);
+    expect(writes.every(([sql, params]) => sql.includes('ON DUPLICATE KEY') && params[0] === 7)).toBe(true);
+    expect(s.execute.mock.calls.some(([sql]) => sql.includes('UPDATE users'))).toBe(false);
+  });
+  it.each(['GET', 'POST'])('rejects %s setup requests without a mapped community account', async method => {
+    const s = setup({ mapped: null }); const res = s.response();
+    await s.routes.get(`${method} /api/niuren/profile-setup`)({ user: { id: 9 } }, res);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(s.execute.mock.calls.some(([sql]) => sql.includes('INSERT INTO niuren_profile_setup'))).toBe(false);
+  });
+  it.each(['GET', 'POST'])('reports a retryable failure when %s setup storage is unavailable', async method => {
+    const s = setup(); const res = s.response(); s.execute.mockRejectedValueOnce(new Error('database unavailable'));
+    await s.routes.get(`${method} /api/niuren/profile-setup`)({ user: { id: 7 } }, res);
+    expect(res.status).toHaveBeenCalledWith(503);
+  });
   it('binds the callback to the initiating browser before any database writes', async () => {
     const s = setup(); const res = s.response();
     await s.routes.get('GET /api/niuren/callback')({ query: { ticket: 'signed-ticket' }, headers: {} }, res);

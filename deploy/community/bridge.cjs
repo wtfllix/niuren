@@ -35,6 +35,10 @@ async function mainSession(userId, sessionId) {
   return response.json();
 }
 const denied = res => res.status(401).json({ code: 401, message: '请使用主站账号登录。' });
+const adminBridge = require('./niuren-admin-bridge.cjs').createAdminBridge({
+  pool, jwt, jwtSecret: jwtConfig.secret, community, mainSession,
+  allowedIds: () => process.env.COMMUNITY_ADMIN_MAIN_IDS || ''
+});
 
 // Called BEFORE upstream route imports capture their auth middleware.
 function installAuth() {
@@ -47,7 +51,10 @@ function installAuth() {
         const token = extractTokenFromHeader(req);
         if (!token) return original(req, res, next);
         const decoded = verifyToken(token);
-        if (decoded.type === 'admin') return original(req, res, next);
+        if (decoded.type === 'admin') {
+          if (await adminBridge.verifyAdmin(decoded, token)) return original(req, res, next);
+          return denied(res);
+        }
         const [rows] = await pool.execute('SELECT main_id, session_id FROM niuren_sessions WHERE token_hash=?', [hash(token)]);
         const valid = rows.length && (await mainSession(rows[0].main_id, rows[0].session_id)).active;
         if (valid) return original(req, res, next);
@@ -75,6 +82,28 @@ function mount(app) {
       const marker = await fs.readFile(path.join(process.env.COMMUNITY_MEDIA_DIR || '/app/uploads', '.community-ready'), 'utf8');
       return res.status(marker.trim() === 'ready' ? 204 : 503).end();
     } catch { return res.status(503).end(); }
+  });
+  const { authenticateToken } = require('./middleware/auth');
+  adminBridge.mount(app, authenticateToken);
+  const profileState = async userId => {
+    const [rows] = await pool.execute('SELECT a.user_id, p.completed_at FROM niuren_accounts a LEFT JOIN niuren_profile_setup p ON p.user_id=a.user_id WHERE a.user_id=?', [userId]);
+    return rows[0];
+  };
+  app.get('/api/niuren/profile-setup', authenticateToken, async (req, res) => {
+    try {
+      const state = req.user && await profileState(req.user.id);
+      if (!state) return denied(res);
+      return res.json({ code: 200, data: { needsSetup: !state.completed_at } });
+    } catch { return res.status(503).json({ code: 503, message: '暂时无法读取资料设置，请稍后重试。' }); }
+  });
+  app.post('/api/niuren/profile-setup', authenticateToken, async (req, res) => {
+    try {
+      const state = req.user && await profileState(req.user.id);
+      if (!state) return denied(res);
+      // Use the authenticated identity only; saving or skipping is remembered across devices.
+      await pool.execute('INSERT INTO niuren_profile_setup (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=user_id', [req.user.id]);
+      return res.json({ code: 200, data: { needsSetup: false } });
+    } catch { return res.status(503).json({ code: 503, message: '设置未保存，请重试。' }); }
   });
   app.use('/api/upload/video', (req, res, next) => {
     if (process.env.COMMUNITY_VIDEO_ENABLED !== 'true') return res.status(403).json({ code: 403, message: '视频投稿暂未开放，请先发布图文。' });

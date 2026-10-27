@@ -1,0 +1,17 @@
+{
+  "method": "User-provided logo and existing official avatar/icon assets resized/re-encoded only; placeholder is a generic geometric SVG, not a new character.",
+  "sources": {
+    "logo": {
+      "file": "deploy/community/brand/source-logo.png",
+      "sha256": "d017070bbf8ae4f0f2ffeaed74df49ec52e164000e0ce4adcb75df0528eb02de"
+    },
+    "avatar": {
+      "file": "public/images/say-note-cow.png",
+      "sha256": "2d4196bbf5fda1079d80d7037d1a49fbf8ecb16d39fd94064e0fadadce578530"
+    },
+    "icon": {
+      "file": "app/icon.png",
+      "sha256": "b5da83dd7a761e9d74fa866e82e317704b8ce7a9bc70e289cf29da26afdf3b29"
+    }
+  }
+}

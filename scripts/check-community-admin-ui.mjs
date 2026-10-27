@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile, unlink } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { chromium } from 'playwright';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const front = path.join(root, '.local/community/source/vue3-project');
+const { createServer } = await import(pathToFileURL(path.join(front, 'node_modules/vite/dist/node/index.js')));
+const { default: vue } = await import(pathToFileURL(path.join(front, 'node_modules/@vitejs/plugin-vue/dist/index.mjs')));
+const htmlFile = path.join(front, 'niuren-admin-test.html');
+const entryFile = path.join(front, 'niuren-admin-test.js');
+const out = path.join(root, 'artifacts/community-admin');
+let server, browser;
+try {
+  await mkdir(out, { recursive: true });
+  await writeFile(htmlFile, '<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="app"></div><script type="module" src="/niuren-admin-test.js"></script></html>');
+  await writeFile(entryFile, `import {createApp,h} from 'vue';import {createPinia} from 'pinia';import {createRouter,createWebHistory,RouterView} from 'vue-router';
+import SsoLogin from './src/components/modals/NiurenAdminSsoLogin.vue';import request from './src/api/request.js';import {bootstrapNiuren} from './src/niuren-bootstrap.js';import './src/assets/css/index.css';
+await bootstrapNiuren();
+const Login={render:()=>h('div',[h(SsoLogin,{variant:'desktop'}),h(SsoLogin,{variant:'mobile'})])};
+const router=createRouter({history:createWebHistory(),routes:[{path:'/admin/monitor',component:{render:()=>h('h1','管理已进入')}},{path:'/:pathMatch(.*)*',component:Login}]});
+const app=createApp({render:()=>h('main',[h(RouterView),h('button',{onClick:()=>request.get('/auth/me')},'查询普通资料'),h('button',{onClick:()=>request.get('/auth/admin/me')},'查询管理员资料')])});app.use(createPinia());app.use(router);await router.isReady();app.mount('#app');`);
+  server = await createServer({ root: front, configFile: false, plugins: [vue()], resolve: { alias: { '@': path.join(front, 'src') } }, optimizeDeps: { entries: ['niuren-admin-test.html'] }, server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+  await server.listen();
+  const base = `http://127.0.0.1:${server.httpServer.address().port}`;
+  browser = await chromium.launch({ headless: true });
+  const errors = [], checks = [];
+  async function fixture({ token = 'ordinary-fixture', mobile = false, status = 200, callback = false, returning = false } = {}) {
+    const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 960 } });
+    await context.addInitScript(({ token, returning }) => {
+      if (sessionStorage.getItem('initialized')) return;
+      sessionStorage.setItem('initialized', '1');
+      if (token) localStorage.setItem('token', token);
+      localStorage.setItem('admin_token', 'previous-admin');
+      localStorage.setItem('admin_refresh_token', 'previous-refresh');
+      localStorage.setItem('admin_info', JSON.stringify({ id: 99, username: 'previous-admin' }));
+      if (returning) sessionStorage.setItem('niuren-admin-return', '1');
+    }, { token, returning });
+    const calls = [];
+    await context.route(url => url.pathname.startsWith('/api/'), async route => {
+      const req = route.request(), pathname = new URL(req.url()).pathname;
+      calls.push({ path: pathname, token: req.headers().authorization, method: req.method() });
+      if (pathname === '/api/niuren/start') return route.fulfill({ contentType: 'text/html', body: '<h1>主站认证预览</h1>' });
+      if (pathname === '/api/niuren/bootstrap') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ token: 'ordinary-from-sso' }) });
+      const code = pathname === '/api/niuren/admin-session' ? status : 200;
+      const data = pathname === '/api/niuren/admin-session' ? { admin: { id: 12, username: 'niu_sso_fixture' }, tokens: { access_token: 'delegated-admin-fixture', expires_in: 3600 } } : { id: 12 };
+      await route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify({ code, message: code === 403 ? '此主站账号没有社区管理权限。' : '验证结果', data }) });
+    });
+    const page = await context.newPage(); page.setDefaultTimeout(10000); page.on('pageerror', e => errors.push(e.message));
+    await page.goto(base + '/niuren-admin-test.html' + (callback ? '?niuren=1' : ''));
+    return { context, page, calls };
+  }
+  const first = await fixture();
+  await first.page.getByRole('button', { name: '使用主站账号进入管理后台' }).click();
+  await first.page.getByRole('heading', { name: '管理已进入' }).waitFor();
+  assert.equal(first.calls.filter(x => x.path === '/api/niuren/admin-session').length, 1);
+  assert.equal(first.calls.find(x => x.path === '/api/niuren/admin-session').token, 'Bearer ordinary-fixture');
+  assert.equal(await first.page.evaluate(() => localStorage.getItem('admin_token')), 'delegated-admin-fixture');
+  assert.equal(await first.page.evaluate(() => localStorage.getItem('admin_refresh_token')), null);
+  assert.equal(await first.page.evaluate(() => localStorage.getItem('token')), 'ordinary-fixture');
+  await Promise.all([first.page.waitForResponse(r => r.url().endsWith('/api/auth/me')), first.page.getByRole('button', { name: '查询普通资料' }).click()]);
+  await Promise.all([first.page.waitForResponse(r => r.url().endsWith('/api/auth/admin/me')), first.page.getByRole('button', { name: '查询管理员资料' }).click()]);
+  assert.equal(first.calls.find(x => x.path === '/api/auth/me').token, 'Bearer ordinary-fixture');
+  assert.equal(first.calls.find(x => x.path === '/api/auth/admin/me').token, 'Bearer delegated-admin-fixture');
+  await first.context.close(); checks.push('ordinary/admin credentials separated; delegated entry preserves ordinary identity and has no refresh token');
+  const denied = await fixture({ status: 403 });
+  await denied.page.getByRole('button', { name: '使用主站账号进入管理后台' }).click();
+  await denied.page.getByRole('alert').filter({ hasText: '没有社区管理权限' }).waitFor();
+  assert.equal(await denied.page.evaluate(() => localStorage.getItem('admin_token')), 'previous-admin');
+  await denied.context.close(); checks.push('unprivileged user denied without replacing an existing admin session');
+  const guest = await fixture({ token: null });
+  await guest.page.getByRole('button', { name: '使用主站账号进入管理后台' }).click();
+  await guest.page.waitForURL('**/api/niuren/start');
+  assert.equal(await guest.page.evaluate(() => sessionStorage.getItem('niuren-admin-return')), '1');
+  await guest.context.close(); checks.push('guest uses the existing SSO path with a local return intent');
+  for (const mobile of [false, true]) {
+    const returned = await fixture({ callback: true, returning: true, mobile });
+    await returned.page.getByRole('heading', { name: '管理已进入' }).waitFor();
+    assert.equal(returned.calls.filter(x => x.path === '/api/niuren/admin-session').length, 1, 'Both responsive forms attempted automatic entry');
+    assert.equal(returned.calls.find(x => x.path === '/api/niuren/admin-session').token, 'Bearer ordinary-from-sso');
+    assert.equal(await returned.page.evaluate(() => sessionStorage.getItem('niuren-admin-return')), null);
+    await returned.context.close();
+  }
+  checks.push('desktop/mobile SSO callback enters once, clears prior admin credentials and consumes its intent');
+  const expired = await fixture({ callback: true, returning: true, status: 401 });
+  await expired.page.getByRole('alert').waitFor();
+  assert.equal(expired.calls.filter(x => x.path === '/api/niuren/start').length, 0, 'Expired callback caused a redirect loop');
+  await expired.context.close(); checks.push('failed callback does not loop through SSO');
+  const mobile = await fixture({ mobile: true });
+  await mobile.page.getByRole('button', { name: '使用主站账号进入管理后台' }).waitFor();
+  await mobile.page.screenshot({ path: path.join(out, 'mobile.png'), fullPage: true });
+  assert(await mobile.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobile.context.close();
+  assert.deepEqual(errors, []);
+  await writeFile(path.join(out, 'checks.json'), JSON.stringify({ checks, errors, productionChanged: false }, null, 2) + '\n');
+  console.log(JSON.stringify({ checks: checks.length, pageErrors: errors.length }));
+} finally {
+  await browser?.close(); await server?.close();
+  await Promise.all([htmlFile, entryFile].map(file => unlink(file).catch(() => {})));
+}

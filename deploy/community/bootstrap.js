@@ -10,4 +10,10 @@ export async function bootstrapNiuren() {
   if (!response.ok) throw new Error('社区登录已过期，请返回主站重试。')
   const { token } = await response.json()
   localStorage.setItem('token', token)
+  if (sessionStorage.getItem('niuren-admin-return') === '1') {
+    sessionStorage.removeItem('niuren-admin-return')
+    for (const key of ['admin_token', 'admin_refresh_token', 'admin_info']) localStorage.removeItem(key)
+    // Fixed community-local destination only. Admin rights are checked separately by the server.
+    window.history.replaceState(null, '', '/admin/login?niurenAdmin=1')
+  }
 }

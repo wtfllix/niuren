@@ -1,0 +1,17 @@
+<template>
+  <div class="about-modal-overlay" @click.self="closeModal" v-escape-key="closeModal" :class="{ animating: isAnimating }">
+    <div class="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title" @click.stop :class="{ 'scale-in': isAnimating }">
+      <div class="about-header">
+        <div class="header-content"><div class="logo-section"><div class="about-logo"><img :src="logoUrl" alt="三千牛棚社区" /></div><h2 id="about-title" class="about-title">关于小牛书</h2></div><p class="version">三千牛棚社区</p></div>
+        <button class="close-btn" aria-label="关闭关于小牛书" @click="closeModal"><SvgIcon name="close" /></button>
+      </div>
+      <div class="about-content"><div class="about-main">
+        <section class="intro-section"><h3>一起记录牛棚记忆</h3><p>牛棚社区是三千牛棚旗下的图文交流空间。在这里，你可以分享生活日常、讨论电竞赛事、记录直播趣事，也可以和其他牛崽一起发现有趣的内容。</p><p><a href="https://niu123.net" target="_blank" rel="noopener noreferrer">前往三千牛棚主站</a></p></section>
+        <section class="author-section"><h3>开源来源与二次开发</h3><p>本社区基于 XiaoShiLiu 开源项目进行二次开发。</p><a href="https://github.com/ZTMYO/XiaoShiLiu" target="_blank" rel="noopener noreferrer" class="author-link"><div class="author-info"><img class="author-avatar" :src="ztmyoUrl" alt="原作者 @ZTMYO 的头像" /><div class="author-details"><p class="author-name">原作者 @ZTMYO</p><p class="author-desc">XiaoShiLiu · 查看原项目</p></div></div></a><p>品牌适配与账号、媒体接入：三千牛棚项目贡献者。修改版本：2026-10-27，品牌适配 V1。</p></section>
+        <section class="privacy-section"><h3>账号与数据</h3><div class="privacy-content"><p>使用三千牛棚主站账号登录。社区以明确的账号映射验证登录状态，不复制主站登录密码；社区昵称和头像独立设置。</p><p>发帖、评论、点赞、收藏、关注、举报及必要的账号和会话信息用于提供社区服务和内容治理。上传文件当前保存在社区服务器本地存储。</p><p>服务器和边缘服务可能处理 IP 地址及必要访问日志，用于请求转发、限流和故障排查。IP 属地第三方查询默认关闭，手动填写的个人位置按现有个人资料功能展示。</p><p>浏览器本地保存社区登录令牌和界面偏好。请在公共设备上主动退出。<a href="https://niu123.net/privacy" target="_blank" rel="noopener noreferrer">查看三千牛棚隐私说明</a>。</p></div></section>
+        <section class="copyright-section"><h3>版权与许可</h3><div class="copyright-content"><p>原项目版权声明：Copyright © 2026 ZTMYO. 原始源码中的版权及许可通知继续保留。本项目沿用 GNU AGPL-3.0，二次开发不改变原作者身份。</p><p>本软件按适用许可提供，不作任何担保，包括适销性和特定用途适用性的默示担保。你可以依照 AGPL-3.0 获取、修改和再分发本软件。</p><p><a href="/LICENSE.txt" target="_blank" rel="noopener noreferrer">阅读完整 AGPL-3.0 许可</a> · <a href="/source.tar.gz">下载当前运行版本的对应源码与适配代码</a></p><p>三千牛棚牛崽素材与表情的使用范围独立核对；代码许可不表示拥有其他人的商标或图像身份。</p></div></section>
+        <div class="about-footer"><p>© 2026 三千牛棚 · Based on XiaoShiLiu by @ZTMYO</p></div>
+      </div></div>
+    </div>
+  </div>
+</template>

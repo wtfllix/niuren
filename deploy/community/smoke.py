@@ -102,6 +102,12 @@ try {
         status, _, second = request(origin + '/api/auth/me', headers={'Authorization': 'Bearer ' + second_token})
         if status != 200 or json.loads(second)['data']['id'] != user['id']:
             raise RuntimeError('Repeated login created a different account')
+        stage = 'first-login profile prompt'
+        if request(origin + '/api/niuren/profile-setup')[0] != 401:
+            raise RuntimeError('Profile setup is not protected')
+        status, _, setup = request(origin + '/api/niuren/profile-setup', headers=auth)
+        if status != 200 or not json.loads(setup)['data']['needsSetup']:
+            raise RuntimeError('New community account is missing its profile prompt')
         stage = 'local image upload'
         image = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=')
         boundary = 'community-smoke-' + secrets.token_hex(12)
@@ -116,6 +122,15 @@ try {
             raise RuntimeError('Uploaded image content mismatch')
         if request(origin + urlsplit(image_url).path, headers={'Range': 'bytes=0-7'})[0] != 206:
             raise RuntimeError('Media range requests failed')
+        stage = 'profile save and dismissal'
+        status, _, profile = request(origin + '/api/users/' + user['user_id'], method='PUT', body={'nickname': '社区资料验收', 'avatar': image_url}, headers=auth)
+        if status != 200 or json.loads(profile)['data']['avatar'] != image_url:
+            raise RuntimeError('Community profile save failed')
+        if request(origin + '/api/niuren/profile-setup', method='POST', body={}, headers=auth)[0] != 200:
+            raise RuntimeError('Profile setup completion failed')
+        status, _, setup = request(origin + '/api/niuren/profile-setup', headers={'Authorization': 'Bearer ' + second_token})
+        if status != 200 or json.loads(setup)['data']['needsSetup']:
+            raise RuntimeError('Profile prompt repeated in another session')
         stage = 'post submission and moderation'
         status, _, categories = request(origin + '/api/categories')
         category = json.loads(categories)['data'][0]['id']
@@ -142,7 +157,9 @@ try {
         run(master + ['exec', '-T', 'web', 'node', '--input-type=module', '-'], revoke)
         if request(origin + '/api/auth/me', headers=auth)[0] != 401:
             raise RuntimeError('Community session remained active after main-site logout')
-        print('Live checks passed: SSO, stable identity, replay rejection, upload/Range, review, video gate and session revocation.', flush=True)
+        if request(origin + '/api/niuren/profile-setup', headers=auth)[0] != 401:
+            raise RuntimeError('Profile setup remained accessible after main-site logout')
+        print('Live checks passed: SSO, profile setup, stable identity, replay rejection, upload/Range, review, video gate and session revocation.', flush=True)
     except Exception:
         raise RuntimeError('Live community verification failed at stage: ' + stage)
     finally:

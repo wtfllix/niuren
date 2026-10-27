@@ -23,3 +23,8 @@ CREATE TABLE IF NOT EXISTS niuren_sessions (
   session_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   FOREIGN KEY (main_id) REFERENCES niuren_accounts(main_id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS niuren_profile_setup (
+  user_id BIGINT PRIMARY KEY,
+  completed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

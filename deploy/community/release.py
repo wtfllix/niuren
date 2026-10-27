@@ -122,6 +122,12 @@ def main():
         run(['docker', 'rm', container])
     old_tag = settings.get('COMMUNITY_IMAGE_TAG')
     previous_container = run(compose + ['ps', '-q', 'backend']).strip()
+    visible = settings.get('COMMUNITY_ENTRY_VISIBLE', 'false')
+    if visible not in ['true', 'false']:
+        raise ValueError('COMMUNITY_ENTRY_VISIBLE must be true or false')
+    if previous_container:
+        print('Backing up the current community database and uploads before upgrade.', flush=True)
+        run(['bash', str(directory / 'backup.sh')], timeout=300)
     update_private(community_file, {'COMMUNITY_IMAGE_TAG': 'sha-' + sha})
     try:
         print('Starting independent community database and services.', flush=True)
@@ -134,20 +140,22 @@ def main():
         with urllib.request.urlopen(request, timeout=20) as response:
             if response.status != 200:
                 raise RuntimeError('Community public health check failed')
-        print('Community HTTPS health passed; running isolated login/publishing checks before opening the entry.', flush=True)
+        print('Community HTTPS health passed; running isolated login/publishing checks.', flush=True)
         print(run(['python3', str(directory / 'smoke.py'), str(root), origin], timeout=180), end='', flush=True)
         print('Creating the first database and uploads backup.', flush=True)
         run(['bash', str(directory / 'backup.sh')], timeout=300)
         # The backup restarts the backend asynchronously; wait before opening the entry.
         run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], timeout=300)
-        run(compose + ['exec', '-T', 'backend', 'node', '-e', "require('fs').writeFileSync('/app/uploads/.community-ready','ready\\n',{mode:0o600})"])
+        marker = 'ready' if visible == 'true' else 'pending'
+        run(compose + ['exec', '-T', 'backend', 'node', '-e', "require('fs').writeFileSync('/app/uploads/.community-ready'," + json.dumps(marker) + ",{mode:0o600})"])
         status_request = urllib.request.Request('https://niu123.net/api/community/status', headers={'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0'})
         public_status = json.load(urllib.request.urlopen(status_request, timeout=20))
-        if not public_status.get('enabled'):
-            raise RuntimeError('Main-site community entry did not open')
+        if public_status.get('enabled') is not (visible == 'true'):
+            raise RuntimeError('Main-site community entry visibility did not match configuration')
         report = root / 'runtime/community-release' / ('verified-' + sha + '.json')
-        report.write_text(json.dumps({'sha': sha, 'origin': origin, 'verified_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}))
+        report.write_text(json.dumps({'sha': sha, 'origin': origin, 'entry_visible': visible == 'true', 'verified_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}))
         print('Community deployed and verified: ' + origin, flush=True)
+        print('Main-site community entry: ' + ('visible' if visible == 'true' else 'hidden'), flush=True)
     except Exception:
         # Keep persistent data and all release images. Do not present an unverified community entry.
         subprocess.run(compose + ['exec', '-T', 'backend', 'node', '-e', "require('fs').writeFileSync('/app/uploads/.community-ready','pending\\n',{mode:0o600})"], capture_output=True)
