@@ -138,6 +138,8 @@ def main():
         print(run(['python3', str(directory / 'smoke.py'), str(root), origin], timeout=180), end='', flush=True)
         print('Creating the first database and uploads backup.', flush=True)
         run(['bash', str(directory / 'backup.sh')], timeout=300)
+        # The backup restarts the backend asynchronously; wait before opening the entry.
+        run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], timeout=300)
         run(compose + ['exec', '-T', 'backend', 'node', '-e', "require('fs').writeFileSync('/app/uploads/.community-ready','ready\\n',{mode:0o600})"])
         status_request = urllib.request.Request('https://niu123.net/api/community/status', headers={'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0'})
         public_status = json.load(urllib.request.urlopen(status_request, timeout=20))
