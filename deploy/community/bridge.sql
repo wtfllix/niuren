@@ -1,5 +1,10 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+SET NAMES utf8mb4;
 USE xiaoshiliu;
+-- Repair only the initial labels previously decoded through the MySQL client's latin1 default.
+UPDATE categories SET name = '日常' WHERE category_title = 'daily' AND name = CONVERT(CAST(_utf8mb4'日常' AS BINARY) USING latin1);
+UPDATE categories SET name = '游戏' WHERE category_title = 'gaming' AND name = CONVERT(CAST(_utf8mb4'游戏' AS BINARY) USING latin1);
+UPDATE categories SET name = '直播' WHERE category_title = 'live' AND name = CONVERT(CAST(_utf8mb4'直播' AS BINARY) USING latin1);
 INSERT INTO categories (name, category_title) VALUES ('日常', 'daily'), ('游戏', 'gaming'), ('直播', 'live')
 ON DUPLICATE KEY UPDATE category_title=category_title;
 CREATE TABLE IF NOT EXISTS niuren_accounts (

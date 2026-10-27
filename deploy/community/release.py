@@ -127,10 +127,10 @@ def main():
         print('Starting independent community database and services.', flush=True)
         run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], timeout=300)
         for schema in ['bridge.sql', 'media.sql']:
-            run(compose + ['exec', '-T', 'mysql', 'sh', '-c', 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"'], input=(directory / schema).read_text())
+            run(compose + ['exec', '-T', 'mysql', 'sh', '-c', 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"'], input=(directory / schema).read_text())
         run(compose + ['exec', '-T', 'backend', 'node', 'niuren-bootstrap-admin.cjs'], input=json.dumps({'username': settings['COMMUNITY_ADMIN_USERNAME'], 'password': settings['COMMUNITY_ADMIN_PASSWORD']}))
         run(['python3', str(directory / 'install-site.py'), str(root), sha, origin])
-        request = urllib.request.Request(origin + '/api/health', headers={'Cache-Control': 'no-cache'})
+        request = urllib.request.Request(origin + '/api/health', headers={'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0'})
         with urllib.request.urlopen(request, timeout=20) as response:
             if response.status != 200:
                 raise RuntimeError('Community public health check failed')
@@ -139,7 +139,8 @@ def main():
         print('Creating the first database and uploads backup.', flush=True)
         run(['bash', str(directory / 'backup.sh')], timeout=300)
         run(compose + ['exec', '-T', 'backend', 'node', '-e', "require('fs').writeFileSync('/app/uploads/.community-ready','ready\\n',{mode:0o600})"])
-        public_status = json.load(urllib.request.urlopen('https://niu123.net/api/community/status', timeout=20))
+        status_request = urllib.request.Request('https://niu123.net/api/community/status', headers={'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0'})
+        public_status = json.load(urllib.request.urlopen(status_request, timeout=20))
         if not public_status.get('enabled'):
             raise RuntimeError('Main-site community entry did not open')
         report = root / 'runtime/community-release' / ('verified-' + sha + '.json')

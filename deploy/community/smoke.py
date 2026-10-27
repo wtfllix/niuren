@@ -17,7 +17,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 def request(url, method='GET', body=None, headers=None):
-    actual_headers = {'Cache-Control': 'no-cache', **(headers or {})}
+    actual_headers = {'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0', **(headers or {})}
     if isinstance(body, dict):
         body = json.dumps(body).encode()
         actual_headers['Content-Type'] = 'application/json'
