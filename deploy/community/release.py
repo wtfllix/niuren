@@ -38,6 +38,12 @@ def update_private(file, updates):
     os.chmod(temporary, 0o600)
     temporary.replace(file)
 
+def administrator_ids(value):
+    ids = {item.strip() for item in value.split(',') if item.strip()}
+    if len(ids) > 50 or any(not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', item) for item in ids):
+        raise ValueError('Invalid community administrator allowlist')
+    return ids
+
 def run(args, input=None, timeout=300):
     result = subprocess.run(args, input=input, capture_output=True, text=True, timeout=timeout)
     if result.returncode:
@@ -59,6 +65,7 @@ def main():
     community_file = directory / '.env.local'
     master = values(main_file)
     settings = values(community_file)
+    expected_admin_ids = administrator_ids(settings.get('COMMUNITY_ADMIN_MAIN_IDS', ''))
     if not main_file.exists() or master.get('AUTH_ENABLED') != 'true':
         raise ValueError('Main-site authentication must already be enabled')
     for configured in [master.get('COMMUNITY_URL'), settings.get('COMMUNITY_URL')]:
@@ -134,6 +141,15 @@ def main():
         run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], timeout=300)
         for schema in ['bridge.sql', 'media.sql', 'moderation.sql']:
             run(compose + ['exec', '-T', 'mysql', 'sh', '-c', 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"'], input=(directory / schema).read_text())
+        running_admin_ids = administrator_ids(run(compose + ['exec', '-T', 'backend', 'printenv', 'COMMUNITY_ADMIN_MAIN_IDS']))
+        if running_admin_ids != expected_admin_ids:
+            raise RuntimeError('Community administrator bindings were not loaded')
+        for main_id in expected_admin_ids:
+            query = "SELECT COUNT(*) FROM niuren_accounts a JOIN users u ON u.id=a.user_id WHERE a.main_id='" + main_id + "' AND u.is_active=1;"
+            mapped = run(compose + ['exec', '-T', 'mysql', 'sh', '-c', 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -N -B -u "$MYSQL_USER" "$MYSQL_DATABASE"'], input=query).strip()
+            if mapped != '1':
+                raise RuntimeError('Community administrator binding has no active mapped account')
+        print('Community administrator bindings verified: ' + str(len(expected_admin_ids)), flush=True)
         run(compose + ['exec', '-T', 'backend', 'node', 'niuren-bootstrap-admin.cjs'], input=json.dumps({'username': settings['COMMUNITY_ADMIN_USERNAME'], 'password': settings['COMMUNITY_ADMIN_PASSWORD']}))
         run(['python3', str(directory / 'install-site.py'), str(root), sha, origin])
         request = urllib.request.Request(origin + '/api/health', headers={'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0'})

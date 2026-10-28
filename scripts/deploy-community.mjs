@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { buildAdminSyncScript, readPrivateAdminIds } from './community-admin-config.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const [mode = 'release', origin = 'https://xns.niu123.net'] = process.argv.slice(2);
@@ -14,10 +15,37 @@ if (!/^\d+$/.test(port)) throw new Error('Invalid SSH port');
 const sha = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 if (!/^[a-f0-9]{7}$/.test(sha)) throw new Error('Invalid release SHA');
 const script = await fs.readFile(path.join(root, 'deploy/community/release.py'), 'utf8');
-const ssh = spawn('ssh', ['-F', '/dev/null', '-i', process.env.NIUREN_SSH_KEY || '/home/lx/.ssh/id_ed25519', '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-p', port, target,
-  'python3', '-', '/opt/niuren', sha, origin, mode], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
-ssh.stdin.end(script);
-ssh.stdout.on('data', chunk => process.stdout.write(chunk));
-ssh.stderr.on('data', chunk => process.stderr.write(chunk.toString().replaceAll(target, '[private-target]').replaceAll(target.split('@').at(-1), '[private-host]')));
-ssh.on('error', () => { console.error('Community SSH connection failed.'); process.exitCode = 1; });
-ssh.on('close', code => { process.exitCode = code ?? 1; });
+const adminIds = mode === 'release'
+  ? await readPrivateAdminIds(path.join(root, '.local/community/admin-access/community-admin.env'))
+  : null;
+const sshArgs = remoteArgs => [
+  '-F', '/dev/null',
+  '-i', process.env.NIUREN_SSH_KEY || '/home/lx/.ssh/id_ed25519',
+  '-o', 'IdentitiesOnly=yes',
+  '-o', 'BatchMode=yes',
+  '-p', port,
+  target,
+  ...remoteArgs
+];
+function runRemote(remoteArgs, input, label) {
+  return new Promise((resolve, reject) => {
+    const ssh = spawn('ssh', sshArgs(remoteArgs), { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+    ssh.stdin.end(input);
+    ssh.stdout.on('data', chunk => process.stdout.write(chunk));
+    ssh.stderr.on('data', chunk => process.stderr.write(chunk.toString().replaceAll(target, '[private-target]').replaceAll(target.split('@').at(-1), '[private-host]')));
+    ssh.on('error', () => reject(new Error(label + ' SSH connection failed')));
+    ssh.on('close', code => code === 0 ? resolve() : reject(new Error(label + ' failed')));
+  });
+}
+
+try {
+  if (adminIds) {
+    await runRemote(['python3', '-'], buildAdminSyncScript(adminIds, sha), 'Community administrator binding sync');
+  } else if (mode === 'release') {
+    console.log('Community administrator bindings: private allowlist absent; preserving server settings.');
+  }
+  await runRemote(['python3', '-', '/opt/niuren', sha, origin, mode], script, 'Community deployment');
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

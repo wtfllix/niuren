@@ -23,6 +23,8 @@ node scripts/deploy-community.mjs release https://xns.niu123.net
 
 生产前置条件：子域名 DNS 已指向主站、现有源站证书覆盖子域名、主站邮箱登录已启用。社区发布不会自动删除镜像、上传文件或数据卷；拉取镜像后空间不足会停止。主站 API 代理由日常发布脚本安装精确社区路由，独立社区虚拟主机复用已有证书，经 `nginx -t` 后 reload。
 
+社区管理权限的私有白名单保存在本机忽略文件 `.local/community/admin-access/community-admin.env`。`deploy-community.mjs release` 会先备份 VPS 原配置再同步白名单，并在后端启动后验证运行时清单和账号映射；文件不存在时保留服务器现有配置，不会从历史管理身份自动恢复已撤权账号。详见 [社区管理账号关联](COMMUNITY_ADMIN.md)。
+
 发布验收使用临时测试账号验证 SSO、重复登录身份一致、票据重放拒绝、图片上传/分段读取、待审内容隔离、后台审核与主站退出后社区会话失效；测试结束清理自己的账号与内容，不使用真实用户账号、不发送邮件。成功后才写入社区卷的 `.community-ready` 标记，主站状态接口验证该标记后显示入口。失败时入口保持隐藏，已有数据和镜像保留，更新失败可恢复上一社区标签。
 
 首版视频投稿默认关闭；普通图文提交强制进入待审核，草稿与待审帖子只向作者开放。可选阿里云图文机审默认关闭，开启后仅在文本和全部图片均无风险时自动发布，疑似风险及检测失败继续人工审核，配置与验收见 [社区图文机审](COMMUNITY_MODERATION.md)。生产管理员凭据保存在 VPS `deploy/community/.env.local` 的 `COMMUNITY_ADMIN_USERNAME` / `COMMUNITY_ADMIN_PASSWORD`，不进入镜像、源码包或发布输出。既有管理员不会因重复部署被重置。
