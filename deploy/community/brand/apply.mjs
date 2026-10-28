@@ -73,6 +73,8 @@ export async function applyBrand(source) {
   about = about.replace(/<template>[\s\S]*?<\/template>/, await readFile(path.join(here, 'about-template.html'), 'utf8'));
   about = about.replace("@/assets/imgs/小石榴.png", '@/assets/imgs/brand-logo.png');
   about = about.replace(/^const (liciUrl|xiaRouUrl|baiduUrl) = .*\n/gm, '');
+  about = about.replace("const ztmyoUrl = new URL('@/assets/imgs/ztmyo.png', import.meta.url).href", "const ztmyoUrl = new URL('@/assets/imgs/ztmyo.png', import.meta.url).href\nconst sourceAddress = new URL('/source.tar.gz', window.location.origin).href");
+  about = about.replace('</style>', `.source-address {\n  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;\n  font-size: 13px;\n  overflow-wrap: anywhere;\n  user-select: all;\n}\n</style>`);
   await writeFile(aboutFile, about);
   const logoStyles = JSON.parse(await readFile(path.join(here, 'logo-styles.json'), 'utf8'));
   for (const [file, css] of Object.entries(logoStyles)) await edit(front, file, [['</style>', '\n/* User-provided wordmark: preserve aspect ratio and its own transparent outline. */\n' + css + '\n</style>']]);

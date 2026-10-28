@@ -20,7 +20,9 @@ assert.equal(manifest.short_name, '小牛书');
 assert.equal(manifest.theme_color, '#344438');
 const html = await read(path.join(front, 'index.html'));
 assert(html.includes('<title>小牛书· 分享你的牛棚记忆</title>'));
-assert(html.includes('href="/source.tar.gz"'));
+assert(!html.includes('href="/source.tar.gz"'));
+assert(!html.includes('niuren-source-notice'));
+assert(!html.includes('社区源码 · XiaoShiLiu / ZTMYO · AGPL-3.0'));
 assert.equal((html.match(/name="viewport"/g) || []).length, 1);
 for (const icon of manifest.icons) {
   const meta = await sharp(path.join(front, 'public', icon.src)).metadata();
@@ -37,11 +39,13 @@ for (const dir of [front, back]) {
 }
 assert.equal((await json(path.join(front, 'package.json'))).scripts.build, 'vite build');
 const about = await read(path.join(front, 'src/components/modals/AboutModal.vue'));
-for (const required of ['关于小牛书', '本社区基于 XiaoShiLiu', 'https://github.com/ZTMYO/XiaoShiLiu', '@/assets/imgs/ztmyo.png', 'Copyright © 2026 ZTMYO', 'AGPL-3.0', '/source.tar.gz', '/LICENSE.txt']) assert(about.includes(required), required);
+for (const required of ['关于小牛书', '本社区基于 XiaoShiLiu', 'https://github.com/ZTMYO/XiaoShiLiu', '@/assets/imgs/ztmyo.png', 'Copyright © 2026 ZTMYO', 'AGPL-3.0', '当前运行版本对应源码', '{{ sourceAddress }}', '/LICENSE.txt']) assert(about.includes(required), required);
+assert(!about.includes('href="/source.tar.gz"'), 'About source address must remain plain text');
+assert(about.includes('class="source-address"'), 'About source address style missing');
 for (const obsolete of ['alcy.cc', 'aa1.cn', 'opendata', '不收集或存储用户的IP']) assert(!about.includes(obsolete), obsolete);
 const aboutTemplate = await read(path.join(root, 'deploy/community/brand/about-template.html'));
 for (const required of ['内容安全服务', '阿里云', '检测结果用于决定内容是否发布或转人工审核']) assert(aboutTemplate.includes(required), required);
-checks.push('author identity, about page, moderation disclosure, origin and corresponding source');
+checks.push('author identity, plain-text source address, moderation disclosure, origin and corresponding source');
 
 const configCode = await read(path.join(back, 'config/config.js'));
 function config(env = {}) {

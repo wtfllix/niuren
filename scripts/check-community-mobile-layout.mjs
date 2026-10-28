@@ -30,7 +30,7 @@ async function geometry(page) {
         overflowX: s.overflowX, overflowY: s.overflowY, contain: s.contain, minHeight: s.minHeight });
     }
     const buttons = [...floating.querySelectorAll('.btn-wrapper')].filter(e => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden');
-    return { floating: rect(floating), footer: footer ? rect(footer) : null, notice: rect(document.querySelector('.niuren-source-notice')),
+    return { floating: rect(floating), footer: footer ? rect(footer) : null,
       buttons: buttons.map(e => ({ id: e.id, ...rect(e) })), ancestors, scrollY, width: innerWidth, height: innerHeight,
       overflow: document.documentElement.scrollWidth > innerWidth, bottom: getComputedStyle(floating).bottom,
       standalone: matchMedia('(display-mode: standalone)').matches, icons: [...floating.querySelectorAll('use')].map(e => e.getAttribute('href') || e.getAttribute('xlink:href')) };
@@ -71,6 +71,7 @@ async function scenario(browser, engine, { name, device, viewport, safe, standal
   page.on('pageerror', error => report.pageErrors.push({ engine, name, message: error.message }));
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/explore`, { waitUntil: 'networkidle' });
   await page.locator('.floating-btn-sets').waitFor();
+  assert.equal(await page.locator('.niuren-source-notice').count(), 0, name + ': floating source notice must be absent');
   // Only the safe-area value is overridden: actual Vue components, scoped styles and ancestors are used.
   await page.addStyleTag({ content: `:root { --community-safe-area-bottom: ${safe}px; }` });
   const mobile = viewport.width <= 960;
@@ -82,7 +83,7 @@ async function scenario(browser, engine, { name, device, viewport, safe, standal
   });
   let baseline;
   if (captureBaseline) {
-    const old = await page.addStyleTag({ content: '.floating-btn-sets { bottom: 60px !important; } .niuren-source-notice { bottom: 4px !important; left: auto !important; right: 8px !important; max-width: none !important; }' });
+    const old = await page.addStyleTag({ content: '.floating-btn-sets { bottom: 60px !important; }' });
     baseline = await geometry(page);
     assert(baseline.floating.bottom > baseline.footer.top, 'Old 60px placement did not reproduce overlap');
     await page.screenshot({ path: path.join(out, `${engine}-${name}-before.png`) });
@@ -95,11 +96,7 @@ async function scenario(browser, engine, { name, device, viewport, safe, standal
   if (mobile) {
     assert(Math.abs(top.footer.height - (48 + safe)) < 1, name + ': nav height must include safe area exactly once');
     assert(Math.abs(top.footer.top - top.floating.bottom - 16) < 1, name + ': expected 16px visual gap');
-    assert(top.notice.bottom <= top.footer.top - 3, name + ': source notice overlaps nav');
   } else assert.equal(top.bottom, '60px', name + ': desktop position changed');
-  assert(top.notice.bottom <= viewport.height - safe, name + ': source notice overlaps Home Indicator');
-  assert(top.notice.left >= 0 && top.notice.right <= viewport.width, name + ': clipped attribution');
-  assert((await page.locator('.niuren-source-notice').innerText()).includes('XiaoShiLiu / ZTMYO · AGPL-3.0'));
   // Original filter, scroll shortcut and refresh interactions must still work.
   await page.locator('#button-1 .btn').click();
   await page.waitForFunction(() => document.querySelector('#button-1').classList.contains('active'));
@@ -140,7 +137,7 @@ async function scenario(browser, engine, { name, device, viewport, safe, standal
   assert(new URL(page.url()).pathname.startsWith('/explore'), name + ': refresh navigated away from explore');
   report.cases.push({ engine, name, viewport, safeAreaBottom: safe, standaloneSimulated: standalone,
     gap: mobile ? top.footer.top - top.floating.bottom : null, baselineOverlap: baseline ? baseline.floating.bottom - baseline.footer.top : null,
-    ancestors: top.ancestors, shortcutsVisible: scrolled.buttons.length, refreshEvents: 1, passed: true });
+    ancestors: top.ancestors, shortcutsVisible: scrolled.buttons.length, floatingSourceNoticeAbsent: true, refreshEvents: 1, passed: true });
   await context.close();
 }
 

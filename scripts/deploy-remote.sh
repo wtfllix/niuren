@@ -97,6 +97,7 @@ echo "[4/6] 同步部署文件并增量同步音乐"
 rsync -avh -e "$rsync_ssh" \
   "$root_dir/compose.yaml" "$deploy_target:$remote_dir/compose.yaml"
 rsync -avh -e "$rsync_ssh" \
+  --exclude='community/.env.local' \
   "$root_dir/deploy/" "$deploy_target:$remote_dir/deploy/"
 ssh "${ssh_options[@]}" "$deploy_target" install -d "$remote_dir/scripts/sql/event-stickers"
 rsync -avh -e "$rsync_ssh" \

@@ -66,7 +66,6 @@ try {
   await rename(path.join(frontend, 'src/main.js'), path.join(frontend, 'src/main-upstream.js'));
   await writeFile(path.join(frontend, 'src/main.js'), `import { bootstrapNiuren } from './niuren-bootstrap.js'\nbootstrapNiuren().then(() => import('./main-upstream.js')).catch(() => {\n  const message = document.createElement('p')\n  message.textContent = '社区登录未完成，请返回主站重试。'\n  document.getElementById('app').replaceChildren(message)\n})\n`);
   await cp(path.join(adapter, 'nginx.conf'), path.join(frontend, 'nginx.conf'));
-  await patch(path.join(frontend, 'index.html'), '</body>', '<a href="/source.tar.gz" class="niuren-source-notice">社区源码 · XiaoShiLiu / ZTMYO · AGPL-3.0</a>\n</body>');
   await applyBrand(source);
   await applyModeration(source);
   for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
