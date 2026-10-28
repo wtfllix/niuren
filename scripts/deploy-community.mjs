@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { buildAdminSyncScript, readPrivateAdminIds } from './community-admin-config.mjs';
+import { buildAdminSyncScript, buildFeatureSyncScript, readPrivateAdminIds, readPrivateFeatureSettings } from './community-private-config.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const [mode = 'release', origin = 'https://xns.niu123.net'] = process.argv.slice(2);
@@ -15,9 +15,11 @@ if (!/^\d+$/.test(port)) throw new Error('Invalid SSH port');
 const sha = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 if (!/^[a-f0-9]{7}$/.test(sha)) throw new Error('Invalid release SHA');
 const script = await fs.readFile(path.join(root, 'deploy/community/release.py'), 'utf8');
+const privateEnvironment = path.join(root, 'deploy/community/.env.local');
 const adminIds = mode === 'release'
   ? await readPrivateAdminIds(path.join(root, '.local/community/admin-access/community-admin.env'))
   : null;
+const featureSettings = mode === 'release' ? await readPrivateFeatureSettings(privateEnvironment) : null;
 const sshArgs = remoteArgs => [
   '-F', '/dev/null',
   '-i', process.env.NIUREN_SSH_KEY || '/home/lx/.ssh/id_ed25519',
@@ -43,6 +45,9 @@ try {
     await runRemote(['python3', '-'], buildAdminSyncScript(adminIds, sha), 'Community administrator binding sync');
   } else if (mode === 'release') {
     console.log('Community administrator bindings: private allowlist absent; preserving server settings.');
+  }
+  if (featureSettings && Object.keys(featureSettings).length) {
+    await runRemote(['python3', '-'], buildFeatureSyncScript(featureSettings, sha), 'Community feature setting sync');
   }
   await runRemote(['python3', '-', '/opt/niuren', sha, origin, mode], script, 'Community deployment');
 } catch (error) {

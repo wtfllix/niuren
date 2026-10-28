@@ -34,12 +34,13 @@
 ## 维护与验证
 
 - `deploy/community/admin-bridge.cjs`：授权、管理会话签发与逐请求复核；由既有 bridge 接入，先于上游路由捕获认证中间件。
-- `scripts/deploy-community.mjs`：`release` 前读取本地私有 `community-admin.env`，把白名单同步到 VPS 私有配置；同步前保留旧配置快照。文件不存在时保留服务器现有白名单，不从历史管理身份自动恢复权限。
+- `scripts/deploy-community.mjs`：`release` 前通过 `community-private-config.mjs` 读取本地私有 `community-admin.env`，把白名单同步到 VPS 私有配置；同步前保留旧配置快照。文件不存在时保留服务器现有白名单，不从历史管理身份自动恢复权限。
 - `deploy/community/release.py`：新容器启动后核对运行时白名单与私有配置一致，并确认每个主站 ID 仍映射到有效社区账号；任一项不符会停止发布。
 - `deploy/community/AdminSsoLogin.vue`、`bootstrap.js`：后台登录按钮与一次性管理回跳。
 - `scripts/prepare-community.mjs`：复制适配、注入桌面/手机入口、修正 API 令牌归属；不改上游密码登录接口或原备用账号。
 - `compose.yaml` / `compose.production.yaml`：只向社区后端透传私有清单，`.env.example` 留空。
 - `tests/community-admin-bridge.test.mjs`：默认拒绝、不可变 ID 匹配、客户端身份伪造、普通/已撤权/过期会话、跨站请求、事务回滚、紧急账号保留、token 长度及有效期。
+- `tests/community-private-config.test.mjs`：私有白名单校验、功能配置过滤和远程同步脚本边界。
 - `scripts/check-community-admin-ui.mjs`：本地隔离浏览器测试，覆盖令牌分离、未授权拒绝、SSO 回跳、桌面/手机只提交一次及失败不循环，不使用生产账号。
 
 授权账号先按指定邮箱只读核对。新增、恢复或撤销权限时，只修改本地私有 `community-admin.env` 的 `COMMUNITY_ADMIN_MAIN_IDS`，然后执行社区 `release`；不要把这些 ID 写进 `.env.example`、Git、前端变量、聊天记录或源码包。发布脚本会备份 VPS 原配置并验证新容器。不要只改前端按钮或把主站角色直接当作社区权限。

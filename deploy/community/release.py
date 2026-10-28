@@ -66,6 +66,11 @@ def main():
     master = values(main_file)
     settings = values(community_file)
     expected_admin_ids = administrator_ids(settings.get('COMMUNITY_ADMIN_MAIN_IDS', ''))
+    moderation_enabled = settings.get('COMMUNITY_MODERATION_ENABLED', 'false')
+    if moderation_enabled not in ['true', 'false']:
+        raise ValueError('Invalid community moderation setting')
+    if moderation_enabled == 'true' and (not settings.get('COMMUNITY_MODERATION_ACCESS_KEY_ID') or not settings.get('COMMUNITY_MODERATION_ACCESS_KEY_SECRET')):
+        raise ValueError('Community moderation credentials are incomplete')
     if not main_file.exists() or master.get('AUTH_ENABLED') != 'true':
         raise ValueError('Main-site authentication must already be enabled')
     for configured in [master.get('COMMUNITY_URL'), settings.get('COMMUNITY_URL')]:
@@ -150,6 +155,14 @@ def main():
             if mapped != '1':
                 raise RuntimeError('Community administrator binding has no active mapped account')
         print('Community administrator bindings verified: ' + str(len(expected_admin_ids)), flush=True)
+        runtime_moderation = run(compose + ['exec', '-T', 'backend', 'printenv', 'COMMUNITY_MODERATION_ENABLED']).strip()
+        if runtime_moderation != moderation_enabled:
+            raise RuntimeError('Community moderation setting was not loaded')
+        if moderation_enabled == 'true':
+            for name in ['COMMUNITY_MODERATION_ACCESS_KEY_ID', 'COMMUNITY_MODERATION_ACCESS_KEY_SECRET']:
+                if run(compose + ['exec', '-T', 'backend', 'printenv', name]).strip() != settings[name]:
+                    raise RuntimeError('Community moderation credentials were not loaded')
+        print('Community moderation runtime: ' + ('enabled' if moderation_enabled == 'true' else 'disabled'), flush=True)
         run(compose + ['exec', '-T', 'backend', 'node', 'niuren-bootstrap-admin.cjs'], input=json.dumps({'username': settings['COMMUNITY_ADMIN_USERNAME'], 'password': settings['COMMUNITY_ADMIN_PASSWORD']}))
         run(['python3', str(directory / 'install-site.py'), str(root), sha, origin])
         request = urllib.request.Request(origin + '/api/health', headers={'Cache-Control': 'no-cache', 'User-Agent': 'niuren-community-release/1.0'})

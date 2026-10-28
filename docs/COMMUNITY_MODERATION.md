@@ -45,6 +45,8 @@ GIF、检测到动画标记的 WebP/APNG、外部图片、未登记/缺失/已�
 
 按 `DEPLOYMENT.md` 和 `docs/COMMUNITY.md` 的正式流程发布，不跳过主站媒体门禁。准备脚本会将适配代码和说明打入对应源码包；社区发布脚本会对已有库执行幂等 `moderation.sql`，新库也通过 Compose 初始化。
 
+机审开关、服务名和专用凭据只保存在本机与 VPS 的忽略文件 `deploy/community/.env.local`，文件权限必须为 `0600` 或更严格。社区 `release` 只同步 `IP_LOCATION_*` 和 `COMMUNITY_MODERATION_*` 功能字段，不会同步数据库、SSO 或 OSS 等基础设施密钥；同步前保留 VPS 原配置，新容器启动后校验机审开关及凭据已加载。未在本地私有文件写入这些字段时，保留 VPS 当前配置。
+
 本地准备：`npm run community:prepare -- --archive /path/to/pinned-upstream.tar.gz`。本地逻辑回归：`npm test -- tests/community-moderation.test.mjs`。安装生成的社区前端依赖后可运行 `node scripts/check-community-moderation-ui.mjs`，覆盖机审状态、风险标签、失败重试提示与手机溢出。正式开启前还需使用已开通账号进行真实 API 与 MySQL 事务/租约验收，验证正常图文自动公开、任一图/文疑似风险保持私有、服务失败重试、编辑期间旧结果失效以及人工接管。没有开通账号时本地模拟测试不能替代真实调用验收。
 
 停用自动发布可设 `COMMUNITY_MODERATION_AUTO_PUBLISH=false`，完全停用机审可设 `COMMUNITY_MODERATION_ENABLED=false`，并重建后端。待审内容和机审历史保留，不执行批量公开或删除。
