@@ -6,10 +6,12 @@ import adminBridgeModule from '../deploy/community/admin-bridge.cjs';
 
 const code = readFileSync(new URL('../deploy/community/bridge.cjs', import.meta.url), 'utf8');
 const state = 'a'.repeat(64);
-function setup({ mapped = 7, active = true, replay = false, profileDone = false } = {}) {
+function setup({ mapped = 7, active = true, replay = false, profileDone = false, civilityVersion = 0 } = {}) {
   const execute = vi.fn(async (sql) => {
     if (sql.includes('LEFT JOIN niuren_profile_setup')) return [mapped ? [{ user_id: mapped, completed_at: profileDone ? '2026-10-27' : null }] : []];
     if (sql.includes('INSERT INTO niuren_profile_setup')) profileDone = true;
+    if (sql.includes('LEFT JOIN niuren_civility_ack')) return [mapped ? [{ user_id: mapped, version: civilityVersion || null, acknowledged_at: civilityVersion ? '2026-10-28' : null }] : []];
+    if (sql.includes('INSERT INTO niuren_civility_ack')) civilityVersion = 1;
     if (sql.includes('INSERT INTO niuren_tickets') && replay) throw new Error('duplicate JTI');
     if (sql.includes('SELECT user_id FROM niuren_accounts')) return [[{ user_id: mapped }]];
     if (sql.includes('INSERT INTO users')) return [{ insertId: 8 }];
@@ -107,6 +109,37 @@ describe('XiaoShiLiu adapter', () => {
   it.each(['GET', 'POST'])('reports a retryable failure when %s setup storage is unavailable', async method => {
     const s = setup(); const res = s.response(); s.execute.mockRejectedValueOnce(new Error('database unavailable'));
     await s.routes.get(`${method} /api/niuren/profile-setup`)({ user: { id: 7 } }, res);
+    expect(res.status).toHaveBeenCalledWith(503);
+  });
+  it('protects civility state and acknowledgement with the community session middleware', () => {
+    const s = setup();
+    for (const method of ['GET', 'POST']) expect(s.middleware.get(`${method} /api/niuren/civility`)).toEqual([s.auth.authenticateToken]);
+  });
+  it('requires acknowledgement and ignores client-supplied versions', async () => {
+    const s = setup(); const req = { user: { id: 7 }, body: { version: 0 } };
+    const initial = s.response();
+    await s.routes.get('GET /api/niuren/civility')(req, initial);
+    expect(initial.json).toHaveBeenCalledWith({ code: 200, data: {
+      currentVersion: 1, acknowledgedVersion: 0, acknowledgedAt: null, needsAck: true
+    } });
+    await s.routes.get('POST /api/niuren/civility')(req, s.response());
+    const write = s.execute.mock.calls.find(([sql]) => sql.includes('INSERT INTO niuren_civility_ack'));
+    expect(write[1]).toEqual([7, 1]);
+    const subsequent = s.response();
+    await s.routes.get('GET /api/niuren/civility')(req, subsequent);
+    expect(subsequent.json).toHaveBeenCalledWith({ code: 200, data: {
+      currentVersion: 1, acknowledgedVersion: 1, acknowledgedAt: '2026-10-28', needsAck: false
+    } });
+  });
+  it.each(['GET', 'POST'])('rejects %s civility requests without a mapped community account', async method => {
+    const s = setup({ mapped: null }); const res = s.response();
+    await s.routes.get(`${method} /api/niuren/civility`)({ user: { id: 9 }, body: { version: 99 } }, res);
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(s.execute.mock.calls.some(([sql]) => sql.includes('INSERT INTO niuren_civility_ack'))).toBe(false);
+  });
+  it.each(['GET', 'POST'])('reports a retryable failure when %s civility storage is unavailable', async method => {
+    const s = setup(); const res = s.response(); s.execute.mockRejectedValueOnce(new Error('database unavailable'));
+    await s.routes.get(`${method} /api/niuren/civility`)({ user: { id: 7 } }, res);
     expect(res.status).toHaveBeenCalledWith(503);
   });
   it('binds the callback to the initiating browser before any database writes', async () => {

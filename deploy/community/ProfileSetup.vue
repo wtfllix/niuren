@@ -93,7 +93,10 @@ async function finish(save) {
     if (!current()) return
     const completed = await request.post('/niuren/profile-setup')
     if (!completed.success) throw new Error(completed.message || '设置未保存，请重试。')
-    if (current()) close()
+    if (current()) {
+      close()
+      window.dispatchEvent(new Event('niuren-profile-setup-complete'))
+    }
   } catch (failure) {
     if (current()) error.value = failure.message || '暂时无法保存，请重试。'
   } finally { busy.value = false }

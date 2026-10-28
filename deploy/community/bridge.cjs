@@ -7,6 +7,7 @@ const ipLocation = require('./utils/ipLocation');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const stateCookie = 'niu_sso_state';
 const bootstrapCookie = 'niu_sso_bootstrap';
+const currentCivilityVersion = 1;
 
 function origin(value) {
   const url = new URL(value);
@@ -90,6 +91,10 @@ function mount(app) {
     const [rows] = await pool.execute('SELECT a.user_id, p.completed_at FROM niuren_accounts a LEFT JOIN niuren_profile_setup p ON p.user_id=a.user_id WHERE a.user_id=?', [userId]);
     return rows[0];
   };
+  const civilityState = async userId => {
+    const [rows] = await pool.execute('SELECT a.user_id, c.version, c.acknowledged_at FROM niuren_accounts a LEFT JOIN niuren_civility_ack c ON c.user_id=a.user_id WHERE a.user_id=?', [userId]);
+    return rows[0];
+  };
   app.get('/api/niuren/profile-setup', authenticateToken, async (req, res) => {
     try {
       const state = req.user && await profileState(req.user.id);
@@ -105,6 +110,28 @@ function mount(app) {
       await pool.execute('INSERT INTO niuren_profile_setup (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=user_id', [req.user.id]);
       return res.json({ code: 200, data: { needsSetup: false } });
     } catch { return res.status(503).json({ code: 503, message: '设置未保存，请重试。' }); }
+  });
+  app.get('/api/niuren/civility', authenticateToken, async (req, res) => {
+    try {
+      const state = req.user && await civilityState(req.user.id);
+      if (!state) return denied(res);
+      const acknowledgedVersion = Number(state.version) || 0;
+      return res.json({ code: 200, data: {
+        currentVersion: currentCivilityVersion,
+        acknowledgedVersion,
+        acknowledgedAt: state.acknowledged_at || null,
+        needsAck: acknowledgedVersion < currentCivilityVersion
+      } });
+    } catch { return res.status(503).json({ code: 503, message: '暂时无法读取文明须知状态，请稍后重试。' }); }
+  });
+  app.post('/api/niuren/civility', authenticateToken, async (req, res) => {
+    try {
+      const state = req.user && await civilityState(req.user.id);
+      if (!state) return denied(res);
+      // The current policy version is server-owned; clients cannot skip an updated notice.
+      await pool.execute('INSERT INTO niuren_civility_ack (user_id, version) VALUES (?, ?) ON DUPLICATE KEY UPDATE version=VALUES(version), acknowledged_at=CURRENT_TIMESTAMP', [req.user.id, currentCivilityVersion]);
+      return res.json({ code: 200, data: { currentVersion: currentCivilityVersion, acknowledgedVersion: currentCivilityVersion, needsAck: false } });
+    } catch { return res.status(503).json({ code: 503, message: '文明须知确认未保存，请重试。' }); }
   });
   app.use('/api/upload/video', (req, res, next) => {
     if (process.env.COMMUNITY_VIDEO_ENABLED !== 'true') return res.status(403).json({ code: 403, message: '视频投稿暂未开放，请先发布图文。' });

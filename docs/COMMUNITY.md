@@ -29,6 +29,8 @@ node scripts/deploy-community.mjs release https://xns.niu123.net
 
 首版视频投稿默认关闭；普通图文提交强制进入待审核，草稿与待审帖子只向作者开放。可选阿里云图文机审默认关闭，开启后仅在文本和全部图片均无风险时自动发布，疑似风险及检测失败继续人工审核，配置与验收见 [社区图文机审](COMMUNITY_MODERATION.md)。生产管理员凭据保存在 VPS `deploy/community/.env.local` 的 `COMMUNITY_ADMIN_USERNAME` / `COMMUNITY_ADMIN_PASSWORD`，不进入镜像、源码包或发布输出。既有管理员不会因重复部署被重置。
 
+社区文明须知入口与首次确认规则见 [牛棚文明须知](COMMUNITY_CIVILITY.md)。完整正文位于 `/civility`，发布笔记页和“更多”菜单提供入口；确认状态按账号及须知版本保存。
+
 更新已有社区前先备份当前数据库和上传卷。主站入口是否显示由私有 `COMMUNITY_ENTRY_VISIBLE` 控制，默认 `false`；部署验证服务可用后仍保持隐藏，只有明确设为 `true` 才开放导航入口。管理员授权不等于开放社区入口。
 
 上游固定为 [ZTMYO/XiaoShiLiu](https://github.com/ZTMYO/XiaoShiLiu) 的 `2a499ffe55ffa5a40bb102c14681fa96199300df`。构建脚本校验下载包 SHA-256，在 `.local/community/source/` 生成适配后的源码，原仓库不混入主站源码或依赖。社区前端保留原作者与许可证，并提供 `/source.tar.gz` 下载该版本的社区源码及适配代码。

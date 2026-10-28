@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { applyBrand } from '../deploy/community/brand/apply.mjs';
 import { applyModeration } from '../deploy/community/apply-moderation.mjs';
+import { applyCivility } from '../deploy/community/apply-civility.mjs';
 import { fileURLToPath } from 'node:url';
 
 const commit = '2a499ffe55ffa5a40bb102c14681fa96199300df';
@@ -68,6 +69,7 @@ try {
   await cp(path.join(adapter, 'nginx.conf'), path.join(frontend, 'nginx.conf'));
   await applyBrand(source);
   await applyModeration(source);
+  await applyCivility(source);
   for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
   await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
   const integration = path.join(source, 'niuren-integration');
@@ -80,8 +82,10 @@ try {
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });
   await cp(path.join(adapter, 'ip-location.cjs'), path.join(integration, 'ip-location.cjs'));
   for (const name of ['apply-moderation.mjs', 'moderation.cjs', 'moderation-client.cjs', 'moderation-runtime.cjs', 'moderation.sql', 'ModerationStatus.vue']) await cp(path.join(adapter, name), path.join(integration, name));
+  for (const name of ['apply-civility.mjs', 'CivilityNotice.vue', 'CivilitySetup.vue', 'civility-content.js']) await cp(path.join(adapter, name), path.join(integration, name));
   await cp(path.join(root, 'docs/COMMUNITY_MEDIA.md'), path.join(integration, 'COMMUNITY_MEDIA.md'));
   await cp(path.join(root, 'docs/COMMUNITY_MODERATION.md'), path.join(integration, 'COMMUNITY_MODERATION.md'));
+  await cp(path.join(root, 'docs/COMMUNITY_CIVILITY.md'), path.join(integration, 'COMMUNITY_CIVILITY.md'));
   const integrationNotes = [
     'XiaoShiLiu: https://github.com/ZTMYO/XiaoShiLiu',
     `Upstream commit: ${commit}`,
@@ -98,6 +102,7 @@ try {
     'Set COMMUNITY_MEDIA_DIR=/app/uploads and COMMUNITY_MEDIA_WRITE_STORAGE=local. Mount persistent /app/uploads.',
     'Stable file URLs, inventory, verified OSS migration and backups are documented in niuren-integration/COMMUNITY_MEDIA.md.',
     'Optional machine review is disabled by default; configure COMMUNITY_MODERATION_* only after reading niuren-integration/COMMUNITY_MODERATION.md.',
+    'The versioned civility notice and first-entry acknowledgement are documented in niuren-integration/COMMUNITY_CIVILITY.md.',
     'Frontend proxies the backend at backend:3001. The main website implements /api/community/authorize and /api/community/session; see adapter code for the protocol.',
     'Use HTTPS and keep callback access logs disabled. Create an administrator explicitly; no default account is installed.',
     '',

@@ -132,6 +132,17 @@ try {
         status, _, setup = request(origin + '/api/niuren/profile-setup', headers={'Authorization': 'Bearer ' + second_token})
         if status != 200 or json.loads(setup)['data']['needsSetup']:
             raise RuntimeError('Profile prompt repeated in another session')
+        stage = 'civility notice acknowledgement'
+        if request(origin + '/api/niuren/civility')[0] != 401:
+            raise RuntimeError('Civility notice is not protected')
+        status, _, civility = request(origin + '/api/niuren/civility', headers=auth)
+        if status != 200 or not json.loads(civility)['data']['needsAck']:
+            raise RuntimeError('New community account is missing the civility prompt')
+        if request(origin + '/api/niuren/civility', method='POST', body={}, headers=auth)[0] != 200:
+            raise RuntimeError('Civility acknowledgement failed')
+        status, _, civility = request(origin + '/api/niuren/civility', headers={'Authorization': 'Bearer ' + second_token})
+        if status != 200 or json.loads(civility)['data']['needsAck']:
+            raise RuntimeError('Civility acknowledgement did not persist across sessions')
         stage = 'post submission and moderation'
         status, _, categories = request(origin + '/api/categories')
         category = json.loads(categories)['data'][0]['id']
