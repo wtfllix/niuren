@@ -15,6 +15,7 @@ services:
       - ../../.local/community/source/express-project/scripts/init-database.sql:/docker-entrypoint-initdb.d/001-upstream.sql:ro
       - ./bridge.sql:/docker-entrypoint-initdb.d/002-niuren.sql:ro
       - ./media.sql:/docker-entrypoint-initdb.d/003-media.sql:ro
+      - ./moderation.sql:/docker-entrypoint-initdb.d/004-moderation.sql:ro
     healthcheck:
       test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SELECT 1"']
       interval: 10s
@@ -60,7 +61,18 @@ services:
       EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-小牛书 · 三千牛棚社区}
       IP_LOCATION_ENABLED: ${IP_LOCATION_ENABLED:-false}
       IP_LOCATION_API: ${IP_LOCATION_API:-}
+      IP_LOCATION_TIMEOUT: ${IP_LOCATION_TIMEOUT:-2000}
       SENSITIVE_WORD_CHECK_ENABLED: ${SENSITIVE_WORD_CHECK_ENABLED:-true}
+      COMMUNITY_MODERATION_ENABLED: ${COMMUNITY_MODERATION_ENABLED:-false}
+      COMMUNITY_MODERATION_AUTO_PUBLISH: ${COMMUNITY_MODERATION_AUTO_PUBLISH:-true}
+      COMMUNITY_MODERATION_REGION: ${COMMUNITY_MODERATION_REGION:-cn-hongkong}
+      COMMUNITY_MODERATION_ENDPOINT: ${COMMUNITY_MODERATION_ENDPOINT:-green-cip.cn-hongkong.aliyuncs.com}
+      COMMUNITY_MODERATION_TEXT_SERVICE: ${COMMUNITY_MODERATION_TEXT_SERVICE:-ugc_moderation_byllm_global}
+      COMMUNITY_MODERATION_IMAGE_SERVICE: ${COMMUNITY_MODERATION_IMAGE_SERVICE:-postImageCheckByVL_global}
+      COMMUNITY_MODERATION_ACCESS_KEY_ID: ${COMMUNITY_MODERATION_ACCESS_KEY_ID:-}
+      COMMUNITY_MODERATION_ACCESS_KEY_SECRET: ${COMMUNITY_MODERATION_ACCESS_KEY_SECRET:-}
+      COMMUNITY_MODERATION_SECURITY_TOKEN: ${COMMUNITY_MODERATION_SECURITY_TOKEN:-}
+      COMMUNITY_MODERATION_POLICY_VERSION: ${COMMUNITY_MODERATION_POLICY_VERSION:-1}
       TRUST_PROXY: "false"
       TZ: Asia/Shanghai
     volumes:

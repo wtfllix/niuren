@@ -19,7 +19,7 @@
 - 迁移与验证：`deploy/postgres/034-voice-codes-and-sessions.sql`；`tests/voice/service.test.ts`、`routes.test.ts`、`cookies.test.ts`；`scripts/check-voice-ui.mjs`、`start-voice-preview.mjs`、`start-voice-test-db.mjs`；`tsconfig.voice.json`。
 - 文档：本目录 AUDIT/V1/SMOKE_TEST/DELIVERY。
 
-更新：`lib/kook/client.ts` 的 Invite API、`permissions.ts` 的被动连接/讲话常量、`websocket.ts` 健康状态；旧 repository 复用共享锁；`components/site-navigation.tsx`、`manage-nav.tsx`；`.env.example`、`.dockerignore`、Dockerfile、compose.yaml、package.json、tsconfig.json、tsconfig.kook.json、systemd 示例、README 与 docs/code-map.md。共享 KOOK/Voice 相对导入改为 `.ts`，独立编译使用 TS rewriteRelativeImportExtensions 输出 `.js`，同时兼容 Next Turbopack。Next 自动生成 next-env.d.ts 随构建更新。工作区其余既有变更不属于本轮网站语音实现。
+历史更新：`lib/kook/client.ts` 的 Invite API、`permissions.ts` 的被动连接/讲话常量、`websocket.ts` 健康状态；`components/site-navigation.tsx`、`manage-nav.tsx`；`.env.example`、`.dockerignore`、Dockerfile、compose.yaml、package.json、tsconfig.json、systemd 示例、README 与 docs/code-map.md。共享 KOOK/Voice 相对导入改为 `.ts`，独立编译使用 TS rewriteRelativeImportExtensions 输出 `.js`，同时兼容 Next Turbopack。旧 Card Worker、旧房间服务、`tsconfig.kook.json`、`tests/kook/*` 及相关脚本和文档已于 2026-10-28 退役，不再部署。
 
 ## 3. 数据库 migration
 

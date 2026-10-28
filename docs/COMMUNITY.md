@@ -25,7 +25,7 @@ node scripts/deploy-community.mjs release https://xns.niu123.net
 
 发布验收使用临时测试账号验证 SSO、重复登录身份一致、票据重放拒绝、图片上传/分段读取、待审内容隔离、后台审核与主站退出后社区会话失效；测试结束清理自己的账号与内容，不使用真实用户账号、不发送邮件。成功后才写入社区卷的 `.community-ready` 标记，主站状态接口验证该标记后显示入口。失败时入口保持隐藏，已有数据和镜像保留，更新失败可恢复上一社区标签。
 
-首版视频投稿默认关闭；普通图文提交强制进入待审核，草稿与待审帖子只向作者开放。生产管理员凭据保存在 VPS `deploy/community/.env.local` 的 `COMMUNITY_ADMIN_USERNAME` / `COMMUNITY_ADMIN_PASSWORD`，不进入镜像、源码包或发布输出。既有管理员不会因重复部署被重置。
+首版视频投稿默认关闭；普通图文提交强制进入待审核，草稿与待审帖子只向作者开放。可选阿里云图文机审默认关闭，开启后仅在文本和全部图片均无风险时自动发布，疑似风险及检测失败继续人工审核，配置与验收见 [社区图文机审](COMMUNITY_MODERATION.md)。生产管理员凭据保存在 VPS `deploy/community/.env.local` 的 `COMMUNITY_ADMIN_USERNAME` / `COMMUNITY_ADMIN_PASSWORD`，不进入镜像、源码包或发布输出。既有管理员不会因重复部署被重置。
 
 更新已有社区前先备份当前数据库和上传卷。主站入口是否显示由私有 `COMMUNITY_ENTRY_VISIBLE` 控制，默认 `false`；部署验证服务可用后仍保持隐藏，只有明确设为 `true` 才开放导航入口。管理员授权不等于开放社区入口。
 

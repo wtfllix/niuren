@@ -39,7 +39,9 @@ assert.equal((await json(path.join(front, 'package.json'))).scripts.build, 'vite
 const about = await read(path.join(front, 'src/components/modals/AboutModal.vue'));
 for (const required of ['关于小牛书', '本社区基于 XiaoShiLiu', 'https://github.com/ZTMYO/XiaoShiLiu', '@/assets/imgs/ztmyo.png', 'Copyright © 2026 ZTMYO', 'AGPL-3.0', '/source.tar.gz', '/LICENSE.txt']) assert(about.includes(required), required);
 for (const obsolete of ['alcy.cc', 'aa1.cn', 'opendata', '不收集或存储用户的IP']) assert(!about.includes(obsolete), obsolete);
-checks.push('author identity, about page, origin and corresponding source');
+const aboutTemplate = await read(path.join(root, 'deploy/community/brand/about-template.html'));
+for (const required of ['内容安全服务', '阿里云', '检测结果用于决定内容是否发布或转人工审核']) assert(aboutTemplate.includes(required), required);
+checks.push('author identity, about page, moderation disclosure, origin and corresponding source');
 
 const configCode = await read(path.join(back, 'config/config.js'));
 function config(env = {}) {
@@ -60,7 +62,11 @@ assert.equal(config({ EMAIL_ENABLED: 'true' }).email.enabled, true);
 assert.equal(config({ SENSITIVE_WORD_CHECK_ENABLED: 'false' }).sensitiveWordCheck.enabled, false);
 let requests = 0;
 const ipModule = { exports: {} };
-vm.runInNewContext(await read(path.join(back, 'utils/ipLocation.js')), { module: ipModule, console, require: name => name === 'axios' ? { get: () => { requests++; throw new Error('Unexpected external request'); } } : defaults });
+vm.runInNewContext(await read(path.join(back, 'utils/ipLocation.js')), { module: ipModule, require: name => {
+  assert.equal(name, '../niuren-ip-location.cjs');
+  const client = require(path.join(back, 'niuren-ip-location.cjs'));
+  return { createIpLocation: () => client.createIpLocation({ env: {}, fetchImpl: async () => { requests++; throw new Error('Unexpected external request'); } }) };
+} });
 assert.equal(await ipModule.exports.getIPLocation('8.8.8.8'), ''); assert.equal(requests, 0);
 checks.push('local storage defaults, optional email, IP opt-in and moderation retained');
 
@@ -117,7 +123,8 @@ async function scan(dir) {
       }
       for (const [index, line] of value.split('\n').entries()) {
         if (!/小石榴|XiaoShiLiu|ZTMYO|alcy\.cc|aa1\.cn|xinyew|opendata\.baidu/.test(line)) continue;
-        const category = /@author|@github|@license|Copyright|copyright|原作者|XiaoShiLiu|ZTMYO/.test(line) ? 'B' : file.endsWith('/emoji-picker/stickers.json') || /^\s*(\/\/|\*|<!--)|(?:^|\s)\/\/.*小石榴|COMMENT.*小石榴/.test(line) ? 'C' : 'A';
+        const category = /@author|@github|@license|Copyright|copyright|原作者|XiaoShiLiu|ZTMYO/.test(line) ? 'B'
+          : file.endsWith('/emoji-picker/stickers.json') || /^\s*(\/\/|\*|<!--)|(?:^|\s)\/\/.*小石榴|COMMENT.*小石榴|IP_LOCATION_PROVIDER_ENDPOINT/.test(line) ? 'C' : 'A';
         residuals.push({ category, file: path.relative(source, file), line: index + 1, text: line.trim() });
         assert.notEqual(category, 'A', `Visible old brand remains: ${file}:${index + 1}`);
       }

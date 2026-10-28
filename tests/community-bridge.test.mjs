@@ -23,11 +23,13 @@ function setup({ mapped = 7, active = true, replay = false, profileDone = false 
   const original = { ...auth };
   const claims = { sub: 'account', sid: 'session', state, jti: 'unique-ticket', exp: Math.floor(Date.now() / 1000) + 60 };
   const verify = vi.fn(() => claims);
+  const ipLocation = { updateUserLocation: vi.fn(async () => false) };
   const bridgeModule = { exports: {} };
   vm.runInNewContext(code, {
     require: name => {
       if (name === 'node:crypto') return { ...createCrypto() };
       if (name === './niuren-admin-bridge.cjs') return adminBridgeModule;
+      if (name === './utils/ipLocation') return ipLocation;
       if (name === 'jsonwebtoken') return { verify, sign: () => 'community-token' };
       if (name === './config/config') return { pool: { execute, getConnection: async () => client }, jwt: { secret: 'local-jwt' } };
       if (name === './middleware/auth') return auth;
@@ -46,13 +48,37 @@ function setup({ mapped = 7, active = true, replay = false, profileDone = false 
     for (const key of ['status', 'json', 'send', 'cookie', 'clearCookie', 'redirect', 'set']) res[key] = vi.fn(() => res);
     return res;
   };
-  return { bridge: bridgeModule.exports, routes, middleware, execute, client, response, fetch, auth, original, claims, verify };
+  return { bridge: bridgeModule.exports, routes, middleware, execute, client, response, fetch, auth, original, claims, verify, ipLocation };
 }
 import * as crypto from 'node:crypto';
 function createCrypto() { return crypto; }
 const callbackRequest = () => ({ query: { ticket: 'signed-ticket' }, headers: { cookie: `niu_sso_state=${state}` } });
 
 describe('XiaoShiLiu adapter', () => {
+  it('updates SSO location after committing and releasing the authentication transaction', async () => {
+    const s = setup(); const req = { ...callbackRequest(), ip: '223.5.5.5' };
+    s.ipLocation.updateUserLocation.mockImplementation(async (_pool, userId, request) => {
+      expect(s.client.commit).toHaveBeenCalledOnce(); expect(s.client.release).toHaveBeenCalledOnce();
+      expect(userId).toBe(7); expect(request).toBe(req); return true;
+    });
+    const res = s.response(); await s.routes.get('GET /api/niuren/callback')(req, res);
+    expect(s.ipLocation.updateUserLocation).toHaveBeenCalledOnce(); expect(s.client.release).toHaveBeenCalledOnce();
+    expect(res.redirect).toHaveBeenCalledWith(303, '/?niuren=1');
+  });
+  it('preserves a committed SSO login when optional IP lookup or update fails', async () => {
+    const s = setup(); s.ipLocation.updateUserLocation.mockRejectedValue(new Error('optional lookup unavailable'));
+    const res = s.response(); await s.routes.get('GET /api/niuren/callback')(callbackRequest(), res);
+    expect(res.redirect).toHaveBeenCalledWith(303, '/?niuren=1'); expect(s.client.rollback).not.toHaveBeenCalled();
+  });
+  it('does not query visitor IP location for a replayed login', async () => {
+    const s = setup({ replay: true }); await s.routes.get('GET /api/niuren/callback')(callbackRequest(), s.response());
+    expect(s.ipLocation.updateUserLocation).not.toHaveBeenCalled();
+  });
+  it('does not accept an IP location supplied through ordinary profile edits', () => {
+    const s = setup(); const req = { method: 'PUT', path: '/7', body: { nickname: 'nickname', location: '伪造属地' } };
+    const next = vi.fn(); s.routes.get('USE /api/users')(req, s.response(), next);
+    expect(req.body).toEqual({ nickname: 'nickname' }); expect(next).toHaveBeenCalledOnce();
+  });
   it('protects setup state and completion with the community session middleware', () => {
     const s = setup();
     for (const method of ['GET', 'POST']) expect(s.middleware.get(`${method} /api/niuren/profile-setup`)).toEqual([s.auth.authenticateToken]);

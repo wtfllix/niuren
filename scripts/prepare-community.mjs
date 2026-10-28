@@ -4,6 +4,7 @@ import { access, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { applyBrand } from '../deploy/community/brand/apply.mjs';
+import { applyModeration } from '../deploy/community/apply-moderation.mjs';
 import { fileURLToPath } from 'node:url';
 
 const commit = '2a499ffe55ffa5a40bb102c14681fa96199300df';
@@ -41,6 +42,7 @@ try {
   await cp(path.join(adapter, 'bridge.cjs'), path.join(backend, 'niuren-bridge.cjs'));
   await cp(path.join(adapter, 'admin-bridge.cjs'), path.join(backend, 'niuren-admin-bridge.cjs'));
   await cp(path.join(adapter, 'media.cjs'), path.join(backend, 'niuren-media.cjs'));
+  await cp(path.join(adapter, 'ip-location.cjs'), path.join(backend, 'niuren-ip-location.cjs'));
   await cp(path.join(adapter, 'media-cli.cjs'), path.join(backend, 'niuren-media-cli.cjs'));
   await cp(path.join(adapter, 'bootstrap-admin.cjs'), path.join(backend, 'niuren-bootstrap-admin.cjs'));
   await cp(path.join(adapter, 'media-cleanup.cjs'), path.join(backend, 'utils/fileCleanup.js'));
@@ -64,9 +66,10 @@ try {
   await rename(path.join(frontend, 'src/main.js'), path.join(frontend, 'src/main-upstream.js'));
   await writeFile(path.join(frontend, 'src/main.js'), `import { bootstrapNiuren } from './niuren-bootstrap.js'\nbootstrapNiuren().then(() => import('./main-upstream.js')).catch(() => {\n  const message = document.createElement('p')\n  message.textContent = '社区登录未完成，请返回主站重试。'\n  document.getElementById('app').replaceChildren(message)\n})\n`);
   await cp(path.join(adapter, 'nginx.conf'), path.join(frontend, 'nginx.conf'));
-  await patch(path.join(frontend, 'index.html'), '</body>', '<a href="/source.tar.gz" style="position:fixed;bottom:4px;right:8px;z-index:9999;font-size:11px;color:#777">社区源码 · XiaoShiLiu / ZTMYO · AGPL-3.0</a>\n</body>');
+  await patch(path.join(frontend, 'index.html'), '</body>', '<a href="/source.tar.gz" class="niuren-source-notice">社区源码 · XiaoShiLiu / ZTMYO · AGPL-3.0</a>\n</body>');
   await applyBrand(source);
-  for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql']) await cp(path.join(adapter, name), path.join(source, name));
+  await applyModeration(source);
+  for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
   await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
   const integration = path.join(source, 'niuren-integration');
   await mkdir(integration);
@@ -76,8 +79,33 @@ try {
   }
   await cp(new URL(import.meta.url), path.join(source, 'niuren-integration/prepare-community.mjs'));
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });
+  await cp(path.join(adapter, 'ip-location.cjs'), path.join(integration, 'ip-location.cjs'));
+  for (const name of ['apply-moderation.mjs', 'moderation.cjs', 'moderation-client.cjs', 'moderation-runtime.cjs', 'moderation.sql', 'ModerationStatus.vue']) await cp(path.join(adapter, name), path.join(integration, name));
   await cp(path.join(root, 'docs/COMMUNITY_MEDIA.md'), path.join(integration, 'COMMUNITY_MEDIA.md'));
-  await writeFile(path.join(source, 'NIUREN-INTEGRATION.md'), `XiaoShiLiu: https://github.com/ZTMYO/XiaoShiLiu\nUpstream commit: ${commit}\nUpstream archive SHA-256: ${checksum}\nAdapter: niuren-integration/ (AGPL-3.0-or-later)\n\nBuild the adapted source from this directory:\n\ndocker build -f backend.Dockerfile -t community-backend .\ndocker build -f frontend.Dockerfile -t community-frontend .\n\nRuntime: MySQL 8, initialize express-project/scripts/init-database.sql then bridge.sql and media.sql. Backend environment: DB_HOST, DB_NAME=xiaoshiliu, DB_USER, DB_PASSWORD, JWT_SECRET (32+ characters), COMMUNITY_SSO_SECRET (different 32+ character secret), NIUREN_SITE_URL, COMMUNITY_URL, CORS_ORIGIN, API_BASE_URL, LOCAL_BASE_URL. Set COMMUNITY_MEDIA_DIR=/app/uploads and COMMUNITY_MEDIA_WRITE_STORAGE=local. Mount persistent /app/uploads. Stable file URLs, inventory, verified OSS migration and backups are documented in niuren-integration/COMMUNITY_MEDIA.md. Frontend proxies the backend at backend:3001. The main website implements /api/community/authorize and /api/community/session; see adapter code for the protocol. Use HTTPS and keep callback access logs disabled. Create an administrator explicitly; no default account is installed.\n\nThe main website is an independent authentication service. No credentials or main website source are included. This archive is generated before installing dependencies, building dist, or adding runtime configuration.\n`);
+  await cp(path.join(root, 'docs/COMMUNITY_MODERATION.md'), path.join(integration, 'COMMUNITY_MODERATION.md'));
+  const integrationNotes = [
+    'XiaoShiLiu: https://github.com/ZTMYO/XiaoShiLiu',
+    `Upstream commit: ${commit}`,
+    `Upstream archive SHA-256: ${checksum}`,
+    'Adapter: niuren-integration/ (AGPL-3.0-or-later)',
+    '',
+    'Build the adapted source from this directory:',
+    '',
+    'docker build -f backend.Dockerfile -t community-backend .',
+    'docker build -f frontend.Dockerfile -t community-frontend .',
+    '',
+    'Runtime: MySQL 8; initialize express-project/scripts/init-database.sql, then bridge.sql, media.sql and moderation.sql.',
+    'Backend environment: DB_HOST, DB_NAME=xiaoshiliu, DB_USER, DB_PASSWORD, JWT_SECRET (32+ characters), COMMUNITY_SSO_SECRET (different 32+ character secret), NIUREN_SITE_URL, COMMUNITY_URL, CORS_ORIGIN, API_BASE_URL, LOCAL_BASE_URL.',
+    'Set COMMUNITY_MEDIA_DIR=/app/uploads and COMMUNITY_MEDIA_WRITE_STORAGE=local. Mount persistent /app/uploads.',
+    'Stable file URLs, inventory, verified OSS migration and backups are documented in niuren-integration/COMMUNITY_MEDIA.md.',
+    'Optional machine review is disabled by default; configure COMMUNITY_MODERATION_* only after reading niuren-integration/COMMUNITY_MODERATION.md.',
+    'Frontend proxies the backend at backend:3001. The main website implements /api/community/authorize and /api/community/session; see adapter code for the protocol.',
+    'Use HTTPS and keep callback access logs disabled. Create an administrator explicitly; no default account is installed.',
+    '',
+    'The main website is an independent authentication service. No credentials or main website source are included.',
+    'This archive is generated before installing dependencies, building dist, or adding runtime configuration.'
+  ];
+  await writeFile(path.join(source, 'NIUREN-INTEGRATION.md'), integrationNotes.join('\n') + '\n');
   // This is the exact adapted community source used for the image, without runtime secrets.
   const sourceArchive = path.join(scratch, 'community-source.tar.gz');
   execFileSync('tar', ['-czf', sourceArchive, '-C', source, '.']);

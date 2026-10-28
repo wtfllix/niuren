@@ -109,9 +109,10 @@ try {
         if status != 200 or not json.loads(setup)['data']['needsSetup']:
             raise RuntimeError('New community account is missing its profile prompt')
         stage = 'local image upload'
-        image = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=')
+        # GIFs deliberately stay manual: pending-content isolation is deterministic even with machine review enabled.
+        image = base64.b64decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')
         boundary = 'community-smoke-' + secrets.token_hex(12)
-        multipart = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="verification.png"\r\nContent-Type: image/png\r\n\r\n').encode() + image + ('\r\n--' + boundary + '--\r\n').encode()
+        multipart = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="verification.gif"\r\nContent-Type: image/gif\r\n\r\n').encode() + image + ('\r\n--' + boundary + '--\r\n').encode()
         status, _, uploaded = request(origin + '/api/upload/single', method='POST', body=multipart, headers={**auth, 'Content-Type': 'multipart/form-data; boundary=' + boundary})
         if status != 200:
             raise RuntimeError('Image upload failed')
@@ -169,7 +170,7 @@ const mainId=MAIN_ID, mediaKey=MEDIA_KEY;
 (async()=>{try {
 const [accounts]=await pool.execute('SELECT user_id FROM niuren_accounts WHERE main_id=?',[mainId]);
 if(accounts.length){const id=accounts[0].user_id; const [posts]=await pool.execute('SELECT id FROM posts WHERE user_id=?',[id]);for(const post of posts)await pool.execute('DELETE FROM audit WHERE type=3 AND target_id=?',[post.id]);await pool.execute('DELETE FROM niuren_sessions WHERE main_id=?',[mainId]);await pool.execute('DELETE FROM niuren_accounts WHERE main_id=?',[mainId]);await pool.execute('DELETE FROM users WHERE id=?',[id]);}
-if(mediaKey && /^(images|videos)\/[a-f0-9-]+\.png$/.test(mediaKey)){await pool.execute('DELETE FROM niuren_media WHERE media_key=?',[mediaKey]);await fs.unlink(path.join('/app/uploads',mediaKey)).catch(()=>{});}
+if(mediaKey && /^(images|videos)\/[a-f0-9-]+\.(?:gif|jpe?g|png|webp)$/.test(mediaKey)){await pool.execute('DELETE FROM niuren_media WHERE media_key=?',[mediaKey]);await fs.unlink(path.join('/app/uploads',mediaKey)).catch(()=>{});}
 }finally{await pool.end();}})().catch(()=>process.exitCode=1);
 '''.replace('MAIN_ID', json.dumps(fixture['userId'])).replace('MEDIA_KEY', json.dumps(media_key))
             run(community + ['exec', '-T', 'backend', 'node', '-'], cleanup)

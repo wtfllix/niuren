@@ -132,7 +132,7 @@ def main():
     try:
         print('Starting independent community database and services.', flush=True)
         run(compose + ['up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], timeout=300)
-        for schema in ['bridge.sql', 'media.sql']:
+        for schema in ['bridge.sql', 'media.sql', 'moderation.sql']:
             run(compose + ['exec', '-T', 'mysql', 'sh', '-c', 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"'], input=(directory / schema).read_text())
         run(compose + ['exec', '-T', 'backend', 'node', 'niuren-bootstrap-admin.cjs'], input=json.dumps({'username': settings['COMMUNITY_ADMIN_USERNAME'], 'password': settings['COMMUNITY_ADMIN_PASSWORD']}))
         run(['python3', str(directory / 'install-site.py'), str(root), sha, origin])

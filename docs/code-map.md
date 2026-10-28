@@ -22,9 +22,11 @@
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
 | 牛棚社区跳转 / 主站账号登录桥接 | `app/community/page.tsx` | `components/community-login.tsx` 复用主站邮箱登录；`components/site-navigation.tsx` 读取 `/api/community/status`，在社区部署验收就绪后显示入口；`app/api/community/{authorize,session,status}/route.ts`、`lib/community-sso.ts`；`deploy/nginx/community-locations.conf` 与 installer；独立构建 `scripts/prepare-community.mjs`、发布镜像 `.github/workflows/ci.yml`、运行配置 `deploy/community/compose.production.yaml`，说明 `docs/COMMUNITY.md` |
 | 社区本地媒体与 OSS 迁移 | 社区 `/api/files/:kind/:filename` | `deploy/community/media.cjs` 接管上传与读取；MySQL `media.sql`、CLI `media-cli.cjs`、下线保留 `media-cleanup.cjs`、一致性备份 `backup.sh`；说明 `docs/COMMUNITY_MEDIA.md`；独立于主站音视频清单 |
+| 社区图文机审与自动发布 | 社区投稿与后台“笔记审核” | `deploy/community/apply-moderation.mjs` 经准备脚本注入投稿事务、统一人工/机审发布、后台状态；`moderation.cjs` 持久化任务/版本校验/租约重试，`moderation-client.cjs` 阿里云国际站 RPC，`moderation.sql` 建表；`ModerationStatus.vue`；默认关闭，配置说明 `docs/COMMUNITY_MODERATION.md`，回归 `tests/community-moderation.test.mjs` |
 | 社区首次进入完善资料 | 社区根组件 `App.vue` | `deploy/community/ProfileSetup.vue` 由 `scripts/prepare-community.mjs` 注入 Vue 根组件；复用社区上传、个人资料接口；`bridge.cjs` 的 `/api/niuren/profile-setup` 与 `bridge.sql` 的完成记录保存跳过/已设置状态；浏览器验收 `scripts/check-community-profile-ui.mjs` |
 | 主站账号关联社区管理权限 | 社区 `/admin/login` 与 `/api/niuren/admin-session` | `deploy/community/admin-bridge.cjs` 经 `bridge.cjs` 接入，私有 `COMMUNITY_ADMIN_MAIN_IDS` 仅授权不可变主站 ID；`AdminSsoLogin.vue`、`bootstrap.js` 与准备脚本处理管理回跳及令牌归属；说明 `docs/COMMUNITY_ADMIN.md`，测试 `tests/community-admin-bridge.test.mjs`、`scripts/check-community-admin-ui.mjs` |
 | 小牛书品牌与资源适配 | 生成的社区 Vue/Express 源码 | `deploy/community/brand/apply.mjs`、`copy-map.json`、模板与 `assets/` 经 `scripts/prepare-community.mjs` 应用；素材工具 `scripts/build-community-brand-assets.mjs`；检查 `scripts/check-community-brand{,-ui}.mjs`；审计与交付 `docs/COMMUNITY_BRAND_V1{_AUDIT,}.md` |
+| 社区移动端刷新悬浮控件 / 底部导航 / 源码署名安全区 | 社区 `FloatingBtn.vue`、`LayoutFooter.vue` 与 `index.html` | `deploy/community/brand/apply.mjs` 注入组件样式，`brand/mobile-layout.css` 统一导航高度、安全区和源码链接定位，`scripts/prepare-community.mjs` 保留作者链接；回归 `scripts/check-community-mobile-layout.mjs`，范围与设备验证限制 `docs/COMMUNITY_MOBILE_LAYOUT.md` |
 | 牛棚语音、号码分享入口 | `app/kook/page.tsx`, `app/kook/[code]/page.tsx` | `components/voice-room.tsx`; `app/voice/voice.css`; `lib/voice/*` |
 | 牛棚语音管理 | `app/manage/voice/page.tsx` | `components/voice-manager.tsx`; `app/manage/voice/voice-manager.css`; `/api/manage/voice` |
 | 直播助手使用指南 | `app/account/live-checkin-guide/page.tsx` | 渲染 `docs/LIVE_CHECKIN_USER_GUIDE.md`；样式 `app/account/live-checkin-guide/guide.css`；`script.user.js/route.ts` 提供当前油猴脚本下载 |
@@ -82,13 +84,10 @@
 - 补发通知 `/api/account/point-notifications` GET/POST -> `lib/point-notification-server.ts`，仅本人未读查询/幂等已读；迁移 `038-interaction-rewards.sql` 创建提交凭据和通知表，接入 Compose/发布脚本，仅建结构、不发积分。039 扩展便利贴凭据来源并允许无活动目标；Nginx 规则随 companion-store snippet 安装。
 - 互动设计/实现记录 `docs/companions/INTERACTION_POINTS_DESIGN.md`；独立历史补发工具 `scripts/sql/interaction-points/`（00 结构、20 只读预览、30 显式补发、40 核对、50 准备通知），均不接入自动发放。SQL 主体已在隔离 PostgreSQL 测试，不代表生产执行；`tests/interaction-rewards*.test.ts`、`scripts/check-interaction-points-ui.mjs` 覆盖奖励、通知和反馈。
 
-### Legacy KOOK private voice rooms (archived implementation)
+### Retired KOOK private voice rooms
 
-- 上一轮 Card 实现保留用于回归与旧记录；`lib/kook/worker.ts` -> `events.ts` / `cards.ts` 不再是 V1 运行入口。`kook:start` 已指向网站 Voice Worker；旧、新 Worker 共享 Gateway 单实例锁。
-- KOOK HTTP/config/permission/logging：`lib/kook/client.ts`、`config.ts`、`permissions.ts`、`actions.ts`、`logger.ts`。
-- 房间与持久化：`lib/kook/voice-rooms/service.ts`、`repository.ts`、`types.ts`；复用 `lib/database-pool.ts`，网站 `lib/database.ts` 保持 server-only facade。
-- 数据库：`deploy/postgres/033-kook-private-voice-rooms.sql`。运行：`tsconfig.kook.json`、`npm run kook:build` / `kook:start`；自动测试：`tests/kook/*`。
-- 配置/初始化/权限/实机验收/边界：`docs/kook/PRIVATE_VOICE_ROOMS.md`；开发前状态：`docs/kook/IMPLEMENTATION_AUDIT.md`。
+- 旧 Card Worker、房间服务、独立构建/测试入口及对应文档已移除，不再参与部署。当前 Voice Worker 仅复用 `lib/kook/client.ts`、`websocket.ts`、`logger.ts` 和 `permissions.ts`。
+- `deploy/postgres/033-kook-private-voice-rooms.sql` 仅保留为历史数据库变更记录，不属于当前 Compose 初始化或发布迁移入口。
 
 ### Account, authentication, and profile
 

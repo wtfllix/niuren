@@ -3,6 +3,7 @@
 const { randomBytes, createHash, timingSafeEqual } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const { pool, jwt: jwtConfig } = require('./config/config');
+const ipLocation = require('./utils/ipLocation');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const stateCookie = 'niu_sso_state';
 const bootstrapCookie = 'niu_sso_bootstrap';
@@ -153,6 +154,10 @@ function mount(app) {
       await client.execute('INSERT INTO user_sessions (user_id, token, expires_at) VALUES (?, ?, ?)', [userId, token, new Date(expires)]);
       await client.execute('INSERT INTO niuren_sessions (token_hash, main_id, session_id) VALUES (?, ?, ?)', [hash(token), claims.sub, claims.sid]);
       await client.commit();
+      // Resolve optional location after releasing authentication locks/connections.
+      client.release();
+      client = null;
+      try { await ipLocation.updateUserLocation(pool, userId, req); } catch { /* Location never blocks login. */ }
       res.clearCookie(stateCookie, cookieOptions);
       res.cookie(bootstrapCookie, token, { ...cookieOptions, maxAge: 60000 });
       return res.redirect(303, '/?niuren=1');
@@ -173,6 +178,7 @@ function mount(app) {
     return res.status(403).json({ code: 403, message: '账号登录和安全设置请前往主站。' });
   });
   app.use('/api/users', (req, res, next) => {
+    if (req.method === 'PUT' && /^\/[^/]+\/?$/.test(req.path) && req.body) delete req.body.location;
     if ((req.method === 'PUT' && /^\/[^/]+\/password\/?$/.test(req.path)) || (req.method === 'DELETE' && /^\/[^/]+\/?$/.test(req.path))) {
       return res.status(403).json({ code: 403, message: '账号安全设置请前往主站。' });
     }

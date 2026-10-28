@@ -45,6 +45,28 @@ export async function applyBrand(source) {
   await edit(front, '.env.example', [['VITE_APP_TITLE=小石榴图文社区', 'VITE_APP_TITLE=三千牛棚社区']]);
   await edit(front, 'src/App.vue', [["'#ff2442'", "'#344438'"], ["'#b31f35'", "'#1e2821'"], ['rgba(254, 40, 67, 0.3)', 'rgba(52, 68, 56, 0.3)']]);
   await edit(front, 'src/assets/css/theme.css', [['#ff2442', '#344438'], ['#b31f35', '#1e2821'], ['rgba(254, 40, 67, 0.3)', 'rgba(52, 68, 56, 0.3)'], ['--bg-color-primary: #fff;', '--bg-color-primary: #f8f3e8;'], ['--bg-color-secondary: #f7f7f7;', '--bg-color-secondary: #eee9de;'], ['--text-color-primary: #333;', '--text-color-primary: #283128;']]);
+  await cp(path.join(here, 'mobile-layout.css'), path.join(front, 'src/assets/css/niuren-mobile-layout.css'));
+  await edit(front, 'src/assets/css/index.css', [["@import './theme.css';", "@import './theme.css';\n@import './niuren-mobile-layout.css';"]]);
+  await edit(front, 'src/views/layout/components/LayoutFooter.vue', [
+    ['    height: 48px;', '    height: var(--community-bottom-nav-height);\n    box-sizing: content-box;'],
+    ['    padding-bottom: constant(safe-area-inset-bottom);\n    padding-bottom: env(safe-area-inset-bottom);', '    padding-bottom: var(--community-safe-area-bottom);']
+  ]);
+  // CSS only: preserve the refresh, image-only filter, scroll actions and original SVGs.
+  await edit(front, 'src/views/explore/components/FloatingBtn.vue', [['</style>', `@media (max-width: 960px) {
+    .floating-btn-sets {
+        bottom: calc(var(--community-bottom-nav-height) + var(--community-safe-area-bottom) + 16px);
+        right: max(12px, env(safe-area-inset-right, 0px));
+    }
+
+    .tooltip {
+        box-sizing: border-box;
+        width: max-content;
+        max-width: calc(100vw - max(12px, env(safe-area-inset-left, 0px)) - max(12px, env(safe-area-inset-right, 0px)) - 50px);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+</style>`]]);
   // Keep the existing modal structure, animation, author portrait and CSS.
   const aboutFile = path.join(front, 'src/components/modals/AboutModal.vue');
   let about = await readFile(aboutFile, 'utf8');
@@ -73,7 +95,7 @@ export async function applyBrand(source) {
   if (!demo) throw new Error('Sample profile fixture anchor changed');
   await writeFile(path.join(front, profile), profileText.replace(demo[0], `const ${demo[1]} = ${demo[0].includes('ref(') ? 'ref([])' : '[]'}`));
   await edit(back, 'config/config.js', [["process.env.IMAGE_UPLOAD_STRATEGY || 'imagehost'", "process.env.IMAGE_UPLOAD_STRATEGY || 'local'"], ["process.env.IMAGEHOST_API_URL || 'https://api.xinyew.cn/api/360tc'", "process.env.IMAGEHOST_API_URL || ''"], ["process.env.EMAIL_FROM_NAME || '小石榴校园图文社区'", "process.env.EMAIL_FROM_NAME || '小牛书 · 三千牛棚社区'"], ["api: process.env.IP_LOCATION_API || 'https://opendata.baidu.com/api.php',", "enabled: process.env.IP_LOCATION_ENABLED === 'true',\n    api: process.env.IP_LOCATION_API || '',"], ["enabled: process.env.SENSITIVE_WORD_CHECK_ENABLED === 'true'", "enabled: process.env.SENSITIVE_WORD_CHECK_ENABLED !== 'false'"]]);
-  await edit(back, 'utils/ipLocation.js', [['async function getIPLocation(ip) {', "async function getIPLocation(ip) {\n  if (!config.ipLocation.enabled || !config.ipLocation.api) return ''; // No third-party request unless explicitly configured."]]);
+  await writeFile(path.join(back, 'utils/ipLocation.js'), "// SPDX-License-Identifier: AGPL-3.0-or-later\n// Community adapter: optional Baidu lookup with trusted proxy IPs and bounded timeouts.\nmodule.exports = require('../niuren-ip-location.cjs').createIpLocation();\n");
   await edit(back, '.env.example', [['IMAGE_UPLOAD_STRATEGY=imagehost', 'IMAGE_UPLOAD_STRATEGY=local'], ['IMAGEHOST_API_URL=https://api.xinyew.cn/api/360tc', 'IMAGEHOST_API_URL='], ['EMAIL_FROM_NAME=小石榴校园图文社区', 'EMAIL_FROM_NAME=小牛书 · 三千牛棚社区'], ['IP_LOCATION_API=https://opendata.baidu.com/api.php', 'IP_LOCATION_ENABLED=false\nIP_LOCATION_API='], ['SENSITIVE_WORD_CHECK_ENABLED=false', 'SENSITIVE_WORD_CHECK_ENABLED=true']]);
   await edit(back, 'routes/auth.js', [['小石榴号', '牛崽ID']]);
   await edit(back, 'scripts/local-sensitive-word-check.js', [['小石榴号', '牛崽ID']]);
