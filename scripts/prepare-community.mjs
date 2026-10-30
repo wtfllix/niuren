@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { applyBrand } from '../deploy/community/brand/apply.mjs';
 import { applyModeration } from '../deploy/community/apply-moderation.mjs';
+import { applyBots } from '../deploy/community/apply-bots.mjs';
+import { applyPublication } from '../deploy/community/apply-publication.mjs';
 import { applyCivility } from '../deploy/community/apply-civility.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -70,6 +72,8 @@ try {
   await applyBrand(source);
   await applyModeration(source);
   await applyCivility(source);
+  await applyPublication(source);
+  await applyBots(source);
   for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
   await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
   const integration = path.join(source, 'niuren-integration');
@@ -79,12 +83,17 @@ try {
     await cp(path.join(adapter, name), path.join(integration, name));
   }
   await cp(new URL(import.meta.url), path.join(source, 'niuren-integration/prepare-community.mjs'));
+  for (const name of ['apply-publication.mjs', 'publication.cjs', 'publication-runtime.cjs', 'comment-review.cjs', 'publication-start.cjs', 'migrate.cjs', 'migrations']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
+  for (const name of ['apply-bots.mjs','bots.cjs','bots-runtime.cjs','bot-authority.cjs','bot-ingress.cjs','bot-ingress-runtime.cjs','bots-ui']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });
   await cp(path.join(adapter, 'ip-location.cjs'), path.join(integration, 'ip-location.cjs'));
   for (const name of ['apply-moderation.mjs', 'moderation.cjs', 'moderation-client.cjs', 'moderation-runtime.cjs', 'moderation.sql', 'ModerationStatus.vue']) await cp(path.join(adapter, name), path.join(integration, name));
   for (const name of ['apply-civility.mjs', 'CivilityNotice.vue', 'CivilitySetup.vue', 'civility-content.js']) await cp(path.join(adapter, name), path.join(integration, name));
   await cp(path.join(root, 'docs/COMMUNITY_MEDIA.md'), path.join(integration, 'COMMUNITY_MEDIA.md'));
   await cp(path.join(root, 'docs/COMMUNITY_MODERATION.md'), path.join(integration, 'COMMUNITY_MODERATION.md'));
+  await cp(path.join(root, 'docs/COMMUNITY_V1A.md'), path.join(integration, 'COMMUNITY_V1A.md'));
+  await cp(path.join(root, 'docs/COMMUNITY_V1C.md'), path.join(integration, 'COMMUNITY_V1C.md'));
+  await cp(path.join(root, 'docs/COMMUNITY_V1B.md'), path.join(integration, 'COMMUNITY_V1B.md'));
   await cp(path.join(root, 'docs/COMMUNITY_CIVILITY.md'), path.join(integration, 'COMMUNITY_CIVILITY.md'));
   const integrationNotes = [
     'XiaoShiLiu: https://github.com/ZTMYO/XiaoShiLiu',
@@ -97,11 +106,12 @@ try {
     'docker build -f backend.Dockerfile -t community-backend .',
     'docker build -f frontend.Dockerfile -t community-frontend .',
     '',
-    'Runtime: MySQL 8; initialize express-project/scripts/init-database.sql, then bridge.sql, media.sql and moderation.sql.',
+    'Runtime: MySQL 8; initialize express-project/scripts/init-database.sql, then bridge.sql, media.sql and moderation.sql; run node niuren-migrate.cjs before starting the backend.',
     'Backend environment: DB_HOST, DB_NAME=xiaoshiliu, DB_USER, DB_PASSWORD, JWT_SECRET (32+ characters), COMMUNITY_SSO_SECRET (different 32+ character secret), NIUREN_SITE_URL, COMMUNITY_URL, CORS_ORIGIN, API_BASE_URL, LOCAL_BASE_URL.',
     'Set COMMUNITY_MEDIA_DIR=/app/uploads and COMMUNITY_MEDIA_WRITE_STORAGE=local. Mount persistent /app/uploads.',
     'Stable file URLs, inventory, verified OSS migration and backups are documented in niuren-integration/COMMUNITY_MEDIA.md.',
     'Optional machine review is disabled by default; configure COMMUNITY_MODERATION_* only after reading niuren-integration/COMMUNITY_MODERATION.md.',
+    'Optional bot drafts use the restricted /api/internal/bot-content API. Read niuren-integration/COMMUNITY_V1C.md for n8n credentials, media upload and idempotency.',
     'The versioned civility notice and first-entry acknowledgement are documented in niuren-integration/COMMUNITY_CIVILITY.md.',
     'Frontend proxies the backend at backend:3001. The main website implements /api/community/authorize and /api/community/session; see adapter code for the protocol.',
     'Use HTTPS and keep callback access logs disabled. Create an administrator explicitly; no default account is installed.',

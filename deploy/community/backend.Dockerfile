@@ -7,4 +7,4 @@ COPY doc/ /doc/
 RUN mkdir -p uploads && chown -R node:node /app
 USER node
 EXPOSE 3001
-CMD ["node", "app.js"]
+CMD ["node", "niuren-publication-start.cjs"]

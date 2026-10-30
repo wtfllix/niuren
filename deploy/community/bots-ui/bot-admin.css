@@ -1,0 +1,33 @@
+/* Reuse AdminLayout tokens; scoped to the bot feature. */
+.bot-admin { color:var(--text-color-primary); }
+.bot-admin .bot-toolbar,.bot-admin .bot-actions { display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 20px; }
+.bot-admin .bot-secret { padding:12px;border:1px solid var(--primary-color);border-radius:8px;overflow-wrap:anywhere;background:var(--bg-color-secondary); }
+.bot-admin .bot-panel { padding:24px;margin:20px 0;background:var(--bg-color-primary);border:1px solid var(--border-color-primary);border-radius:12px; }
+.bot-admin .bot-form { display:grid;gap:18px;max-width:860px; }
+.bot-admin .bot-compact-form { display:flex;flex-wrap:wrap;align-items:end;gap:16px; }
+.bot-admin .bot-compact-form label { min-width:180px; }
+.bot-admin .bot-subpanel { display:grid;gap:16px;padding:18px;border:1px solid var(--border-color-primary);border-radius:10px;background:var(--bg-color-secondary); }
+.bot-admin .bot-inline-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px; }
+.bot-admin label { display:grid;gap:8px;font-size:14px; }
+.bot-admin input:not([type=checkbox]),.bot-admin textarea { width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border-color-primary);border-radius:8px;background:var(--bg-color-secondary);color:var(--text-color-primary);font:inherit; }
+.bot-admin textarea { min-height:140px;resize:vertical; }
+.bot-admin .bot-button { display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border-color-primary);border-radius:8px;padding:9px 16px;background:var(--bg-color-primary);color:var(--text-color-primary);cursor:pointer;font:inherit; }
+.bot-admin .bot-button.primary { background:var(--primary-color);color:white;border-color:var(--primary-color); }
+.bot-admin .bot-button:disabled { opacity:.45;cursor:not-allowed; }
+.bot-admin .bot-muted { color:var(--text-color-secondary);font-size:13px;line-height:1.7; }
+.bot-admin .bot-error { padding:12px;border:1px solid var(--border-color-primary);border-radius:8px;color:var(--danger-color,#c74343);overflow-wrap:anywhere; }
+.bot-admin .bot-checkbox { display:flex;gap:10px;align-items:center; }
+.bot-admin .bot-media { display:flex;gap:12px;flex-wrap:wrap; }
+.bot-admin .bot-media img { width:100px;height:100px;object-fit:cover;border-radius:8px; }
+.bot-admin .bot-diff { display:grid;grid-template-columns:1fr 1fr;gap:16px; }
+.bot-admin pre { padding:16px;background:var(--bg-color-secondary);white-space:pre-wrap;word-break:break-word;font:13px/1.7 monospace;max-height:360px;overflow:auto; }
+.bot-admin .bot-preview { line-height:1.8;overflow-wrap:anywhere; }
+.bot-admin .bot-preview img { max-width:100%;max-height:320px;object-fit:contain; }
+.bot-admin .bot-status { color:var(--primary-color);font-weight:600; }
+.bot-admin .bot-log { overflow:auto; }
+.bot-admin table { border-collapse:collapse;width:100%;font-size:14px; }
+.bot-admin td,.bot-admin th { padding:12px;border-bottom:1px solid var(--border-color-primary);text-align:left; }
+.bot-nav-group { border-top:1px solid var(--border-color-primary);margin-top:8px;padding-top:8px; }
+.bot-nav-group h3 { font-size:12px;color:var(--text-color-secondary);padding:0 20px;font-weight:500; }
+.sidebar.collapsed:not(.expanded) .bot-nav-group h3 { font-size:0;min-height:4px;margin:0; }
+@media(max-width:700px) { .bot-admin .bot-panel { padding:16px; } .bot-admin .bot-diff,.bot-admin .bot-inline-fields { grid-template-columns:1fr; } }

@@ -46,6 +46,24 @@ server {{
     ssl_certificate_key {private_key};
     client_max_body_size 100m;
     add_header Referrer-Policy no-referrer always;
+    location = /api/internal/bot-content {{
+        client_max_body_size 128k;
+        limit_req zone=niuren_per_ip burst=20 nodelay;
+        proxy_pass http://127.0.0.1:{port};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_cache off;
+    }}
+    location = /api/internal/bot-media {{
+        client_max_body_size 10m;
+        limit_req zone=niuren_per_ip burst=20 nodelay;
+        proxy_pass http://127.0.0.1:{port};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_cache off;
+    }}
     location ^~ /api/niuren/ {{
         access_log off;
         proxy_pass http://127.0.0.1:{port};

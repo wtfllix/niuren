@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { canonicalJSON } = require('./publication.cjs');
 const { randomUUID } = require('node:crypto');
 const { configuration, createClient, hash } = require('./moderation-client.cjs');
 
@@ -42,7 +43,7 @@ function textParts(snap) {
   return parts;
 }
 
-function createModeration({ pool, env = process.env, client, mentions, notifications } = {}) {
+function createModeration({ pool, env = process.env, client, mentions, notifications, recordEvent = async () => {}, beforePublish = async () => {} } = {}) {
   const config = configuration(env);
   const api = client || (config.enabled ? createClient(config) : null);
 
@@ -68,49 +69,62 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
       [postId, randomUUID(), snap.contentHash, config.policyHash, 'pending']);
   }
 
+  async function supersede(db, postId) {
+    if (config.enabled) await db.execute("UPDATE niuren_moderation_jobs SET state='superseded', lease_token=NULL WHERE post_id=? AND state<>'superseded'", [postId]);
+  }
   async function cancel(postId) {
-    if (!config.enabled) return;
-    await transaction(async db => {
+    return transaction(async db => {
       await db.execute('SELECT id FROM posts WHERE id=? FOR UPDATE', [postId]);
-      await db.execute("UPDATE niuren_moderation_jobs SET state='superseded', lease_token=NULL WHERE post_id=? AND state<>'superseded'", [postId]);
+      await supersede(db, postId);
     });
   }
 
-  async function publish(db, snap, adminId = null) {
+  async function publish(db, snap, adminId = null, actor = null) {
     // Caller holds the post lock. A second reviewer/worker cannot publish twice.
     if (Number(snap.post.status) !== 2) return false;
     const postId = String(snap.post.id);
+    await beforePublish(db,snap,actor);
     await db.execute('UPDATE posts SET status=0 WHERE id=? AND status=2', [postId]);
     const [[pending]] = await db.execute('SELECT id FROM audit WHERE type=3 AND target_id=? AND status=0 LIMIT 1', [postId]);
     if (!pending) await db.execute('INSERT INTO audit (type,target_id,status,source) VALUES (3,?,0,1)', [postId]);
     await db.execute('UPDATE audit SET status=1,audit_time=NOW(),admin_id=?,remark=? WHERE type=3 AND target_id=? AND status=0',
       [adminId, adminId === null ? '阿里云图文机审通过，自动发布' : '管理员审核通过', postId]);
+    const retainedMentionIds = [];
     if (mentions && notifications && mentions.hasMentions(snap.post.content || '')) {
       const ids = new Set(mentions.extractMentionedUsers(snap.post.content).map(u => u.userId));
       for (const id of ids) {
         const [[user]] = await db.execute('SELECT id FROM users WHERE user_id=?', [id]);
         if (!user || String(user.id) === String(snap.post.user_id)) continue;
+        retainedMentionIds.push(user.id);
         const [[exists]] = await db.execute('SELECT id FROM notifications WHERE type=8 AND target_id=? AND sender_id=? AND user_id=? LIMIT 1', [postId, snap.post.user_id, user.id]);
         if (!exists) await notifications.insertNotification(db, notifications.createNotificationData({
           userId: user.id, senderId: snap.post.user_id, type: notifications.TYPES.MENTION, targetId: postId
         }));
       }
     }
+    if (mentions && notifications) {
+      // Editing away a mention removes its notification only when that revision is published.
+      await db.execute('DELETE FROM notifications WHERE type=8 AND target_id=? AND sender_id=?' +
+        (retainedMentionIds.length ? ' AND user_id NOT IN (' + retainedMentionIds.map(() => '?').join(',') + ')' : ''),
+        [postId, snap.post.user_id, ...retainedMentionIds]);
+    }
+    await recordEvent(db, postId, { kind: adminId === null ? 'moderation' : 'admin', id: adminId === null ? 'machine' : String(adminId) }, 'publish');
     return true;
   }
 
+  async function approveInTransaction(db, postId, adminId, actor = null) {
+    const snap = await snapshot(db, postId, env, true);
+    if (!snap) return { code: 404, message: '笔记不存在' };
+    if (Number(snap.post.status) !== 2) return { code: 409, message: '笔记已不在待审核状态，请刷新列表' };
+    // When disabled on an older schema, ordinary manual approval still works.
+    if (config.enabled) await db.execute("UPDATE niuren_moderation_jobs SET state='superseded',lease_token=NULL WHERE post_id=? AND state<>'superseded'", [postId]);
+    await publish(db, snap, adminId, actor);
+    if (config.enabled) await db.execute('INSERT INTO niuren_moderation_jobs (post_id,revision,content_hash,policy_hash,state,result) VALUES (?,?,?,?,?,?)',
+      [postId, randomUUID(), snap.contentHash, config.policyHash, 'human_approved', JSON.stringify({ reason: 'human_approved' })]);
+    return { code: 200, message: '审核通过成功' };
+  }
   async function approve(postId, adminId) {
-    return transaction(async db => {
-      const snap = await snapshot(db, postId, env, true);
-      if (!snap) return { code: 404, message: '笔记不存在' };
-      if (Number(snap.post.status) !== 2) return { code: 409, message: '笔记已不在待审核状态，请刷新列表' };
-      // When disabled on an older schema, ordinary manual approval still works.
-      if (config.enabled) await db.execute("UPDATE niuren_moderation_jobs SET state='superseded',lease_token=NULL WHERE post_id=? AND state<>'superseded'", [postId]);
-      await publish(db, snap, adminId);
-      if (config.enabled) await db.execute('INSERT INTO niuren_moderation_jobs (post_id,revision,content_hash,policy_hash,state,result) VALUES (?,?,?,?,?,?)',
-        [postId, randomUUID(), snap.contentHash, config.policyHash, 'human_approved', JSON.stringify({ reason: 'human_approved' })]);
-      return { code: 200, message: '审核通过成功' };
-    });
+    return transaction(db => approveInTransaction(db, postId, adminId));
   }
 
   async function claim() {
@@ -141,7 +155,7 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     if (media.content_type === 'image/png' && data.includes(Buffer.from('acTL'))) throw new Error('unsupported_image');
   }
 
-  async function inspect(snap, job) {
+  async function inspect(snap, job, persist = true) {
     if (Number(snap.post.type) !== 1) return { reason: 'unsupported_video', checks: [] };
     // Inline media not represented by post_images cannot be silently skipped.
     if (/<(?:img|video|audio|iframe|svg)\b|!\[[^\]]*\]\(/i.test(snap.post.content || '')) return { reason: 'unsupported_inline_media', checks: [] };
@@ -161,8 +175,8 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
       catch { return { reason: 'provider_unavailable', checks, retry: true }; }
       checks.push({ key: item.key, ...check });
       // Persist progress; retry completed checks neither loses results nor repeats billable requests.
-      const [saved] = await pool.execute("UPDATE niuren_moderation_jobs SET result=? WHERE id=? AND state='processing' AND lease_token=?",
-        [JSON.stringify({ checks }), job.id, job.lease_token]);
+      const [saved] = persist ? await pool.execute("UPDATE niuren_moderation_jobs SET result=? WHERE id=? AND state='processing' AND lease_token=?",
+        [JSON.stringify({ checks }), job.id, job.lease_token]) : [{ affectedRows:1 }];
       if (!saved.affectedRows) return { reason: 'superseded', checks };
       if (check.riskLevel !== 'none') return { reason: 'risk_detected', checks };
     }
@@ -218,7 +232,33 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     const [[job]] = await db.execute('SELECT state,content_hash FROM niuren_moderation_jobs WHERE post_id=? ORDER BY id DESC LIMIT 1', [postId]);
     return Boolean(snap && job && ['approved', 'human_approved'].includes(job.state) && snap.contentHash === job.content_hash);
   }
-  return { enqueue, cancel, approve, tick, start, summary, isCurrentApproved, config };
+  async function draftEvidence(db, body, userId) {
+    const images = (body.images || []).map(url => ({ image_url:url, description:body.imageDescriptions?.[url] || null }));
+    const media = [];
+    for (const image of images) {
+      const ref = imageKey(image.image_url,env);
+      const [[row]] = await db.execute('SELECT media_key,sha256,byte_size,content_type,retired_at FROM niuren_media WHERE media_key=?', [ref.key]);
+      media.push({...ref,...row});
+    }
+    const snap = { post:{user_id:String(userId),title:body.title,content:body.content,category_id:body.category_id,type:body.type || 1,status:2},
+      images,tags:(body.tags || []).map(name => ({name})),media };
+    return { snap, hash:hash(canonicalJSON([String(userId),body,media,config.policyHash])) };
+  }
+  async function checkDraft(body,userId,revision) {
+    const evidence = await draftEvidence(pool,body,userId);
+    if (!config.enabled) return {hash:evidence.hash,policyHash:config.policyHash,result:{reason:'moderation_disabled',checks:[]}};
+    return {hash:evidence.hash,policyHash:config.policyHash,result:await inspect(evidence.snap,{revision,result:null},false)};
+  }
+  async function verifyDraft(db,body,userId,expectedHash,policyHash) {
+    if (!config.enabled || policyHash !== config.policyHash) return false;
+    const evidence = await draftEvidence(db,body,userId);
+    if (evidence.hash !== expectedHash) return false;
+    for (const media of evidence.snap.media) {
+      try { await checkedImage(media); } catch { return false; }
+    }
+    return true;
+  }
+  return { draftEvidence, checkDraft, verifyDraft, enqueue, cancel, supersede, approve, approveInTransaction, tick, start, summary, isCurrentApproved, config };
 }
 
 module.exports = { createModeration, imageKey, textParts, snapshot };

@@ -9,6 +9,12 @@
   "scripts": {
     "dev": "next dev",
     "community:prepare": "node scripts/prepare-community.mjs",
+    "community:test-db": "bash scripts/start-community-test-mysql.sh",
+    "test:community-v1a": "vitest run tests/community-",
+    "test:community-v1b": "vitest run tests/community-",
+    "test:community-bot-ingress": "vitest run tests/community-bots.test.mjs tests/community-bot-ingress.test.mjs",
+    "test:community-bots-mysql": "node scripts/check-community-bots.mjs",
+    "test:community-publication-mysql": "node scripts/check-community-publication.mjs",
     "db:local": "node scripts/start-local-db.mjs",
     "db:demo-playoffs": "node scripts/seed-local-playoff-demo.mjs",
     "build": "npm run verify:content && npm run typecheck && next build --webpack",

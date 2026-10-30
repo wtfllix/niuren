@@ -51,10 +51,18 @@ function createMediaStore({ pool, env = process.env, directory, ossFactory } = {
     if (!info.isFile() || info.isSymbolicLink() || await fs.realpath(file) !== file) throw new Error('Invalid local media file');
     return { file, info };
   }
-  async function register(key, buffer, mime) {
-    await pool.execute('INSERT INTO niuren_media (media_key, byte_size, sha256, content_type) VALUES (?, ?, ?, ?)', [key, buffer.length, digest(buffer), mime]);
+  async function register(key, buffer, mime, actor) {
+    const write = async db => {
+      await db.execute('INSERT INTO niuren_media (media_key, byte_size, sha256, content_type) VALUES (?, ?, ?, ?)', [key, buffer.length, digest(buffer), mime]);
+      if (actor) {
+        if (!['user','admin'].includes(actor.kind) || !/^[1-9]\d{0,18}$/.test(String(actor.id))) throw new Error('Invalid media owner');
+        await db.execute('INSERT INTO niuren_media_owners (media_key,actor_kind,actor_id) VALUES (?,?,?)', [key,actor.kind,String(actor.id)]);
+      }
+    };
+    if (actor) await require('./publication.cjs').transaction(pool, write);
+    else await write(pool); // Explicit inventory of historical files has no inferred owner.
   }
-  async function upload(buffer, filename, claimedMime) {
+  async function upload(buffer, filename, claimedMime, actor) {
     let key;
     try {
       if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('文件为空。');
@@ -69,7 +77,7 @@ function createMediaStore({ pool, env = process.env, directory, ossFactory } = {
       const file = localPath(key);
       const handle = await fs.open(file, 'wx', 0o640);
       try { await handle.writeFile(buffer); await handle.sync(); } finally { await handle.close(); }
-      await register(key, buffer, mime);
+      await register(key, buffer, mime, actor);
       if (writeStorage === 'oss') {
         await copyToOss(key);
         await activateOss(key);
