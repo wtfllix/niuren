@@ -3,7 +3,7 @@
   "sources": {
     "logo": {
       "file": "deploy/community/brand/source-logo.png",
-      "sha256": "d017070bbf8ae4f0f2ffeaed74df49ec52e164000e0ce4adcb75df0528eb02de"
+      "sha256": "96fff3cee12b215895e2a115fa8b1a389ddfffe5636749fded611d7197d405f9"
     },
     "avatar": {
       "file": "public/images/say-note-cow.png",
