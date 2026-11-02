@@ -8,6 +8,7 @@ import { applyModeration } from '../deploy/community/apply-moderation.mjs';
 import { applyBots } from '../deploy/community/apply-bots.mjs';
 import { applyPublication } from '../deploy/community/apply-publication.mjs';
 import { applyCivility } from '../deploy/community/apply-civility.mjs';
+import { applyBilibili } from '../deploy/community/apply-bilibili.mjs';
 import { fileURLToPath } from 'node:url';
 
 const commit = '2a499ffe55ffa5a40bb102c14681fa96199300df';
@@ -74,6 +75,7 @@ try {
   await applyCivility(source);
   await applyPublication(source);
   await applyBots(source);
+  await applyBilibili(source);
   for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
   await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
   const integration = path.join(source, 'niuren-integration');
@@ -86,6 +88,7 @@ try {
   for (const name of ['apply-publication.mjs', 'publication.cjs', 'publication-runtime.cjs', 'comment-review.cjs', 'publication-start.cjs', 'migrate.cjs', 'migrations']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
   for (const name of ['apply-bots.mjs','bots.cjs','bots-runtime.cjs','bot-authority.cjs','bot-ingress.cjs','bot-ingress-runtime.cjs','bots-ui']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });
+  for (const name of ['apply-bilibili.mjs','apply-bilibili-editor.mjs','bilibili.cjs','bilibili-links.js','bilibili-editor.js','BilibiliCard.vue','BilibiliEditorCard.vue','BilibiliInsert.vue']) await cp(path.join(adapter,name),path.join(integration,name));
   await cp(path.join(adapter, 'ip-location.cjs'), path.join(integration, 'ip-location.cjs'));
   for (const name of ['apply-moderation.mjs', 'moderation.cjs', 'moderation-client.cjs', 'moderation-runtime.cjs', 'moderation.sql', 'ModerationStatus.vue']) await cp(path.join(adapter, name), path.join(integration, name));
   for (const name of ['apply-civility.mjs', 'CivilityNotice.vue', 'CivilitySetup.vue', 'civility-content.js']) await cp(path.join(adapter, name), path.join(integration, name));
@@ -95,6 +98,7 @@ try {
   await cp(path.join(root, 'docs/COMMUNITY_V1C.md'), path.join(integration, 'COMMUNITY_V1C.md'));
   await cp(path.join(root, 'docs/COMMUNITY_V1B.md'), path.join(integration, 'COMMUNITY_V1B.md'));
   await cp(path.join(root, 'docs/COMMUNITY_CIVILITY.md'), path.join(integration, 'COMMUNITY_CIVILITY.md'));
+  await cp(path.join(root, 'docs/COMMUNITY_BILIBILI.md'), path.join(integration, 'COMMUNITY_BILIBILI.md'));
   const integrationNotes = [
     'XiaoShiLiu: https://github.com/ZTMYO/XiaoShiLiu',
     `Upstream commit: ${commit}`,
