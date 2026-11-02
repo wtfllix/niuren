@@ -1,3 +1,5 @@
+import { TimelineTimeMachine } from "@/components/timeline-time-machine";
+import { timelineVideoTargets } from "@/lib/timeline-time-machine";
 import { JsonLd } from "@/components/json-ld";
 import { MomentReplay } from "@/components/moment-replay";
 import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
@@ -24,21 +26,24 @@ export default function HomePage() {
       <div className="home-journey" data-timeline-journey>
         <section className="moment-hero shell" aria-labelledby="home-title">
           <div className="moment-hero-intro">
-            <h1 id="home-title">{copy.home.title}</h1>
-            <p className="moment-hero-subtitle">{copy.home.subtitle}</p>
-            <div className="moment-intro-route" aria-hidden="true">
-              <span className="moment-scroll-cue">
-                <svg viewBox="0 0 22 58">
-                  <polyline points="3,3 11,11 19,3" />
-                  <polyline points="3,22 11,30 19,22" />
-                  <polyline points="3,41 11,49 19,41" />
-                </svg>
-              </span>
-              <svg viewBox="0 0 420 210" preserveAspectRatio="none">
+            <div className="moment-hero-heading">
+              <h1 id="home-title">{copy.home.title}</h1>
+              <p className="moment-hero-subtitle">{copy.home.subtitle}</p>
+            </div>
+            <div className="moment-intro-route">
+              <svg role="img" aria-label="坐好扶稳，下一站户外！" viewBox="0 0 420 210" preserveAspectRatio="none">
+                <defs>
+                  <path id="home-intro-caption-path" d="M115 111 C 58 147, 154 196, 286 151 C 342 132, 370 158, 392 190" />
+                </defs>
                 <path data-journey-segment data-journey-order="0" className="moment-intro-line-progress" pathLength="1" d="M18 30 C 118 8, 174 74, 115 111 C 58 147, 154 196, 286 151 C 342 132, 370 158, 392 190" />
                 <circle cx="18" cy="30" r="7" />
+                <text className="moment-route-caption" dy="-11">
+                  <textPath href="#home-intro-caption-path" startOffset="25%">坐好扶稳，下一站户外！</textPath>
+                </text>
               </svg>
+              <p className="moment-route-caption-mobile">坐好扶稳，下一站户外！</p>
             </div>
+            <TimelineTimeMachine targets={timelineVideoTargets(timelineEvents)} />
           </div>
           <MomentReplay {...homeMoments} />
         </section>

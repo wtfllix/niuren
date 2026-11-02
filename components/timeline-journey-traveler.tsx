@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef } from "react";
+import { shouldOccludeTimeMachine } from "@/lib/timeline-traveler-overlap";
 
 const INTRO_REVEAL_DURATION = 1800;
 
@@ -17,7 +18,35 @@ export function TimelineJourneyTraveler() {
     const connectorPath = connectorPathRef.current;
     if (!traveler || !journey || !connector || !connectorPath) return;
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mobileQuery = window.matchMedia("(max-width: 820px)");
+    let reduceMotion = motionQuery.matches;
+    const machineButton = journey.querySelector<HTMLButtonElement>(".time-machine-button");
+    let machineHidden = false;
+    let previousPosition: { x: number; y: number } | null = null;
+    const setMachineHidden = (hidden: boolean) => {
+      if (!machineButton || machineHidden === hidden) return;
+      machineHidden = hidden;
+      if (hidden) {
+        if (machineButton.contains(document.activeElement)) {
+          const heading = journey.querySelector<HTMLElement>("#home-title");
+          if (heading) {
+            const previousTabIndex = heading.getAttribute("tabindex");
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+            if (previousTabIndex === null) heading.removeAttribute("tabindex");
+            else heading.setAttribute("tabindex", previousTabIndex);
+          } else machineButton.blur();
+        }
+        machineButton.dataset.travelerOccluded = "true";
+        machineButton.inert = true;
+        machineButton.setAttribute("aria-hidden", "true");
+      } else {
+        delete machineButton.dataset.travelerOccluded;
+        machineButton.inert = false;
+        machineButton.removeAttribute("aria-hidden");
+      }
+    };
     let scrollFrame = 0;
     let introFrame = 0;
     let introStartedAt: number | null = null;
@@ -29,7 +58,10 @@ export function TimelineJourneyTraveler() {
       const timelinePath = journey.querySelector<SVGPathElement>("[data-journey-order='2']");
       const introMatrix = introPath?.getScreenCTM();
       const timelineMatrix = timelinePath?.getScreenCTM();
-      if (!introPath || !timelinePath || !introMatrix || !timelineMatrix) return;
+      if (!introPath || !timelinePath || !introMatrix || !timelineMatrix) {
+        setMachineHidden(false);
+        return;
+      }
 
       const introLength = introPath.getTotalLength();
       const introEnd = introPath.getPointAtLength(introLength);
@@ -95,6 +127,19 @@ export function TimelineJourneyTraveler() {
       traveler.style.left = `${screenPoint.x - journeyRect.left}px`;
       traveler.style.top = `${screenPoint.y - journeyRect.top}px`;
       traveler.style.opacity = "1";
+      const position = { x: screenPoint.x - journeyRect.left, y: screenPoint.y - journeyRect.top };
+      const moved = previousPosition !== null
+        && Math.hypot(position.x - previousPosition.x, position.y - previousPosition.y) > .5;
+      previousPosition = position;
+      // Intro motion and its parked endpoint never hide the entry. Detect
+      // actual passage only after the car leaves the Hero for the timeline.
+      if (reduceMotion || mobileQuery.matches || activePath === introPath || !machineButton) {
+        setMachineHidden(false);
+      } else if (moved || machineHidden) {
+        setMachineHidden(shouldOccludeTimeMachine(
+          traveler.getBoundingClientRect(), machineButton.getBoundingClientRect(), machineHidden,
+        ));
+      }
     };
 
     const requestDraw = () => {
@@ -118,11 +163,25 @@ export function TimelineJourneyTraveler() {
     if (!reduceMotion) introFrame = window.requestAnimationFrame(revealIntro);
     window.addEventListener("scroll", requestDraw, { passive: true });
     window.addEventListener("resize", requestDraw);
+    const handlePreferences = () => {
+      reduceMotion = motionQuery.matches;
+      if (reduceMotion || mobileQuery.matches) setMachineHidden(false);
+      if (reduceMotion) {
+        window.cancelAnimationFrame(introFrame);
+        introReveal = 1;
+      }
+      requestDraw();
+    };
+    motionQuery.addEventListener("change", handlePreferences);
+    mobileQuery.addEventListener("change", handlePreferences);
     return () => {
       if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
       if (introFrame) window.cancelAnimationFrame(introFrame);
       window.removeEventListener("scroll", requestDraw);
       window.removeEventListener("resize", requestDraw);
+      motionQuery.removeEventListener("change", handlePreferences);
+      mobileQuery.removeEventListener("change", handlePreferences);
+      setMachineHidden(false);
     };
   }, []);
 

@@ -2598,34 +2598,14 @@ body::before { opacity: .17; }
 .moment-intro-route { position: relative; width: min(100%, 420px); height: 182px; margin-top: 10px; }
 .moment-intro-route > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .moment-intro-route path { vector-effect: non-scaling-stroke; fill: none; stroke-linecap: round; }
-.moment-scroll-cue {
-  position: absolute;
-  top: 55px;
-  left: -36px;
-  z-index: 3;
-  width: 22px;
-  height: 58px;
-  color: #e36b62;
-  pointer-events: none;
-}
-.moment-scroll-cue svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.moment-scroll-cue polyline {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-  animation: moment-scroll-cue 1.5s ease-in-out infinite;
-}
-.moment-scroll-cue polyline:nth-child(2) { animation-delay: .14s; }
-.moment-scroll-cue polyline:nth-child(3) { animation-delay: .28s; }
 .moment-intro-line-progress {
   stroke: #447d72;
   stroke-width: 4;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
 }
+.moment-route-caption { fill: #356d5d; font: 600 18px "KaiTi", "STKaiti", "Kaiti SC", serif; letter-spacing: 1px; }
+.moment-route-caption-mobile { display: none; }
 .moment-intro-route circle { fill: #ed756d; stroke: #fff1d7; stroke-width: 4; vector-effect: non-scaling-stroke; }
 .calf-note-page {
   display: grid;
@@ -3232,13 +3212,6 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   from { transform: translateX(0); }
   to { transform: translateX(-1150px); }
 }
-@keyframes moment-scroll-cue {
-  0%, 100% { opacity: .28; transform: translateY(-2px); }
-  45% { opacity: 1; transform: translateY(3px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .moment-scroll-cue polyline { opacity: .78; animation: none; }
-}
 @media (max-width: 900px) {
   .site-koboyo-stars { right: 8px; width: 86px; }
   .site-koboyo-shooting-star { left: -18px; width: 104px; opacity: .62; }
@@ -3274,7 +3247,6 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   .moment-hero-intro { min-height: 0; padding: 8px 4px 0; }
   .moment-hero-intro h1 { font-size: clamp(45px, 13vw, 62px); }
   .moment-hero-subtitle { margin-top: 6px; font-size: 17px; }
-  .moment-scroll-cue { top: 38px; left: -22px; transform: scale(.86); }
   .moment-intro-route { width: min(90%, 420px); height: 130px; margin-top: 8px; }
   .journey-connector { display: none; }
   .home-journey > .timeline-traveler { display: none; }
@@ -3903,4 +3875,34 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   .sh-manager-schedule legend, .sh-manager-schedule .is-remove { grid-column: auto; }
   .sh-manager-section { padding: 17px 13px; }
   .sh-manager-actions { align-items: stretch; flex-direction: column; }
+}
+
+/* Home history discovery: independent of the featured replay. */
+.home-journey > .timeline-traveler { transform: translate(-50%, calc(-50% - 12px)); }
+.home-time-machine { position: relative; width: min(100%, 426px); margin-top: 4px; }
+.time-machine-button { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 28px; background: transparent; cursor: pointer; opacity: 1; transition: opacity .25s ease, transform .225s ease, filter .225s ease; }
+.time-machine-image { display: block; width: 100%; height: auto; }
+.time-machine-button:focus-visible { outline: 3px solid #28594f; outline-offset: 6px; }
+@media (hover: hover) {
+  .time-machine-button:not(:disabled):hover { transform: translateY(-3px) scale(1.015); filter: drop-shadow(0 5px 6px rgba(53, 109, 93, .22)); }
+}
+.time-machine-button:not(:disabled):active { transform: translateY(2px) scale(.985); filter: none; }
+.time-machine-button:disabled { cursor: wait; opacity: .75; }
+.time-machine-button[data-traveler-occluded] { opacity: 0; pointer-events: none; }
+.time-machine-status:empty { display: none; }
+.time-machine-toast { position: fixed; bottom: max(28px, env(safe-area-inset-bottom)); left: 50%; z-index: 300; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 14px 20px; border: 1px solid #28594f; border-radius: 20px; color: #28594f; background: #fff4d8; box-shadow: 0 4px 0 #edb45a; font-size: 14px; }
+@media (max-width: 820px) {
+  .time-machine-button[data-traveler-occluded] { opacity: 1; }
+  .moment-hero-intro { display: contents; }
+  .moment-hero-heading { order: 1; padding-inline: 4px; }
+  .moment-hero > .moment-replay { order: 2; min-width: 0; }
+  .home-time-machine { order: 3; width: min(100%, 482px); margin: 4px auto 0; }
+  .moment-intro-route { display: contents; }
+  .moment-intro-route > svg { display: none; }
+  .moment-route-caption-mobile { display: block; order: 4; margin: 0; padding-inline: 12px; color: #356d5d; font: 600 18px/1.6 "KaiTi", "STKaiti", "Kaiti SC", serif; text-align: center; text-wrap: balance; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .time-machine-button { transition: none; }
+  .time-machine-button[data-traveler-occluded] { opacity: 1; }
+  .time-machine-button:not(:disabled):hover, .time-machine-button:not(:disabled):active { transform: none; }
 }

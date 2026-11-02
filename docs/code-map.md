@@ -159,7 +159,9 @@ Purpose: 首页时间线、首页精选视频/活动卡、访问人数、首页�
 
 Routes: `/` -> `app/page.tsx`。
 
-Primary components: `components/moment-replay.tsx`, `timeline-explorer.tsx`, `timeline-event-modal.tsx`, `timeline-journey-traveler.tsx`, `home-checkin-pill.tsx`, `visitor-banner.tsx`。
+Primary components: `components/moment-replay.tsx`, `timeline-time-machine.tsx`, `timeline-explorer.tsx`, `timeline-event-modal.tsx`, `timeline-journey-traveler.tsx`, `home-checkin-pill.tsx`, `visitor-banner.tsx`。
+
+时光机：`components/timeline-time-machine.tsx` 使用 `lib/timeline-time-machine.ts` 从已解析时间轴按视频去重抽样，避免连续重复；点击后在当前标签页直接打开原始 B 站链接，使用 sessionStorage 记住上次视频以支持返回首页后避重；`timeline-journey-traveler.tsx` 复用动画帧，以 `lib/timeline-traveler-overlap.ts` 的重叠/缓冲阈值控制入口渐隐及 inert，移动端和减少动态效果时保持可见；样式在 `app/globals.css`，不接入精选轮播状态。
 
 Content and loaders: `content/home-moments.json` -> `lib/home-moments.ts`; `content/timeline-events.json` -> `lib/timeline-events.ts`; `content/videos.json` -> `lib/videos.ts`; `content/people.json` -> `lib/content.ts`; common text -> `content/site-copy.json` -> `lib/copy.ts`。
 
