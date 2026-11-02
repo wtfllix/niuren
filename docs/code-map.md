@@ -161,7 +161,9 @@ Routes: `/` -> `app/page.tsx`。
 
 Primary components: `components/moment-replay.tsx`, `timeline-time-machine.tsx`, `timeline-explorer.tsx`, `timeline-event-modal.tsx`, `timeline-journey-traveler.tsx`, `home-checkin-pill.tsx`, `visitor-banner.tsx`。
 
-时光机：`components/timeline-time-machine.tsx` 使用 `lib/timeline-time-machine.ts` 从已解析时间轴按视频去重抽样，避免连续重复；点击后在当前标签页直接打开原始 B 站链接，使用 sessionStorage 记住上次视频以支持返回首页后避重；`timeline-journey-traveler.tsx` 复用动画帧，以 `lib/timeline-traveler-overlap.ts` 的重叠/缓冲阈值控制入口渐隐及 inert，移动端和减少动态效果时保持可见；样式在 `app/globals.css`，不接入精选轮播状态。
+时光机：`components/timeline-time-machine.tsx` 使用 `lib/timeline-time-machine.ts` 从已解析时间轴按视频去重抽样，避免连续重复，使用 sessionStorage 记住上次视频；`components/time-machine-overlay.tsx` 管理「正面启动 → 侧面加速 → 背面穿越 → 正面抵达 → 卡片揭晓」独立全屏转场，复用同一视频的真实日期/封面/标题/链接；`lib/time-machine-flight.ts` 用 `FLIGHT_TIMING` 集中定义 0.8/1.9/4.4/5.4/6.0 秒分镜（启动/加速/隧道/抵达/揭晓），派生摄像机推进曲线与统一牛崽姿态时间线（`pilotPoseAt`，共用同一时钟）；隧道中段带一次柔和弯道，光门在 146 深度随推进逐渐接近，5.4s 卡片浮现、6.0s 才开始 3 秒倒计时；WebGL 首帧编译完成前不启动 6 秒时钟，避免首帧卡顿吞掉旅程；首页入口用 `getBoundingClientRect()` 把实际位置传给 `.tm-screen` 的 `clip-path` 起点和暖金光晕，取消按钮留在遮罩层之外保持可点。`components/time-machine-flight-scene.tsx` 在点击后动态导入 `lib/time-machine-tunnel-scene.ts`（Three.js 透视隧道：程序化内壁渐变/轻噪点/雾带、三层流动光带、真实封面与日期的回忆胶片、粒子与柔光），无 WebGL/上下文丢失时回退轻量 CSS 场景，取消/揭晓时释放 GPU、观察器和 RAF；低性能/移动端降画质。`public/images/time-machine/` 三视角 PNG 来自原图裁切，不重新生成，准备脚本 `scripts/prepare-time-machine-assets.mjs`。卡片完整浮现后单独计满 3 秒，后台暂停，可立即观看、取消和使用跳转备用链接；减少动态效果或素材失败时跳过飞行。样式在 `app/globals.css`，不接入精选轮播状态，浏览器检查 `npm run test:time-machine-ui`。
+
+首页行驶小车：`timeline-journey-traveler.tsx` 复用动画帧，以 `lib/timeline-traveler-overlap.ts` 的重叠/缓冲阈值控制时光机入口渐隐及 inert，小车经过后保持隐藏、回到按钮上方时恢复；移动端和减少动态效果时保持可见。
 
 Content and loaders: `content/home-moments.json` -> `lib/home-moments.ts`; `content/timeline-events.json` -> `lib/timeline-events.ts`; `content/videos.json` -> `lib/videos.ts`; `content/people.json` -> `lib/content.ts`; common text -> `content/site-copy.json` -> `lib/copy.ts`。
 

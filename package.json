@@ -60,7 +60,8 @@
     "record:merge-calf-clear": "node scripts/record-merge-calf-clear.mjs",
     "export:merge-calf-combo": "node scripts/export-merge-calf-combo-assets.mjs",
     "export:merge-calf-characters": "node scripts/export-merge-calf-characters.mjs",
-    "build:pubg-rangefinder": "node scripts/build-pubg-rangefinder.mjs"
+    "build:pubg-rangefinder": "node scripts/build-pubg-rangefinder.mjs",
+    "test:time-machine-ui": "node scripts/check-time-machine-flight-ui.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",
@@ -79,6 +80,7 @@
     "remark-gfm": "^4.0.1",
     "sharp": "^0.35.4",
     "tencentcloud-sdk-nodejs-ses": "^4.1.271",
+    "three": "^0.187.0",
     "zod": "^4.0.0"
   },
   "overrides": {
@@ -93,6 +95,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.187.0",
     "ali-oss": "^6.23.0",
     "embedded-postgres": "^17.10.0-beta.17",
     "eslint": "^9.39.5",

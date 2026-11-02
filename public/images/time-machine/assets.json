@@ -1,0 +1,48 @@
+{
+  "source": "复古时光奶牛车贴纸三视图.png",
+  "method": "Alpha silhouette crop; detached speckle cleanup; uniform contain; no generation, mirroring or repainting",
+  "views": [
+    {
+      "view": "front",
+      "sourceBounds": {
+        "left": 23,
+        "top": 22,
+        "width": 605,
+        "height": 683
+      },
+      "canvas": 1024,
+      "subject": {
+        "width": 780,
+        "height": 880
+      }
+    },
+    {
+      "view": "back",
+      "sourceBounds": {
+        "left": 684,
+        "top": 23,
+        "width": 516,
+        "height": 678
+      },
+      "canvas": 1024,
+      "subject": {
+        "width": 670,
+        "height": 880
+      }
+    },
+    {
+      "view": "fly",
+      "sourceBounds": {
+        "left": 1256,
+        "top": 14,
+        "width": 888,
+        "height": 661
+      },
+      "canvas": 1024,
+      "subject": {
+        "width": 880,
+        "height": 655
+      }
+    }
+  ]
+}

@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { timelineVideoTargets, pickTimelineVideo } from "@/lib/timeline-time-machine";
+import { formatDate } from "@/lib/format";
+import {
+  pickTimelineVideo,
+  timeMachineNodeName,
+  timeMachineSecondsLeft,
+  timelineVideoTargets,
+} from "@/lib/timeline-time-machine";
 import { timelineEvents } from "@/lib/timeline-events";
 import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
 
-const video = (id: string) => ({ id, title: id, date: "2024-01-01", bvid: "BV1234567890", bilibiliUrl: "https://www.bilibili.com/video/BV1234567890" });
-const event = (id: string, videos: ReturnType<typeof video>[]) => ({ id, videos } as ResolvedTimelineEvent);
+const baseVideo = (id: string) => ({
+  id,
+  title: id,
+  date: "2024-01-01",
+  bvid: "BV1234567890",
+  bilibiliUrl: "https://www.bilibili.com/video/BV1234567890",
+  coverImage: `/images/videos/${id}/cover.jpg`,
+});
+const video = (id: string, overrides: Partial<ReturnType<typeof baseVideo>> = {}) => ({ ...baseVideo(id), ...overrides });
+const event = (id: string, videos: ReturnType<typeof video>[], overrides: Partial<ResolvedTimelineEvent> = {}) => ({
+  id,
+  title: `节点 ${id}`,
+  date: "2024-01-04",
+  videos,
+  ...overrides,
+} as ResolvedTimelineEvent);
 
 describe("timeline time machine", () => {
   it("handles empty and single-video histories", () => {
@@ -18,6 +38,39 @@ describe("timeline time machine", () => {
     expect([0, .34, .99].map((random) => pickTimelineVideo(targets, undefined, () => random)?.videoId)).toEqual(["first", "second", "third"]);
     expect(pickTimelineVideo(targets, "second", () => .5)?.videoId).toBe("third");
   });
+  it("carries the cover, title, date and link of the very same video", () => {
+    const source = video("first", {
+      title: "真实视频标题",
+      date: "2024-06-08",
+      bilibiliUrl: "https://www.bilibili.com/video/BV1234567890?p=2",
+    });
+    const [target] = timelineVideoTargets([event("node", [source], { title: "Yamzzi · 初次相遇", date: "2024-06-08" })]);
+    expect(target).toEqual({
+      videoId: source.id,
+      bilibiliUrl: source.bilibiliUrl,
+      title: source.title,
+      date: source.date,
+      coverImage: source.coverImage,
+      nodeId: "node",
+      nodeTitle: "Yamzzi · 初次相遇",
+      nodeDate: "2024-06-08",
+    });
+  });
+  it("keeps the node that first introduced a shared video", () => {
+    const shared = video("shared");
+    const targets = timelineVideoTargets([event("later", [shared], { title: "后一个节点" }), event("earlier", [shared], { title: "前一个节点" })]);
+    expect(targets).toHaveLength(1);
+    expect(targets[0].nodeId).toBe("later");
+  });
+  it("falls back to a placeholder cover instead of an unsafe or missing path", () => {
+    const targets = timelineVideoTargets([event("one", [
+      video("remote", { coverImage: "https://evil.test/cover.jpg" }),
+      video("traversal", { coverImage: "/images/../secret/cover.jpg" }),
+      video("missing", { coverImage: undefined }),
+    ])]);
+    expect(targets.map((target) => target.coverImage)).toEqual([null, null, null]);
+    expect(targets).toHaveLength(3);
+  });
   it("excludes absent, invalid, unsafe, mismatched and duplicate videos", () => {
     const invalid = [
       { ...video("bad"), bilibiliUrl: "bad" },
@@ -25,9 +78,32 @@ describe("timeline time machine", () => {
       { ...video("host"), bilibiliUrl: "https://bilibili.com.evil.test/video/BV1234567890" },
       { ...video("mismatch"), bvid: "BV0987654321" },
       { ...video("title"), title: " " },
+      { ...video("date"), date: "2024/01/01" },
     ];
     const targets = timelineVideoTargets([event("empty", []), event("one", [...invalid, video("first")]), event("two", [video("first")])]);
-    expect(targets).toEqual([{ videoId: "first", bilibiliUrl: video("first").bilibiliUrl }]);
+    expect(targets.map((target) => target.videoId)).toEqual(["first"]);
+  });
+  it("drops videos whose node has no usable name or date", () => {
+    const targets = timelineVideoTargets([
+      event("no-title", [video("first")], { title: "  " }),
+      event("bad-date", [video("second")], { date: "not-a-date" }),
+    ]);
+    expect(targets).toEqual([]);
+  });
+  it("labels arrivals with the node name, or its date when unnamed", () => {
+    expect(timeMachineNodeName({ title: "虎牙三小只 · 成都行", date: "2024-01-04" })).toBe("虎牙三小只 · 成都行");
+    expect(timeMachineNodeName({ title: "  ", date: "2024-01-04" })).toBe(formatDate("2024-01-04"));
+    expect(timeMachineNodeName({ date: "2024-01-04" })).toBe(formatDate("2024-01-04"));
+  });
+  it("turns the remaining milliseconds into a clamped countdown", () => {
+    expect(timeMachineSecondsLeft(3000)).toBe(3);
+    expect(timeMachineSecondsLeft(2999)).toBe(3);
+    expect(timeMachineSecondsLeft(2001)).toBe(3);
+    expect(timeMachineSecondsLeft(2000)).toBe(2);
+    expect(timeMachineSecondsLeft(1)).toBe(1);
+    expect(timeMachineSecondsLeft(0)).toBe(0);
+    expect(timeMachineSecondsLeft(-50)).toBe(0);
+    expect(timeMachineSecondsLeft(Number.NaN)).toBe(0);
   });
   it("never immediately repeats when alternatives exist", () => {
     const targets = timelineVideoTargets([event("one", [video("first"), video("second")])]);
@@ -47,5 +123,10 @@ describe("timeline time machine", () => {
     const targets = timelineVideoTargets(timelineEvents);
     expect(targets.length).toBeGreaterThan(1);
     expect(targets.length).toBe(new Set(timelineEvents.flatMap((item) => item.videos.map((v) => v.id))).size);
+    for (const target of targets) {
+      expect(target.title.trim()).not.toBe("");
+      expect(target.nodeTitle.trim()).not.toBe("");
+      expect(new Date(`${target.date}T00:00:00+08:00`).toString()).not.toBe("Invalid Date");
+    }
   });
 });
