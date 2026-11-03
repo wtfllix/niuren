@@ -52,11 +52,37 @@ export function timelineVideoTargets(events: ResolvedTimelineEvent[]): TimelineV
   }));
 }
 
-export function pickTimelineVideo(targets: TimelineVideoTarget[], previousId?: string, random = Math.random) {
+export function pickTimelineVideo(
+  targets: TimelineVideoTarget[],
+  previousId?: string,
+  random = Math.random,
+  seen?: ReadonlySet<string>,
+) {
   const alternatives = targets.filter((target) => target.videoId !== previousId);
-  const pool = alternatives.length ? alternatives : targets;
-  if (!pool.length) return null;
+  const base = alternatives.length ? alternatives : targets;
+  if (!base.length) return null;
+  // Within one session, ride every memory once before the cycle restarts.
+  const fresh = seen ? base.filter((target) => !seen.has(target.videoId)) : base;
+  const pool = fresh.length ? fresh : base;
   return pool[Math.min(pool.length - 1, Math.max(0, Math.floor(random() * pool.length)))];
+}
+
+export type TimeMachineSession = { seen: Set<string> };
+
+// Draw for one continuous time-machine session. The pool is exhausted before
+// repeats, and a fresh cycle still avoids the video that just played. A single
+// usable video is allowed to repeat because there is no alternative.
+export function pickNextTimelineVideo(
+  targets: TimelineVideoTarget[],
+  session: TimeMachineSession,
+  previousId?: string,
+  random = Math.random,
+) {
+  if (targets.length > 0 && session.seen.size >= targets.length) session.seen.clear();
+  const picked = pickTimelineVideo(targets, previousId, random, session.seen);
+  if (!picked) return null;
+  session.seen.add(picked.videoId);
+  return picked;
 }
 
 // Prefer the timeline node's own name; fall back to its date when the node has

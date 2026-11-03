@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { PlayIcon } from "@/components/icons";
+import { PlayIcon, ShuffleIcon } from "@/components/icons";
 import { TimeMachineFlightScene } from "@/components/time-machine-flight-scene";
 import { formatDate } from "@/lib/format";
 import { flightPhaseAt, pilotPoseAt, pilotViewFor, PILOT_ASSETS, FLIGHT_REVEAL_MS, FLIGHT_READY_MS, type FlightPhase } from "@/lib/time-machine-flight";
@@ -31,11 +31,12 @@ async function preparePilotAssets() {
   } finally { window.clearTimeout(timer); }
 }
 
-export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
+export function TimeMachineOverlay({ target, previews, origin, onCancel, onContinue }: {
   target: TimelineVideoTarget;
   previews: TimelinePreview[];
   origin: { x: number; y: number } | null;
   onCancel: () => void;
+  onContinue: () => void;
 }) {
   const [phase, setPhase] = useState<FlightPhase>("loading");
   const [seconds, setSeconds] = useState(3);
@@ -43,7 +44,11 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
   const [navFailed, setNavFailed] = useState(false);
   const [simplified, setSimplified] = useState(false);
   const [sceneEnabled, setSceneEnabled] = useState(false);
+  // `paused` follows tab visibility; `userPaused` is the explicit pause chosen
+  // by tapping the backdrop. Both freeze the trip, but only one is announced.
   const [paused, setPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [navigating, setNavigating] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const pilotRef = useRef<HTMLDivElement>(null);
@@ -52,6 +57,9 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
   const elapsed = useRef(0);
   const active = useRef(true);
   const navigated = useRef(false);
+  // Mirrors `userPaused` so an already-scheduled countdown tick cannot navigate
+  // between the pause click and React's next render.
+  const pausedRef = useRef(false);
   const phaseRef = useRef<FlightPhase>("loading");
   const sceneBootedRef = useRef(false);
   const handleSceneReady = useCallback(() => { sceneBootedRef.current = true; }, []);
@@ -61,12 +69,51 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
   const navigate = useCallback(() => {
     if (!active.current || navigated.current) return;
     navigated.current = true;
+    setNavigating(true);
     try { window.location.assign(target.bilibiliUrl); }
-    catch { setNavFailed(true); return; }
-    fallbackTimer.current = window.setTimeout(() => { if (active.current) setNavFailed(true); }, NAV_FALLBACK_MS);
+    catch { setNavigating(false); setNavFailed(true); return; }
+    fallbackTimer.current = window.setTimeout(() => {
+      if (!active.current) return;
+      setNavigating(false);
+      setNavFailed(true);
+    }, NAV_FALLBACK_MS);
   }, [target.bilibiliUrl]);
 
-  const cancel = useCallback(() => { active.current = false; onCancel(); }, [onCancel]);
+  const cancel = useCallback(() => { active.current = false; pausedRef.current = false; onCancel(); }, [onCancel]);
+
+  // Explicit pause is only meaningful once the result is on screen. It keeps the
+  // card readable and freezes the automatic exit until the rider decides.
+  const pauseNavigation = useCallback(() => {
+    if (!active.current || navigated.current || pausedRef.current) return;
+    if (phaseRef.current !== "ready" && phaseRef.current !== "reveal") return;
+    pausedRef.current = true;
+    setUserPaused(true);
+  }, []);
+
+  const resumeNavigation = useCallback(() => {
+    if (!active.current || navigated.current || !pausedRef.current) return;
+    pausedRef.current = false;
+    setUserPaused(false);
+  }, []);
+
+  // Continuing re-rolls the next memory. The parent remounts this overlay, so
+  // every old timer, observer and WebGL resource is torn down by the cleanup.
+  const continueTravel = useCallback(() => {
+    if (!active.current) return;
+    active.current = false;
+    pausedRef.current = false;
+    window.clearTimeout(fallbackTimer.current);
+    onContinue();
+  }, [onContinue]);
+
+  // Only the backdrop listens: a real card, link or control never pauses, and
+  // pointer events cover mouse and touch without double firing.
+  const handleBackdropPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const source = event.target;
+    if (source instanceof Element && source.closest(".tm-card, button, a, [role='button']")) return;
+    pauseNavigation();
+  }, [pauseNavigation]);
 
   useEffect(() => {
     active.current = true;
@@ -147,15 +194,17 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
 
   // Only visible time after the card's 500ms entrance belongs to the countdown.
   // Progress is a local DOM write; React renders just the displayed seconds.
+  // A paused ride stops the interval and never restarts on its own: leaving the
+  // paused state re-runs this effect with a fresh 3s deadline.
   useEffect(() => {
-    if (phase !== "ready") return;
+    if (phase !== "ready" || userPaused) return;
     let remaining = TIME_MACHINE_COUNTDOWN_MS;
     let deadline = 0;
     let interval = 0;
-    let lastSecond = 3;
+    let lastSecond = -1;
     const stop = () => { clearInterval(interval); interval = 0; };
     const tick = () => {
-      if (!active.current || navigated.current) { stop(); return; }
+      if (!active.current || navigated.current || pausedRef.current) { stop(); return; }
       remaining = Math.max(0, deadline - performance.now());
       const second = timeMachineSecondsLeft(remaining);
       if (second !== lastSecond) { lastSecond = second; setSeconds(second); }
@@ -163,7 +212,7 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
       if (remaining <= 0) { stop(); navigate(); }
     };
     const resume = () => {
-      if (document.hidden || navigated.current || !active.current) return;
+      if (document.hidden || navigated.current || !active.current || pausedRef.current) return;
       deadline = performance.now() + remaining; tick();
       if (remaining > 0) interval = window.setInterval(tick, 80);
     };
@@ -173,9 +222,12 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
         stop();
       } else { stop(); resume(); }
     };
+    remaining = TIME_MACHINE_COUNTDOWN_MS;
+    deadline = performance.now() + remaining;
+    if (progressRef.current) progressRef.current.style.transform = "scaleX(1)";
     resume(); document.addEventListener("visibilitychange", visibility);
     return () => { stop(); document.removeEventListener("visibilitychange", visibility); };
-  }, [phase, navigate]);
+  }, [phase, userPaused, navigate]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -194,6 +246,17 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
   const arrived = phase === "arrival" || phase === "reveal" || phase === "ready";
   const cardVisible = phase === "reveal" || phase === "ready";
   const flying = !simplified && phase !== "loading" && phase !== "ready";
+  // Derived interaction state: the flight phases stay the single source of
+  // truth, this only names the result-stage state for UI and tests.
+  const interactionState = userPaused
+    ? "paused"
+    : navigating
+      ? "navigating"
+      : phase === "ready"
+        ? "countdown"
+        : phase === "reveal"
+          ? "revealing"
+          : "traveling";
 
   const originStyle = origin ? ({
     "--tm-origin-x": `${origin.x}px`,
@@ -201,9 +264,9 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
   } as CSSProperties) : undefined;
 
   return createPortal(
-    <div ref={overlayRef} className="time-machine-overlay tm-v4" data-phase={phase} data-simplified={simplified} data-paused={paused} style={originStyle} role="dialog" aria-modal="true" aria-label="牛崽驾驶时光机">
+    <div ref={overlayRef} className="time-machine-overlay tm-v4" data-phase={phase} data-state={interactionState} data-simplified={simplified} data-paused={paused || userPaused} style={originStyle} role="dialog" aria-modal="true" aria-label="牛崽驾驶时光机">
       <span className="tm-launch-glow" aria-hidden="true" />
-      <div className="tm-screen">
+      <div className="tm-screen" onPointerDown={handleBackdropPointerDown}>
         {sceneEnabled && !simplified && phase !== "ready" ? <TimeMachineFlightScene clock={elapsed} dates={dates} previews={previews} onReady={handleSceneReady} /> : null}
         <div className="tm-arrival-gate" aria-hidden="true" />
         {cardVisible ? (
@@ -256,16 +319,37 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
             </a>
           ) : null}
           {cardVisible ? (
-            <div className="tm-countdown" aria-hidden={phase !== "ready"}>
-              {navFailed ? <p className="tm-countdown-text tm-countdown-failed">自动跳转未成功，<a href={target.bilibiliUrl}>前往 B 站</a></p> : <p className="tm-countdown-text">{seconds} 秒后带你前往 B 站观看…</p>}
+            <div className="tm-countdown" data-paused={userPaused} aria-hidden={phase !== "ready"}>
+              {navFailed
+                ? <p className="tm-countdown-text tm-countdown-failed">自动跳转未成功，<a href={target.bilibiliUrl}>前往 B 站</a></p>
+                : userPaused
+                  ? <p className="tm-countdown-text">已暂停自动跳转</p>
+                  : <p className="tm-countdown-text">{seconds} 秒后带你前往 B 站观看…</p>}
               <span className="tm-progress" aria-hidden="true"><span ref={progressRef} className="tm-progress-fill" /></span>
+            </div>
+          ) : null}
+          {cardVisible ? (
+            <div className="tm-actions">
+              {userPaused ? (
+                <button className="tm-action tm-action-secondary" type="button" onClick={resumeNavigation}>继续跳转</button>
+              ) : null}
+              <button className="tm-action tm-action-primary" type="button" onClick={continueTravel} disabled={navigating}>
+                <ShuffleIcon />
+                继续穿越
+              </button>
             </div>
           ) : null}
         </div>
       ) : null}
       </div>
       <button ref={cancelRef} className="tm-cancel" type="button" onClick={cancel}>× 取消穿越</button>
-      <p className="sr-only" role="status" aria-live="polite">{cardVisible ? `已抵达${nodeDate}，视频卡片展示后3秒前往B站，可取消穿越` : PHASE_COPY[phase]}</p>
+      <p className="sr-only" role="status" aria-live="polite">
+        {cardVisible
+          ? userPaused
+            ? "已暂停自动跳转，可继续跳转、继续穿越或观看视频"
+            : `已抵达${nodeDate}，视频卡片展示后3秒前往B站，可取消穿越`
+          : PHASE_COPY[phase]}
+      </p>
     </div>, document.body,
   );
 }

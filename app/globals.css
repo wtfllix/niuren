@@ -4091,6 +4091,49 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   transform-origin: left center;
   transition: transform .1s linear;
 }
+/* A paused ride freezes the bar in place and names the state without turning
+   the whole result screen into a warning. */
+.tm-countdown[data-paused="true"] { gap: 8px; }
+.tm-countdown[data-paused="true"] .tm-countdown-text { color: #F4C76D; }
+.tm-countdown[data-paused="true"] .tm-progress { opacity: .5; }
+.tm-countdown[data-paused="true"] .tm-progress-fill { transition: none; background: linear-gradient(90deg, #e6d3a0, #f3e4bf); }
+
+.tm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; margin-top: 2px; }
+.tm-action {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 11px 24px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease;
+}
+.tm-action svg { width: 17px; height: 17px; }
+.tm-action:focus-visible { outline: 3px solid #FFF4D8; outline-offset: 3px; }
+.tm-action:disabled { cursor: progress; opacity: .72; transform: none; }
+.tm-action-primary {
+  color: #193F34;
+  background: linear-gradient(180deg, #ffe1a0, #F4C76D);
+  box-shadow: 0 3px 0 #b8893a, 0 14px 28px rgba(4,20,16,.38);
+}
+.tm-action-primary:not(:disabled):hover { transform: translateY(-2px); background: linear-gradient(180deg, #ffe8b4, #f7cf7f); box-shadow: 0 5px 0 #b8893a, 0 18px 34px rgba(4,20,16,.42); }
+.tm-action-primary:not(:disabled):active { transform: translateY(1px); box-shadow: 0 1px 0 #b8893a, 0 8px 18px rgba(4,20,16,.35); }
+.tm-action-secondary {
+  color: #F4C76D;
+  background: rgba(255,244,216,.1);
+  border-color: rgba(244,199,109,.7);
+  box-shadow: 0 3px 0 rgba(6,26,21,.35);
+}
+.tm-action-secondary:not(:disabled):hover { transform: translateY(-2px); background: rgba(255,244,216,.18); box-shadow: 0 5px 0 rgba(6,26,21,.4); }
+.tm-action-secondary:not(:disabled):active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(6,26,21,.3); }
 
 .tm-cancel {
   position: fixed;
@@ -4153,7 +4196,12 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   .tm-card-body { padding: 10px 13px 11px; }
   .tm-card-title { font-size: 14px; -webkit-line-clamp: 2; }
   .tm-countdown { gap: 7px; }
+  .tm-action { min-height: 40px; padding: 9px 18px; font-size: 13px; }
   .tm-cancel { top: max(8px, env(safe-area-inset-top)); padding: 7px 13px; }
+}
+@media (max-width: 430px) {
+  .tm-actions { gap: 8px; }
+  .tm-action { flex: 1 1 150px; padding: 11px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tm-screen { animation: none; }
@@ -4166,6 +4214,7 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   .tm-result-atmosphere,
   .tm-mote { animation: none; }
   .tm-pilot-flight { animation: none; opacity: 0; }
+  .tm-action { transition: none; }
 }
 @keyframes tm-fade {
   from { opacity: 0; }
@@ -4300,9 +4349,14 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
 }
 @media (max-height: 560px) and (min-width: 641px) {
   .tm-pilot-flight { width: min(46vh, 260px); top: 64%; }
-  .time-machine-overlay:is([data-phase="arrival"], [data-phase="reveal"], [data-phase="ready"]) .time-machine-stage { margin-top: max(10px, 2vh); }
+  .time-machine-overlay:is([data-phase="arrival"], [data-phase="reveal"], [data-phase="ready"]) .time-machine-stage { margin-top: max(10px, 2vh); gap: 4px; }
   .tm-flight-intro { top: 14%; }
   .tm-flight-caption { font-size: 23px; }
+  /* Short landscape phones must still show the action row without scrolling. */
+  .tm-card-cover { aspect-ratio: 3.8 / 1; }
+  .tm-countdown { gap: 5px; }
+  .tm-actions { gap: 6px; margin-top: 0; }
+  .tm-action { min-height: 38px; padding: 8px 16px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tm-flight-scene, .tm-pilot-flight, .tm-arrival-gate { display: none; }

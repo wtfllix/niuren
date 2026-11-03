@@ -12,8 +12,8 @@ const entry = '.time-machine-button';
 const phase = value => `.time-machine-overlay[data-phase="${value}"]`;
 const errors = [];
 const reports = {};
-async function pageFor({fallback=false,reduced=false,mobile=false}={}) {
-  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1200,height:850},reducedMotion:reduced?'reduce':'no-preference'});
+async function pageFor({fallback=false,reduced=false,mobile=false,touch=false}={}) {
+  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1200,height:850},hasTouch:touch,reducedMotion:reduced?'reduce':'no-preference'});
   await context.addInitScript(({fallback})=>{
     window.__tmContexts=[];window.__tmHidden=false;
     const original=HTMLCanvasElement.prototype.getContext;
@@ -79,6 +79,99 @@ try {
   reports.normal={allPhases:true,realMetadata:true,countdownAfterEntrance:true,hiddenTabPaused:true,visibleCountdownMs:navigatedAt-resumeAt,fallbackLink:true,webglReleased:true};
   await normal.context().close();
 
+  // V6: the backdrop pauses the automatic exit, resume restarts it from 3s.
+  const pause=await pageFor({reduced:true});
+  let pauseHits=0;await pause.route('https://**.bilibili.com/**',async route=>{pauseHits++;await route.abort('aborted');});
+  await start(pause);await pause.locator(phase('ready')).waitFor({timeout:5000});
+  assert.equal(await pause.locator('.tm-action-secondary').count(),0,'Resume button is visible before pausing');
+  await pause.mouse.click(8,420);
+  await pause.locator('.tm-countdown-text',{hasText:'已暂停自动跳转'}).waitFor({timeout:2000});
+  assert.equal(await pause.locator('.time-machine-overlay').getAttribute('data-state'),'paused');
+  assert.equal(await pause.locator('.tm-action-secondary').count(),1,'Resume button missing while paused');
+  await pause.waitForTimeout(300);
+  const frozen=await pause.locator('.tm-progress-fill').evaluate(el=>getComputedStyle(el).transform);
+  await pause.waitForTimeout(3300);
+  assert.equal(pauseHits,0,'Paused countdown still navigated');
+  assert.equal(await pause.locator('.tm-progress-fill').evaluate(el=>getComputedStyle(el).transform),frozen,'Paused progress bar kept moving');
+  const pauseResumeAt=Date.now();await pause.locator('.tm-action-secondary').click();
+  for(let i=0;i<60&&pauseHits===0;i++)await pause.waitForTimeout(100);
+  assert(pauseHits>0,'Resumed countdown never navigated');
+  assert(Date.now()-pauseResumeAt>=2400,`Resumed countdown started too early: ${Date.now()-pauseResumeAt}ms`);
+  await pause.getByText('自动跳转未成功，').waitFor({timeout:4000});
+  reports.pause={backdropPaused:true,noNavigationWhilePaused:true,progressFrozen:true,resumedFromThreeSeconds:true};
+  await pause.context().close();
+
+  // A real card click still goes straight to Bilibili and never pauses.
+  const card=await pageFor({reduced:true});
+  let cardHits=0;await card.route('https://**.bilibili.com/**',async route=>{cardHits++;await new Promise(resolve=>setTimeout(resolve,1200));await route.abort('aborted');});
+  await start(card);await card.locator(phase('ready')).waitFor({timeout:5000});
+  await card.locator('.tm-card').click();
+  await card.waitForTimeout(400);
+  assert.equal(await card.locator('.tm-countdown-text',{hasText:'已暂停'}).count(),0,'Card click paused the countdown');
+  assert(cardHits>=1,'Card click did not navigate');
+  reports.cardClick={immediateNavigation:true,noPause:true};
+  await card.context().close();
+
+  // Continuing replays the whole flight and lands on another memory.
+  const again=await pageFor({fallback:true});
+  await again.route('https://**.bilibili.com/**',route=>route.abort('aborted'));
+  await start(again);await again.locator(phase('ready')).waitFor({timeout:20000});
+  const firstHref=await again.locator('.tm-card').getAttribute('href');
+  await again.evaluate(()=>{
+    window.__tmV6=[];
+    new MutationObserver(()=>{
+      const el=document.querySelector('.time-machine-overlay');
+      const last=window.__tmV6.at(-1);
+      if(el&&last!==el.dataset.phase)window.__tmV6.push(el.dataset.phase);
+    }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-phase']});
+  });
+  await again.locator('.tm-action-primary').click();
+  await again.locator(phase('startup')).waitFor({timeout:3000});
+  assert.notEqual(await again.locator('.time-machine-overlay').getAttribute('data-state'),'paused','Continue button paused the ride');
+  assert.equal(await again.locator('.time-machine-overlay').count(),1,'Continue started more than one overlay');
+  await again.locator(phase('ready')).waitFor({timeout:20000});
+  const continuedPhases=await again.evaluate(()=>window.__tmV6);
+  for(const name of ['startup','accelerate','tunnel','arrival','reveal','ready'])assert(continuedPhases.includes(name),`Continued flight missed phase ${name}`);
+  const secondHref=await again.locator('.tm-card').getAttribute('href');
+  assert.notEqual(secondHref,firstHref,'Continue immediately repeated the current video');
+  assert.equal(await again.locator('.time-machine-overlay').count(),1,'Continue left duplicate overlays');
+  await again.waitForTimeout(400);
+  assert.notEqual(await again.locator('.tm-progress-fill').evaluate(el=>getComputedStyle(el).transform),'matrix(1, 0, 0, 1, 0, 0)','Countdown did not restart after continue');
+  await cancel(again);
+  reports.continueTravel={fullFlightReplay:true,newVideo:true,singleOverlay:true};
+  await again.context().close();
+
+  // Rapid double activation must not stack timers or flights.
+  const rapid=await pageFor({reduced:true});
+  let rapidHits=0;await rapid.route('https://**.bilibili.com/**',async route=>{rapidHits++;await route.abort('aborted');});
+  await start(rapid);await rapid.locator(phase('ready')).waitFor({timeout:5000});
+  const rapidHref=await rapid.locator('.tm-card').getAttribute('href');
+  await rapid.evaluate(()=>{const button=document.querySelector('.tm-action-primary');button.click();button.click();});
+  await rapid.waitForFunction(previous=>document.querySelector('.tm-card')?.getAttribute('href')!==previous,rapidHref);
+  await rapid.locator(phase('ready')).waitFor({timeout:5000});
+  assert.equal(await rapid.locator('.time-machine-overlay').count(),1,'Rapid continue created duplicate overlays');
+  assert.notEqual(await rapid.locator('.tm-card').getAttribute('href'),rapidHref,'Rapid continue did not change the video');
+  assert.equal(await rapid.locator('.tm-countdown-text',{hasText:'已暂停'}).count(),0,'Continue button paused the ride');
+  await cancel(rapid);await rapid.waitForTimeout(3400);
+  assert.equal(rapidHits,0,'Cancelled ride navigated late');
+  reports.rapidContinue={singleOverlay:true,cancelClearsTimers:true};
+  await rapid.context().close();
+
+  // Touch on the backdrop pauses; touching the card still opens Bilibili.
+  const touch=await pageFor({mobile:true,reduced:true,touch:true});
+  let touchHits=0;await touch.route('https://**.bilibili.com/**',async route=>{touchHits++;await route.abort('aborted');});
+  await start(touch);await touch.locator(phase('ready')).waitFor({timeout:5000});
+  await touch.touchscreen.tap(195,80);
+  await touch.locator('.tm-countdown-text',{hasText:'已暂停自动跳转'}).waitFor({timeout:2000});
+  assert.equal(await touch.locator('.time-machine-overlay').getAttribute('data-state'),'paused');
+  await touch.waitForTimeout(3300);
+  assert.equal(touchHits,0,'Touch pause did not stop navigation');
+  await touch.locator('.tm-card').tap();
+  for(let i=0;i<30&&touchHits===0;i++)await touch.waitForTimeout(100);
+  assert(touchHits>=1,'Card tap did not navigate while paused');
+  reports.touch={backdropPaused:true,noNavigationWhilePaused:true,cardTapNavigates:true};
+  await touch.context().close();
+
   const fallback=await pageFor({fallback:true});
   let unwanted=0;await fallback.route('https://**.bilibili.com/**',r=>{unwanted++;return r.abort('aborted');});
   const cancellations=[];
@@ -116,5 +209,7 @@ try {
   assert.equal(await broken.locator('.tm-pilot-flight').count(),0);await cancel(broken);
   reports.brokenAssets={cardStillUsable:true};await broken.context().close();
   assert.deepEqual(errors,[],'Uncaught browser errors');
-  console.log(JSON.stringify({reports,errors},null,2));
+  const result={reports,errors};
+  await fs.writeFile(output+'/v6-report.json',JSON.stringify(result,null,2));
+  console.log(JSON.stringify(result,null,2));
 } finally {await browser.close();}

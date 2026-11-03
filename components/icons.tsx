@@ -25,6 +25,17 @@ export function ArrowLeftIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function ShuffleIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M3 6h3.4c2 0 3.2 1.1 4.3 2.6l2.6 3.4c1.1 1.5 2.3 2.6 4.3 2.6H21" />
+      <path d="M3 18h3.4c2 0 3.2-1.1 4.3-2.6" />
+      <path d="M18 3l3 3-3 3" />
+      <path d="M18 15l3 3-3 3" />
+    </svg>
+  );
+}
+
 export function PlayIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" {...props}>

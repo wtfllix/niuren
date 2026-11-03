@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatDate } from "@/lib/format";
 import {
+  pickNextTimelineVideo,
   pickTimelineVideo,
   timeMachineNodeName,
   timeMachineSecondsLeft,
@@ -118,6 +119,48 @@ describe("timeline time machine", () => {
     const original = { ...video("first"), bilibiliUrl: video("first").bilibiliUrl + "?p=2" };
     const target = pickTimelineVideo(timelineVideoTargets([event("one", [original])]));
     expect(target?.bilibiliUrl).toBe(original.bilibiliUrl);
+  });
+  it("rides every video once before the session cycle restarts", () => {
+    const targets = timelineVideoTargets([event("one", [video("a"), video("b"), video("c")])]);
+    const session = { seen: new Set<string>() };
+    const picks: string[] = [];
+    let previous: string | undefined;
+    for (let i = 0; i < 4; i++) {
+      const picked = pickNextTimelineVideo(targets, session, previous, () => 0)!;
+      picks.push(picked.videoId);
+      previous = picked.videoId;
+    }
+    expect(picks).toEqual(["a", "b", "c", "a"]);
+  });
+  it("keeps the newest cycle away from the video that just played", () => {
+    const targets = timelineVideoTargets([event("one", [video("a"), video("b")])]);
+    const session = { seen: new Set<string>() };
+    let previous: string | undefined;
+    for (let i = 0; i < 12; i++) {
+      previous = pickNextTimelineVideo(targets, session, previous, () => 0)!.videoId;
+    }
+    const restarted = { seen: new Set(["a", "b"]) };
+    expect(pickNextTimelineVideo(targets, restarted, "b", () => 0)!.videoId).toBe("a");
+  });
+  it("allows a repeated video when it is the only candidate", () => {
+    const targets = timelineVideoTargets([event("one", [video("only")])]);
+    const session = { seen: new Set<string>() };
+    expect(pickNextTimelineVideo(targets, session, "only", () => 0)!.videoId).toBe("only");
+    expect(pickNextTimelineVideo(targets, session, "only", () => 0)!.videoId).toBe("only");
+    expect(session.seen.size).toBe(1);
+  });
+  it("never repeats back to back across a long real-inventory session", () => {
+    const targets = timelineVideoTargets(timelineEvents);
+    const session = { seen: new Set<string>() };
+    const counts = new Map<string, number>();
+    let previous: string | undefined;
+    for (let i = 0; i < 40; i++) {
+      const picked = pickNextTimelineVideo(targets, session, previous)!;
+      expect(picked.videoId).not.toBe(previous);
+      counts.set(picked.videoId, (counts.get(picked.videoId) ?? 0) + 1);
+      previous = picked.videoId;
+    }
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(2);
   });
   it("uses the full existing timeline inventory", () => {
     const targets = timelineVideoTargets(timelineEvents);
