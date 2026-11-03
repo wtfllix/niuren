@@ -28,7 +28,7 @@
   gap: 0;
   padding: 0;
   color: var(--home-ink);
-  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 58%, #f1e6cf 100%);
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 58%, #f3e5cc 100%);
   border: 1px solid var(--home-outline);
   border-radius: 28px;
   box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 10px 24px -18px rgba(60, 44, 24, 0.28), 0 32px 72px -36px rgba(60, 44, 24, 0.45);
@@ -126,7 +126,7 @@
 
 [data-niu-home] .moment-replay-dots button.is-active {
   width: 34px;
-  background: #c08b3e;
+  background: #c88f3f;
 }
 
 [data-niu-home] .moment-replay-dots button:focus-visible {
@@ -137,23 +137,23 @@
 /* 主操作（观看原片）沿用暖金材质；播放按钮是视频上的轻实体浮层。 */
 [data-niu-home] .moment-watch-button {
   color: #3d2c12;
-  background: linear-gradient(145deg, #ffe1a0, #edb95f 72%);
-  border: 1px solid #b5813a;
-  box-shadow: var(--home-top-light), 0 2px 0 #c08b3e, var(--home-contact);
+  background: linear-gradient(145deg, #ffe4ae, #f0c574 72%);
+  border: 1px solid #b98333;
+  box-shadow: var(--home-top-light), 0 2px 0 #c88f3f, var(--home-contact);
   font-family: var(--home-font-ui);
   font-size: 12px;
   font-weight: 700;
 }
 
 [data-niu-home] .moment-watch-button:hover {
-  background: linear-gradient(145deg, #ffebba, #f2c469 72%);
-  box-shadow: var(--home-top-light), 0 3px 0 #c08b3e, var(--home-contact);
+  background: linear-gradient(145deg, #ffefc9, #f5cf84 72%);
+  box-shadow: var(--home-top-light), 0 3px 0 #c88f3f, var(--home-contact);
   transform: translateY(var(--home-nav-lift));
 }
 
 [data-niu-home] .moment-watch-button:active {
   transform: translateY(var(--home-nav-drop));
-  box-shadow: var(--home-top-light), 0 1px 0 #c08b3e, var(--home-contact);
+  box-shadow: var(--home-top-light), 0 1px 0 #c88f3f, var(--home-contact);
 }
 
 [data-niu-home] .moment-watch-button:focus-visible {
@@ -276,7 +276,7 @@
     radial-gradient(58% 30% at 96% 100%, rgba(186, 138, 82, 0.18), rgba(186, 138, 82, 0) 70%),
     linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0) 80%, rgba(186, 138, 82, 0.06)),
     repeating-linear-gradient(0deg, rgba(119, 94, 55, 0.024) 0, rgba(119, 94, 55, 0.024) 1px, transparent 1px, transparent 4px),
-    linear-gradient(168deg, #fdf5e6 0%, #f8efdd 48%, #eee0c6 100%);
+    linear-gradient(168deg, #fff8eb 0%, #fcf2df 48%, #f2e4cb 100%);
   border-color: rgba(203, 187, 158, 0.9);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -297,8 +297,8 @@
   pointer-events: none;
   opacity: 0.55;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%237f9a86' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 50C14 30 28 14 50 12c2 22-12 38-34 38'/%3E%3Cpath d='M15 49C23 39 33 31 45 25'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2c1.4 9.6 6.4 14.6 16 16-9.6 1.4-14.6 6.4-16 16-1.4-9.6-6.4-14.6-16-16 9.6-1.4 14.6-6.4 16-16Z' fill='%23c09a5e' fill-opacity='.55'/%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23799568' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 50C14 30 28 14 50 12c2 22-12 38-34 38'/%3E%3Cpath d='M15 49C23 39 33 31 45 25'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2c1.4 9.6 6.4 14.6 16 16-9.6 1.4-14.6 6.4-16 16-1.4-9.6-6.4-14.6-16-16 9.6-1.4 14.6-6.4 16-16Z' fill='%23d99d49' fill-opacity='.55'/%3E%3C/svg%3E");
   background-repeat: no-repeat, no-repeat;
   background-position: 1% 30px, 1.2% calc(100% - 40px);
   background-size: 60px auto, 40px auto;
@@ -313,7 +313,7 @@
 
 /* 拍立得：暖白照片纸 + 顶部细高光 + 底部薄纸板厚度 + 接触/环境阴影。 */
 [data-niu-home] .timeline-stage .timeline-node .polaroid {
-  background: linear-gradient(172deg, #fffefa 0%, #fdf7ea 60%, #f6ebd6 100%);
+  background: linear-gradient(172deg, #fffdf8 0%, #fdf4e3 60%, #f4e4cc 100%);
   border-color: rgba(150, 116, 72, 0.26);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
@@ -347,11 +347,11 @@
 
 /* 手绘路线：只调颜色与虚线段节奏，路径数据与节点空间关系不动。 */
 [data-niu-home] .timeline-line-progress {
-  stroke: #3f7365;
+  stroke: #506844;
 }
 
 [data-niu-home] .timeline-line-future {
-  stroke: rgba(63, 115, 101, 0.52);
+  stroke: rgba(121, 149, 104, 0.55);
   stroke-dasharray: 7 9;
 }
 

@@ -14,31 +14,71 @@
  */
 
 [data-niu-brand] {
-  /* 复用既有品牌 tokens，作为主站 Brand V1 共享语义别名。 */
-  --home-cream: var(--paper-light, #f8f3e8);
-  --home-cream-light: #fffef9;
-  --home-paper: var(--paper, #ece4d3);
-  --home-sage: #e7f0eb;
-  --home-sage-light: #f7faf4;
-  --home-forest: #315e4b;
-  --home-forest-light: var(--forest, #344438);
-  --home-honey: var(--brass-light, #d4b56d);
-  --home-honey-light: #ffe9b6;
-  --home-honey-deep: var(--brass, #b58b42);
-  --home-ink: var(--ink, #283128);
-  --home-muted: var(--ink-soft, #596057);
-  --home-outline: #cbbb9e;
-  --home-side: #d8c6a4;
-  --home-sage-outline: #acbcaa;
-  --home-sage-side: #a8bca8;
-  --home-honey-outline: #c49743;
-  --home-honey-side: #c79c4c;
-  --home-forest-outline: #284d3e;
-  --home-forest-side: #244635;
+  /* Honey Meadow（2026-11）：暖奶油 + 蜜糖/琥珀 + 草地绿。
+   *
+   * 交互深绿统一用 Meadow Deep（--home-forest，#506844，奶油白对比 5.84:1）；
+   * 装饰草绿 Meadow（--home-meadow，#799568）只用于线稿、底纹与非文字点缀，
+   * 不承载白字（草绿上的奶油白只有 3.15:1）。
+   */
+  --home-meadow: #799568;
+  --home-meadow-soft: #93ab7f;
+  --home-meadow-deep: #506844;
 
-  --home-top-light: inset 1px 2px 0 rgba(255, 255, 255, 0.86);
-  --home-contact: 0 6px 5px -4px rgba(77, 59, 35, 0.22);
-  --home-ambient: 4px 16px 26px -17px rgba(77, 59, 35, 0.24);
+  --home-cream: #fff8eb;
+  --home-cream-light: #fffdf7;
+  --home-paper: #f2e3c9;
+
+  --home-sage: #eaf1e0;
+  --home-sage-light: #f5f8ee;
+  --home-forest: #506844;
+  --home-forest-light: #5a744b;
+  --home-forest-raise: #5a744b;
+  --home-forest-deep: #43573a;
+  --home-forest-hover-raise: #5c784c;
+  --home-forest-hover: #587750;
+  --home-forest-hover-deep: #4a5f40;
+  --home-forest-press-raise: #4b6242;
+  --home-forest-press: #415539;
+  --home-forest-press-deep: #374832;
+
+  --home-honey: #f7d68e;
+  --home-honey-light: #ffe9bd;
+  --home-honey-sun: #f2c97e;
+  --home-honey-sun-deep: #f0c574;
+  --home-honey-action: #ffe4ae;
+  --home-honey-action-hover: #ffefc9;
+  --home-honey-deep: #d99d49;
+  --home-honey-outline: #b98333;
+  --home-honey-side: #c88f3f;
+  --home-honey-side-strong: #d7963f;
+  --home-honey-ink: #8a5a1f;      /* 小标题用深蜜糖字 */
+  --home-honey-number: #a5621c;   /* 人数强调：琥珀色文字，奶油底 4.56:1 */
+
+  --home-ink: #534736;
+  --home-muted: #786753;
+  --home-outline: #d9c7a6;
+  --home-side: #e7d6b8;
+  --home-sage-outline: #c3cfb4;
+  --home-sage-side: #b2c1a0;
+  --home-forest-outline: #3e5134;
+  --home-forest-side: #3a4a30;
+
+  /* 品牌页内的既有组件（时间轴、卡片、标签、账号页）继承同一套暖色基底。
+   * 只覆盖颜色 token，不改布局、阴影层数、圆角或字号。 */
+  --paper: #f2e3c9;
+  --paper-light: #fff8eb;
+  --paper-deep: #e9d7b9;
+  --ink: #534736;
+  --ink-soft: #786753;
+  --forest: #506844;
+  --forest-dark: #43573a;
+  --brass: #d99d49;
+  --brass-light: #f7d68e;
+  --line: rgba(83, 71, 54, 0.18);
+
+  --home-top-light: inset 1px 2px 0 rgba(255, 255, 255, 0.88);
+  --home-contact: 0 6px 5px -4px rgba(84, 66, 44, 0.22);
+  --home-ambient: 4px 16px 26px -17px rgba(84, 66, 44, 0.24);
   --home-font-ui: "Niu Island Nunito", "Niu Island Noto", var(--font-sans-cn);
 
   --home-radius-pill: 999px;
@@ -49,6 +89,9 @@
   --home-nav-gap: 8px;
   --home-nav-lift: -1px;
   --home-nav-drop: 1px;
+
+  /* 品牌页正文默认使用暖墨色；深色面（导航选中、音乐面板等）各自覆盖。 */
+  color: var(--home-ink);
 }
 
 /* 只使用实际存在的字重，禁止人工合成粗体或斜体。 */
@@ -111,14 +154,14 @@
    * 不使用 0 模糊的白色 inset 线，避免出现反光条或硬分界。 */
   background-image:
     radial-gradient(128% 116% at 16% -8%, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0.035) 57%, rgba(255, 255, 255, 0) 74%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 46%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 46%, var(--home-forest-deep) 100%);
   border-color: var(--home-forest-outline);
   box-shadow:
     inset 0 1px 1.5px rgba(255, 255, 255, 0.2),
-    inset 0 -1px 2px rgba(12, 32, 24, 0.18),
+    inset 0 -1px 2px rgba(38, 52, 32, 0.18),
     0 2px 0 var(--home-forest-side),
     var(--home-contact),
-    0 7px 13px -10px rgba(36, 70, 53, 0.45);
+    0 7px 13px -10px rgba(48, 64, 40, 0.45);
   transform: none;
   cursor: default;
 }
@@ -157,11 +200,17 @@
 @media (hover: hover) and (pointer: fine) {
   [data-niu-brand] .main-nav > .nav-bubble:hover,
   [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger:hover {
+    color: var(--home-ink);
+    background-image: linear-gradient(145deg, #fffefa, #f8e8c8 78%);
+    border-color: var(--home-honey-outline);
     transform: translateY(var(--home-nav-lift));
     box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), var(--home-contact), var(--home-ambient);
   }
 
   [data-niu-brand] .main-nav > .nav-bubble.is-interactive:hover {
+    color: var(--home-forest);
+    background-image: linear-gradient(145deg, var(--home-sage-light), #dce8d0 78%);
+    border-color: var(--home-sage-outline);
     box-shadow: var(--home-top-light), 0 3px 0 var(--home-sage-side), var(--home-contact), var(--home-ambient);
   }
 
@@ -169,13 +218,13 @@
   [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger.is-current:hover {
     background-image:
       radial-gradient(128% 116% at 16% -8%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.14) 32%, rgba(255, 255, 255, 0.04) 57%, rgba(255, 255, 255, 0) 74%),
-      linear-gradient(152deg, #3f735c 0%, #325f4c 46%, #284a3c 100%);
+      linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 46%, var(--home-forest-deep) 100%);
     box-shadow:
       inset 0 1px 1.5px rgba(255, 255, 255, 0.22),
-      inset 0 -1px 2px rgba(12, 32, 24, 0.18),
+      inset 0 -1px 2px rgba(38, 52, 32, 0.18),
       0 3px 0 var(--home-forest-side),
       var(--home-contact),
-      0 8px 15px -10px rgba(36, 70, 53, 0.5);
+      0 8px 15px -10px rgba(48, 64, 40, 0.5);
   }
 
   [data-niu-brand] .main-nav > .nav-bubble.is-external:hover small {
@@ -194,10 +243,10 @@
 [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger.is-current:active {
   background-image:
     radial-gradient(120% 108% at 20% -4%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.055) 38%, rgba(255, 255, 255, 0) 70%),
-    linear-gradient(152deg, #35634f 0%, #2b5140 55%, #244237 100%);
+    linear-gradient(152deg, var(--home-forest-press-raise) 0%, var(--home-forest-press) 55%, var(--home-forest-press-deep) 100%);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.12),
-    inset 0 1px 3px rgba(10, 28, 21, 0.22),
+    inset 0 1px 3px rgba(34, 46, 28, 0.22),
     0 1px 0 var(--home-forest-side),
     var(--home-contact);
 }
@@ -244,16 +293,27 @@
   outline-offset: 3px;
 }
 
-/* 下拉菜单沿用原有结构、避让与键盘行为，只替换材质与描边。 */
+/* 下拉菜单：Cream Floating 材质。结构与定位沿用原实现，只改颜色、边缘与状态。
+ * 深度：Header 低 → 导航按钮 Raised-1 → 面板 Floating → 菜单项 Flat/极轻 → 当前项 Meadow。 */
 [data-niu-brand] .nav-menu-panel {
   color: var(--home-ink);
-  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  background:
+    radial-gradient(110% 80% at 8% -8%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.34) 36%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(155deg, var(--home-cream-light) 0%, var(--home-cream) 54%, #f6e7c9 100%);
+  border-width: 1px;
   border-color: var(--home-outline);
-  box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 18px 45px -22px rgba(48, 39, 27, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 var(--home-side),
+    0 16px 34px -22px rgba(84, 66, 44, 0.5),
+    0 6px 14px -10px rgba(84, 66, 44, 0.26);
 }
 
+/* 指示三角形与面板同色同边，没有第二层描边。 */
 [data-niu-brand] .nav-menu-panel::before {
   background: var(--home-cream-light);
+  border-top-width: 1px;
+  border-left-width: 1px;
   border-color: var(--home-outline);
 }
 
@@ -264,12 +324,114 @@
 }
 
 [data-niu-brand] .nav-menu-panel > header small {
-  color: var(--home-forest);
+  color: var(--home-honey-ink);
 }
 
+[data-niu-brand] .nav-menu-panel > header strong {
+  color: var(--home-ink);
+  font-weight: 800;
+}
+
+/* 菜单项：Flat/极轻纸面，弱描边；hover 蜜糖、pressed 下压、当前项 Meadow。 */
 [data-niu-brand] .main-nav .nav-menu-panel .nav-bubble {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, rgba(255, 253, 247, 0.84), rgba(250, 240, 222, 0.72));
+  border: 1px solid rgba(203, 187, 158, 0.5);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.66);
   font-family: var(--home-font-ui);
   font-weight: 700;
+  transform: none;
+  transition: background-color var(--home-duration) var(--home-ease), border-color var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), color var(--home-duration) var(--home-ease), transform var(--home-duration) var(--home-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .main-nav .nav-menu-panel .nav-bubble:hover {
+    color: var(--home-ink);
+    background: linear-gradient(145deg, #fffefa 0%, #f8e8c8 84%);
+    border-color: var(--home-honey-outline);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
+    transform: none;
+  }
+}
+
+[data-niu-brand] .main-nav .nav-menu-panel .nav-bubble:active {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, #fff6e2 0%, #f2d9a8 84%);
+  border-color: var(--home-honey-outline);
+  box-shadow: inset 0 1px 2px rgba(120, 90, 45, 0.14);
+  transform: translateY(1px);
+}
+
+/* 当前页：暖草深绿强调；用左侧 3px 内阴影区分，不给整项加厚阴影。 */
+[data-niu-brand] .main-nav .nav-menu-panel .nav-bubble.is-current {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-sage-light) 0%, var(--home-sage) 84%);
+  border-color: var(--home-sage-outline);
+  box-shadow: inset 3px 0 0 var(--home-forest);
+  font-weight: 800;
+}
+
+/* 面板内的当前项已经有左侧强调条与 Sage 底，不再重复显示导航按钮的圆点。 */
+[data-niu-brand] .main-nav .nav-menu-panel .nav-bubble.is-current i {
+  display: none;
+}
+
+[data-niu-brand] .main-nav .nav-menu-panel .nav-bubble:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 2px;
+  border-color: var(--home-forest);
+}
+
+[data-niu-brand] .nav-menu-panel > header button {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border-color: var(--home-outline);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .nav-menu-panel > header button:hover {
+    background: linear-gradient(145deg, #fffefa, #f8e8c8 82%);
+    border-color: var(--home-honey-outline);
+  }
+}
+
+[data-niu-brand] .nav-menu-panel > header button:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 2px;
+}
+
+/* 移动端底部面板：同一套 Cream Floating，只把阴影方向与拖拽手柄换成向上浮起。 */
+@media (max-width: 760px) {
+  [data-niu-brand] .nav-menu-panel {
+    border-width: 0;
+    border-top: 2px solid var(--home-outline);
+    border-radius: 24px 24px 0 0;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 -18px 44px -24px rgba(84, 66, 44, 0.55),
+      0 -4px 10px -8px rgba(84, 66, 44, 0.32);
+  }
+
+  [data-niu-brand] .nav-menu-panel::before {
+    background: rgba(169, 140, 92, 0.32);
+    border: 0;
+    border-radius: 999px;
+  }
+
+  [data-niu-brand] .nav-menu-backdrop {
+    background: rgba(64, 47, 28, 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-niu-brand] .main-nav .nav-menu-panel .nav-bubble {
+    transition: none;
+  }
+
+  [data-niu-brand] .main-nav .nav-menu-panel .nav-bubble:active {
+    transform: none;
+  }
 }
 
 /* 移动端：保留六个真实入口与底部面板结构，只把六等分网格改为内容定宽换行，
@@ -331,7 +493,7 @@
 }
 
 [data-niu-brand] .header-community-status .visitor-banner strong {
-  color: var(--home-forest);
+  color: var(--home-honey-number);
   font-family: var(--home-font-ui);
   font-size: 15px;
   font-weight: 900;
@@ -482,22 +644,22 @@
   min-height: 36px;
   padding-inline: 15px;
   color: #3d2c12;
-  background: linear-gradient(145deg, #ffe1a0, #edb95f 72%);
-  border-color: #b5813a;
-  box-shadow: var(--home-top-light), 0 2px 0 #c08b3e, var(--home-contact), 0 7px 13px -9px rgba(119, 84, 30, 0.38);
+  background: linear-gradient(145deg, var(--home-honey-action), var(--home-honey-sun-deep) 72%);
+  border-color: var(--home-honey-outline);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-honey-side), var(--home-contact), 0 7px 13px -9px rgba(119, 84, 30, 0.38);
   font-weight: 700;
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-niu-brand] .home-checkin-pill.is-action:hover:not(:disabled) {
-    background: linear-gradient(145deg, #ffebba, #f2c469 72%);
-    box-shadow: var(--home-top-light), 0 3px 0 #c08b3e, var(--home-contact), 0 8px 15px -9px rgba(119, 84, 30, 0.4);
+    background: linear-gradient(145deg, var(--home-honey-action-hover), var(--home-honey-sun-deep) 72%);
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-honey-side), var(--home-contact), 0 8px 15px -9px rgba(119, 84, 30, 0.4);
     transform: translateY(var(--home-nav-lift));
   }
 }
 
 [data-niu-brand] .home-checkin-pill.is-action:active:not(:disabled) {
-  box-shadow: var(--home-top-light), 0 1px 0 #c08b3e, var(--home-contact);
+  box-shadow: var(--home-top-light), 0 1px 0 var(--home-honey-side), var(--home-contact);
   transform: translateY(var(--home-nav-drop));
 }
 
@@ -525,7 +687,7 @@
   width: 58px;
   height: 9px;
   border-radius: var(--home-radius-pill);
-  background: rgba(49, 94, 75, 0.16);
+  background: rgba(80, 104, 68, 0.16);
 }
 
 [data-niu-brand] .home-checkin-pill:focus-visible {
@@ -582,13 +744,13 @@
  * 音乐播放器只替换材质与状态反馈，尺寸、位置、图标、文案、请求和播放逻辑不动。
  */
 [data-niu-brand] .site-header {
-  border-bottom-color: #e2c992;
+  border-bottom-color: #e7cb98;
   background:
     radial-gradient(150% 190% at 50% -58%, rgba(255, 254, 249, 0.9) 0%, rgba(255, 253, 245, 0.46) 36%, rgba(255, 251, 240, 0) 68%),
-    linear-gradient(180deg, #fffcf4 0%, #fbf3e3 55%, #f6ebd7 100%);
+    linear-gradient(180deg, #fffdf8 0%, #fff8eb 55%, #f8edd6 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 2px 0 #e2c992,
+    0 2px 0 #e7cb98,
     0 7px 14px -9px rgba(77, 59, 35, 0.24),
     0 22px 44px -32px rgba(59, 45, 25, 0.28);
   backdrop-filter: none;
@@ -598,14 +760,14 @@
   color: var(--home-cream-light);
   background:
     radial-gradient(130% 150% at 20% -22%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 40%, rgba(255, 255, 255, 0) 68%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
   border: 1.5px solid var(--home-forest-outline);
   box-shadow:
     inset 0 1px 1.5px rgba(255, 255, 255, 0.26),
-    inset 0 -1px 2px rgba(12, 32, 24, 0.24),
+    inset 0 -1px 2px rgba(38, 52, 32, 0.24),
     0 2px 0 var(--home-honey-deep),
-    0 6px 13px -6px rgba(30, 48, 38, 0.4),
-    0 18px 36px -22px rgba(20, 40, 30, 0.36);
+    0 6px 13px -6px rgba(52, 62, 44, 0.4),
+    0 18px 36px -22px rgba(48, 58, 40, 0.36);
   transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration);
 }
 
@@ -613,13 +775,13 @@
   [data-niu-brand] .music-launcher:hover:not(:disabled) {
     background:
       radial-gradient(130% 150% at 20% -22%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.12) 40%, rgba(255, 255, 255, 0) 68%),
-      linear-gradient(152deg, #43785f 0%, #356551 52%, #2a4c3d 100%);
+      linear-gradient(152deg, var(--home-forest-hover-raise) 0%, var(--home-forest-hover) 52%, var(--home-forest-hover-deep) 100%);
     box-shadow:
       inset 0 1px 1.5px rgba(255, 255, 255, 0.3),
-      inset 0 -1px 2px rgba(12, 32, 24, 0.22),
+      inset 0 -1px 2px rgba(38, 52, 32, 0.22),
       0 3px 0 var(--home-honey-deep),
-      0 8px 16px -7px rgba(30, 48, 38, 0.42),
-      0 22px 40px -24px rgba(20, 40, 30, 0.38);
+      0 8px 16px -7px rgba(52, 62, 44, 0.42),
+      0 22px 40px -24px rgba(48, 58, 40, 0.38);
     transform: translateY(var(--home-nav-lift));
   }
 }
@@ -627,12 +789,12 @@
 [data-niu-brand] .music-launcher:active:not(:disabled) {
   background:
     radial-gradient(130% 150% at 24% -18%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0) 68%),
-    linear-gradient(152deg, #35634f 0%, #2b5140 55%, #244237 100%);
+    linear-gradient(152deg, var(--home-forest-press-raise) 0%, var(--home-forest-press) 55%, var(--home-forest-press-deep) 100%);
   box-shadow:
-    inset 0 1px 2px rgba(10, 28, 21, 0.3),
+    inset 0 1px 2px rgba(34, 46, 28, 0.3),
     inset 0 -1px 1px rgba(255, 255, 255, 0.05),
     0 1px 0 var(--home-honey-deep),
-    0 4px 10px -6px rgba(30, 48, 38, 0.36);
+    0 4px 10px -6px rgba(52, 62, 44, 0.36);
   transform: translateY(var(--home-nav-drop));
 }
 
@@ -648,12 +810,12 @@
 /* 唱片/图标圆：独立的奶油实体层，旋转动画与尺寸不变。 */
 [data-niu-brand] .music-disc {
   color: var(--home-forest);
-  background: radial-gradient(circle at 34% 28%, #fffef9 0%, #fbf3e2 44%, #efdfbd 74%, #e4cfa5 100%);
+  background: radial-gradient(circle at 34% 28%, #fffdf7 0%, #fff8eb 44%, #f3e3c7 74%, #e8d3b0 100%);
   border-color: rgba(255, 255, 255, 0.78);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     inset 0 -1px 2px rgba(120, 88, 38, 0.22),
-    0 1px 2px rgba(10, 30, 22, 0.32);
+    0 1px 2px rgba(48, 40, 28, 0.32);
 }
 
 /* 展开面板沿用同一森林材质；只换颜色与阴影，栅格、尺寸和内容不动。 */
@@ -661,13 +823,13 @@
   color: var(--home-cream-light);
   background:
     radial-gradient(120% 140% at 16% -12%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0) 70%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 50%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 50%, var(--home-forest-deep) 100%);
   border-color: var(--home-forest-outline);
   box-shadow:
     inset 0 1px 1.5px rgba(255, 255, 255, 0.2),
-    inset 0 -1px 2px rgba(12, 32, 24, 0.2),
+    inset 0 -1px 2px rgba(38, 52, 32, 0.2),
     0 2px 0 var(--home-honey-deep),
-    0 22px 48px -22px rgba(20, 40, 30, 0.46);
+    0 22px 48px -22px rgba(48, 58, 40, 0.46);
 }
 
 [data-niu-brand] .music-now-playing small {
@@ -691,9 +853,9 @@
 
 [data-niu-brand] .music-controls .music-play-button {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 0 #b98636;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 0 var(--home-honey-outline);
 }
 
 [data-niu-brand] .music-controls .music-next-button,
@@ -705,14 +867,14 @@
 
 [data-niu-brand] .music-controls .music-playlist-button.is-active {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
 }
 
 [data-niu-brand] .music-controls button:hover {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
   transform: translateY(var(--home-nav-lift));
 }
 
@@ -751,7 +913,7 @@
 
 [data-niu-brand] .music-continue-when-leaving.is-enabled .music-switch {
   background: var(--home-honey);
-  border-color: #d8a64c;
+  border-color: var(--home-honey-side-strong);
 }
 
 [data-niu-brand] .music-continue-when-leaving.is-enabled .music-switch > span {
@@ -772,7 +934,7 @@
 [data-niu-brand] .music-source-switch button.is-active {
   color: var(--home-forest);
   background: var(--home-honey);
-  border-color: #d8a64c;
+  border-color: var(--home-honey-side-strong);
 }
 
 [data-niu-brand] .music-source-switch button:focus-visible {
@@ -809,12 +971,12 @@
 
 [data-niu-brand] .music-playlist-track.is-active {
   color: var(--home-cream-light);
-  background: rgba(255, 212, 114, 0.16);
+  background: rgba(247, 214, 142, 0.18);
 }
 
 [data-niu-brand] .music-playlist-number,
 [data-niu-brand] .music-playlist-status {
-  color: var(--home-honey);
+  color: var(--home-honey-light);
 }
 
 [data-niu-brand] .music-playlist-track:focus-visible {
@@ -869,8 +1031,8 @@
   z-index: -1;
   background:
     radial-gradient(95% 130% at 10% -30%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.3) 38%, rgba(255, 255, 255, 0) 68%),
-    linear-gradient(160deg, #fffdf8 0%, #faf2e4 66%, #f6ecda 100%);
-  border: 1px solid rgba(203, 187, 158, 0.72);
+    linear-gradient(160deg, #fffdf7 0%, #fff8eb 66%, #f8edd6 100%);
+  border: 1px solid rgba(217, 199, 166, 0.72);
   border-radius: 20px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.86),
@@ -879,7 +1041,7 @@
 }
 
 [data-niu-brand] .brand-banner .eyebrow {
-  color: var(--home-honey-deep);
+  color: var(--home-honey-ink);
   font-family: var(--home-font-ui);
   font-weight: 800;
 }
@@ -906,7 +1068,7 @@
   color: var(--home-cream-light);
   background:
     radial-gradient(120% 150% at 18% -20%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 66%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
   border-color: var(--home-forest-outline);
   box-shadow:
     inset 0 1px 1.5px rgba(255, 255, 255, 0.24),
@@ -930,7 +1092,7 @@
 [data-niu-brand] .primary-button:active {
   transform: translateY(var(--home-nav-drop));
   box-shadow:
-    inset 0 1px 2px rgba(10, 28, 21, 0.28),
+    inset 0 1px 2px rgba(34, 46, 28, 0.28),
     0 1px 0 var(--home-honey-deep),
     var(--home-contact);
 }
@@ -957,13 +1119,13 @@
 
 [data-niu-brand] .ranking-board-switcher button.is-active {
   color: var(--home-cream-light);
-  background: linear-gradient(152deg, #3d7059, #315e4b 55%, #27483a);
+  background: linear-gradient(152deg, var(--home-forest-raise), var(--home-forest) 55%, var(--home-forest-deep));
   border-color: var(--home-forest-outline);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 1px 0 var(--home-forest-side);
 }
 
 [data-niu-brand] .ranking-board {
-  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 66%, #f2e7d2 100%);
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 66%, #f6e8d0 100%);
   border-color: var(--home-outline);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -976,7 +1138,7 @@
   color: var(--home-cream-light);
   background:
     radial-gradient(120% 150% at 14% -24%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 64%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
   border-bottom-color: var(--home-forest-outline);
 }
 
@@ -996,14 +1158,14 @@
 
 [data-niu-brand] .ranking-actions button:first-child {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
 }
 
 [data-niu-brand] .ranking-actions button:hover {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
   transform: translateY(var(--home-nav-lift));
 }
 
@@ -1019,14 +1181,14 @@
 
 [data-niu-brand] .ranking-pool header > button {
   color: var(--home-cream-light);
-  background: linear-gradient(152deg, #3d7059, #315e4b 55%, #27483a);
+  background: linear-gradient(152deg, var(--home-forest-raise), var(--home-forest) 55%, var(--home-forest-deep));
   border-color: var(--home-forest-outline);
 }
 
 /* 便利贴：保留黄色贴纸与内容结构，只统一主操作与区块头的实体语言。 */
 [data-niu-brand] .niuren-note-composer form button {
   color: var(--home-cream-light);
-  background: linear-gradient(152deg, #3d7059, #315e4b 55%, #27483a);
+  background: linear-gradient(152deg, var(--home-forest-raise), var(--home-forest) 55%, var(--home-forest-deep));
   border-color: var(--home-forest-outline);
   border-radius: var(--home-radius-pill);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 2px 0 var(--home-honey-deep);
@@ -1041,7 +1203,7 @@
 
 [data-niu-brand] .niuren-note-composer form button:not(:disabled):active {
   transform: translateY(var(--home-nav-drop));
-  box-shadow: inset 0 1px 2px rgba(10, 28, 21, 0.28), 0 1px 0 var(--home-honey-deep);
+  box-shadow: inset 0 1px 2px rgba(34, 46, 28, 0.28), 0 1px 0 var(--home-honey-deep);
 }
 
 [data-niu-brand] .niuren-note-stream > header {
@@ -1078,7 +1240,7 @@
 [data-niu-brand] .pubg-sidebar {
   background:
     radial-gradient(120% 140% at 14% -18%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 64%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
   border-color: var(--home-forest-outline);
   box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.18), 0 2px 0 var(--home-honey-deep), var(--home-contact);
 }
@@ -1094,8 +1256,8 @@
 
 [data-niu-brand] .pubg-sidebar-link.is-current {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
 }
 
 [data-niu-brand] .pubg-sidebar-link:hover,
@@ -1141,16 +1303,16 @@
 [data-niu-brand] .echo-realtime-ranking {
   background:
     radial-gradient(120% 140% at 12% -18%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 66%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
   border-color: var(--home-forest-outline);
   box-shadow:
     inset 0 1px 1.5px rgba(255, 255, 255, 0.18),
     0 2px 0 var(--home-honey-deep),
-    0 22px 46px -28px rgba(20, 40, 30, 0.42);
+    0 22px 46px -28px rgba(48, 58, 40, 0.42);
 }
 
 [data-niu-brand] .echo-section-heading p {
-  color: var(--home-honey-deep);
+  color: var(--home-honey-ink);
   font-family: var(--home-font-ui);
 }
 
@@ -1184,8 +1346,8 @@
 
 [data-niu-brand] .echo-ranking-list button:hover {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
   transform: translateY(var(--home-nav-lift));
 }
 
@@ -1203,7 +1365,7 @@
 [data-niu-brand] .hot-board-tabs {
   background:
     radial-gradient(120% 150% at 12% -22%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 64%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
 }
 
 [data-niu-brand] .hot-board-tabs p {
@@ -1218,8 +1380,8 @@
 [data-niu-brand] .hot-board-tabs button:hover,
 [data-niu-brand] .hot-board-tabs button.is-active {
   color: var(--home-forest);
-  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
-  border-color: #d8a64c;
+  background: linear-gradient(145deg, var(--home-honey-light), var(--home-honey-sun) 72%);
+  border-color: var(--home-honey-side-strong);
 }
 
 [data-niu-brand] .hot-board-list li {
@@ -1227,7 +1389,7 @@
 }
 
 [data-niu-brand] .hot-board-list li.is-top-1 {
-  background: linear-gradient(135deg, rgba(255, 233, 182, 0.66), rgba(255, 254, 249, 0.86));
+  background: linear-gradient(135deg, rgba(255, 233, 189, 0.66), rgba(255, 254, 249, 0.86));
   border-color: var(--home-honey-outline);
   border-radius: 18px;
 }
@@ -1386,8 +1548,8 @@
     radial-gradient(64% 34% at 8% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 60%),
     radial-gradient(58% 30% at 96% 100%, rgba(186, 138, 82, 0.14) 0%, rgba(186, 138, 82, 0) 70%),
     repeating-linear-gradient(0deg, rgba(119, 94, 55, 0.02) 0, rgba(119, 94, 55, 0.02) 1px, transparent 1px, transparent 4px),
-    linear-gradient(168deg, #fdf5e6 0%, #f8efdd 48%, #eee0c6 100%);
-  border: 1px solid rgba(203, 187, 158, 0.9);
+    linear-gradient(168deg, #fff8eb 0%, #fcf2df 48%, #f2e4cb 100%);
+  border: 1px solid rgba(217, 199, 166, 0.9);
   border-radius: 30px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -1409,18 +1571,18 @@
 }
 
 [data-niu-brand] .event-modal .person-modal-video-heading {
-  border-bottom-color: rgba(203, 187, 158, 0.8);
+  border-bottom-color: rgba(217, 199, 166, 0.8);
 }
 
 /* 现场照片：照片纸白边 + 纸板底边 + 接触/环境阴影，和拍立得同一语言。 */
 [data-niu-brand] .event-modal .person-modal-photo {
-  background: #fffdf6;
-  border: 7px solid #fffdf6;
+  background: #fffaf0;
+  border: 7px solid #fffaf0;
   border-radius: 4px 6px 5px 7px;
   box-shadow:
     0 0 0 1px rgba(150, 116, 72, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 0 rgba(216, 198, 164, 0.72),
+    0 2px 0 rgba(231, 214, 184, 0.72),
     0 4px 8px -4px rgba(70, 52, 30, 0.26),
     0 22px 34px -24px rgba(70, 52, 30, 0.5);
 }
@@ -1428,11 +1590,11 @@
 /* 关闭按钮：奶油圆钮，替代原来的暖金硬影。 */
 [data-niu-brand] .event-modal .person-modal-close {
   color: var(--home-ink);
-  background: linear-gradient(145deg, #fffefa, #f8efdd 72%);
-  border: 1px solid rgba(203, 187, 158, 0.9);
+  background: linear-gradient(145deg, #fffdf8, #fcf2df 72%);
+  border: 1px solid rgba(217, 199, 166, 0.9);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 2px 0 rgba(216, 198, 164, 0.72),
+    0 2px 0 rgba(231, 214, 184, 0.72),
     0 8px 16px -12px rgba(70, 52, 30, 0.5);
   transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease);
 }
@@ -1441,7 +1603,7 @@
   transform: translateY(var(--home-nav-lift));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 3px 0 rgba(216, 198, 164, 0.72),
+    0 3px 0 rgba(231, 214, 184, 0.72),
     0 12px 20px -12px rgba(70, 52, 30, 0.5);
 }
 
@@ -1452,12 +1614,12 @@
 
 /* 影像列表：轻实体纸卡，封面保留原有识别色。 */
 [data-niu-brand] .event-modal .person-modal-video-list li {
-  background: linear-gradient(160deg, #fffefa 0%, #faf1df 100%);
-  border: 1px solid rgba(203, 187, 158, 0.72);
+  background: linear-gradient(160deg, #fffdf8 0%, #f8ecd9 100%);
+  border: 1px solid rgba(217, 199, 166, 0.72);
   border-radius: 14px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 2px 0 rgba(216, 198, 164, 0.55),
+    0 2px 0 rgba(231, 214, 184, 0.55),
     0 14px 26px -22px rgba(70, 52, 30, 0.5);
 }
 
@@ -1492,7 +1654,7 @@
 [data-niu-brand] .event-modal .card-tags span {
   color: var(--home-ink);
   background: linear-gradient(145deg, rgba(255, 254, 249, 0.92), rgba(246, 235, 214, 0.72));
-  border: 1px solid rgba(203, 187, 158, 0.85);
+  border: 1px solid rgba(217, 199, 166, 0.85);
   border-radius: var(--home-radius-pill);
 }
 
@@ -1504,7 +1666,7 @@
 [data-niu-brand] .event-modal .event-modal-sources span {
   color: var(--home-muted);
   background: rgba(255, 254, 249, 0.72);
-  border-color: rgba(203, 187, 158, 0.8);
+  border-color: rgba(217, 199, 166, 0.8);
 }
 
 [data-niu-brand] .event-modal .person-comments {
@@ -1514,7 +1676,7 @@
 [data-niu-brand] .event-modal .person-comments-sort button,
 [data-niu-brand] .event-modal .person-comments-pagination button {
   background: rgba(255, 254, 249, 0.8);
-  border-color: rgba(203, 187, 158, 0.75);
+  border-color: rgba(217, 199, 166, 0.75);
 }
 
 /* 选中的排序按钮保持森林绿实底，避免奶油底 + 白字不可读。 */
@@ -1529,17 +1691,17 @@
 [data-niu-brand] .event-modal .person-comments-loading,
 [data-niu-brand] .event-modal .person-comments-empty {
   background: rgba(255, 254, 249, 0.62);
-  border-color: rgba(203, 187, 158, 0.6);
+  border-color: rgba(217, 199, 166, 0.6);
 }
 
 [data-niu-brand] .event-modal .person-comment-form textarea {
   background: rgba(255, 254, 249, 0.9);
-  border-color: rgba(203, 187, 158, 0.8);
+  border-color: rgba(217, 199, 166, 0.8);
 }
 
 [data-niu-brand] .event-modal .person-comment-form textarea:focus {
   border-color: var(--home-forest);
-  box-shadow: 0 0 0 3px rgba(63, 115, 101, 0.14);
+  box-shadow: 0 0 0 3px rgba(80, 104, 68, 0.14);
 }
 
 @media (max-width: 760px) {
@@ -1589,7 +1751,7 @@
 [data-niu-brand] .account-actions > button,
 [data-niu-brand].account-dialog button {
   color: var(--home-cream-light);
-  background: linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  background: linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 52%, var(--home-forest-deep) 100%);
   border: 1px solid var(--home-forest-outline);
   border-radius: 12px;
   box-shadow:
@@ -1619,7 +1781,7 @@
 [data-niu-brand].account-dialog button:active:not(:disabled) {
   transform: translateY(var(--home-nav-drop));
   box-shadow:
-    inset 0 1px 2px rgba(10, 28, 21, 0.28),
+    inset 0 1px 2px rgba(34, 46, 28, 0.28),
     0 1px 0 var(--home-honey-deep),
     var(--home-contact);
 }
@@ -1650,7 +1812,7 @@
 [data-niu-brand] .account-panel button.account-danger,
 [data-niu-brand].account-dialog button.account-danger {
   color: #8f2a31;
-  background: linear-gradient(145deg, #fffdf8, #f8e7e2 72%);
+  background: linear-gradient(145deg, #fffdf7, #f8e7e2 72%);
   border-color: rgba(165, 46, 54, 0.42);
   border-radius: 12px;
   box-shadow:
@@ -1739,11 +1901,11 @@
   color: var(--home-cream-light);
   background:
     radial-gradient(128% 116% at 16% -8%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.1) 32%, rgba(255, 255, 255, 0.03) 57%, rgba(255, 255, 255, 0) 74%),
-    linear-gradient(152deg, #3d7059 0%, #315e4b 46%, #27483a 100%);
+    linear-gradient(152deg, var(--home-forest-raise) 0%, var(--home-forest) 46%, var(--home-forest-deep) 100%);
   border-color: var(--home-forest-outline);
   box-shadow:
     inset 0 1px 1.5px rgba(255, 255, 255, 0.2),
-    inset 0 -1px 2px rgba(12, 32, 24, 0.18),
+    inset 0 -1px 2px rgba(38, 52, 32, 0.18),
     0 2px 0 var(--home-honey-deep),
     var(--home-contact);
   transform: none;
@@ -1767,10 +1929,10 @@
 [data-niu-brand].account-dialog input:not([type="range"]):not([type="file"]),
 [data-niu-brand].account-dialog select {
   color: var(--home-ink);
-  background: linear-gradient(145deg, #fffefa 0%, #fdf7ea 78%);
+  background: linear-gradient(145deg, #fffdf8 0%, #fdf4e3 78%);
   border: 1px solid rgba(150, 116, 72, 0.3);
   border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 rgba(216, 198, 164, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 rgba(231, 214, 184, 0.5);
 }
 
 [data-niu-brand] .account-panel input:not([type="range"]):not([type="file"]):focus-visible,
@@ -1779,12 +1941,12 @@
 [data-niu-brand].account-dialog select:focus-visible {
   outline: none;
   border-color: var(--home-forest);
-  box-shadow: 0 0 0 3px rgba(63, 115, 101, 0.14);
+  box-shadow: 0 0 0 3px rgba(80, 104, 68, 0.14);
 }
 
 /* 居住许可编辑器的控件：保持“证件”暖棕语汇，但换成同一套纸面材质。 */
 [data-niu-brand] .account-panel .account-permit-address-field {
-  background: linear-gradient(145deg, #fffefa 0%, #fdf7ea 78%);
+  background: linear-gradient(145deg, #fffdf8 0%, #fdf4e3 78%);
   border-color: rgba(150, 116, 72, 0.3);
   border-radius: 10px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
@@ -1804,62 +1966,62 @@
   background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 78%);
   border: 1px solid rgba(150, 116, 72, 0.28);
   border-radius: 8px;
-  box-shadow: var(--home-top-light), 0 1px 0 rgba(216, 198, 164, 0.6);
+  box-shadow: var(--home-top-light), 0 1px 0 rgba(231, 214, 184, 0.6);
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-niu-brand] .account-panel .account-permit-address-field > button:hover:not(:disabled) {
-    background: linear-gradient(145deg, #fffefa, #f8edd9 78%);
+    background: linear-gradient(145deg, #fffdf8, #f6e6cd 78%);
     border-color: rgba(150, 116, 72, 0.45);
-    box-shadow: var(--home-top-light), 0 2px 0 rgba(216, 198, 164, 0.6);
+    box-shadow: var(--home-top-light), 0 2px 0 rgba(231, 214, 184, 0.6);
     transform: none;
   }
 }
 
 [data-niu-brand] .account-panel .account-resident-trigger {
   color: var(--home-ink);
-  background: linear-gradient(145deg, #fffefa 0%, #fdf7ea 78%);
+  background: linear-gradient(145deg, #fffdf8 0%, #fdf4e3 78%);
   border-color: rgba(150, 116, 72, 0.3);
   border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 rgba(216, 198, 164, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 rgba(231, 214, 184, 0.5);
 }
 
 [data-niu-brand] .account-panel .account-resident-trigger:hover,
 [data-niu-brand] .account-panel .account-resident-trigger.is-open {
-  background: #fff8e9;
-  border-color: #b5813a;
+  background: #fff4de;
+  border-color: var(--home-honey-outline);
 }
 
 [data-niu-brand] .account-resident-popover {
-  background: linear-gradient(160deg, #fffefa 0%, #fbf2e2 90%);
+  background: linear-gradient(160deg, #fffdf8 0%, #f9edd9 90%);
   border-color: rgba(150, 116, 72, 0.3);
   border-radius: 14px;
   box-shadow: 0 18px 40px -24px rgba(70, 52, 30, 0.55);
 }
 
 [data-niu-brand] .account-panel .account-resident-switch {
-  background: #d8c6a4;
-  border-color: #c2ab84;
+  background: #e0cbaa;
+  border-color: #cdb88f;
 }
 
 [data-niu-brand] .account-panel .account-resident-switch.is-on {
-  background: #b5813a;
+  background: var(--home-honey-outline);
   border-color: #a2712f;
 }
 
 [data-niu-brand] .account-resident-switch > span {
-  background: #fffefa;
+  background: #fffdf8;
   box-shadow: 0 1px 2px rgba(70, 52, 30, 0.25);
 }
 
 [data-niu-brand] .account-panel .account-resident-choice.is-current {
-  background: linear-gradient(145deg, rgba(255, 233, 182, 0.6), rgba(255, 254, 249, 0.8));
+  background: linear-gradient(145deg, rgba(255, 233, 189, 0.6), rgba(255, 254, 249, 0.8));
   border-color: rgba(181, 129, 58, 0.42);
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-niu-brand] .account-panel button.account-resident-choice:hover {
-    background: rgba(255, 233, 182, 0.32);
+    background: rgba(255, 233, 189, 0.32);
     transform: none;
     box-shadow: none;
   }
@@ -1877,16 +2039,16 @@
 /* 居住许可：保存用暖金主按钮呼应通行证，分享/荣誉管理用奶油次按钮。 */
 [data-niu-brand] .account-panel .account-permit-editor-actions .account-permit-save {
   color: #3d2c12;
-  background: linear-gradient(145deg, #ffe1a0 0%, #edb95f 72%);
-  border: 1px solid #b5813a;
+  background: linear-gradient(145deg, var(--home-honey-action) 0%, var(--home-honey-sun-deep) 72%);
+  border: 1px solid var(--home-honey-outline);
   border-radius: 10px;
-  box-shadow: var(--home-top-light), 0 2px 0 #c08b3e, var(--home-contact), 0 7px 13px -9px rgba(119, 84, 30, 0.38);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-honey-side), var(--home-contact), 0 7px 13px -9px rgba(119, 84, 30, 0.38);
 }
 
 @media (hover: hover) and (pointer: fine) {
   [data-niu-brand] .account-panel .account-permit-editor-actions .account-permit-save:hover:not(:disabled) {
-    background: linear-gradient(145deg, #ffebba 0%, #f2c469 72%);
-    box-shadow: var(--home-top-light), 0 3px 0 #c08b3e, var(--home-contact), 0 8px 15px -9px rgba(119, 84, 30, 0.4);
+    background: linear-gradient(145deg, var(--home-honey-action-hover) 0%, var(--home-honey-sun-deep) 72%);
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-honey-side), var(--home-contact), 0 8px 15px -9px rgba(119, 84, 30, 0.4);
   }
 }
 
@@ -1927,7 +2089,7 @@
 @media (hover: hover) and (pointer: fine) {
   [data-niu-brand] .account-live-checkin-guide-link:hover {
     color: var(--home-forest);
-    background: linear-gradient(145deg, #fffefa, #f6ebd7 72%);
+    background: linear-gradient(145deg, #fffdf8, #f8edd6 72%);
     border-color: var(--home-honey-outline);
     box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 8px 16px -10px rgba(77, 59, 35, 0.32);
     transform: none;
@@ -1956,8 +2118,8 @@
   background:
     radial-gradient(64% 34% at 8% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 60%),
     repeating-linear-gradient(0deg, rgba(119, 94, 55, 0.02) 0, rgba(119, 94, 55, 0.02) 1px, transparent 1px, transparent 4px),
-    linear-gradient(168deg, #fdf5e6 0%, #f8efdd 48%, #eee0c6 100%);
-  border: 1px solid rgba(203, 187, 158, 0.9);
+    linear-gradient(168deg, #fff8eb 0%, #fcf2df 48%, #f2e4cb 100%);
+  border: 1px solid rgba(217, 199, 166, 0.9);
   border-radius: 20px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
