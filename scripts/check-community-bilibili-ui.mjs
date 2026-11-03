@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
+import {checkHttp,checkPageReady,requirePaths,launchBrowser,classifyFailure} from './testing/preflight.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const front=root+'.local/community/source/vue3-project';
+await requirePaths([
+ {path:front+'/src/utils/niuren-bilibili.js',label:'社区生成源码',next:'执行 npm run community:prepare，再按 TESTING.md 安装生成前端的锁定依赖。'},
+ {path:front+'/node_modules/vite/dist/node/index.js',label:'社区 Vite 依赖',next:'在生成的 vue3-project 中执行 npm ci --no-audit --no-fund。'},
+]);
 const {createServer}=await import(pathToFileURL(front+'/node_modules/vite/dist/node/index.js'));
 process.chdir(front);
 let browser,server,page;
@@ -19,7 +24,8 @@ try {
  server=await createServer({root:front,server:{host:'127.0.0.1',port:0},logLevel:'error'});
  await server.listen();
  const base='http://127.0.0.1:'+server.httpServer.address().port;
- browser=await chromium.launch({headless:true});
+ await checkHttp({baseURL:base,path:'/post?id=7',validate:html=>html.includes('/src/main.js'),readyTimeoutMs:5000});
+ browser=await launchBrowser(chromium);
  page=await browser.newPage({viewport:{width:1440,height:960}});
  page.setDefaultTimeout(15000);
  page.on('pageerror',e=>errors.push(e.message));
@@ -45,7 +51,17 @@ try {
    else if(p.includes('unread'))data={total:0,count:0};
    await route.fulfill({json:{code:200,message:'preview',data}});
  });
- await page.goto(base+'/post?id=7');
+ const response=await page.goto(base+'/post?id=7',{waitUntil:'domcontentloaded'});
+ assert.equal(response.status(),200,'Community page HTTP status');
+ await checkPageReady(page,{readySelector:'.bilibili-card',authenticated:true});
+ // Fetch in the page so Playwright route fixtures (and this browser identity)
+ // are exercised, unlike context.request which bypasses those route handlers.
+ const identity=await page.evaluate(async()=>{
+   const response=await fetch('/api/auth/me');
+   if(!response.ok || !response.headers.get('content-type')?.includes('application/json'))return false;
+   const payload=await response.json();return payload.code===200 && payload.data?.id===7;
+ });
+ assert.equal(identity,true,'Community test identity fixture is not active');
  const card=page.locator('.bilibili-card');
  await card.getByText('一起看看这段视频').waitFor();
  assert.equal(await page.locator('.image-section').isVisible(),false);
@@ -155,6 +171,7 @@ try {
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({desktop:true,mobile:true,metadataFallback:true,editorCards:true,replaceDeleteUndo:true,copyPaste:true,draftRoundTrip:true,submitWithoutImage:true,pageErrors:errors}));
 } catch(error) {
+ console.error(classifyFailure(error).message);
  console.error(JSON.stringify({pageErrors:errors,body:await page?.locator('body').innerText()}));
  await page?.screenshot({path:out+'/failure.png',fullPage:true});
  throw error;

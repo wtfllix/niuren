@@ -12,7 +12,7 @@ export const FLIGHT_TIMING = {
 export const FLIGHT_REVEAL_MS = FLIGHT_TIMING.arrival;
 export const FLIGHT_READY_MS = FLIGHT_TIMING.reveal;
 export const FLIGHT_ARRIVAL_MS = FLIGHT_TIMING.arrival;
-export const PILOT_ASSETS = ["front", "back", "fly"].map((view) => `/images/time-machine/time-machine-${view}.png`);
+export const PILOT_ASSETS = ["front", "back", "fly"].map((view) => `/images/time-machine/time-machine-${view}.webp`);
 
 export function flightPhaseAt(elapsed: number): Exclude<FlightPhase, "loading"> {
   if (elapsed < FLIGHT_TIMING.startup) return "startup";

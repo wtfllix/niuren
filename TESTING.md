@@ -2,6 +2,72 @@
 
 本文记录本项目完整的本地开发环境搭建、日常启动和验证流程。已经完成首次搭建时，直接执行“日常启动”即可，不需要重新安装依赖或执行数据库迁移。
 
+## Agent 测试入口速查（V1）
+
+先按 `AGENTS.md` 选择 L1/L2/L3，再查本节。以下按当前脚本核实；`npm test` 是 Vitest，不是 Playwright Test Runner，禁止传入 `--runInBand`。所有命令默认从仓库根目录执行，只有注明的社区依赖安装在生成目录执行。
+
+“UI 使用模拟 API”不等于服务进程绝不访问数据库：主站全局组件仍可能发出其他请求；只连接明确的开发/测试环境。不要将有副作用的脚本指向生产。
+
+### 命令、参数与服务
+
+| 入口 | npm 命令 / 必需参数 | 环境变量名称 | 默认 URL / 端口 | 服务前置条件 |
+| --- | --- | --- | --- | --- |
+| 账号 UI | `npm run test:account-ui`；无必需 CLI 参数 | 可选 `ACCOUNT_UI_URL` | `http://localhost:3000`，页面 `/account` | 先启动已有 Next 开发服务；脚本不启动服务 |
+| 语音单元测试 | `npm run test:voice`；无必需 CLI 参数 | 测试自行设置 fixture 环境，不要求真实 KOOK 凭据 | 无浏览器 URL | 不需要 Web 服务；以测试文件为准 |
+| 语音真实 UI | `npm run test:voice-ui`；无必需 CLI 参数 | 可选 `VOICE_UI_URL`、`VOICE_QA_FONT`、`VOICE_UI_FIXED_CODE`、`VOICE_UI_RESERVED_CODE`；服务配置见下文 | `http://127.0.0.1:4185`，页面 `/kook`、`/manage/voice` | 先 `npm run voice:db:test`，再在另一终端 `npm run voice:dev:test`；需要测试 KOOK 配置和本地管理权限 |
+| 伴侣主题 UI（Preflight 试点） | `npm run test:companion-theme-ui`；无必需 CLI 参数 | 可选 `COMPANION_UI_URL` | `http://127.0.0.1:4193`，页面 `/companion?preview=1` | 需要已启动的 Next **开发**服务；生产模式不启用此预览 |
+| 伴侣商城 UI | `npm run test:companion-store-ui`；无必需 CLI 参数 | 可选 `COMPANION_UI_URL` | `http://127.0.0.1:4194`，页面 `/companion`、`/manage/companions` | 先启动 Next 开发服务；脚本也检查开发预览 |
+| 社区单元回归 | `npm run test:community-v1a` 或 `npm run test:community-v1b` | 无额外必填环境变量；两入口当前均执行 `vitest run tests/community-` | 无浏览器 URL | 不需要 Web 服务；其中备份测试会执行本机子进程 |
+| 社区发布 MySQL 集成 | `npm run test:community-publication-mysql -- <socket>`；socket 必填 | 不读取 `.env`；启动库可选 `COMMUNITY_MYSQL_RUNTIME_DIR`、`COMMUNITY_MYSQL_TEST_DIR` | 仅专用 `/tmp/niuren-community-v1a-*/mysql.sock`；HTTP 动态本机端口 | 先准备社区源码/后端依赖，再 `npm run community:test-db`；不需要预启 Web |
+| 社区机器人 MySQL / UI | `npm run test:community-bots-mysql -- <socket>`；可选 `--ui` | 不读取 `.env`；库启动变量同上 | `/tmp/niuren-community-v1a-*/mysql.sock` 或脚本允许的 v1b 专用路径；HTTP 动态端口，Vite 自动选取可用端口 | 先准备生成源码、后端依赖；带 `--ui` 还需前端依赖和 Chromium；先启动专用 MySQL |
+| 社区 B 站卡片 UI（Preflight 试点） | `npm run test:community-bilibili-ui`；无必需 CLI 参数 | 无必填环境变量，不使用真实社区登录配置 | 自建 `127.0.0.1` Vite 服务，读取实际端口；页面 `/post?id=7`、`/publish` | 先准备社区源码/前端依赖；脚本自行启动和关闭 Vite，无需预启 Web/数据库 |
+| 合成游戏基础 UI | `npm run test:merge-calf-ui`；无必需 CLI 参数 | 可选 `MERGE_CALF_UI_URL` | `http://127.0.0.1:4189`，页面 `/games/merge-calf` | 先启动 Next 服务；脚本不启动服务 |
+| 合成游戏成绩真实 UI | `npm run test:merge-calf-scores-ui`；可选 `-- --records-only` | 无外部必填变量；脚本显式注入 `DATABASE_URL`、`DATABASE_SSL`、`AUTH_ENABLED`、`AUTH_DEV_OTP`、`AUTH_RATE_LIMITS_ENABLED`、`BETTER_AUTH_SECRET`、`RATING_COOKIE_SECRET`、`BETTER_AUTH_URL`、`NEXT_PUBLIC_SITE_URL`、`ALLOW_MISSING_AUDIO_FILES`、`NEXT_TELEMETRY_DISABLED` | PostgreSQL 和 Next 均使用动态本机端口 | 脚本自建临时库、执行迁移并启动 Next `--webpack`；无需预启 Web |
+| 时光机 UI | `npm run test:time-machine-ui`；无必需 CLI 参数 | 可选 `TIME_MACHINE_UI_URL` | `http://127.0.0.1:4178`，首页 | 先启动 Next 服务；需要当前时光机静态素材和 Chromium/WebGL 能力 |
+| Preflight 定向回归 | `npm test -- tests/testing-preflight.test.mjs` | 无必填环境变量 | 测试自建动态端口 HTTP 服务 | 无需开发服务/数据库/浏览器；执行环境需允许本地监听 |
+
+### 身份、数据与常见失败
+
+| 入口 | 数据库隔离 | 测试身份 | 创建/删除数据与资源 | 常见失败原因 |
+| --- | --- | --- | --- | --- |
+| 账号 UI | 无测试数据库；账号/认证 API 使用脚本内模拟响应 | 模拟游客及已登录账号，无需真实登录 | 在模拟状态中测试账号修改、内容删除等；写入本机截图 | Next 未启动、URL 不符、页面编译/私有媒体校验失败、Chromium 权限 |
+| 语音单元测试 | fixture/替身，以各文件为准 | 模拟身份 | 测试内存状态 | 配置或服务契约断言失败；不能用真实 KOOK 值代替 fixture |
+| 语音真实 UI | 专用本地持久测试集群 `127.0.0.1:55433/postgres`，不是每次销毁的临时库 | 匿名管理 Cookie、真实本地 OTP 会话、本地管理权限 | **真实创建/关闭 KOOK Channel/Invite，领取/分配号码并写库；不保证还原所有账号/固定号记录** | `.env.voice.local` 不完整、功能/管理权限不符、KOOK 不可用、测试号码占用、端口/浏览器权限 |
+| 伴侣主题 UI | 无数据库依赖，开发预览数据 | 内置模拟预览，不需要登录 | 浏览器 localStorage/多标签页状态及截图；不购买/发积分 | 指向生产模式或错误工作树、缺素材/字体、服务未就绪 |
+| 伴侣商城 UI | 商店/账号/管理 API 使用模拟响应 | 模拟登录、游客和管理数据 | 模拟购买/装备/积分状态及截图，不是真实购买验证 | 开发预览不可用、前端与模拟接口契约不符、服务/浏览器未就绪 |
+| 社区单元回归 | fixture 和本地临时文件 | 模拟身份 | 部分测试创建/清理临时目录并调用备份命令替身 | 子进程权限、fixture/生成契约变更 |
+| 社区发布/机器人 MySQL | 指定本地 socket 中创建随机测试库，结束删除；测试媒体目录也清理 | 临时账号/签名会话，主站及机审替身 | 创建/删除**随机测试库**与测试媒体；带 UI 时关闭浏览器/Vite | socket 不存在、MySQL 非 8、生成源码/依赖不全、迁移账本冲突、监听权限 |
+| 社区 B 站卡片 UI | 无数据库；页面 API 使用模拟响应 | 脚本注入浏览器本地身份和模拟 `/api/auth/me` | 内存草稿/投稿状态、截图；关闭自建 Vite/浏览器 | 未执行 prepare、缺 Vite 依赖、登录 fixture 不生效、卡片/编辑器断言失败 |
+| 合成游戏基础 UI | 不自建数据库；不会自动登录 | 新浏览器游客 | 本机游戏/存储/截图；允许成绩接口请求，断言游戏操作没有其他新增非 GET/HEAD 请求；不代表真实成绩落库验证 | Next 未启动、介绍弹窗/素材不符、布局或运行时错误 |
+| 合成游戏成绩 UI | 自建临时 PostgreSQL，结束停库 | 真实本地固定 OTP 登录，不发真实邮件 | 临时库中的账号、成绩、回执等读写和清理；保留 `/tmp/niuren-calf-scores-ui-*` 诊断目录 | PostgreSQL/浏览器权限、迁移失败、`.next` 竞争、真实成绩链路断言失败 |
+| 时光机 UI | 不自建数据库 | 无需登录 | 页面交互/截图；拦截向 B 站导航，不测试真实视频播放 | WebGL/素材缺失、页面/动画状态不符、服务/浏览器权限 |
+
+### 启动与配置约定
+
+- 已有 Next 服务仅在工作树、页面模式和测试所需配置匹配时复用。指定 URL 的例子：`COMPANION_UI_URL=http://127.0.0.1:3000 npm run test:companion-theme-ui`。不同入口不强制同端口。
+- 需要新建开发服务时，使用项目入口，例如 `npm run dev -- --hostname 127.0.0.1 --port 4193`；启动前检查该端口。仅缺本地私有音频且本次不验证音频交付时，可使用既有 `ALLOW_MISSING_AUDIO_FILES=true` 开发选项，不能将其作为媒体发布验证。
+- Next 服务按框架规则加载环境，开发时优先级为既有 `process.env`、`.env.development.local`、`.env.local`、`.env.development`、`.env`。独立 Node UI 脚本不会自动继承另一终端服务加载的 `.env`；URL 等变量按入口明确传入。修改服务配置后需确认进程重新加载。
+- 语音入口读取忽略文件 `.env.voice.local`。`voice:dev:test` 已通过 `process.loadEnvFile()` 加载后再启动 Next，勿恢复成 `node --env-file=... next ...` 的旧方式。`voice:db:test` 强制检查上述专用集群地址；`VOICE_TEST_PORT` 可覆盖 Web 端口，但 UI 端须相应设置 `VOICE_UI_URL`。
+- 语音真实链路需要 `KOOK_BOT_TOKEN`、`KOOK_GUILD_ID`、`KOOK_VOICE_CATEGORY_ID`、`DATABASE_URL`、`DATABASE_SSL`、`RATING_COOKIE_SECRET`、认证与本地管理配置；`VOICE_ENABLED` 须启用。固定 OTP 测试依赖开发环境的 `AUTH_DEV_OTP`；全部配置含义见 [语音 V1](docs/voice/V1.md)。不要打印或用虚构配置启动真实链路。
+- 社区源码用 `npm run community:prepare` 生成。在需要的 `.local/community/source/express-project` 或 `vue3-project` 中执行 `npm ci --no-audit --no-fund` 安装锁定依赖。`npm run community:test-db` 输出专用 socket；将它作为 MySQL 测试的位置参数传入，不改成 TCP/生产连接串。
+- 社区 B 站脚本保留 Vite `port: 0` 配置并读取实际监听端口；当前 Vite 会将这个配置按默认 5173 起选取可用端口，并非操作系统随机端口。不要猜测实际地址，也不要为此改变其他测试的端口机制。
+- 隔离成绩 UI 继续自建数据库与服务；不要同时在同一工作树运行 build/typecheck，避免争用 `.next`。`--records-only` 只定向验证记录管理，不代表完整成绩链路通过。
+
+### 公共 Preflight 与故障入口
+
+实现为 `scripts/testing/preflight.mjs`，仅接入伴侣主题和社区 B 站卡片两个试点。它不读取或修改 `.env`，不自动登录、不启动服务、不杀进程，不添加浏览器安全绕过参数。
+
+- 配置/参数检查只报告名称和缺失状态，不输出值。生成源码/依赖缺失时给出准备步骤。
+- HTTP GET 同时检查目标地址、状态、响应类型与入口提供的服务契约。伴侣主题要求开发预览标识；不会用全站 `/health` 的数据库状态误判无数据库依赖的预览。
+- 只接受本机、无凭据的 origin。重定向默认拒绝；正常匿名登录检查须显式声明 `allowRedirects` / `allowLogin` 和预期响应。已有浏览器登录状态在浏览器上下文内检查，不能用无 Cookie 的 HTTP 探针代替。
+- 已有服务默认单次探测；只有自建服务可显式给出有限的就绪窗口。错误页、身份错误、服务契约不符不盲目重试。
+- 常见分类为 `PERMISSION`、`PORT_IN_USE`、`CONNECTION_REFUSED`、`CONNECTION_RESET`、`NOT_READY`、`IDENTITY`、`ENV_MISSING`、`ARGUMENT`、`DEPENDENCY`、`RESPONSE_TYPE`、`SERVICE_MISMATCH`。按 [已知故障索引](docs/testing/KNOWN_ISSUES.md) 排查；不要扩大等待来掩盖原因。
+
+
+### Brand V1.1 分支入口
+
+品牌脚本位于当前未合并的 `.local/worktrees/brand-header-music` 工作树，主工作树没有这两个文件。进入该工作树后按其中的 `TESTING.md` 执行 `QUICK=1 npm run test:brand-mobile-layout` 或 `QUICK=1 npm run test:brand-multipage-ui`；具体筛选、完整验收及耗时记录见该工作树的 `docs/testing/EFFICIENCY_V1_1.md`。默认复用匹配品牌页面的 3100 服务，不改其他专用端口。不要在主工作树猜测或新建缺失脚本。
+
 ## 首次搭建
 
 ### 1. 前置要求

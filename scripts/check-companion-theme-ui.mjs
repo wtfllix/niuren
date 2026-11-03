@@ -1,11 +1,14 @@
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { checkHttp, launchBrowser } from "./testing/preflight.mjs";
 
 const baseURL = process.env.COMPANION_UI_URL || "http://127.0.0.1:4193";
 const key = "niu123.companion.theme";
 const output = "/tmp/niuren-companion-ui";
+await checkHttp({ baseURL, path: "/companion?preview=1", timeoutMs: 15000,
+  validate: html => html.includes('id="companion-theme"') && html.includes("牛崽陪伴预览（模拟）") });
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser(chromium);
 const errors = [];
 const colors = { light: "rgb(245, 247, 243)", dark: "rgb(23, 43, 36)" };
 

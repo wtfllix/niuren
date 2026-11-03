@@ -111,7 +111,7 @@ try {
   assert.equal(reduced.context().pages().length,1);reports.reduced={noHighSpeedFlight:true,noWebGL:true,keyboardImmediateNavigation:true};await reduced.context().close();
 
   const broken=await pageFor({fallback:true});
-  await broken.route('**/images/time-machine/time-machine-*.png',r=>r.abort('failed'));
+  await broken.route('**/images/time-machine/time-machine-*.webp',r=>r.abort('failed'));
   await start(broken);await broken.locator(phase('ready')).waitFor({timeout:4000});
   assert.equal(await broken.locator('.tm-pilot-flight').count(),0);await cancel(broken);
   reports.brokenAssets={cardStillUsable:true};await broken.context().close();

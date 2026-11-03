@@ -37,8 +37,8 @@ for(const [view,left,right] of regions){
  x0=Math.max(0,x0-2);y0=Math.max(0,y0-2);x1=Math.min(w-1,x1+2);y1=Math.min(h-1,y1+2);
  const cropped=await sharp(raw,{raw:{width:w,height:h,channels:4}}).extract({left:x0,top:y0,width:x1-x0+1,height:y1-y0+1}).resize({width:880,height:880,fit:'inside'}).png().toBuffer();
  const m=await sharp(cropped).metadata();
- await sharp({create:{width:1024,height:1024,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite([{input:cropped,left:Math.round((1024-m.width)/2),top:Math.round((1024-m.height)/2)}]).png().toFile(`${output}/time-machine-${view}.png`);
+ await sharp({create:{width:1024,height:1024,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).composite([{input:cropped,left:Math.round((1024-m.width)/2),top:Math.round((1024-m.height)/2)}]).webp({quality:88,alphaQuality:100,effort:6}).toFile(`${output}/time-machine-${view}.webp`);
  manifest.push({view,sourceBounds:{left:left+x0,top:y0,width:x1-x0+1,height:y1-y0+1},canvas:1024,subject:{width:m.width,height:m.height}});
 }
-await writeFile(`${output}/assets.json`,JSON.stringify({source:'复古时光奶牛车贴纸三视图.png',method:'Alpha silhouette crop; detached speckle cleanup; uniform contain; no generation, mirroring or repainting',views:manifest},null,2)+'\n');
+await writeFile(`${output}/assets.json`,JSON.stringify({source:'复古时光奶牛车贴纸三视图.png',format:'webp',quality:88,alphaQuality:100,method:'Alpha silhouette crop; detached speckle cleanup; uniform contain; no generation, mirroring or repainting',views:manifest},null,2)+'\n');
 console.log(manifest);

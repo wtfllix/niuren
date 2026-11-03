@@ -4,7 +4,7 @@ import sharp from "sharp";
 describe("delivered cow pilot views", () => {
   for (const view of ["front", "back", "fly"]) {
     it(`${view} has a real transparent 1024px canvas and safe margins`, async () => {
-      const path = `public/images/time-machine/time-machine-${view}.png`;
+      const path = `public/images/time-machine/time-machine-${view}.webp`;
       const metadata = await sharp(path).metadata();
       expect(metadata.width).toBe(1024);
       expect(metadata.height).toBe(1024);

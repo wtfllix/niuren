@@ -38,7 +38,7 @@ describe("cow pilot flight storyboard", () => {
     expect(speed(4.45)).toBeGreaterThan(speed(5.35));
   });
   it("uses the three delivered independent views", () => {
-    expect(PILOT_ASSETS).toEqual(["front", "back", "fly"].map(view => `/images/time-machine/time-machine-${view}.png`));
+    expect(PILOT_ASSETS).toEqual(["front", "back", "fly"].map(view => `/images/time-machine/time-machine-${view}.webp`));
   });
   it("drives one continuous pilot pose from launch to the gate", () => {
     expect(pilotPoseAt(0).opacity).toBe(0);

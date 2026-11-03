@@ -222,7 +222,7 @@ export function TimeMachineOverlay({ target, previews, origin, onCancel }: {
               <Image
                 key={view}
                 className="tm-pilot-image"
-                src={`/images/time-machine/time-machine-${view}.png`}
+                src={`/images/time-machine/time-machine-${view}.webp`}
                 data-active={pilotViewFor(phase) === view}
                 alt=""
                 width={1024}

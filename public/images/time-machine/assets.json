@@ -1,5 +1,8 @@
 {
   "source": "复古时光奶牛车贴纸三视图.png",
+  "format": "webp",
+  "quality": 88,
+  "alphaQuality": 100,
   "method": "Alpha silhouette crop; detached speckle cleanup; uniform contain; no generation, mirroring or repainting",
   "views": [
     {
