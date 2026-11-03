@@ -55,7 +55,7 @@
 
 ### 公共 Preflight 与故障入口
 
-实现为 `scripts/testing/preflight.mjs`，仅接入伴侣主题和社区 B 站卡片两个试点。它不读取或修改 `.env`，不自动登录、不启动服务、不杀进程，不添加浏览器安全绕过参数。
+实现为 `scripts/testing/preflight.mjs`，已接入伴侣主题、社区 B 站卡片及两个品牌测试入口。它不读取或修改 `.env`，不自动登录、不启动服务、不杀进程，不添加浏览器安全绕过参数。
 
 - 配置/参数检查只报告名称和缺失状态，不输出值。生成源码/依赖缺失时给出准备步骤。
 - HTTP GET 同时检查目标地址、状态、响应类型与入口提供的服务契约。伴侣主题要求开发预览标识；不会用全站 `/health` 的数据库状态误判无数据库依赖的预览。
@@ -64,9 +64,22 @@
 - 常见分类为 `PERMISSION`、`PORT_IN_USE`、`CONNECTION_REFUSED`、`CONNECTION_RESET`、`NOT_READY`、`IDENTITY`、`ENV_MISSING`、`ARGUMENT`、`DEPENDENCY`、`RESPONSE_TYPE`、`SERVICE_MISMATCH`。按 [已知故障索引](docs/testing/KNOWN_ISSUES.md) 排查；不要扩大等待来掩盖原因。
 
 
-### Brand V1.1 分支入口
 
-品牌脚本位于当前未合并的 `.local/worktrees/brand-header-music` 工作树，主工作树没有这两个文件。进入该工作树后按其中的 `TESTING.md` 执行 `QUICK=1 npm run test:brand-mobile-layout` 或 `QUICK=1 npm run test:brand-multipage-ui`；具体筛选、完整验收及耗时记录见该工作树的 `docs/testing/EFFICIENCY_V1_1.md`。默认复用匹配品牌页面的 3100 服务，不改其他专用端口。不要在主工作树猜测或新建缺失脚本。
+## Brand V1 测试预算与 QUICK（V1.1）
+
+品牌页面与测试入口已合入 main，可在当前仓库根目录运行。先读 [效率治理说明](docs/testing/EFFICIENCY_V1_1.md) 与 [故障索引](docs/testing/KNOWN_ISSUES.md)。迭代默认 L1/QUICK，冻结后定向，最终每套完整矩阵原则上一轮。
+
+| 入口 | 快速命令 | 完整命令 | 地址/服务 | 身份与副作用 |
+| --- | --- | --- | --- | --- |
+| 移动布局 V2 | `QUICK=1 npm run test:brand-mobile-layout` | `PHASE=after npm run test:brand-mobile-layout` | `HOME_REVIEW_URL`，默认 `http://127.0.0.1:3100`；需已有匹配 Brand V1 的服务 | 内置模拟账号/访客；不点击真实签到或购买；不自建数据库；截图/度量写 artifacts |
+| multipage | `QUICK=1 npm run test:brand-multipage-ui` | `npm run test:brand-multipage-ui` | 同上；只复用，不自动启动/重启 | 复用已有 API fixtures；登录/游客等专项独立 Context；完整保留 before/after 图 |
+| 预算与 V1 回归 | `npm test -- tests/brand-test-budget.test.mjs tests/testing-preflight.test.mjs` | 不要求运行全项目测试 | 无 Web/数据库；V1 HTTP 回归需本地监听权限 | 临时 HTTP 服务自动关闭 |
+
+QUICK 默认 390/1440 × home/danmu/ranking，零常规截图。`ROUTES`、`WIDTHS`、`CHECKS` 可定向筛选；例如 `QUICK=1 ROUTES=stats WIDTHS=390 CHECKS=layout npm run test:brand-mobile-layout`。筛选结果不是完整回归。失败后先复现该单元，不重跑全矩阵。未改变环境权限时不重复失败启动命令。
+
+两个脚本默认验证完成态；只有显式 `PHASE=before` 才记录移动布局基线，不能把基线采样报告为完成态通过。QUICK 始终验证完成态。`DIAGNOSTIC_SCREENSHOTS=1` 可启用失败截图。
+
+Preflight 复用 V1 的 `scripts/testing/preflight.mjs`：本地 origin、HTTP/类型和品牌响应契约不符立即失败，不添加浏览器权限绕过参数、不输出密钥。服务环境变量缺失应查真实配置，不用测试 fixture 冒充真实环境。
 
 ## 首次搭建
 

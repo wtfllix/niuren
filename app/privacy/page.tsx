@@ -25,7 +25,7 @@ const sections = [
 export default function PrivacyPage() {
   return (
     <article className="page-shell shell privacy-page">
-      <header className="page-heading">
+      <header className="page-heading brand-banner">
         <p className="eyebrow">{copy.privacy.eyebrow}</p>
         <h1>{copy.privacy.title}</h1>
         <p>{copy.privacy.description}</p>

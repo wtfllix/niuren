@@ -18,7 +18,11 @@
 
 | User-facing route | Page entry | Primary component/data |
 | --- | --- | --- |
-| 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts` |
+| 主站 Brand V1 共享主题 | `app/layout.tsx` + `components/site-shell.tsx` | `app/brand-v1.css`：Cream/Sage/Forest/Honey tokens、共享 Header 底板、导航、签到、头像、Dropdown、音乐材质与页面 Banner/内容容器；`SiteShell` 对除管理后台和独立工作台外的页面写入 `data-niu-brand="v1"`；字体 `app/home-brand-fonts.css` 全局加载；验收 `scripts/check-brand-multipage-ui.mjs` / `docs/BRAND_V1_MULTIPAGE_V1.md` |
+| 移动端 Header / Section Banner 收敛 V2 | `app/brand-v1.css` 移动端媒体查询、`components/site-navigation.tsx` | ≤430px 两行导航、Logo/人数/签到合并行，320 首页右侧纵向两枚；761–1239px 收紧 padding/行距与 Logo；Section Banner 降为轻接触；移动菜单滚动锁与焦点恢复；验收 `scripts/check-brand-mobile-layout-v2.mjs` / `docs/BRAND_V1_MOBILE_V2.md` |
+| 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts`; 首页专属内容样式 `app/home-brand.css`（`SiteShell` 仅在首页额外写入 `data-niu-home`），字体子集 `app/home-brand-fonts.css` + `public/fonts/island-home/`（`npm run fonts:home` → `scripts/build-home-fonts.mjs`），验收 `scripts/check-brand-home-migration.mjs` / `docs/BRAND_V1_HOME_MIGRATION_V1.md`；Header 底板与音乐按钮专项 `scripts/check-brand-header-music-ui.mjs` / `docs/BRAND_V1_HEADER_MUSIC_V1.md` |
+| 融合风视觉实验 / 轻 3D 与手绘 | `app/design-lab/page.tsx` | `components/design-lab/design-lab.tsx`、局部 `design-lab.module.css`；复用 `PersonCard`、品牌变量与官方牛崽，Rough.js 客户端绘制；全部模拟交互，`SiteShell` 和 `AnnouncementPrompt` 排除此路径；验收 `scripts/check-design-lab-ui.mjs`，说明 `docs/DESIGN_LAB_V1.md` |
+| 品牌视觉组件样板间 V1 | `app/design-lab/brand-v1/page.tsx` | `components/design-lab/brand-v1/showroom.tsx`；框架无关 `tokens.css`、`primitives.tsx` / `primitives.module.css` 与局部页面样式；复用 `AccountDialog`、`CompanionToastQueue`；Current/Brand、深度与减少动画，仅本地模拟；验收 `scripts/check-brand-showroom-ui.mjs`，说明 `docs/BRAND_SHOWROOM_V1.md`；局部字体对照 `typography-study.tsx` / `typography.module.css`，按需本地字体 `island-fonts.ts` → `public/design-lab/fonts/island-v1/`，专项 `scripts/check-design-lab-typography-ui.mjs` / `docs/DESIGN_LAB_TYPOGRAPHY_V1.md`；07 真实流程 `day-experience.tsx`、`day-dropdown.tsx`、`use-day-toast.ts`，默认 Island（`?typography=current` 保留基线），最终验收 `scripts/check-design-lab-day-ui.mjs` / `docs/DESIGN_LAB_FINAL_ACCEPTANCE_V1.md` |
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
 | 牛棚社区跳转 / 主站账号登录桥接 | `app/community/page.tsx` | `components/community-login.tsx` 复用主站邮箱登录；`components/site-navigation.tsx` 读取 `/api/community/status`，在社区部署验收就绪后显示入口；`app/api/community/{authorize,session,status}/route.ts`、`lib/community-sso.ts`；`deploy/nginx/community-locations.conf` 与 installer；独立构建 `scripts/prepare-community.mjs`、发布镜像 `.github/workflows/ci.yml`、运行配置 `deploy/community/compose.production.yaml`，说明 `docs/COMMUNITY.md` |
 | 社区本地媒体与 OSS 迁移 | 社区 `/api/files/:kind/:filename` | `deploy/community/media.cjs` 接管上传与读取；MySQL `media.sql`、CLI `media-cli.cjs`、下线保留 `media-cleanup.cjs`、一致性备份 `backup.sh`；说明 `docs/COMMUNITY_MEDIA.md`；独立于主站音视频清单 |
@@ -58,7 +62,7 @@
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
 | 隐私页 | `app/privacy/page.tsx` | 页面自身；`lib/copy.ts` |
 
-全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。`SiteShell` 在 `/games/merge-calf` 精确隐藏 Header/Footer/背景装饰/音乐，游戏 CSS Module 自有背景与配色，其他路径外壳不变。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
+全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。`SiteShell` 为除管理后台（`/manage`）与独立工作台（`/design-lab`、`/companion`、`/games/merge-calf`、`/danmu/studio`）外的主站页面 Header 容器、`<main>` 与音乐播放器容器标注 `data-niu-brand="v1"`，共享 `app/brand-v1.css`；正式首页额外标注 `data-niu-home` 以启用 `app/home-brand.css` 的轮播与时间轴专属样式。`SiteShell` 在 `/games/merge-calf` 精确隐藏 Header/Footer/背景装饰/音乐，游戏 CSS Module 自有背景与配色，其他路径外壳不变。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
 
 ## Feature Map
 
@@ -336,6 +340,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 - Static metadata routes: `app/robots.ts`, `app/sitemap.ts`, `app/opengraph-image.tsx`, `app/health/route.ts`, `app/not-found.tsx`。
 - Build/lint/typecheck: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`。
 - 测试入口与前置条件：`TESTING.md`；公共 Preflight 为 `scripts/testing/preflight.mjs`，回归 `tests/testing-preflight.test.mjs`，首批接入伴侣主题与社区 B 站卡片 UI 脚本；故障索引 `docs/testing/KNOWN_ISSUES.md`。
+- Brand 测试计划/计时/就绪：`scripts/testing/brand-run.mjs`；原断言与矩阵：`brand-contracts.mjs`；复用 V1 `preflight.mjs`；回归 `tests/brand-test-budget.test.mjs`、`tests/testing-preflight.test.mjs`；使用与预算 `docs/testing/EFFICIENCY_V1_1.md`、`TESTING.md`。
 
 ## UI Element Map
 
@@ -343,7 +348,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 | --- | --- | --- |
 | 顶部品牌、访客数、签到胶囊、导航 | `components/site-header.tsx`, `site-navigation.tsx`, `visitor-banner.tsx`, `home-checkin-pill.tsx` | `app/globals.css`, `lib/visitor-client.ts`, `/api/v1/visitors`, `/api/account/check-in` |
 | 首页 Hero / 首页精选轮播 | `app/page.tsx`, `components/moment-replay.tsx` | `app/globals.css`, `lib/home-moments.ts`, `content/home-moments.json` |
-| 时间线节点、事件卡、事件弹窗 | `components/timeline-explorer.tsx`, `timeline-event-modal.tsx` | `app/globals.css`, `lib/timeline-events.ts` |
+| 时间线节点、事件卡、事件弹窗 | `components/timeline-explorer.tsx`, `timeline-event-modal.tsx` | `app/globals.css`（基础布局与响应式）、`app/home-brand.css`（首页 Brand V1 时间轴材质，`[data-niu-home]` 作用域）、`app/brand-v1.css`（事件弹窗纸面材质；portal 根节点补 `[data-niu-brand]`）、`lib/timeline-events.ts`；验收 `scripts/check-home-timeline-ui.mjs` / `docs/BRAND_V1_HOME_TIMELINE_V1.md` / `docs/BRAND_V1_EVENT_MODAL_V1.md` |
 | 账号侧栏、用户信息和账号内容列表 | `components/account-controls.tsx` | `app/account.css`, `/api/account` |
 | 通行证/居住许可封面 | `components/account-passport.tsx` | `app/account.css` 中 `.account-passport-*`；`public/images/account/passport-cover*.png` |
 | 通行证头像 | `components/account-passport.tsx`, `components/account-avatar-editor.tsx` | `.account-passport-*`, `.account-avatar-*`; `/api/account/avatar` |

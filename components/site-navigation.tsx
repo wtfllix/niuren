@@ -102,19 +102,40 @@ export function SiteNavigation() {
     }, 120);
   }
 
+  function closeMenuAndRestoreFocus() {
+    const trigger = navRef.current?.querySelector<HTMLButtonElement>(".nav-menu.is-open .nav-menu-trigger");
+    setOpenMenu(null);
+    trigger?.focus();
+  }
+
   useEffect(() => {
     if (!openMenu) return;
     function closeOnOutsidePointer(event: PointerEvent) {
       if (!navRef.current?.contains(event.target as Node)) setOpenMenu(null);
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenMenu(null);
+      if (event.key !== "Escape") return;
+      // 关闭后把焦点交还给触发按钮，键盘用户不会落在已隐藏的面板里。
+      const trigger = navRef.current?.querySelector<HTMLButtonElement>(".nav-menu.is-open .nav-menu-trigger");
+      setOpenMenu(null);
+      trigger?.focus();
     }
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [openMenu]);
+
+  // 移动端底部菜单打开时锁定页面滚动，关闭或卸载时恢复原值。
+  useEffect(() => {
+    if (!openMenu) return;
+    if (!window.matchMedia("(max-width: 760px)").matches) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
     };
   }, [openMenu]);
 
@@ -137,9 +158,9 @@ export function SiteNavigation() {
           <button className={`nav-bubble nav-menu-trigger${isCurrent ? " is-current" : ""}`} type="button" aria-haspopup="menu" aria-expanded={isOpen} aria-controls={panelId} onClick={() => setOpenMenu(isOpen ? null : menu.name)}>
             {isCurrent ? <i aria-hidden="true" /> : null}{menu.label}<ChevronDown className="nav-menu-chevron" size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
-          <button className="nav-menu-backdrop" type="button" tabIndex={-1} aria-label="关闭导航菜单" onClick={() => setOpenMenu(null)} />
+          <button className="nav-menu-backdrop" type="button" tabIndex={-1} aria-label="关闭导航菜单" onClick={closeMenuAndRestoreFocus} />
           <section className="nav-menu-panel" id={panelId} aria-label={`${menu.label}菜单`}>
-            <header><div><small>{menu.eyebrow}</small><strong>{menu.title}</strong></div><button type="button" aria-label="关闭导航菜单" title="关闭" onClick={() => setOpenMenu(null)}><X size={17} /></button></header>
+            <header><div><small>{menu.eyebrow}</small><strong>{menu.title}</strong></div><button type="button" aria-label="关闭导航菜单" title="关闭" onClick={closeMenuAndRestoreFocus}><X size={17} /></button></header>
             <div className="nav-menu-links">{menu.items.map((item) => <NavigationLink key={item.href} item={item} pathname={pathname} onNavigate={() => setOpenMenu(null)} />)}</div>
           </section>
         </div>;

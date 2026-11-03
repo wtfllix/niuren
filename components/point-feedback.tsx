@@ -13,7 +13,7 @@ export function PointFeedback() {
   const { notify, snapshot } = useCompanionToastState();
   const seen = useRef(new Set<string>());
   const pendingAcknowledgements = useRef(new Set<string>());
-  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio");
+  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio") || pathname === "/design-lab" || pathname.startsWith("/design-lab/");
 
   useEffect(() => {
     const reward = (event: Event) => {

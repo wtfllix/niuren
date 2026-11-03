@@ -55,7 +55,9 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="person-modal-backdrop" onMouseDown={(mouseEvent) => {
+    // portal 挂在 body 上，不在 SiteShell 的 [data-niu-brand] 作用域内；
+    // 这里显式补上品牌作用域，弹窗才能复用共享材质与 --home-* tokens。
+    <div className="person-modal-backdrop" data-niu-brand="v1" onMouseDown={(mouseEvent) => {
       if (mouseEvent.target === mouseEvent.currentTarget) onClose();
     }}>
       <div ref={modalRef} className="person-modal event-modal" role="dialog" aria-modal="true" aria-labelledby={`event-title-${event.id}`}>

@@ -1,0 +1,109 @@
+/* Framework-independent experimental tokens. No :root, reset, font or business selectors.
+ * Button depth-state method adapted from Animal Island UI (MIT), guokaigdg, 2026.
+ * See docs/third-party/animal-island-ui-LICENSE.txt and docs/BRAND_SHOWROOM_V1.md.
+ */
+[data-niu-theme] {
+  --niu-cream: var(--paper-light, #fffaf0);
+  --niu-paper: var(--paper, #fff1d7);
+  --niu-sage: #e7f0eb; /* companion light selected/login surface */
+  --niu-forest: #315e4b; /* companion light accent */
+  --niu-green: var(--forest, #3f746c);
+  --niu-honey: var(--brass-light, #ffd472);
+  --niu-honey-deep: var(--brass, #f4ad43);
+  --niu-ink: var(--ink, #27334a);
+  --niu-muted: var(--ink-soft, #626779);
+  --niu-edge-base: var(--paper-deep, #f2d7ab);
+  --niu-line: var(--line, rgba(39,51,74,.18));
+  --niu-white: #fffef9;
+  --niu-font: var(--font-sans-cn, system-ui, sans-serif);
+  --niu-radius-sm: 12px;
+  --niu-radius-md: 18px;
+  --niu-radius-lg: 26px;
+  --niu-radius-pill: 999px;
+  --niu-unit: 1px;
+  --niu-flat: 0px;
+  --niu-raised-1: calc(2 * var(--niu-unit));
+  --niu-raised-2: calc(4 * var(--niu-unit));
+  --niu-floating: calc(3 * var(--niu-unit));
+  --niu-hover-lift: -2px;
+  --niu-pressed-drop: 2px;
+  --niu-duration: 210ms;
+  --niu-ease: cubic-bezier(.4, 0, .2, 1);
+  --niu-top-light: inset 1px 2px 0 rgba(255,255,255,.86);
+  --niu-contact: 0 6px 5px -4px rgba(77,59,35,.22);
+  --niu-ambient-raised: 4px 16px 26px -17px rgba(77,59,35,.24);
+  --niu-ambient: var(--niu-ambient-raised);
+  --niu-floating-shadow: 5px 24px 65px -20px rgba(39,51,47,.28);
+  --niu-inset: inset 2px 3px 7px rgba(78,76,52,.10);
+  --niu-grain: rgba(119,94,55,.035);
+  --niu-focus: var(--niu-forest);
+  /* All material faces include light, outline, side, contact and ambient roles. */
+  --niu-cream-face: var(--niu-cream);
+  --niu-cream-light: var(--niu-white);
+  --niu-cream-outline: #cbbb9e;
+  --niu-cream-side: #d8c6a4;
+  --niu-sage-face: var(--niu-sage);
+  --niu-sage-light: #f7faf4;
+  --niu-sage-outline: #acbcaa;
+  --niu-sage-side: #a8bca8;
+  --niu-honey-face: var(--niu-honey);
+  --niu-honey-light: #ffe9b6;
+  --niu-honey-outline: #c49743;
+  --niu-honey-side: #c79c4c;
+  --niu-forest-face: var(--niu-forest);
+  --niu-forest-light: var(--niu-green);
+  --niu-forest-outline: #284d3e;
+  --niu-forest-side: #244635;
+  --niu-disabled-face: #ece7db;
+  --niu-disabled-ink: #77776c;
+  --niu-depth: var(--niu-raised-1);
+  --niu-face: var(--niu-cream-face);
+  --niu-face-light: var(--niu-cream-light);
+  --niu-outline: var(--niu-cream-outline);
+  --niu-side: var(--niu-cream-side);
+  --niu-material-ink: var(--niu-ink);
+  --niu-material-highlight: var(--niu-top-light);
+  --niu-material-thickness: var(--niu-depth);
+  --niu-material-contact: var(--niu-contact);
+  --niu-material-ambient: var(--niu-ambient);
+  --niu-material-fill: linear-gradient(145deg, var(--niu-face-light), var(--niu-face) 68%);
+  --niu-material-shadow: var(--niu-material-highlight), 0 var(--niu-material-thickness) 0 var(--niu-side), var(--niu-material-contact), var(--niu-material-ambient);
+}
+[data-niu-theme][data-niu-depth="low"] { --niu-unit: .65px; }
+[data-niu-theme][data-niu-depth="high"] { --niu-unit: 1.35px; }
+[data-niu-theme] [data-material] {
+  --niu-material-ink: var(--niu-ink);
+  --niu-material-highlight: var(--niu-top-light);
+  --niu-material-thickness: var(--niu-depth);
+  --niu-material-contact: var(--niu-contact);
+  --niu-material-ambient: var(--niu-ambient);
+  --niu-material-fill: linear-gradient(145deg, var(--niu-face-light), var(--niu-face) 68%);
+  --niu-material-shadow: var(--niu-material-highlight), 0 var(--niu-material-thickness) 0 var(--niu-side), var(--niu-material-contact), var(--niu-material-ambient);
+}
+[data-niu-theme="current"] [data-material] { --niu-material-fill: var(--niu-face); --niu-material-shadow: 4px 5px 0 var(--niu-edge-base); }
+[data-niu-theme] [data-material="sage"], [data-niu-theme][data-material="sage"] {
+  --niu-face: var(--niu-sage-face); --niu-face-light: var(--niu-sage-light); --niu-outline: var(--niu-sage-outline); --niu-side: var(--niu-sage-side);
+}
+[data-niu-theme] [data-material="honey"], [data-niu-theme][data-material="honey"] {
+  --niu-face: var(--niu-honey-face); --niu-face-light: var(--niu-honey-light); --niu-outline: var(--niu-honey-outline); --niu-side: var(--niu-honey-side);
+}
+[data-niu-theme] [data-material="forest"], [data-niu-theme][data-material="forest"] {
+  --niu-face: var(--niu-forest-face); --niu-face-light: var(--niu-forest-light); --niu-outline: var(--niu-forest-outline); --niu-side: var(--niu-forest-side); --niu-material-ink: var(--niu-cream);
+}
+[data-niu-theme] [data-material="cream"], [data-niu-theme][data-material="cream"] {
+  --niu-face: var(--niu-cream-face); --niu-face-light: var(--niu-cream-light); --niu-outline: var(--niu-cream-outline); --niu-side: var(--niu-cream-side); --niu-material-ink: var(--niu-ink);
+}
+[data-niu-theme] [data-elevation="flat"] { --niu-depth: var(--niu-flat); }
+[data-niu-theme] [data-elevation="raised-1"] { --niu-depth: var(--niu-raised-1); --niu-ambient: var(--niu-ambient-raised); }
+[data-niu-theme] [data-elevation="raised-2"] { --niu-depth: var(--niu-raised-2); --niu-ambient: var(--niu-ambient-raised); }
+[data-niu-theme] [data-elevation="floating"], [data-niu-theme][data-elevation="floating"] { --niu-depth: var(--niu-floating); --niu-ambient: var(--niu-floating-shadow); }
+[data-niu-theme="current"] {
+  --niu-radius-sm: 6px; --niu-radius-md: 8px; --niu-radius-lg: 10px;
+  --niu-top-light: inset 0 0 0 transparent; --niu-contact: 0 0 0 transparent; --niu-ambient-raised: 0 0 0 transparent; --niu-ambient: 0 0 0 transparent;
+  --niu-material-fill: var(--niu-face);
+  --niu-material-shadow: 4px 5px 0 var(--niu-edge-base);
+}
+[data-niu-theme][data-niu-motion="reduced"] { --niu-hover-lift: 0px; --niu-pressed-drop: 0px; --niu-duration: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  [data-niu-theme] { --niu-hover-lift: 0px; --niu-pressed-drop: 0px; --niu-duration: 0ms; }
+}
