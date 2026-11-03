@@ -31,7 +31,7 @@
 | `/calf-note` | `app/calf-note/page.tsx` | 共享 | 留言卡材质（暖金厚度与柔和投影） |
 | `/people` | `components/people-directory.tsx` | 共享 | 搜索面板与人物卡轻实体 |
 | `/privacy` | `app/privacy/page.tsx` | 共享 | Banner；章节卡 |
-| `/account` | `components/account-controls.tsx` | 共享 | 仅 Header；账号表单不改 |
+| `/account` | `components/account-controls.tsx` | 共享 | 侧栏、按钮与表单控件已按 [账号页控件 V1](BRAND_V1_ACCOUNT_CONTROLS_V1.md) 迁移；通行证卡面与荣誉弹窗保留原文档语汇 |
 | `/community` | `app/community/page.tsx` | 共享（若渲染） | 仅 Header；独立 Vue 社区不在本仓库样式范围 |
 | `/kook`、`/voice`、`/games/blind`、`/games/bracket`、`/test/huya` 等 | 各自页面 | 共享 | 仅 Header；内容未专项迁移 |
 
@@ -121,7 +121,7 @@
 ## 8. 未覆盖与边界
 
 - 管理后台、独立 Vue 小牛书、设计实验室、直播伴侣、合成大牛崽、主播工作台不参与共享主题。
-- `/account`、上海预测两组页面、地图交互画布、复杂表单与支付流程仅统一 Header，不改内容。
+- 上海预测两组页面、地图交互画布、复杂表单与支付流程仅统一 Header，不改内容；`/account` 的控件材质见 [账号页控件 V1](BRAND_V1_ACCOUNT_CONTROLS_V1.md)。
 - 弹窗/Toast 未做全量材质迁移；仅沿用现有样式，避免影响业务焦点与交互。例外：时间轴事件弹窗已由 [事件弹窗材质补齐 V1](BRAND_V1_EVENT_MODAL_V1.md) 单独迁移。
 - Footer 仍保持原深色样式，本轮未纳入范围。
 - 未提交 Git commit、未部署。

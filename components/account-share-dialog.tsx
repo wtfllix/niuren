@@ -107,6 +107,7 @@ export function AccountShareDialog({ onClose, ...passportProps }: AccountShareDi
     <dialog
       ref={dialogRef}
       className="account-dialog account-share-dialog"
+      data-niu-brand="v1"
       aria-labelledby="account-share-dialog-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
