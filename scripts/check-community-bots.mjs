@@ -57,6 +57,11 @@ try{
   }
   const session=await request('/api/niuren/admin-session',{method:'POST',actor:3,body:{},headers:{Origin:process.env.COMMUNITY_URL}});assert.equal(session.code,200,JSON.stringify(session));tokens.main=session.data.tokens.access_token;const admin=session.data.admin;
   const ok=async(url,options)=>{const r=await request(url,options);assert.equal(r.code,200,JSON.stringify(r));return r.data};
+  // The read boundary must return booleans, and a raw read must be saveable without overriding
+  // the two V1-B fields the form never edits (TINYINT 1 leaking through used to fail both).
+  const raw=await ok('/api/admin/bot-settings');assert.equal(typeof raw.pause_auto_publish,'boolean');assert.equal(typeof raw.default_review_required,'boolean');
+  const rawSaved=await ok('/api/admin/bot-settings',{method:'PUT',body:{...raw,pause_all:false}});assert.equal(rawSaved.pause_auto_publish,true);assert.equal(rawSaved.default_review_required,true);
+  checks.push('bot settings GET returns booleans and its raw payload can be saved without field overrides');
   for(const actor of [null,4,'local']){const r=await request('/api/admin/bots',{actor});assert([401,403].includes(r.http));}
   assert.equal((await request('/api/admin/bot-jobs')).http,404);
   assert.equal((await request('/api/niuren/admin-session',{method:'POST',actor:4,body:{}})).http,403);

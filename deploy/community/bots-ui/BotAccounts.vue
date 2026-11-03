@@ -69,7 +69,7 @@ const ready=ref(false),error=ref(''),message=ref(''),busy=ref(false),form=ref(nu
 const columns=[{key:'id',label:'ID',sortable:false},{key:'avatar',label:'头像',type:'image',sortable:false},{key:'nickname',label:'昵称',sortable:false},{key:'workflow_count',label:'Workflow',sortable:false},{key:'last_external_id',label:'最近外部提交',sortable:false},{key:'enabled',label:'可发布',type:'boolean',sortable:false},{key:'retired_at',label:'退役时间',type:'date',sortable:false}]
 const actions=[{key:'edit',title:'编辑、Workflow 与发布记录',icon:'edit'}]
 function time(value){return value?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium'}).format(new Date(value)):'—'}
-onMounted(async()=>{try{const [o,s,l]=await Promise.all([botApi('get','bot-options'),botApi('get','bot-settings'),botApi('get','bot-audit')]);categories.value=o.categories.map(c=>({label:c.name,value:c.id}));settings.value={...s,pause_all:!!s.pause_all};logs.value=l.data.slice(0,10);ready.value=true}catch(e){error.value=e.message}})
+onMounted(async()=>{try{const [o,s,l]=await Promise.all([botApi('get','bot-options'),botApi('get','bot-settings'),botApi('get','bot-audit')]);categories.value=o.categories.map(c=>({label:c.name,value:c.id}));settings.value={...s,pause_all:!!s.pause_all,pause_auto_publish:!!s.pause_auto_publish,default_review_required:!!s.default_review_required};logs.value=l.data.slice(0,10);ready.value=true}catch(e){error.value=e.message}})
 function edit(row){
   error.value='';message.value='';history.value=[];workflows.value=[];externalRequests.value=[];issuedSecret.value='';workflowForm.value={workflow_id:'',label:''}
   form.value=row?{...row,enabled:!!row.enabled}:{nickname:'',bio:'',default_category_id:null}
@@ -103,7 +103,7 @@ async function confirmWorkflow(){
 }
 async function saveSettings(){
   busy.value=true;error.value='';message.value=''
-  try{settings.value=await botApi('put','bot-settings',settings.value);settings.value={...settings.value,pause_all:!!settings.value.pause_all};message.value='全局设置已保存'}
+  try{settings.value=await botApi('put','bot-settings',{...settings.value,pause_all:!!settings.value.pause_all,pause_auto_publish:true,default_review_required:true});settings.value={...settings.value,pause_all:!!settings.value.pause_all};message.value='全局设置已保存'}
   catch(e){error.value=e.message}finally{busy.value=false}
 }
 async function avatar(event){if(!event.target.files[0])return;busy.value=true;try{form.value.avatar=await uploadBotImage(event.target.files[0])}catch(e){error.value=e.message}finally{busy.value=false;event.target.value=''}}

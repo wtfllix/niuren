@@ -267,7 +267,7 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
   }
   async function settings(actor,input) {
     return transaction(pool,async db=>{const [[current]]=await db.execute('SELECT * FROM niuren_bot_settings WHERE id=1 FOR UPDATE');await authorize(db,actor,input?'settings':'read');
-      if(!input)return current;
+      if(!input)return {...current,pause_all:!!current.pause_all,pause_auto_publish:!!current.pause_auto_publish,default_review_required:!!current.default_review_required};
       if(input.pause_auto_publish!==true||input.default_review_required!==true)fail(400,'V1-B 仅允许人工审核发布');
       if(typeof input.pause_all!=='boolean')fail(400,'暂停设置无效');
       for(const key of ['daily_publish_limit','max_posts_per_bot_per_day'])if(!Number.isInteger(input[key])||input[key]<0||input[key]>10000)fail(400,'发布配额须为0–10000的整数');
