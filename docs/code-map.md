@@ -18,7 +18,9 @@
 
 | User-facing route | Page entry | Primary component/data |
 | --- | --- | --- |
-| 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts`; Brand V1 首页作用域样式 `app/home-brand.css`（`SiteShell` 仅在首页写入 `data-niu-home`），字体子集 `app/home-brand-fonts.css` + `public/fonts/island-home/`（`npm run fonts:home` → `scripts/build-home-fonts.mjs`），验收 `scripts/check-brand-home-migration.mjs` / `docs/BRAND_V1_HOME_MIGRATION_V1.md` |
+| 主站 Brand V1 共享主题 | `app/layout.tsx` + `components/site-shell.tsx` | `app/brand-v1.css`：Cream/Sage/Forest/Honey tokens、共享 Header 底板、导航、签到、头像、Dropdown、音乐材质与页面 Banner/内容容器；`SiteShell` 对除管理后台和独立工作台外的页面写入 `data-niu-brand="v1"`；字体 `app/home-brand-fonts.css` 全局加载；验收 `scripts/check-brand-multipage-ui.mjs` / `docs/BRAND_V1_MULTIPAGE_V1.md` |
+| 移动端 Header / Section Banner 收敛 V2 | `app/brand-v1.css` 移动端媒体查询、`components/site-navigation.tsx` | ≤430px 两行导航、Logo/人数/签到合并行，320 首页右侧纵向两枚；761–1239px 收紧 padding/行距与 Logo；Section Banner 降为轻接触；移动菜单滚动锁与焦点恢复；验收 `scripts/check-brand-mobile-layout-v2.mjs` / `docs/BRAND_V1_MOBILE_V2.md` |
+| 首页、时间线、首页精选 | `app/page.tsx` | `components/moment-replay.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts`; 首页专属内容样式 `app/home-brand.css`（`SiteShell` 仅在首页额外写入 `data-niu-home`），字体子集 `app/home-brand-fonts.css` + `public/fonts/island-home/`（`npm run fonts:home` → `scripts/build-home-fonts.mjs`），验收 `scripts/check-brand-home-migration.mjs` / `docs/BRAND_V1_HOME_MIGRATION_V1.md`；Header 底板与音乐按钮专项 `scripts/check-brand-header-music-ui.mjs` / `docs/BRAND_V1_HEADER_MUSIC_V1.md` |
 | 融合风视觉实验 / 轻 3D 与手绘 | `app/design-lab/page.tsx` | `components/design-lab/design-lab.tsx`、局部 `design-lab.module.css`；复用 `PersonCard`、品牌变量与官方牛崽，Rough.js 客户端绘制；全部模拟交互，`SiteShell` 和 `AnnouncementPrompt` 排除此路径；验收 `scripts/check-design-lab-ui.mjs`，说明 `docs/DESIGN_LAB_V1.md` |
 | 品牌视觉组件样板间 V1 | `app/design-lab/brand-v1/page.tsx` | `components/design-lab/brand-v1/showroom.tsx`；框架无关 `tokens.css`、`primitives.tsx` / `primitives.module.css` 与局部页面样式；复用 `AccountDialog`、`CompanionToastQueue`；Current/Brand、深度与减少动画，仅本地模拟；验收 `scripts/check-brand-showroom-ui.mjs`，说明 `docs/BRAND_SHOWROOM_V1.md`；局部字体对照 `typography-study.tsx` / `typography.module.css`，按需本地字体 `island-fonts.ts` → `public/design-lab/fonts/island-v1/`，专项 `scripts/check-design-lab-typography-ui.mjs` / `docs/DESIGN_LAB_TYPOGRAPHY_V1.md`；07 真实流程 `day-experience.tsx`、`day-dropdown.tsx`、`use-day-toast.ts`，默认 Island（`?typography=current` 保留基线），最终验收 `scripts/check-design-lab-day-ui.mjs` / `docs/DESIGN_LAB_FINAL_ACCEPTANCE_V1.md` |
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css` |
@@ -60,7 +62,7 @@
 | 小牛留言页 | `app/calf-note/page.tsx` | 页面自身；文字来自 `lib/copy.ts` / `content/site-copy.json` |
 | 隐私页 | `app/privacy/page.tsx` | 页面自身；`lib/copy.ts` |
 
-全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。`SiteShell` 只在正式首页 `/` 为 Header 容器与 `<main>` 标注 `data-niu-home`，使 Brand V1 样式与首页字体子集不影响其他共享 Header 的页面。`SiteShell` 在 `/games/merge-calf` 精确隐藏 Header/Footer/背景装饰/音乐，游戏 CSS Module 自有背景与配色，其他路径外壳不变。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
+全局布局入口是 `app/layout.tsx`，固定包含 `SiteHeader`、`SiteFooter`、`SiteDoodles`、`MusicPlayer` 和 Cloudflare Analytics。`SiteShell` 为除管理后台（`/manage`）与独立工作台（`/design-lab`、`/companion`、`/games/merge-calf`、`/danmu/studio`）外的主站页面 Header 容器、`<main>` 与音乐播放器容器标注 `data-niu-brand="v1"`，共享 `app/brand-v1.css`；正式首页额外标注 `data-niu-home` 以启用 `app/home-brand.css` 的轮播与时间轴专属样式。`SiteShell` 在 `/games/merge-calf` 精确隐藏 Header/Footer/背景装饰/音乐，游戏 CSS Module 自有背景与配色，其他路径外壳不变。对应组件为 `components/site-header.tsx`、`site-navigation.tsx`、`site-footer.tsx`、`site-doodles.tsx`、`music-player.tsx`、`cloudflare-analytics.tsx`；全局样式在 `app/globals.css`。
 
 ## Feature Map
 
@@ -337,6 +339,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 - Security/rate limiting: `lib/rating-security.ts`, `lib/rating-device.ts`, `lib/interaction-device.ts`, `lib/interaction-guard.ts`, `lib/maintenance-security.ts`。
 - Static metadata routes: `app/robots.ts`, `app/sitemap.ts`, `app/opengraph-image.tsx`, `app/health/route.ts`, `app/not-found.tsx`。
 - Build/lint/typecheck: `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`。
+- Brand 测试计划/计时/就绪：`scripts/testing/brand-run.mjs`；原断言与矩阵：`brand-contracts.mjs`；复用 V1 `preflight.mjs`；回归 `tests/brand-test-budget.test.mjs`、`tests/testing-preflight.test.mjs`；使用与预算 `docs/testing/EFFICIENCY_V1_1.md`、`TESTING.md`。
 
 ## UI Element Map
 

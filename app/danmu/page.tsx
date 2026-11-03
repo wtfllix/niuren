@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default function DanmuPage() {
   return (
     <div className="danmu-page shell">
-      <header className="danmu-heading">
+      <header className="danmu-heading brand-banner">
         <p className="eyebrow">LIVE CHAT PULSE 📡</p>
         <h1>{copy.danmu.title}</h1>
         <p>{copy.danmu.description}</p>

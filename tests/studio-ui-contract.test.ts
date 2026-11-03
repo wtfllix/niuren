@@ -11,8 +11,8 @@ describe("studio mobile UI contract", () => {
     expect(navigation).not.toContain('href: "/danmu/studio"');
     expect(shell).toContain('pathname.startsWith("/danmu/studio")');
     expect(shell).toContain("const toolMode = studioMode || companionMode");
-    expect(shell).toContain("toolMode ? null : header");
-    expect(shell).toContain("toolMode ? null : music");
+    expect(shell).toMatch(/toolMode \? null : <div[^>]*data-niu-home=\{homeBrandScope\}[^>]*>\{header\}<\/div>/);
+    expect(shell).toMatch(/toolMode \? null : <div[^>]*data-niu-home=\{homeBrandScope\}[^>]*>\{music\}<\/div>/);
     expect(shell).toContain("toolMode ? null : footer");
   });
 

@@ -299,7 +299,10 @@ for (const width of [1440, 1024, 768, 390, 320]) {
 
     // 7) 对照截图：同一份 DOM 移除首页作用域即为迁移前视觉（本迁移只改作用域内的 CSS）。
     if (width === 1440 || width === 390) {
-      await page.evaluate(() => document.querySelectorAll("[data-niu-home]").forEach((node) => node.removeAttribute("data-niu-home")));
+      await page.evaluate(() => document.querySelectorAll("[data-niu-home], [data-niu-brand]").forEach((node) => {
+        node.removeAttribute("data-niu-home");
+        node.removeAttribute("data-niu-brand");
+      }));
       await page.waitForTimeout(400);
       const legacyHeader = await page.locator(".site-header").boundingBox();
       await page.screenshot({ path: `${output}/${width}-header-legacy.png`, clip: { x: 0, y: 0, width, height: Math.ceil(legacyHeader.y + legacyHeader.height + 8) }, animations: "disabled" });
@@ -341,6 +344,7 @@ for (const [name, path] of [["account", "/account"], ["map", "/map"], ["ranking"
       navFont: style?.fontFamily, navBackground: style?.backgroundColor, navShadow: style?.boxShadow.slice(0, 120), navRadius: style?.borderRadius,
       bodyFont: getComputedStyle(document.body).fontFamily,
       hasHomeScope: Boolean(document.querySelector("[data-niu-home]")),
+      hasBrandScope: Boolean(document.querySelector("[data-niu-brand]")),
       islandFaces: Array.from(document.fonts).map((face) => face.family).filter((family) => /Niu Island/.test(family)),
       fontResources: performance.getEntriesByType("resource").filter((entry) => /\.woff2($|\?)/.test(entry.name)).map((entry) => entry.name.replace(location.origin, "")),
     };
@@ -348,9 +352,12 @@ for (const [name, path] of [["account", "/account"], ["map", "/map"], ["ranking"
   await page.screenshot({ path: `${output}/shared-${name}.png`, clip: { x: 0, y: 0, width: 1440, height: 160 }, animations: "disabled" });
   results.otherPages[name] = data;
   if (phase === "after") {
+    // 首页专属内容作用域不得扩散；共享 Brand V1 作用域则应在共享 Header 页面生效。
     expect(data.hasHomeScope).toBe(false);
-    expect(data.islandFaces).toEqual([]);
-    expect(data.fontResources.some((url) => url.includes("island-home"))).toBe(false);
+    expect(data.hasBrandScope).toBe(true);
+    expect(data.navFont).toContain("Niu Island");
+    expect(data.bodyFont).not.toContain("Niu Island");
+    expect(data.navBubble?.height).toBe(44);
   }
   await context.close();
 }

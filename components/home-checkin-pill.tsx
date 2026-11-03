@@ -80,7 +80,7 @@ export function HomeCheckinPill() {
           disabled={checkedIn || submitting}
           aria-label={checkedIn ? `今日已打卡，累计 ${state.checkin.totalDays} 天` : "今日打卡"}
           onClick={() => { if (state.kind === "guest") setLoginOpen(true); else void checkIn(); }}
-        >{checkedIn ? <Check size={14} strokeWidth={2.6} aria-hidden="true" /> : <PawPrint size={14} strokeWidth={2.3} aria-hidden="true" />}{checkedIn ? `挤一挤 · 累计 ${state.checkin.totalDays} 天` : submitting ? "正在打卡…" : "今日打卡"}</button>}
+        >{checkedIn ? <Check size={14} strokeWidth={2.6} aria-hidden="true" /> : <PawPrint size={14} strokeWidth={2.3} aria-hidden="true" />}{checkedIn ? <><span className="home-checkin-checked-prefix">挤一挤 · </span>累计 {state.checkin.totalDays} 天</> : submitting ? "正在打卡…" : "今日打卡"}</button>}
     {error && <span className="home-checkin-error" role="alert">{error}</span>}
     {loginOpen && <AccountLoginDialog returnTo="/" onClose={() => setLoginOpen(false)} />}
   </div>;

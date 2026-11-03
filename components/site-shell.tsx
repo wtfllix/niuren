@@ -20,19 +20,24 @@ export function SiteShell({
   const companionMode = pathname === "/companion";
   const gameMode = pathname === "/games/merge-calf";
   const toolMode = studioMode || companionMode || gameMode || pathname === "/design-lab" || pathname.startsWith("/design-lab/");
-  // Brand V1 视觉只作用于正式首页：Header 与 main 在首页携带同一作用域属性，
-  // 其他页面不带该属性，继续使用原有视觉。两端都保持同一元素类型，只切换属性，
-  // 避免在首页与其他页面之间导航时重新挂载 Header 或页面内容
-  // （否则 VisitorBanner / SiteNavigation / AccountEntry 会在每次跳转时重复发起请求）。
+  // Brand V1 共享主题作用于主站页面：管理后台与独立工具工作台除外。
+  // homeBrandScope 只保留给首页专属内容（轮播、时间轴、首页字体排版）；
+  // brandScope 负责共享 Header、导航、签到、音乐与基础材质。
+  // 两种属性都保持同一元素类型、只切换属性，避免跨页面导航时重新挂载
+  // Header、播放器或页面内容（否则访客/签到/社区请求会重复触发）。
   const homeBrandMode = pathname === "/";
   const homeBrandScope = homeBrandMode ? "v1" : undefined;
+  const brandMode = !toolMode && !pathname.startsWith("/manage");
+  const brandScope = brandMode ? "v1" : undefined;
   return <>
-    {toolMode ? null : <div data-niu-home={homeBrandScope}>{header}</div>}
-    <main id="main-content" data-niu-home={homeBrandScope} className={`site-main${studioMode ? " is-studio-workspace" : ""}${companionMode ? " is-companion-workspace" : ""}`}>
+    {toolMode ? null : <div data-niu-brand={brandScope} data-niu-home={homeBrandScope}>{header}</div>}
+    <main id="main-content" data-niu-brand={brandScope} data-niu-home={homeBrandScope} className={`site-main${studioMode ? " is-studio-workspace" : ""}${companionMode ? " is-companion-workspace" : ""}`}>
       {toolMode ? null : decorations}
       {children}
     </main>
-    {toolMode ? null : music}
+    {/* 音乐播放器与 Header 使用同一作用域包裹：元素类型保持不变，仅切换属性，
+        避免首页与其他页面之间导航时重新挂载播放器或中断播放状态。 */}
+    {toolMode ? null : <div data-niu-brand={brandScope} data-niu-home={homeBrandScope}>{music}</div>}
     {toolMode ? null : footer}
   </>;
 }

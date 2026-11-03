@@ -1,6 +1,5 @@
 import { TimelineTimeMachine } from "@/components/timeline-time-machine";
 import { timelineVideoTargets } from "@/lib/timeline-time-machine";
-import "./home-brand-fonts.css";
 import "./home-brand.css";
 import { JsonLd } from "@/components/json-ld";
 import { MomentReplay } from "@/components/moment-replay";

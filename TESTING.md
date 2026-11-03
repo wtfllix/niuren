@@ -2,6 +2,22 @@
 
 本文记录本项目完整的本地开发环境搭建、日常启动和验证流程。已经完成首次搭建时，直接执行“日常启动”即可，不需要重新安装依赖或执行数据库迁移。
 
+## Brand V1 测试预算与 QUICK（V1.1）
+
+本节适用于品牌工作树。先读 [效率治理说明](docs/testing/EFFICIENCY_V1_1.md) 与 [故障索引](docs/testing/KNOWN_ISSUES.md)。迭代默认 L1/QUICK，冻结后定向，最终每套完整矩阵原则上一轮。
+
+| 入口 | 快速命令 | 完整命令 | 地址/服务 | 身份与副作用 |
+| --- | --- | --- | --- | --- |
+| 移动布局 V2 | `QUICK=1 npm run test:brand-mobile-layout` | `PHASE=after npm run test:brand-mobile-layout` | `HOME_REVIEW_URL`，默认 `http://127.0.0.1:3100`；需已有匹配 Brand V1 的服务 | 内置模拟账号/访客；不点击真实签到或购买；不自建数据库；截图/度量写 artifacts |
+| multipage | `QUICK=1 npm run test:brand-multipage-ui` | `npm run test:brand-multipage-ui` | 同上；只复用，不自动启动/重启 | 复用已有 API fixtures；登录/游客等专项独立 Context；完整保留 before/after 图 |
+| 预算与 V1 回归 | `npm test -- tests/brand-test-budget.test.mjs tests/testing-preflight.test.mjs` | 不要求运行全项目测试 | 无 Web/数据库；V1 HTTP 回归需本地监听权限 | 临时 HTTP 服务自动关闭 |
+
+QUICK 默认 390/1440 × home/danmu/ranking，零常规截图。`ROUTES`、`WIDTHS`、`CHECKS` 可定向筛选；例如 `QUICK=1 ROUTES=stats WIDTHS=390 CHECKS=layout npm run test:brand-mobile-layout`。筛选结果不是完整回归。失败后先复现该单元，不重跑全矩阵。未改变环境权限时不重复失败启动命令。
+
+两个脚本默认验证完成态；只有显式 `PHASE=before` 才记录移动布局基线，不能把基线采样报告为完成态通过。QUICK 始终验证完成态。`DIAGNOSTIC_SCREENSHOTS=1` 可启用失败截图。
+
+Preflight 复用 V1 的 `scripts/testing/preflight.mjs`：本地 origin、HTTP/类型和品牌响应契约不符立即失败，不添加浏览器权限绕过参数、不输出密钥。服务环境变量缺失应查真实配置，不用测试 fixture 冒充真实环境。
+
 ## 首次搭建
 
 ### 1. 前置要求

@@ -1,0 +1,1366 @@
+/*
+ * Brand V1 · 主站共享视觉层
+ *
+ * 由 app/layout.tsx 全局加载，只在带 [data-niu-brand="v1"] 的外壳内生效。
+ * 包含：Cream / Sage / Forest / Honey tokens、共享 Header 底板、导航、签到、
+ * 用户头像、Dropdown 与音乐播放器材质。
+ *
+ * 首页专属的内容样式（轮播、时间轴）仍留在 app/home-brand.css，避免把首页
+ * 内容选择器扩展到其他页面。SiteShell 在首页同时写入 data-niu-brand 与
+ * data-niu-home；其他参与页面只写 data-niu-brand。
+ *
+ * 依据：docs/BRAND_V1_HOME_MIGRATION_V1.md、docs/BRAND_V1_HOME_POLISH_V1.md、
+ * docs/DESIGN_LAB_FINAL_ACCEPTANCE_V1.md、docs/BRAND_V1_HEADER_MUSIC_V1.md。
+ */
+
+[data-niu-brand] {
+  /* 复用既有品牌 tokens，作为主站 Brand V1 共享语义别名。 */
+  --home-cream: var(--paper-light, #f8f3e8);
+  --home-cream-light: #fffef9;
+  --home-paper: var(--paper, #ece4d3);
+  --home-sage: #e7f0eb;
+  --home-sage-light: #f7faf4;
+  --home-forest: #315e4b;
+  --home-forest-light: var(--forest, #344438);
+  --home-honey: var(--brass-light, #d4b56d);
+  --home-honey-light: #ffe9b6;
+  --home-honey-deep: var(--brass, #b58b42);
+  --home-ink: var(--ink, #283128);
+  --home-muted: var(--ink-soft, #596057);
+  --home-outline: #cbbb9e;
+  --home-side: #d8c6a4;
+  --home-sage-outline: #acbcaa;
+  --home-sage-side: #a8bca8;
+  --home-honey-outline: #c49743;
+  --home-honey-side: #c79c4c;
+  --home-forest-outline: #284d3e;
+  --home-forest-side: #244635;
+
+  --home-top-light: inset 1px 2px 0 rgba(255, 255, 255, 0.86);
+  --home-contact: 0 6px 5px -4px rgba(77, 59, 35, 0.22);
+  --home-ambient: 4px 16px 26px -17px rgba(77, 59, 35, 0.24);
+  --home-font-ui: "Niu Island Nunito", "Niu Island Noto", var(--font-sans-cn);
+
+  --home-radius-pill: 999px;
+  --home-duration: 200ms;
+  --home-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --home-nav-height: 44px;
+  --home-nav-gap: 8px;
+  --home-nav-lift: -1px;
+  --home-nav-drop: 1px;
+}
+
+/* 只使用实际存在的字重，禁止人工合成粗体或斜体。 */
+[data-niu-brand] :is(.main-nav, .visitor-banner, .home-checkin-pill, .moment-replay) {
+  font-synthesis: none;
+}
+
+
+/* ---------------------------------------------------------------- 阶段 A
+ * 正式导航：内容定宽、44px 高、浅实体材质、森林绿当前项、单层键盘焦点圈。
+ * 保留既有 Link / span[aria-current] / 外链 <a target=_blank> 结构与全部真实入口。
+ */
+[data-niu-brand] .main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--home-nav-gap);
+  color: var(--home-muted);
+}
+
+[data-niu-brand] .main-nav > .nav-bubble,
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  height: var(--home-nav-height);
+  min-height: var(--home-nav-height);
+  padding: 0 16px;
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 68%);
+  border: 1px solid var(--home-outline);
+  border-radius: var(--home-radius-pill);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), var(--home-contact), var(--home-ambient);
+  font-family: var(--home-font-ui);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: nowrap;
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration), border-color var(--home-duration), color var(--home-duration);
+}
+
+/* 已有菜单按钮的 appearance 复位仍在全局样式里；这里只保证 44px 点击高度。 */
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger {
+  appearance: none;
+  cursor: pointer;
+}
+
+/* 当前页：森林绿实心面 + 极浅高光，不再有常驻金色外圈。 */
+[data-niu-brand] .main-nav > .nav-bubble.is-current,
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger.is-current {
+  color: var(--home-cream);
+  /* 漫反射高光：大半径柔光斑落在左上，向右下自然衰减；斜向底色渐变只负责体积感，
+   * 不使用 0 模糊的白色 inset 线，避免出现反光条或硬分界。 */
+  background-image:
+    radial-gradient(128% 116% at 16% -8%, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0.035) 57%, rgba(255, 255, 255, 0) 74%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 46%, #27483a 100%);
+  border-color: var(--home-forest-outline);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.2),
+    inset 0 -1px 2px rgba(12, 32, 24, 0.18),
+    0 2px 0 var(--home-forest-side),
+    var(--home-contact),
+    0 7px 13px -10px rgba(36, 70, 53, 0.45);
+  transform: none;
+  cursor: default;
+}
+
+[data-niu-brand] .main-nav > .nav-bubble.is-current i,
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger.is-current i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--home-honey-light);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+/* 互动类入口保留“可点击内容”的区分，但改用 Sage 浅色面而不是高饱和红块。 */
+[data-niu-brand] .main-nav > .nav-bubble.is-interactive {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-sage-light), var(--home-sage) 68%);
+  border-color: var(--home-sage-outline);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-sage-side), var(--home-contact), var(--home-ambient);
+}
+
+/* 外链保持虚线边框与 ↗ 语义，不使用导航高亮。 */
+[data-niu-brand] .main-nav > .nav-bubble.is-external {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-paper) 72%);
+  border-style: dashed;
+  border-color: var(--home-outline);
+}
+
+[data-niu-brand] .main-nav > .nav-bubble.is-external small {
+  font-size: 10px;
+  font-weight: 900;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .main-nav > .nav-bubble:hover,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger:hover {
+    transform: translateY(var(--home-nav-lift));
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), var(--home-contact), var(--home-ambient);
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble.is-interactive:hover {
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-sage-side), var(--home-contact), var(--home-ambient);
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble.is-current:hover,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger.is-current:hover {
+    background-image:
+      radial-gradient(128% 116% at 16% -8%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.14) 32%, rgba(255, 255, 255, 0.04) 57%, rgba(255, 255, 255, 0) 74%),
+      linear-gradient(152deg, #3f735c 0%, #325f4c 46%, #284a3c 100%);
+    box-shadow:
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.22),
+      inset 0 -1px 2px rgba(12, 32, 24, 0.18),
+      0 3px 0 var(--home-forest-side),
+      var(--home-contact),
+      0 8px 15px -10px rgba(36, 70, 53, 0.5);
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble.is-external:hover small {
+    transform: translate(2px, -2px);
+  }
+}
+
+[data-niu-brand] .main-nav > .nav-bubble:active,
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger:active {
+  transform: translateY(var(--home-nav-drop));
+  box-shadow: var(--home-top-light), 0 1px 0 var(--home-side), var(--home-contact);
+}
+
+/* 按下时只保留一半强度的高光，模拟材质被压向桌面，不出现白色亮斑。 */
+[data-niu-brand] .main-nav > .nav-bubble.is-current:active,
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger.is-current:active {
+  background-image:
+    radial-gradient(120% 108% at 20% -4%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.055) 38%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(152deg, #35634f 0%, #2b5140 55%, #244237 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.12),
+    inset 0 1px 3px rgba(10, 28, 21, 0.22),
+    0 1px 0 var(--home-forest-side),
+    var(--home-contact);
+}
+
+[data-niu-brand] .main-nav > .nav-bubble:focus-visible,
+[data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 4px;
+}
+
+[data-niu-brand] .main-nav .nav-menu-trigger .nav-menu-chevron {
+  flex: none;
+  transition: transform 180ms ease;
+}
+
+/* 头像入口：独立的 44×44 圆形实体，不使用普通导航的底部厚度。 */
+[data-niu-brand] .main-nav > .nav-account-entry,
+[data-niu-brand] .main-nav > .nav-account-placeholder {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 68%);
+  border: 1px solid var(--home-outline);
+  border-radius: 50%;
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), var(--home-contact);
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .main-nav > .nav-account-entry:hover {
+    transform: translateY(var(--home-nav-lift));
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), var(--home-contact);
+  }
+}
+
+[data-niu-brand] .main-nav > .nav-account-entry:active {
+  transform: translateY(var(--home-nav-drop));
+  box-shadow: var(--home-top-light), 0 1px 0 var(--home-side), var(--home-contact);
+}
+
+[data-niu-brand] .main-nav > .nav-account-entry:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 3px;
+}
+
+/* 下拉菜单沿用原有结构、避让与键盘行为，只替换材质与描边。 */
+[data-niu-brand] .nav-menu-panel {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border-color: var(--home-outline);
+  box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 18px 45px -22px rgba(48, 39, 27, 0.42);
+}
+
+[data-niu-brand] .nav-menu-panel::before {
+  background: var(--home-cream-light);
+  border-color: var(--home-outline);
+}
+
+[data-niu-brand] .nav-menu-panel > header {
+  border-bottom-color: var(--home-outline);
+  font-family: var(--home-font-ui);
+  font-weight: 700;
+}
+
+[data-niu-brand] .nav-menu-panel > header small {
+  color: var(--home-forest);
+}
+
+[data-niu-brand] .main-nav .nav-menu-panel .nav-bubble {
+  font-family: var(--home-font-ui);
+  font-weight: 700;
+}
+
+/* 移动端：保留六个真实入口与底部面板结构，只把六等分网格改为内容定宽换行，
+ * 避免中文被压缩，也不新增汉堡入口。 */
+@media (max-width: 760px) {
+  [data-niu-brand] .main-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    gap: var(--home-nav-gap);
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger {
+    width: auto;
+    min-width: 0;
+    height: var(--home-nav-height);
+    min-height: var(--home-nav-height);
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  [data-niu-brand] .main-nav > .nav-menu {
+    width: auto;
+  }
+
+  [data-niu-brand] .main-nav > .nav-account-entry,
+  [data-niu-brand] .main-nav > .nav-account-placeholder {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+}
+
+/* 人数统计胶囊：轻实体 Cream 表面，低强调标签 + 数字强调。 */
+[data-niu-brand] .header-community-status .visitor-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  color: var(--home-muted);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 70%);
+  border: 1px solid var(--home-outline);
+  border-radius: var(--home-radius-pill);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 5px 12px -8px rgba(77, 59, 35, 0.28);
+  font-family: var(--home-font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: none;
+}
+
+[data-niu-brand] .header-community-status .visitor-banner > span {
+  font-size: 14px;
+}
+
+[data-niu-brand] .header-community-status .visitor-banner strong {
+  color: var(--home-forest);
+  font-family: var(--home-font-ui);
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 桌面与平板 Header 分区：Logo | 状态胶囊 | 导航组（含头像）。
+ * ≥1240px 单行、间隙均分；761–1239px 两行且统一右对齐。原布局在 1101–1239px 时
+ * 状态胶囊与导航会相互挤压（实测重叠 4–28px），导航居中又会在 768–1024px 右侧留下
+ * 77–205px 空档；两行右对齐后三个入口共用同一条右边界。 */
+@media (min-width: 1240px) {
+  [data-niu-brand] .header-inner {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    column-gap: 32px;
+    padding-block: 0;
+  }
+
+  [data-niu-brand] .header-community-status {
+    justify-self: center;
+    justify-content: center;
+  }
+
+  [data-niu-brand] .main-nav {
+    justify-self: end;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1239px) {
+  [data-niu-brand] .header-inner {
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    row-gap: 8px;
+    column-gap: 24px;
+    padding-block: 8px;
+    min-height: 0;
+  }
+
+  [data-niu-brand] .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  [data-niu-brand] .header-community-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    justify-content: flex-end;
+  }
+
+  [data-niu-brand] .main-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: end;
+    justify-content: flex-end;
+  }
+}
+
+/* 320–430px：人数胶囊与签到按钮共享一行，长文案（已签到累计天数）必须仍然放得下。 */
+@media (max-width: 430px) {
+  [data-niu-brand] .header-community-status {
+    gap: 6px;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner {
+    font-size: 11px;
+    padding-inline: 11px;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner strong {
+    font-size: 14px;
+  }
+
+  [data-niu-brand] .home-checkin-pill {
+    font-size: 11px;
+    padding-inline: 11px;
+  }
+
+  [data-niu-brand] .home-checkin-pill.is-complete {
+    font-size: 11px;
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  /* 320px：收窄间距让六个入口与头像落在两行；状态行在长文案时允许换行，
+   * 用多一行换取不产生页面横向滚动。 */
+  [data-niu-brand] .main-nav {
+    gap: 6px;
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger {
+    padding: 0 12px;
+  }
+
+  [data-niu-brand] .header-community-status {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 6px;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner {
+    font-size: 10px;
+    padding-inline: 10px;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner strong {
+    font-size: 13px;
+  }
+
+  [data-niu-brand] .home-checkin-pill {
+    font-size: 10px;
+    padding-inline: 10px;
+  }
+}
+
+/* ---------------------------------------------------------------- 阶段 B
+ * 签到按钮：只迁移暖金材质、字体与按压反馈。
+ * 保留 HomeCheckinPill 的未登录入口、GET/POST、请求锁、加载/失败/已签到状态、
+ * 真实累计天数与积分通知去重；不引入 Lab 的“先确认再签到”实验弹窗。
+ */
+[data-niu-brand] .home-checkin-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 70%);
+  border: 1px solid var(--home-outline);
+  border-radius: var(--home-radius-pill);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 5px 12px -8px rgba(77, 59, 35, 0.28);
+  font-family: var(--home-font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration), border-color var(--home-duration), color var(--home-duration);
+}
+
+[data-niu-brand] .home-checkin-pill.is-action {
+  min-height: 36px;
+  padding-inline: 15px;
+  color: #3d2c12;
+  background: linear-gradient(145deg, #ffe1a0, #edb95f 72%);
+  border-color: #b5813a;
+  box-shadow: var(--home-top-light), 0 2px 0 #c08b3e, var(--home-contact), 0 7px 13px -9px rgba(119, 84, 30, 0.38);
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .home-checkin-pill.is-action:hover:not(:disabled) {
+    background: linear-gradient(145deg, #ffebba, #f2c469 72%);
+    box-shadow: var(--home-top-light), 0 3px 0 #c08b3e, var(--home-contact), 0 8px 15px -9px rgba(119, 84, 30, 0.4);
+    transform: translateY(var(--home-nav-lift));
+  }
+}
+
+[data-niu-brand] .home-checkin-pill.is-action:active:not(:disabled) {
+  box-shadow: var(--home-top-light), 0 1px 0 #c08b3e, var(--home-contact);
+  transform: translateY(var(--home-nav-drop));
+}
+
+[data-niu-brand] .home-checkin-pill.is-complete {
+  min-height: 36px;
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-sage-light), var(--home-sage) 70%);
+  border-color: var(--home-sage-outline);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-sage-side), var(--home-contact);
+  font-weight: 700;
+  opacity: 1;
+  cursor: default;
+}
+
+[data-niu-brand] .home-checkin-pill:disabled {
+  cursor: default;
+}
+
+[data-niu-brand] .home-checkin-pill.is-loading {
+  min-width: 96px;
+  cursor: default;
+}
+
+[data-niu-brand] .home-checkin-pill.is-loading > span {
+  width: 58px;
+  height: 9px;
+  border-radius: var(--home-radius-pill);
+  background: rgba(49, 94, 75, 0.16);
+}
+
+[data-niu-brand] .home-checkin-pill:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 3px;
+}
+
+[data-niu-brand] .home-checkin-error {
+  z-index: 4;
+  padding: 6px 9px;
+  color: var(--home-forest);
+  background: var(--home-cream-light);
+  border: 1px solid var(--home-outline);
+  border-radius: 10px;
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 8px 18px -12px rgba(48, 39, 27, 0.4);
+  font-family: var(--home-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-niu-brand] .home-checkin-pill {
+    transition: none;
+  }
+
+  [data-niu-brand] .home-checkin-pill.is-action:hover:not(:disabled),
+  [data-niu-brand] .home-checkin-pill.is-action:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  [data-niu-brand] .main-nav > .nav-bubble,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger,
+  [data-niu-brand] .main-nav .nav-menu-trigger .nav-menu-chevron,
+  [data-niu-brand] .main-nav > .nav-account-entry {
+    transition: none;
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble:hover,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger:hover,
+  [data-niu-brand] .main-nav > .nav-account-entry:hover {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 阶段 E
+ * Header 底板与右下角音乐播放器：共用左上受光、奶油/森林材质、暖金厚度与
+ * 同一套动画节奏（--home-duration / --home-ease）。
+ *
+ * Header 只替换背景、底边颜色与阴影：不改变高度、内边距、定位、层级和内部入口；
+ * 3px 暖金厚度由 1px border-bottom + 2px 不占布局的 box-shadow 组成。
+ * 音乐播放器只替换材质与状态反馈，尺寸、位置、图标、文案、请求和播放逻辑不动。
+ */
+[data-niu-brand] .site-header {
+  border-bottom-color: #e2c992;
+  background:
+    radial-gradient(150% 190% at 50% -58%, rgba(255, 254, 249, 0.9) 0%, rgba(255, 253, 245, 0.46) 36%, rgba(255, 251, 240, 0) 68%),
+    linear-gradient(180deg, #fffcf4 0%, #fbf3e3 55%, #f6ebd7 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 0 #e2c992,
+    0 7px 14px -9px rgba(77, 59, 35, 0.24),
+    0 22px 44px -32px rgba(59, 45, 25, 0.28);
+  backdrop-filter: none;
+}
+
+[data-niu-brand] .music-launcher {
+  color: var(--home-cream-light);
+  background:
+    radial-gradient(130% 150% at 20% -22%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 40%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  border: 1.5px solid var(--home-forest-outline);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.26),
+    inset 0 -1px 2px rgba(12, 32, 24, 0.24),
+    0 2px 0 var(--home-honey-deep),
+    0 6px 13px -6px rgba(30, 48, 38, 0.4),
+    0 18px 36px -22px rgba(20, 40, 30, 0.36);
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .music-launcher:hover:not(:disabled) {
+    background:
+      radial-gradient(130% 150% at 20% -22%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.12) 40%, rgba(255, 255, 255, 0) 68%),
+      linear-gradient(152deg, #43785f 0%, #356551 52%, #2a4c3d 100%);
+    box-shadow:
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.3),
+      inset 0 -1px 2px rgba(12, 32, 24, 0.22),
+      0 3px 0 var(--home-honey-deep),
+      0 8px 16px -7px rgba(30, 48, 38, 0.42),
+      0 22px 40px -24px rgba(20, 40, 30, 0.38);
+    transform: translateY(var(--home-nav-lift));
+  }
+}
+
+[data-niu-brand] .music-launcher:active:not(:disabled) {
+  background:
+    radial-gradient(130% 150% at 24% -18%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(152deg, #35634f 0%, #2b5140 55%, #244237 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(10, 28, 21, 0.3),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.05),
+    0 1px 0 var(--home-honey-deep),
+    0 4px 10px -6px rgba(30, 48, 38, 0.36);
+  transform: translateY(var(--home-nav-drop));
+}
+
+[data-niu-brand] .music-launcher:disabled {
+  color: rgba(255, 254, 249, 0.55);
+}
+
+[data-niu-brand] .music-launcher:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 4px;
+}
+
+/* 唱片/图标圆：独立的奶油实体层，旋转动画与尺寸不变。 */
+[data-niu-brand] .music-disc {
+  color: var(--home-forest);
+  background: radial-gradient(circle at 34% 28%, #fffef9 0%, #fbf3e2 44%, #efdfbd 74%, #e4cfa5 100%);
+  border-color: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(120, 88, 38, 0.22),
+    0 1px 2px rgba(10, 30, 22, 0.32);
+}
+
+/* 展开面板沿用同一森林材质；只换颜色与阴影，栅格、尺寸和内容不动。 */
+[data-niu-brand] .music-panel {
+  color: var(--home-cream-light);
+  background:
+    radial-gradient(120% 140% at 16% -12%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 50%, #27483a 100%);
+  border-color: var(--home-forest-outline);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.2),
+    inset 0 -1px 2px rgba(12, 32, 24, 0.2),
+    0 2px 0 var(--home-honey-deep),
+    0 22px 48px -22px rgba(20, 40, 30, 0.46);
+}
+
+[data-niu-brand] .music-now-playing small {
+  color: var(--home-honey-light);
+}
+
+[data-niu-brand] .music-now-playing strong {
+  color: var(--home-cream-light);
+}
+
+[data-niu-brand] .music-now-playing span {
+  color: rgba(255, 254, 249, 0.68);
+}
+
+[data-niu-brand] .music-controls button {
+  color: var(--home-cream-light);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  transition: transform var(--home-duration) var(--home-ease), background-color var(--home-duration), border-color var(--home-duration), box-shadow var(--home-duration);
+}
+
+[data-niu-brand] .music-controls .music-play-button {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 0 #b98636;
+}
+
+[data-niu-brand] .music-controls .music-next-button,
+[data-niu-brand] .music-controls .music-playlist-button {
+  color: var(--home-cream);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+[data-niu-brand] .music-controls .music-playlist-button.is-active {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+}
+
+[data-niu-brand] .music-controls button:hover {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+  transform: translateY(var(--home-nav-lift));
+}
+
+[data-niu-brand] .music-controls button:active {
+  transform: translateY(var(--home-nav-drop));
+}
+
+[data-niu-brand] .music-controls button:focus-visible {
+  outline: 3px solid var(--home-honey-light);
+  outline-offset: 3px;
+}
+
+[data-niu-brand] .music-progress,
+[data-niu-brand] .music-volume,
+[data-niu-brand] .music-continue-when-leaving {
+  color: rgba(255, 254, 249, 0.66);
+}
+
+[data-niu-brand] .music-progress input,
+[data-niu-brand] .music-volume input {
+  accent-color: var(--home-honey);
+}
+
+[data-niu-brand] .music-progress output,
+[data-niu-brand] .music-volume output {
+  color: rgba(255, 254, 249, 0.82);
+}
+
+[data-niu-brand] .music-volume > span {
+  color: var(--home-cream-light);
+}
+
+[data-niu-brand] .music-continue-when-leaving.is-enabled {
+  color: var(--home-cream-light);
+}
+
+[data-niu-brand] .music-continue-when-leaving.is-enabled .music-switch {
+  background: var(--home-honey);
+  border-color: #d8a64c;
+}
+
+[data-niu-brand] .music-continue-when-leaving.is-enabled .music-switch > span {
+  background: var(--home-forest);
+}
+
+[data-niu-brand] .music-continue-when-leaving:focus-visible {
+  outline: 3px solid var(--home-honey-light);
+  outline-offset: 3px;
+}
+
+[data-niu-brand] .music-source-switch button {
+  color: rgba(255, 254, 249, 0.7);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-niu-brand] .music-source-switch button.is-active {
+  color: var(--home-forest);
+  background: var(--home-honey);
+  border-color: #d8a64c;
+}
+
+[data-niu-brand] .music-source-switch button:focus-visible {
+  outline: 3px solid var(--home-honey-light);
+  outline-offset: 2px;
+}
+
+[data-niu-brand] .music-playlist {
+  background: rgba(20, 45, 35, 0.34);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-niu-brand] .music-playlist > header {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-niu-brand] .music-playlist > header span,
+[data-niu-brand] .music-playlist-copy small {
+  color: rgba(255, 254, 249, 0.62);
+}
+
+[data-niu-brand] .music-playlist ol {
+  scrollbar-color: rgba(255, 212, 114, 0.7) transparent;
+}
+
+[data-niu-brand] .music-playlist-track {
+  color: rgba(255, 254, 249, 0.82);
+}
+
+[data-niu-brand] .music-playlist-track:hover {
+  color: var(--home-cream-light);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-niu-brand] .music-playlist-track.is-active {
+  color: var(--home-cream-light);
+  background: rgba(255, 212, 114, 0.16);
+}
+
+[data-niu-brand] .music-playlist-number,
+[data-niu-brand] .music-playlist-status {
+  color: var(--home-honey);
+}
+
+[data-niu-brand] .music-playlist-track:focus-visible {
+  outline: 3px solid var(--home-honey-light);
+  outline-offset: -2px;
+}
+
+[data-niu-brand] .music-collapse {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 70%);
+  border-color: var(--home-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 var(--home-side);
+}
+
+[data-niu-brand] .music-collapse:focus-visible {
+  outline: 3px solid var(--home-honey-light);
+  outline-offset: 2px;
+}
+
+[data-niu-brand] .music-panel > p {
+  color: #ffd2c8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-niu-brand] .music-launcher,
+  [data-niu-brand] .music-controls button {
+    transition: none;
+  }
+
+  [data-niu-brand] .music-launcher:hover:not(:disabled),
+  [data-niu-brand] .music-launcher:active:not(:disabled),
+  [data-niu-brand] .music-controls button:hover,
+  [data-niu-brand] .music-controls button:active {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 主站页面
+ * 共享 Banner 与内容容器。只在 [data-niu-brand] 内生效，不改变页面内容结构。
+ * Banner 用不占布局的伪元素提供奶油实体表面，避免为加边框而压缩内容宽度。
+ */
+[data-niu-brand] .brand-banner {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-niu-brand] .brand-banner::before {
+  content: "";
+  position: absolute;
+  /* Section Banner：比 Hero/内容卡片更轻，不占布局、不压缩标题与说明。 */
+  inset: -12px -16px;
+  z-index: -1;
+  background:
+    radial-gradient(95% 130% at 10% -30%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.3) 38%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(160deg, #fffdf8 0%, #faf2e4 66%, #f6ecda 100%);
+  border: 1px solid rgba(203, 187, 158, 0.72);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 3px 9px -7px rgba(77, 59, 35, 0.22);
+  pointer-events: none;
+}
+
+[data-niu-brand] .brand-banner .eyebrow {
+  color: var(--home-honey-deep);
+  font-family: var(--home-font-ui);
+  font-weight: 800;
+}
+
+[data-niu-brand] .brand-banner h1 {
+  color: var(--home-ink);
+  font-family: var(--home-font-ui);
+  font-synthesis: none;
+}
+
+[data-niu-brand] .brand-banner > p:last-child {
+  color: var(--home-muted);
+}
+
+@media (max-width: 760px) {
+  [data-niu-brand] .brand-banner::before {
+    inset: -7px -8px;
+    border-radius: 16px;
+  }
+}
+
+/* 共享主按钮：沿用旧站 .primary-button 的尺寸与语义，只换材质。 */
+[data-niu-brand] .primary-button {
+  color: var(--home-cream-light);
+  background:
+    radial-gradient(120% 150% at 18% -20%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 66%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  border-color: var(--home-forest-outline);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.24),
+    0 2px 0 var(--home-honey-deep),
+    var(--home-contact),
+    var(--home-ambient);
+  font-family: var(--home-font-ui);
+  font-weight: 700;
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease);
+}
+
+[data-niu-brand] .primary-button:hover {
+  transform: translateY(var(--home-nav-lift));
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.28),
+    0 3px 0 var(--home-honey-deep),
+    var(--home-contact),
+    var(--home-ambient);
+}
+
+[data-niu-brand] .primary-button:active {
+  transform: translateY(var(--home-nav-drop));
+  box-shadow:
+    inset 0 1px 2px rgba(10, 28, 21, 0.28),
+    0 1px 0 var(--home-honey-deep),
+    var(--home-contact);
+}
+
+[data-niu-brand] .primary-button:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 4px;
+}
+
+/* 排行榜：奶油棋面板 + 森林工具条，保留档位颜色等业务语义。 */
+[data-niu-brand] .ranking-board-switcher {
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 76%);
+  border-color: var(--home-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 var(--home-side), var(--home-contact);
+}
+
+[data-niu-brand] .ranking-board-switcher button {
+  background: var(--home-cream-light);
+  border-color: var(--home-outline);
+  color: var(--home-muted);
+  font-family: var(--home-font-ui);
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration);
+}
+
+[data-niu-brand] .ranking-board-switcher button.is-active {
+  color: var(--home-cream-light);
+  background: linear-gradient(152deg, #3d7059, #315e4b 55%, #27483a);
+  border-color: var(--home-forest-outline);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 1px 0 var(--home-forest-side);
+}
+
+[data-niu-brand] .ranking-board {
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 66%, #f2e7d2 100%);
+  border-color: var(--home-outline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 var(--home-side),
+    var(--home-contact),
+    0 24px 54px -34px rgba(59, 45, 25, 0.32);
+}
+
+[data-niu-brand] .ranking-toolbar {
+  color: var(--home-cream-light);
+  background:
+    radial-gradient(120% 150% at 14% -24%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  border-bottom-color: var(--home-forest-outline);
+}
+
+[data-niu-brand] .ranking-toolbar > div:first-child p {
+  color: var(--home-honey-light);
+}
+
+[data-niu-brand] .ranking-actions button,
+[data-niu-brand] .ranking-pool header > button {
+  color: var(--home-cream);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.26);
+  border-radius: var(--home-radius-pill);
+  font-family: var(--home-font-ui);
+  transition: transform var(--home-duration) var(--home-ease), background-color var(--home-duration), border-color var(--home-duration);
+}
+
+[data-niu-brand] .ranking-actions button:first-child {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+}
+
+[data-niu-brand] .ranking-actions button:hover {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+  transform: translateY(var(--home-nav-lift));
+}
+
+[data-niu-brand] .ranking-actions button:active {
+  transform: translateY(var(--home-nav-drop));
+}
+
+[data-niu-brand] .ranking-pool {
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 72%);
+  border-color: var(--home-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 var(--home-side), var(--home-contact);
+}
+
+[data-niu-brand] .ranking-pool header > button {
+  color: var(--home-cream-light);
+  background: linear-gradient(152deg, #3d7059, #315e4b 55%, #27483a);
+  border-color: var(--home-forest-outline);
+}
+
+/* 便利贴：保留黄色贴纸与内容结构，只统一主操作与区块头的实体语言。 */
+[data-niu-brand] .niuren-note-composer form button {
+  color: var(--home-cream-light);
+  background: linear-gradient(152deg, #3d7059, #315e4b 55%, #27483a);
+  border-color: var(--home-forest-outline);
+  border-radius: var(--home-radius-pill);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 2px 0 var(--home-honey-deep);
+  font-family: var(--home-font-ui);
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease);
+}
+
+[data-niu-brand] .niuren-note-composer form button:not(:disabled):hover {
+  transform: translateY(var(--home-nav-lift));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.24), 0 3px 0 var(--home-honey-deep);
+}
+
+[data-niu-brand] .niuren-note-composer form button:not(:disabled):active {
+  transform: translateY(var(--home-nav-drop));
+  box-shadow: inset 0 1px 2px rgba(10, 28, 21, 0.28), 0 1px 0 var(--home-honey-deep);
+}
+
+[data-niu-brand] .niuren-note-stream > header {
+  border-bottom-color: var(--home-outline);
+}
+
+[data-niu-brand] .niuren-note-stream > header h2 {
+  color: var(--home-ink);
+}
+
+/* 小牛留言卡：沿用奶油卡面，只补 Brand V1 的暖金厚度与柔和投影。 */
+[data-niu-brand] .calf-note-card {
+  border-color: var(--home-outline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 var(--home-side),
+    var(--home-contact),
+    0 24px 54px -34px rgba(59, 45, 25, 0.3);
+}
+
+/* 企划目录：搜索面板与人物卡使用较轻的 Cream 实体，信息密度优先。 */
+[data-niu-brand] .directory-search {
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 78%);
+  border-color: var(--home-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 var(--home-side), var(--home-contact);
+}
+
+[data-niu-brand] .person-card {
+  border-color: var(--home-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 0 var(--home-side), 0 14px 30px -24px rgba(59, 45, 25, 0.32);
+}
+
+/* PUBG 工具：只改侧栏与地图画框，地图画布和 mark 坐标数据不动。 */
+[data-niu-brand] .pubg-sidebar {
+  background:
+    radial-gradient(120% 140% at 14% -18%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  border-color: var(--home-forest-outline);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.18), 0 2px 0 var(--home-honey-deep), var(--home-contact);
+}
+
+[data-niu-brand] .pubg-sidebar-heading span {
+  color: var(--home-honey-light);
+}
+
+[data-niu-brand] .pubg-sidebar-link {
+  color: var(--home-cream);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+[data-niu-brand] .pubg-sidebar-link.is-current {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+}
+
+[data-niu-brand] .pubg-sidebar-link:hover,
+[data-niu-brand] .pubg-sidebar-link:focus-visible {
+  border-color: var(--home-honey-light);
+}
+
+[data-niu-brand] .pubg-map {
+  background: linear-gradient(160deg, var(--home-cream-light), var(--home-cream) 72%);
+  border-color: var(--home-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 var(--home-side), 0 18px 40px -30px rgba(59, 45, 25, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-niu-brand] .primary-button,
+  [data-niu-brand] .ranking-board-switcher button,
+  [data-niu-brand] .ranking-actions button,
+  [data-niu-brand] .niuren-note-composer form button {
+    transition: none;
+  }
+
+  [data-niu-brand] .primary-button:hover,
+  [data-niu-brand] .primary-button:active,
+  [data-niu-brand] .ranking-actions button:hover,
+  [data-niu-brand] .ranking-actions button:active,
+  [data-niu-brand] .niuren-note-composer form button:not(:disabled):hover,
+  [data-niu-brand] .niuren-note-composer form button:not(:disabled):active {
+    transform: none;
+  }
+}
+
+/* 弹幕现场：统一面板圆角、边框与阴影层级，保留 1/5/10 分钟与榜单配色。 */
+[data-niu-brand] .echo-section {
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 78%);
+  border-color: var(--home-outline);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 var(--home-side),
+    0 18px 40px -30px rgba(59, 45, 25, 0.32);
+}
+
+[data-niu-brand] .echo-realtime-ranking {
+  background:
+    radial-gradient(120% 140% at 12% -18%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 66%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  border-color: var(--home-forest-outline);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.18),
+    0 2px 0 var(--home-honey-deep),
+    0 22px 46px -28px rgba(20, 40, 30, 0.42);
+}
+
+[data-niu-brand] .echo-section-heading p {
+  color: var(--home-honey-deep);
+  font-family: var(--home-font-ui);
+}
+
+[data-niu-brand] .echo-realtime-ranking .echo-section-heading p {
+  color: var(--home-honey-light);
+}
+
+[data-niu-brand] .echo-window-card {
+  border-radius: 18px;
+  border-color: rgba(255, 231, 186, 0.24);
+  box-shadow: inset 0 2px 0 var(--window-accent), 0 10px 24px -18px rgba(8, 25, 21, 0.42);
+}
+
+[data-niu-brand] .echo-ranking-list li {
+  border-color: var(--home-outline);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 0 var(--home-side);
+}
+
+[data-niu-brand] .echo-ranking-list li.is-top-1,
+[data-niu-brand] .echo-ranking-list li.is-top-2,
+[data-niu-brand] .echo-ranking-list li.is-top-3 {
+  border-color: var(--home-honey-outline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 0 var(--home-honey-side);
+}
+
+[data-niu-brand] .echo-ranking-list button {
+  border-radius: var(--home-radius-pill);
+  font-family: var(--home-font-ui);
+}
+
+[data-niu-brand] .echo-ranking-list button:hover {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+  transform: translateY(var(--home-nav-lift));
+}
+
+/* 弹幕热榜：森林标题带 + 奶油榜单，保留三个榜单切换逻辑。 */
+[data-niu-brand] .hot-board {
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 78%);
+  border-color: var(--home-outline);
+  border-radius: 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 var(--home-side),
+    0 20px 44px -32px rgba(59, 45, 25, 0.32);
+}
+
+[data-niu-brand] .hot-board-tabs {
+  background:
+    radial-gradient(120% 150% at 12% -22%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+}
+
+[data-niu-brand] .hot-board-tabs p {
+  color: var(--home-honey-light);
+}
+
+[data-niu-brand] .hot-board-tabs button {
+  border-radius: 12px;
+  font-family: var(--home-font-ui);
+}
+
+[data-niu-brand] .hot-board-tabs button:hover,
+[data-niu-brand] .hot-board-tabs button.is-active {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, #ffe9b6, #f4c065 72%);
+  border-color: #d8a64c;
+}
+
+[data-niu-brand] .hot-board-list li {
+  border-bottom-color: var(--home-outline);
+}
+
+[data-niu-brand] .hot-board-list li.is-top-1 {
+  background: linear-gradient(135deg, rgba(255, 233, 182, 0.66), rgba(255, 254, 249, 0.86));
+  border-color: var(--home-honey-outline);
+  border-radius: 18px;
+}
+
+/* 行程评分：轻实体列表卡，信息密度高的页面只保留 2px 边缘。 */
+[data-niu-brand] .rating-stats-card {
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 82%);
+  border-color: var(--home-outline);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 var(--home-side),
+    0 14px 30px -24px rgba(59, 45, 25, 0.34);
+}
+
+[data-niu-brand] .rating-stats-card:hover,
+[data-niu-brand] .rating-stats-card:focus-within {
+  border-color: var(--home-honey-outline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 var(--home-side),
+    0 18px 34px -24px rgba(59, 45, 25, 0.38);
+}
+
+[data-niu-brand] .rating-stats-open:focus-visible {
+  outline-color: var(--home-forest);
+}
+
+/* 隐私说明：章节卡使用与首页一致的奶油实体。 */
+[data-niu-brand] .privacy-sections section {
+  background: linear-gradient(160deg, var(--home-cream-light) 0%, var(--home-cream) 82%);
+  border-color: var(--home-outline);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 2px 0 var(--home-side), 0 12px 26px -22px rgba(59, 45, 25, 0.3);
+}
+
+/* ---------------------------------------------------------------- 移动端收敛 V2
+ * 目标：减少 Logo、人数胶囊、导航组之间的纵向空白，同时保留 44px 导航触摸高度、
+ * 完整中文入口和 Brand V1 材质。方案 A：两行内容自适应导航 + Logo/胶囊合并行。
+ * 320px 首页因人数胶囊 + 签到按钮较宽，回退为纵向三行；375px 起合并且不溢出。
+ */
+@media (max-width: 430px) {
+  [data-niu-brand] .header-inner {
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 6px;
+    padding-block: 6px;
+    min-height: 0;
+  }
+
+  [data-niu-brand] .brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    gap: 8px;
+  }
+
+  /* Logo 仍保持清晰的品牌识别；只收掉移动端多余的 30px 宽。 */
+  [data-niu-brand] .brand-logo {
+    width: 150px;
+  }
+
+  [data-niu-brand] .header-community-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  [data-niu-brand] .main-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    gap: 6px;
+  }
+
+  [data-niu-brand] .main-nav > .nav-bubble,
+  [data-niu-brand] .main-nav > .nav-menu > .nav-menu-trigger {
+    padding-inline: 10px;
+  }
+
+  /* 人数胶囊在窄屏收成「🐮 1,234」；完整语义仍保留在 DOM 文本中。 */
+  [data-niu-brand] .header-community-status .visitor-banner {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 0;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner > span {
+    font-size: 13px;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner strong {
+    font-size: 13px;
+  }
+}
+
+/* 320px 首页：人数胶囊 + 签到按钮与 Logo 同排过宽，收成右侧纵向两枚，
+ * 保持全部信息可见，同时不新增第三条 Header 行。 */
+@media (max-width: 374px) {
+  [data-niu-home] .header-community-status {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  [data-niu-brand] .header-community-status .visitor-banner {
+    height: 32px;
+    min-height: 32px;
+  }
+}
+
+/* 已签到长文案在窄屏保留「累计 N 天」主信息，把“挤一挤 · ”压成零宽；
+ * 完整文案仍在 DOM 与 aria-label 中，不改变签到状态与请求。 */
+@media (max-width: 430px) {
+  [data-niu-home] .home-checkin-checked-prefix {
+    font-size: 0;
+  }
+}
+
+/* 768–1239px：两行结构保留，收紧上下 padding、行距并略收 Logo。 */
+@media (min-width: 761px) and (max-width: 1239px) {
+  [data-niu-brand] .header-inner {
+    row-gap: 6px;
+    padding-block: 6px;
+  }
+
+  [data-niu-brand] .brand-logo {
+    width: 200px;
+  }
+}

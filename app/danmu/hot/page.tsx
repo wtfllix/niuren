@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function DanmuHotPage() {
   return <div className="danmu-hot-page shell">
-    <header className="danmu-hot-heading">
+    <header className="danmu-hot-heading brand-banner">
       <p className="eyebrow">DANMU HOT 100 🔥</p>
       <h1>弹幕热榜</h1>
       <p>每天的刷屏弹幕先进入候选库，人工精选后才会留在这里。一个榜看发送次数，一个榜看大家的点赞。</p>
