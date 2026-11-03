@@ -1571,3 +1571,440 @@
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------- 阶段 G
+ * 账号页控件：侧栏头像与导航、按钮三态、表单控件、账号弹窗。
+ *
+ * 只替换材质、描边、阴影、圆角与焦点环；不改布局、尺寸与间距，
+ * 也不改邮箱登录/OTP、居住许可保存、头像上传裁剪、退出与删号、分享导出逻辑。
+ *
+ * 按钮选择器按“主页按钮 / 侧栏 / 表单控件”分组书写，避免通用 button
+ * 覆盖掉侧栏 64px 导航、图标按钮和居住许可控件的既有布局。
+ * 账号弹窗通过 portal 挂到 body，组件在 <dialog> 上补 data-niu-brand，
+ * 让材质在 top layer 内继续生效。
+ */
+
+/* 主页主按钮：访客登录、退出设备、账号弹窗内的按钮。 */
+[data-niu-brand] .account-panel > button,
+[data-niu-brand] .account-actions > button,
+[data-niu-brand].account-dialog button {
+  color: var(--home-cream-light);
+  background: linear-gradient(152deg, #3d7059 0%, #315e4b 52%, #27483a 100%);
+  border: 1px solid var(--home-forest-outline);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.24),
+    0 2px 0 var(--home-honey-deep),
+    var(--home-contact),
+    var(--home-ambient);
+  font-weight: 700;
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease), background-color var(--home-duration), border-color var(--home-duration), color var(--home-duration);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel > button:hover:not(:disabled),
+  [data-niu-brand] .account-actions > button:hover:not(:disabled),
+  [data-niu-brand].account-dialog button:hover:not(:disabled) {
+    transform: translateY(var(--home-nav-lift));
+    box-shadow:
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.28),
+      0 3px 0 var(--home-honey-deep),
+      var(--home-contact),
+      var(--home-ambient);
+  }
+}
+
+[data-niu-brand] .account-panel > button:active:not(:disabled),
+[data-niu-brand] .account-actions > button:active:not(:disabled),
+[data-niu-brand].account-dialog button:active:not(:disabled) {
+  transform: translateY(var(--home-nav-drop));
+  box-shadow:
+    inset 0 1px 2px rgba(10, 28, 21, 0.28),
+    0 1px 0 var(--home-honey-deep),
+    var(--home-contact);
+}
+
+[data-niu-brand] .account-panel button:focus-visible,
+[data-niu-brand].account-dialog button:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 3px;
+}
+
+/* 次要按钮：奶油纸面 + 细边 + 2px 纸板。 */
+[data-niu-brand] .account-panel button.account-secondary,
+[data-niu-brand].account-dialog button.account-secondary {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 70%);
+  border-color: var(--home-outline);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 5px 12px -9px rgba(77, 59, 35, 0.3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel button.account-secondary:hover:not(:disabled),
+  [data-niu-brand].account-dialog button.account-secondary:hover:not(:disabled) {
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 8px 16px -10px rgba(77, 59, 35, 0.32);
+  }
+}
+
+/* 危险操作：保留红色识别，改成奶油纸面 + 红边。 */
+[data-niu-brand] .account-panel button.account-danger,
+[data-niu-brand].account-dialog button.account-danger {
+  color: #8f2a31;
+  background: linear-gradient(145deg, #fffdf8, #f8e7e2 72%);
+  border-color: rgba(165, 46, 54, 0.42);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 rgba(165, 46, 54, 0.22),
+    0 5px 12px -9px rgba(120, 40, 40, 0.32);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel button.account-danger:hover:not(:disabled),
+  [data-niu-brand].account-dialog button.account-danger:hover:not(:disabled) {
+    transform: translateY(var(--home-nav-lift));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 3px 0 rgba(165, 46, 54, 0.22),
+      0 8px 16px -10px rgba(120, 40, 40, 0.34);
+  }
+}
+
+/* 图标按钮（分页、删除、弹窗关闭）：奶油圆钮。 */
+[data-niu-brand] .account-panel button.account-icon,
+[data-niu-brand].account-dialog button.account-icon {
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  color: var(--home-ink);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border: 1px solid var(--home-outline);
+  border-radius: 50%;
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 6px 12px -10px rgba(77, 59, 35, 0.35);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel button.account-icon:hover:not(:disabled),
+  [data-niu-brand].account-dialog button.account-icon:hover:not(:disabled) {
+    transform: translateY(var(--home-nav-lift));
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 8px 14px -10px rgba(77, 59, 35, 0.35);
+  }
+}
+
+[data-niu-brand] .account-panel button.account-icon:active:not(:disabled),
+[data-niu-brand].account-dialog button.account-icon:active:not(:disabled) {
+  transform: translateY(var(--home-nav-drop));
+  box-shadow: var(--home-top-light), 0 1px 0 var(--home-side), 0 4px 10px -10px rgba(77, 59, 35, 0.35);
+}
+
+/* 侧栏头像：奶油圆钮 + 薄边 + 接触阴影。 */
+[data-niu-brand] .account-panel button.account-avatar {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border: 1px solid var(--home-outline);
+  border-radius: 50%;
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), var(--home-contact);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel button.account-avatar:hover {
+    transform: translateY(var(--home-nav-lift));
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), var(--home-contact);
+  }
+}
+
+/* 侧栏导航：默认透明，hover 奶油纸面，当前项森林绿实底。 */
+[data-niu-brand] .account-panel button.account-nav-item,
+[data-niu-brand] .account-panel a.account-nav-item {
+  color: var(--home-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel button.account-nav-item:hover,
+  [data-niu-brand] .account-panel a.account-nav-item:hover {
+    color: var(--home-ink);
+    background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 78%);
+    border-color: var(--home-outline);
+    box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 8px 16px -14px rgba(77, 59, 35, 0.4);
+    transform: none;
+  }
+}
+
+[data-niu-brand] .account-panel button.account-nav-item.is-active {
+  color: var(--home-cream-light);
+  background:
+    radial-gradient(128% 116% at 16% -8%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.1) 32%, rgba(255, 255, 255, 0.03) 57%, rgba(255, 255, 255, 0) 74%),
+    linear-gradient(152deg, #3d7059 0%, #315e4b 46%, #27483a 100%);
+  border-color: var(--home-forest-outline);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.2),
+    inset 0 -1px 2px rgba(12, 32, 24, 0.18),
+    0 2px 0 var(--home-honey-deep),
+    var(--home-contact);
+  transform: none;
+}
+
+[data-niu-brand] .account-nav-item.is-active small {
+  color: rgba(255, 254, 249, 0.68);
+}
+
+[data-niu-brand] .account-nav-item.is-active > svg {
+  color: var(--home-honey-light);
+}
+
+[data-niu-brand] .account-panel button.account-nav-item.is-active:focus-visible {
+  outline-color: var(--home-honey);
+}
+
+/* 表单控件：奶油纸面 + 暖描边；保留原有尺寸、padding 与布局。 */
+[data-niu-brand] .account-panel input:not([type="range"]):not([type="file"]),
+[data-niu-brand] .account-panel select,
+[data-niu-brand].account-dialog input:not([type="range"]):not([type="file"]),
+[data-niu-brand].account-dialog select {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, #fffefa 0%, #fdf7ea 78%);
+  border: 1px solid rgba(150, 116, 72, 0.3);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 rgba(216, 198, 164, 0.5);
+}
+
+[data-niu-brand] .account-panel input:not([type="range"]):not([type="file"]):focus-visible,
+[data-niu-brand] .account-panel select:focus-visible,
+[data-niu-brand].account-dialog input:not([type="range"]):not([type="file"]):focus-visible,
+[data-niu-brand].account-dialog select:focus-visible {
+  outline: none;
+  border-color: var(--home-forest);
+  box-shadow: 0 0 0 3px rgba(63, 115, 101, 0.14);
+}
+
+/* 居住许可编辑器的控件：保持“证件”暖棕语汇，但换成同一套纸面材质。 */
+[data-niu-brand] .account-panel .account-permit-address-field {
+  background: linear-gradient(145deg, #fffefa 0%, #fdf7ea 78%);
+  border-color: rgba(150, 116, 72, 0.3);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-niu-brand] .account-panel .account-permit-address-field > select {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+[data-niu-brand] .account-panel .account-permit-address-field > button {
+  height: 31px;
+  min-height: 31px;
+  color: #875127;
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 78%);
+  border: 1px solid rgba(150, 116, 72, 0.28);
+  border-radius: 8px;
+  box-shadow: var(--home-top-light), 0 1px 0 rgba(216, 198, 164, 0.6);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel .account-permit-address-field > button:hover:not(:disabled) {
+    background: linear-gradient(145deg, #fffefa, #f8edd9 78%);
+    border-color: rgba(150, 116, 72, 0.45);
+    box-shadow: var(--home-top-light), 0 2px 0 rgba(216, 198, 164, 0.6);
+    transform: none;
+  }
+}
+
+[data-niu-brand] .account-panel .account-resident-trigger {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, #fffefa 0%, #fdf7ea 78%);
+  border-color: rgba(150, 116, 72, 0.3);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 0 rgba(216, 198, 164, 0.5);
+}
+
+[data-niu-brand] .account-panel .account-resident-trigger:hover,
+[data-niu-brand] .account-panel .account-resident-trigger.is-open {
+  background: #fff8e9;
+  border-color: #b5813a;
+}
+
+[data-niu-brand] .account-resident-popover {
+  background: linear-gradient(160deg, #fffefa 0%, #fbf2e2 90%);
+  border-color: rgba(150, 116, 72, 0.3);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -24px rgba(70, 52, 30, 0.55);
+}
+
+[data-niu-brand] .account-panel .account-resident-switch {
+  background: #d8c6a4;
+  border-color: #c2ab84;
+}
+
+[data-niu-brand] .account-panel .account-resident-switch.is-on {
+  background: #b5813a;
+  border-color: #a2712f;
+}
+
+[data-niu-brand] .account-resident-switch > span {
+  background: #fffefa;
+  box-shadow: 0 1px 2px rgba(70, 52, 30, 0.25);
+}
+
+[data-niu-brand] .account-panel .account-resident-choice.is-current {
+  background: linear-gradient(145deg, rgba(255, 233, 182, 0.6), rgba(255, 254, 249, 0.8));
+  border-color: rgba(181, 129, 58, 0.42);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel button.account-resident-choice:hover {
+    background: rgba(255, 233, 182, 0.32);
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+[data-niu-brand] .account-panel .account-resident-trigger:focus-visible,
+[data-niu-brand] .account-panel .account-resident-choice:focus-visible,
+[data-niu-brand] .account-panel .account-resident-switch:focus-visible,
+[data-niu-brand] .account-panel .account-permit-address-field > button:focus-visible,
+[data-niu-brand] .account-panel .account-permit-address-field > select:focus-visible {
+  outline: 2px solid var(--home-forest);
+  outline-offset: 2px;
+}
+
+/* 居住许可：保存用暖金主按钮呼应通行证，分享/荣誉管理用奶油次按钮。 */
+[data-niu-brand] .account-panel .account-permit-editor-actions .account-permit-save {
+  color: #3d2c12;
+  background: linear-gradient(145deg, #ffe1a0 0%, #edb95f 72%);
+  border: 1px solid #b5813a;
+  border-radius: 10px;
+  box-shadow: var(--home-top-light), 0 2px 0 #c08b3e, var(--home-contact), 0 7px 13px -9px rgba(119, 84, 30, 0.38);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-panel .account-permit-editor-actions .account-permit-save:hover:not(:disabled) {
+    background: linear-gradient(145deg, #ffebba 0%, #f2c469 72%);
+    box-shadow: var(--home-top-light), 0 3px 0 #c08b3e, var(--home-contact), 0 8px 15px -9px rgba(119, 84, 30, 0.4);
+  }
+}
+
+[data-niu-brand] .account-panel .account-permit-editor-actions .account-permit-share,
+[data-niu-brand] .account-panel .account-permit-honor-manage {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border: 1px solid var(--home-outline);
+  border-radius: 10px;
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 4px 10px -8px rgba(77, 59, 35, 0.3);
+}
+
+[data-niu-brand] .account-panel .account-permit-reset {
+  color: #875127;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* 空状态是与控件同一层的容器：虚线换成暖色，底色轻微奶油。 */
+[data-niu-brand] .account-empty {
+  color: var(--home-muted);
+  background: rgba(255, 254, 249, 0.45);
+  border: 1px dashed rgba(150, 116, 72, 0.3);
+  border-radius: 14px;
+}
+
+/* 指南链接：与按钮同一套奶油材质。 */
+[data-niu-brand] .account-live-checkin-guide-link {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border: 1px solid var(--home-outline);
+  border-radius: var(--home-radius-pill);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 5px 12px -9px rgba(77, 59, 35, 0.3);
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-niu-brand] .account-live-checkin-guide-link:hover {
+    color: var(--home-forest);
+    background: linear-gradient(145deg, #fffefa, #f6ebd7 72%);
+    border-color: var(--home-honey-outline);
+    box-shadow: var(--home-top-light), 0 3px 0 var(--home-side), 0 8px 16px -10px rgba(77, 59, 35, 0.32);
+    transform: none;
+  }
+}
+
+/* 账号弹窗里的文字型按钮与次级按钮。 */
+[data-niu-brand].account-dialog button.account-email-choice {
+  justify-content: flex-start;
+  color: var(--home-forest);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+[data-niu-brand].account-dialog button.account-guest {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-sage-light), var(--home-sage) 78%);
+  border: 1px solid var(--home-sage-outline);
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-sage-side);
+}
+
+/* 账号弹窗：奶油纸面，替换墨边与硬投影。 */
+[data-niu-brand].account-dialog {
+  color: var(--home-ink);
+  background:
+    radial-gradient(64% 34% at 8% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 60%),
+    repeating-linear-gradient(0deg, rgba(119, 94, 55, 0.02) 0, rgba(119, 94, 55, 0.02) 1px, transparent 1px, transparent 4px),
+    linear-gradient(168deg, #fdf5e6 0%, #f8efdd 48%, #eee0c6 100%);
+  border: 1px solid rgba(203, 187, 158, 0.9);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 0 var(--home-side),
+    0 30px 70px -40px rgba(60, 44, 24, 0.55);
+}
+
+[data-niu-brand].account-dialog::backdrop {
+  background: radial-gradient(120% 96% at 50% 4%, rgba(96, 70, 38, 0.16) 0%, rgba(56, 41, 24, 0.34) 54%, rgba(40, 30, 18, 0.48) 100%);
+  backdrop-filter: blur(5px) saturate(0.94);
+}
+
+[data-niu-brand].account-dialog > header {
+  border-bottom-color: rgba(150, 116, 72, 0.24);
+}
+
+[data-niu-brand].account-dialog label.account-avatar-file {
+  color: var(--home-forest);
+  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 72%);
+  border: 1px solid var(--home-outline);
+  border-radius: 10px;
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 4px 10px -8px rgba(77, 59, 35, 0.3);
+}
+
+@media (max-width: 760px) {
+  /* 移动端导航是四列图标按钮：圆角收小，点击面积沿用原 70px。 */
+  [data-niu-brand] .account-panel button.account-nav-item,
+  [data-niu-brand] .account-panel a.account-nav-item {
+    border-radius: 10px;
+  }
+
+  [data-niu-brand].account-dialog {
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 减少动态效果时保留材质，只取消位移与过渡。 */
+  [data-niu-brand] .account-panel button,
+  [data-niu-brand].account-dialog button {
+    transition: none;
+  }
+
+  [data-niu-brand] .account-panel button:hover,
+  [data-niu-brand].account-dialog button:hover,
+  [data-niu-brand] .account-panel button:active,
+  [data-niu-brand].account-dialog button:active {
+    transform: none;
+  }
+}

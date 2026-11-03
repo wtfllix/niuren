@@ -58,6 +58,13 @@ function initialPermitState(user: NonNullable<AccountState["user"]>, honors: Acc
   return { userId: user.id, savedName: displayName, draftName: displayName, savedHonors: displayedHonors, draftHonors: [...displayedHonors], savedNiuAddress: niuAddress, draftNiuAddress: niuAddress, savedResidentStatusId: residentStatus?.selectedId ?? null, draftResidentStatusId: residentStatus?.selectedId ?? null };
 }
 
+/** 共享账号弹窗会出现在不同页面；只有主站品牌页才补 Brand V1 作用域，
+ *  避免独立工具（如伴侣小窗）被奶油纸面弹窗打断原有主题。 */
+function accountBrandScope() {
+  if (typeof document === "undefined") return undefined;
+  return document.querySelector('#main-content[data-niu-brand="v1"]') ? "v1" : undefined;
+}
+
 export function AccountDialog({ title, children, onClose, priority = MODAL_PRIORITY.account }: { title: string; children: ReactNode; onClose: () => void; priority?: number }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -72,7 +79,7 @@ export function AccountDialog({ title, children, onClose, priority = MODAL_PRIOR
   }, [visible]);
   if (!visible) return null;
   return createPortal(
-    <dialog ref={ref} className="account-dialog" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className="account-dialog" data-niu-brand={accountBrandScope()} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose(); }}>
       <header><h2 id={titleId}>{title}</h2><button type="button" className="account-icon" aria-label="关闭" title="关闭" onClick={onClose}><X size={20} /></button></header>
       {children}
     </dialog>, document.body,

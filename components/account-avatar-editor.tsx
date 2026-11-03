@@ -122,7 +122,7 @@ export function AccountAvatarEditor({ onClose, onSaved }: { onClose: () => void;
   }
 
   return createPortal(
-    <dialog ref={dialogRef} className="account-dialog account-avatar-dialog" aria-labelledby="account-avatar-dialog-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+    <dialog ref={dialogRef} className="account-dialog account-avatar-dialog" data-niu-brand="v1" aria-labelledby="account-avatar-dialog-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <header><h2 id="account-avatar-dialog-title">更换头像</h2><button type="button" className="account-icon" aria-label="关闭" disabled={busy} onClick={onClose}><X size={20} /></button></header>
       <div className="account-avatar-editor">
         {source ? <>
