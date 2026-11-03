@@ -39,7 +39,6 @@ function buildPath(points: TimelinePoint[]) {
 }
 
 export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }) {
-  const [visibleCards, setVisibleCards] = useState<Set<string>>(new Set());
   const [selectedEvent, setSelectedEvent] = useState<ResolvedTimelineEvent | null>(null);
   const closeEventModal = useCallback(() => setSelectedEvent(null), []);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -56,14 +55,12 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
 
     if (reduceMotion) return;
 
+    // 直接在节点上加 class：避免每张卡片进入视口时触发整棵 16 节点列表的 re-render。
+    // 视觉与过渡完全由 CSS 驱动，与原先的 state 版本保持一致。
     const observer = new IntersectionObserver(
       (entries) => {
-        setVisibleCards((current) => {
-          const next = new Set(current);
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) next.add((entry.target as HTMLElement).dataset.timelineCard ?? "");
-          });
-          return next;
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) entry.target.classList.add("is-visible");
         });
       },
       { rootMargin: "0px 0px -12%", threshold: 0.18 },
@@ -91,8 +88,6 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
             const point = points[index];
             const year = event.date.slice(0, 4);
             const showYear = index === 0 || events[index - 1].date.slice(0, 4) !== year;
-            const visible = visibleCards.has(event.id);
-
             return (
               <div key={event.id}>
                 {showYear ? (
@@ -105,7 +100,7 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
                 ) : null}
                 <article
                   data-timeline-card={event.id}
-                  className={`timeline-node ${visible ? "is-visible" : ""}`}
+                  className="timeline-node"
                   style={{ left: `${point.x / 10}%`, top: point.y }}
                 >
                   <button

@@ -59,12 +59,20 @@ try {
     const layout = await status.evaluate((node) => {
       const visitor = node.querySelector(".visitor-banner").getBoundingClientRect();
       const checkin = node.querySelector(".home-checkin-pill").getBoundingClientRect();
-      return { visitorRight: visitor.right, checkinLeft: checkin.left, visitorHeight: visitor.height, checkinHeight: checkin.height, checkinRight: checkin.right };
+      return {
+        visitorRight: visitor.right, visitorBottom: visitor.bottom, visitorHeight: visitor.height,
+        checkinLeft: checkin.left, checkinTop: checkin.top, checkinHeight: checkin.height, checkinRight: checkin.right,
+        documentWidth: document.documentElement.scrollWidth, viewportWidth: document.documentElement.clientWidth,
+      };
     });
-    expect(layout.checkinLeft).toBeGreaterThan(layout.visitorRight);
-    // The existing visitor capsule is rotated by 0.5 degrees.
-    expect(Math.abs(layout.visitorHeight - layout.checkinHeight)).toBeLessThanOrEqual(2);
+    // 320px 已签到文案较长时，状态行允许把签到按钮换到下一行，但不得重叠、越界或产生横向滚动。
+    const sameRow = layout.checkinLeft > layout.visitorRight;
+    const stacked = layout.checkinTop >= layout.visitorBottom - 0.5;
+    expect(sameRow || stacked).toBe(true);
+    if (sameRow) expect(Math.abs(layout.visitorHeight - layout.checkinHeight)).toBeLessThanOrEqual(2);
     expect(layout.checkinRight).toBeLessThanOrEqual(viewport.width);
+    expect(layout.checkinLeft).toBeGreaterThanOrEqual(0);
+    expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth);
     expect(pageErrors).toEqual([]);
     await page.screenshot({ path: `${output}/checked-${viewport.width}.png` });
 

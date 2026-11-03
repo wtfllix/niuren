@@ -1,0 +1,196 @@
+.scope { position: relative; isolation: isolate; min-height: 100vh; color: var(--niu-ink); background: var(--niu-paper); font-family: var(--niu-font); }
+.scope::before { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(var(--niu-grain) .8px, transparent 1px) 0 0 / 7px 7px; pointer-events: none; }
+.wrap { width: min(1180px, calc(100% - 80px)); margin-inline: auto; }
+.header { display: flex; align-items: center; gap: 22px; min-height: 96px; border-bottom: 1px solid var(--niu-line); }
+.logo { display: block; width: 174px; height: auto; object-fit: contain; }
+.headerLabel { display: flex; align-items: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--niu-line); font-size: 12px; font-weight: 650; }
+.headerLabel small { padding: 2px 6px; border: 1px solid var(--niu-line); border-radius: 5px; font-size: 9px; color: var(--niu-green); }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: auto; color: var(--niu-muted); font-size: 11px; }
+.scope a:focus-visible { outline: 3px solid var(--niu-focus); outline-offset: 4px; }
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 70px; align-items: center; padding: 52px 0 45px; }
+.kicker { display: flex; gap: 8px; align-items: center; color: var(--niu-forest); font-size: 10px; letter-spacing: .14em; font-weight: 650; margin: 0 0 20px; }
+.kicker > span { width: 6px; height: 6px; border-radius: 50%; background: var(--niu-honey-deep); }
+.hero h1 { margin: 0; color: var(--niu-ink); font: 800 clamp(34px, 3.5vw, 49px)/1.45 "Songti SC", "Noto Serif CJK SC", serif; letter-spacing: -.035em; }
+.hero h1 span { color: var(--niu-forest); border-bottom: 2px solid var(--niu-honey-deep); }
+.lead { color: var(--niu-muted); font-size: 14px; line-height: 1.95; margin: 20px 0; }
+.heroNote { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--niu-forest); }
+.heroNote span { color: var(--niu-muted); margin-inline: 3px; }
+.materialStudy { border-radius: var(--niu-radius-lg); padding: 23px 27px 19px; border: 1px solid var(--niu-line); background: linear-gradient(145deg, var(--niu-white), var(--niu-cream)); box-shadow: var(--niu-top-light), 0 3px 0 var(--niu-edge-base), var(--niu-ambient); }
+.studyCaption { font: 18px "KaiTi", "STKaiti", serif; color: var(--niu-forest); }
+.studyCaption span { display: block; font: 500 8px/1.7 var(--niu-font); letter-spacing: .14em; margin-top: 6px; color: var(--niu-muted); }
+.materialTiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 30px 0 23px; }
+.materialTile { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.materialTile button { width: 74px; height: 68px; padding: 0; border-radius: 21px; margin-bottom: 7px; }
+.materialTile button svg { width: 27px; height: 27px; stroke-width: 1.8; }
+.materialTile strong { color: var(--niu-ink); font-size: 12px; font-weight: 650; }
+.materialTile small { color: var(--niu-muted); font-size: 10px; }
+.colorStrip { display: flex; align-items: center; gap: 7px; padding-top: 14px; border-top: 1px dashed var(--niu-line); }
+.colorStrip > span:not(.colorStripLabel) { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--niu-line); }
+.colorStrip [data-swatch="cream"] { background: var(--niu-cream); }
+.colorStrip [data-swatch="sage"] { background: var(--niu-sage); }
+.colorStrip [data-swatch="forest"] { background: var(--niu-forest); }
+.colorStrip [data-swatch="honey"] { background: var(--niu-honey); }
+.colorStrip [data-swatch="ink"] { background: var(--niu-ink); }
+.colorStripLabel { margin-left: auto; color: var(--niu-muted); font-size: 10px; }
+.controls { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; padding: 16px 0; border-block: 1px solid var(--niu-line); }
+.modeGroup { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--niu-line); border-radius: var(--niu-radius-sm); background: var(--niu-cream); }
+.modeGroup button { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 1px solid transparent; border-radius: 8px; padding: 7px 15px; color: var(--niu-muted); background: transparent; font-size: 12px; font-weight: 650; cursor: pointer; }
+.modeGroup button span { font-size: 9px; font-weight: 400; }
+.modeGroup button[aria-pressed="true"] { color: var(--niu-cream); background: var(--niu-forest); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 2px 0 var(--niu-forest-side); }
+.modeGroup button:focus-visible, .depthControl select:focus-visible { outline: 3px solid var(--niu-focus); outline-offset: 4px; }
+.depthControl { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--niu-muted); font-size: 11px; }
+.depthControl select { min-height: 44px; color: var(--niu-forest); padding: 6px; background: transparent; border: 0; font: inherit; }
+.systemReduced { display: none; color: var(--niu-muted); font-size: 10px; }
+.demoNotice { margin: 10px 0 0; color: var(--niu-muted); font-size: 10px; }
+.section { padding-top: 42px; }
+.sectionHeading { display: flex; align-items: start; gap: 14px; margin-bottom: 21px; }
+.sectionHeading > span { display: grid; place-items: center; width: 29px; height: 29px; border: 1px solid var(--niu-line); border-radius: 50%; color: var(--niu-green); font-size: 10px; flex: none; margin-top: 3px; }
+.sectionHeading h2 { margin: 0; color: var(--niu-ink); font-size: 23px; font-weight: 750; line-height: 1.5; letter-spacing: -.025em; }
+.sectionHeading p { margin: 6px 0 0; color: var(--niu-muted); font-size: 12px; line-height: 1.8; }
+.buttonGrid, .cardGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.buttonSample { display: flex; flex-direction: column; align-items: start; gap: 23px; }
+.sampleHeader { display: grid; gap: 6px; margin-bottom: 2px; }
+.sampleHeader strong { color: var(--niu-forest); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.sampleHeader small { color: var(--niu-muted); font-size: 10px; }
+.buttonPair { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.buttonPair button { padding-inline: 14px; min-height: 44px; font-size: 12px; }
+.stateRow { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin-top: 27px; padding: 4px 0 8px; }
+.stateRow > span { color: var(--niu-forest); font-size: 11px; margin-right: 3px; }
+.stateRow small { color: var(--niu-muted); font-size: 10px; margin-left: auto; }
+.feedback { margin: 9px 0 0; color: var(--niu-muted); font-size: 11px; min-height: 21px; }
+.category { display: block; font-size: 9px; letter-spacing: .1em; font-weight: 700; color: var(--niu-forest); }
+.infoCard { display: flex; flex-direction: column; align-items: start; }
+.profileRow { display: flex; gap: 13px; align-items: center; margin: 29px 0 23px; }
+.profileRow h3 { margin: 0 0 7px; font-size: 19px; overflow-wrap: anywhere; }
+.avatar { display: grid; place-items: center; width: 54px; height: 54px; flex: none; border: 1px solid var(--niu-sage-outline); border-radius: 18px; background: var(--niu-sage); color: var(--niu-forest); box-shadow: var(--niu-top-light), 0 2px 0 var(--niu-sage-side); }
+.stats { display: flex; gap: 37px; width: 100%; border-block: 1px solid var(--niu-line); margin: 24px 0; padding: 17px 0; }
+.stats dt { color: var(--niu-muted); font-size: 10px; }
+.stats dd { margin: 8px 0 0; color: var(--niu-forest); font-size: 27px; font-weight: 700; line-height: 1.25; }
+.stats small { font-size: 10px; font-weight: 400; }
+.infoCard > button { margin-top: auto; padding-inline: 0; border: none; }
+.contentCard { padding: 10px; }
+.photoWell { position: relative; overflow: hidden; border: 1px solid var(--niu-sage-outline); border-radius: var(--niu-radius-md); background: linear-gradient(135deg, var(--niu-sage-side), var(--niu-sage)); }
+.photoWell::after { content: ""; position: absolute; inset: 0; box-shadow: var(--niu-inset), inset -1px -1px 0 var(--niu-white); border-radius: inherit; pointer-events: none; }
+.photoWell img { display: block; width: 100%; height: 175px; object-fit: contain; }
+.contentBody { padding: 17px 12px 12px; }
+.contentBody h3 { margin: 8px 0; font-size: 20px; }
+.contentBody p { font-size: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 7px; margin: 15px 0 19px; }
+.highlightCard { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.highlightCard .category { align-self: start; }
+.medalWell { display: grid; place-items: center; width: 160px; height: 155px; margin: 11px 0 12px; border-radius: 50%; background: radial-gradient(ellipse at 40% 30%, var(--niu-cream), transparent 72%); }
+.medalWell img { width: 150px; height: 150px; object-fit: contain; }
+.highlightCard h3 { margin: 14px 0 8px; font-size: 19px; }
+.highlightCard > p { font-size: 12px; color: var(--niu-ink); }
+.highlightCard > button { margin-top: auto; align-self: stretch; }
+.labelBoard { display: grid; grid-template-columns: .8fr 1.2fr 1fr 1fr; gap: 25px; align-items: start; padding: 25px 28px; border: 1px solid var(--niu-line); border-radius: var(--niu-radius-md); background: var(--niu-cream); }
+.labelBoard > div { min-width: 0; display: flex; flex-direction: column; align-items: start; gap: 15px; }
+.labelCaption { color: var(--niu-muted); font-size: 10px; font-weight: 600; }
+.labelBoard .tags { margin: 0; }
+.bell { position: relative; display: grid; place-items: center; width: 38px; height: 30px; color: var(--niu-forest); }
+.bell > span { position: absolute; top: -8px; right: -9px; }
+.statusDot { width: 5px; height: 5px; background: var(--niu-forest); border-radius: 50%; }
+.counter { color: var(--niu-muted); font-size: 11px; }
+.counter strong { color: var(--niu-ink); font-size: 20px; margin-inline: 6px; }
+.formBoard { display: grid; grid-template-columns: 1.4fr 1fr; gap: 38px; padding: 29px; }
+.formFields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.formOptions { display: flex; flex-wrap: wrap; gap: 8px 25px; padding: 14px 0; }
+.tabSample { border-left: 1px solid var(--niu-line); padding-left: 32px; display: grid; align-content: start; gap: 15px; }
+.overlayBoard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-block: 29px; }
+.overlayBoard > div { min-width: 0; }
+.overlayBoard > div + div { border-left: 1px solid var(--niu-line); padding-left: 27px; }
+.overlayBoard h3 { margin: 12px 0 9px; font-size: 17px; }
+.overlayBoard p { font-size: 12px; }
+.overlayBoard button { margin-top: 20px; }
+.brandCard { display: grid; grid-template-columns: 1fr 1.15fr; gap: 50px; padding: 30px 45px 34px; overflow: hidden; }
+.brandArt { position: relative; display: flex; align-items: center; flex-direction: column; justify-content: center; border: 1px solid var(--niu-sage-outline); border-radius: 80px 22px 70px 22px; background: linear-gradient(145deg, var(--niu-sage-light), var(--niu-sage)); box-shadow: var(--niu-inset), inset -1px -1px 0 var(--niu-white); }
+.brandArt > img:not(.starArt) { display: block; width: min(100%, 325px); height: auto; object-fit: contain; }
+.handwriting { position: absolute; left: 20px; top: 20px; color: var(--niu-forest); font: 17px "KaiTi", "STKaiti", serif; transform: rotate(-4deg); }
+.brandArt .starArt { position: absolute; width: 40px; height: 40px; top: 30px; right: 18px; object-fit: contain; }
+.drawnPath { position: absolute; width: 73%; height: 55px; left: 15%; bottom: 10px; color: var(--niu-green); opacity: .6; }
+.brandBody { padding-block: 12px; }
+.brandBody h3 { margin: 17px 0 18px; color: var(--niu-forest); font: 750 34px/1.5 "Songti SC", "Noto Serif CJK SC", serif; }
+.brandBody > p { color: var(--niu-muted); font-size: 13px; }
+.brandBody > small { display: block; color: var(--niu-muted); font-size: 10px; margin-top: 22px; }
+.brandActions { display: flex; flex-wrap: wrap; gap: 13px; align-items: center; }
+.brandActions button { padding-inline: 17px; }
+.tokenSummary { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 26px 0; margin-top: 37px; border-block: 1px solid var(--niu-line); color: var(--niu-muted); font-size: 11px; }
+.tokenSummary > span { color: var(--niu-forest); font-size: 13px; }
+.tokenSummary b { color: var(--niu-ink); font-size: 19px; margin-right: 6px; font-weight: 650; }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 0 32px; color: var(--niu-muted); font-size: 9px; }
+.footer > a { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; }
+.modalActions { display: flex; justify-content: end; flex-wrap: wrap; gap: 12px; padding-top: 5px; }
+.scope[data-niu-theme="current"] .materialStudy { background: var(--niu-cream); box-shadow: 5px 6px 0 var(--niu-edge-base); border: 2px solid var(--niu-ink); }
+.scope[data-niu-theme="current"] .photoWell, .scope[data-niu-theme="current"] .brandArt { box-shadow: none; background: var(--niu-sage); border-radius: var(--niu-radius-sm); }
+@media (prefers-reduced-motion: reduce) { .systemReduced { display: inline; } }
+@media (max-width: 1050px) {
+  .wrap { width: calc(100% - 48px); }
+  .hero { gap: 35px; }
+  .materialTiles { gap: 8px; }
+  .cardGrid, .buttonGrid { gap: 16px; }
+  .buttonSample { padding: 20px; }
+  .formBoard { grid-template-columns: 1fr; gap: 28px; }
+  .tabSample { border-left: 0; border-top: 1px solid var(--niu-line); padding: 22px 0 0; }
+  .brandCard { gap: 28px; padding: 28px; }
+  .brandActions { gap: 14px; }
+  .overlayBoard { gap: 20px; }
+  .overlayBoard > div + div { padding-left: 20px; }
+}
+@media (max-width: 760px) {
+  .wrap { width: calc(100% - 36px); }
+  .header { gap: 12px; flex-wrap: wrap; padding: 13px 0; min-height: 80px; }
+  .logo { width: 140px; }
+  .headerLabel { padding-left: 12px; font-size: 10px; gap: 6px; }
+  .back { font-size: 10px; margin-left: 0; flex-basis: 100%; min-height: 32px; }
+  .hero { grid-template-columns: 1fr; gap: 28px; padding: 32px 0; }
+  .hero h1 { font-size: 38px; }
+  .kicker { font-size: 9px; letter-spacing: .08em; }
+  .lead { font-size: 13px; }
+  .materialStudy { padding-inline: 21px; }
+  .controls { gap: 12px 20px; }
+  .modeGroup { width: 100%; }
+  .modeGroup button { flex: 1; justify-content: center; }
+  .depthControl { margin-left: 0; margin-right: auto; }
+  .section { padding-top: 32px; }
+  .sectionHeading { gap: 10px; }
+  .sectionHeading h2 { font-size: 21px; }
+  .sectionHeading p { font-size: 11px; }
+  .buttonGrid, .cardGrid { grid-template-columns: 1fr; gap: 23px; }
+  .buttonSample { padding: 23px; }
+  .buttonPair { gap: 16px; }
+  .buttonSample > button:disabled { align-self: stretch; }
+  .stateRow { gap: 17px; }
+  .stateRow > span { flex-basis: 100%; }
+  .stateRow > button { font-size: 11px; padding-inline: 13px; }
+  .stateRow small { flex-basis: 100%; margin-left: 0; }
+  .profileRow { margin-block: 23px; }
+  .infoCard > button { margin-top: 0; }
+  .contentCard .photoWell img { height: 210px; }
+  .highlightCard { gap: 4px; }
+  .highlightCard > button { margin-top: 20px; }
+  .labelBoard { grid-template-columns: 1fr 1fr; gap: 26px 20px; padding: 23px; }
+  .formBoard { padding: 22px; }
+  .formFields { grid-template-columns: 1fr; gap: 18px; }
+  .overlayBoard { grid-template-columns: 1fr; gap: 24px; padding: 24px; }
+  .overlayBoard > div + div { padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--niu-line); }
+  .overlayBoard button { margin-top: 16px; }
+  .brandCard { grid-template-columns: 1fr; gap: 23px; padding: 17px; }
+  .brandArt { min-height: 340px; padding: 44px 10px 38px; }
+  .brandArt > img:not(.starArt) { width: min(100%, 280px); }
+  .drawnPath { bottom: 0; }
+  .brandBody { padding: 0 7px 10px; }
+  .brandBody h3 { font-size: 31px; }
+  .brandActions { gap: 16px; }
+  .desktopBreak { display: none; }
+  .tokenSummary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .tokenSummary > span { grid-column: 1 / -1; margin-bottom: 4px; }
+  .footer { align-items: start; flex-direction: column; gap: 0; padding-top: 17px; }
+}
+@media (max-width: 360px) {
+  .headerLabel { border: 0; padding: 0; }
+  .hero h1 { font-size: 33px; }
+  .materialTile button { width: 62px; height: 62px; }
+  .colorStripLabel { font-size: 9px; }
+  .stateRow { gap: 13px; }
+  .stateRow > button { padding-inline: 10px; }
+}

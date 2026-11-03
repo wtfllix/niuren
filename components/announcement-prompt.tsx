@@ -83,7 +83,7 @@ function AnnouncementDialog({ announcement, onAcknowledged }: { announcement: Cu
 export function AnnouncementPrompt() {
   const pathname = usePathname();
   const [announcement, setAnnouncement] = useState<CurrentAnnouncement | null>(null);
-  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio") || pathname === "/companion";
+  const disabled = pathname.startsWith("/manage") || pathname.startsWith("/danmu/studio") || pathname === "/companion" || pathname === "/design-lab" || pathname.startsWith("/design-lab/");
   const visible = useModalPriority(MODAL_PRIORITY.announcement, Boolean(announcement) && !disabled);
 
   useEffect(() => {

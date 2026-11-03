@@ -117,11 +117,13 @@ nav a:hover::after { left: 0; width: 100%; }
   display: block;
   width: 96px;
   height: 96px;
+  left: 0;
+  top: 0;
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%,-50%);
   transition: opacity .2s ease;
-  will-change: left, top;
+  will-change: transform;
 }
 .timeline-traveler img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .timeline-year { position: absolute; z-index: 1; color: rgba(40,49,40,.13); font: 800 68px/1 sans-serif; letter-spacing: -.07em; }

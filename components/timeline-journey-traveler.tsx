@@ -5,6 +5,40 @@ import { useEffect, useRef } from "react";
 import { shouldOccludeTimeMachine } from "@/lib/timeline-traveler-overlap";
 
 const INTRO_REVEAL_DURATION = 1800;
+const PATH_SAMPLES = 240;
+
+type PathGeometry = {
+  length: number;
+  points: Array<{ x: number; y: number }>;
+};
+
+/**
+ * 路径几何在滚动过程中是静态的：一次性采样后按弧长线性插值，
+ * 避免每帧对 6000px 长的 SVG 路径重复 getTotalLength / getPointAtLength。
+ */
+function samplePathGeometry(path: SVGPathElement): PathGeometry {
+  const length = path.getTotalLength();
+  const steps = length > 0 ? PATH_SAMPLES : 1;
+  const points: Array<{ x: number; y: number }> = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const point = path.getPointAtLength((length * index) / steps);
+    points.push({ x: point.x, y: point.y });
+  }
+  return { length, points };
+}
+
+function pointAtDistance(geometry: PathGeometry, distance: number) {
+  const { length, points } = geometry;
+  if (length <= 0 || points.length < 2) return points[0] ?? { x: 0, y: 0 };
+  const ratio = Math.min(1, Math.max(0, distance / length));
+  const position = ratio * (points.length - 1);
+  const index = Math.floor(position);
+  const nextIndex = Math.min(points.length - 1, index + 1);
+  const fraction = position - index;
+  const from = points[index];
+  const to = points[nextIndex];
+  return { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction };
+}
 
 export function TimelineJourneyTraveler() {
   const travelerRef = useRef<HTMLSpanElement>(null);
@@ -47,12 +81,55 @@ export function TimelineJourneyTraveler() {
         machineButton.removeAttribute("aria-hidden");
       }
     };
+    const geometryCache = new Map<SVGPathElement, PathGeometry>();
+    const geometryFor = (path: SVGPathElement) => {
+      let geometry = geometryCache.get(path);
+      if (!geometry) {
+        geometry = samplePathGeometry(path);
+        geometryCache.set(path, geometry);
+      }
+      return geometry;
+    };
+    // 写入去重：只有目标值真正变化时才碰 DOM，避免每帧重复写同样的 opacity / 终点状态。
+    const pathState = new Map<SVGPathElement, { offset: string; opacity: string }>();
+    const travelerState = { x: Number.NaN, y: Number.NaN, opacity: "" };
+    let disposed = false;
+    let travelerBox = { width: 0, height: 0, offsetX: 0, offsetY: 0 };
+    let machineDocBox: { left: number; top: number; width: number; height: number } | null = null;
+
+    // 只在挂载 / resize / 字体就绪时读取布局，避免每帧在写入样式后读 DOM 造成强制同步布局。
+    const measureLayout = () => {
+      if (disposed) return;
+      const rect = traveler.getBoundingClientRect();
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(traveler).transform);
+      travelerBox = { width: rect.width, height: rect.height, offsetX: matrix.m41, offsetY: matrix.m42 };
+      if (machineButton) {
+        const buttonRect = machineButton.getBoundingClientRect();
+        machineDocBox = {
+          left: buttonRect.left + window.scrollX,
+          top: buttonRect.top + window.scrollY,
+          width: buttonRect.width,
+          height: buttonRect.height,
+        };
+      }
+    };
+    let connectorSignature = "";
+    const resetWriteCache = () => {
+      pathState.clear();
+      travelerState.x = Number.NaN;
+      travelerState.y = Number.NaN;
+      travelerState.opacity = "";
+      connectorSignature = "";
+    };
+    const POSITION_EPSILON = 0.2;
+    let pageHidden = document.visibilityState !== "visible";
     let scrollFrame = 0;
     let introFrame = 0;
     let introStartedAt: number | null = null;
     let introReveal = reduceMotion ? 1 : 0;
 
     const draw = () => {
+      if (pageHidden) return;
       const journeyRect = journey.getBoundingClientRect();
       const introPath = journey.querySelector<SVGPathElement>("[data-journey-order='0']");
       const timelinePath = journey.querySelector<SVGPathElement>("[data-journey-order='2']");
@@ -63,12 +140,13 @@ export function TimelineJourneyTraveler() {
         return;
       }
 
-      const introLength = introPath.getTotalLength();
-      const introEnd = introPath.getPointAtLength(introLength);
-      const introBeforeEnd = introPath.getPointAtLength(Math.max(0, introLength - 8));
+      const introGeometry = geometryFor(introPath);
+      const introLength = introGeometry.length;
+      const introEnd = pointAtDistance(introGeometry, introLength);
+      const introBeforeEnd = pointAtDistance(introGeometry, Math.max(0, introLength - 8));
       const introEndScreen = new DOMPoint(introEnd.x, introEnd.y).matrixTransform(introMatrix);
       const introBeforeScreen = new DOMPoint(introBeforeEnd.x, introBeforeEnd.y).matrixTransform(introMatrix);
-      const timelineStart = timelinePath.getPointAtLength(0);
+      const timelineStart = pointAtDistance(geometryFor(timelinePath), 0);
       const timelineStartScreen = new DOMPoint(timelineStart.x, timelineStart.y).matrixTransform(timelineMatrix);
       const startX = introEndScreen.x - journeyRect.left;
       const startY = introEndScreen.y - journeyRect.top;
@@ -81,29 +159,46 @@ export function TimelineJourneyTraveler() {
       const firstHandle = Math.min(90, gap * .32);
       const finalHandle = Math.min(120, gap * .35);
 
-      connector.setAttribute("viewBox", `0 0 ${journeyRect.width} ${journeyRect.height}`);
+      const viewBox = `0 0 ${journeyRect.width} ${journeyRect.height}`;
       const connectorData = `M ${startX} ${startY} C ${startX + tangentX / tangentLength * firstHandle} ${startY + tangentY / tangentLength * firstHandle}, ${endX} ${endY - finalHandle}, ${endX} ${endY}`;
-      connectorPath.setAttribute("d", connectorData);
+      const signature = `${viewBox}|${connectorData}`;
+      if (signature !== connectorSignature) {
+        connector.setAttribute("viewBox", viewBox);
+        connectorPath.setAttribute("d", connectorData);
+        connectorSignature = signature;
+      }
 
       const paths = Array.from(journey.querySelectorAll<SVGPathElement>("[data-journey-segment]"))
         .filter((path) => path.getScreenCTM())
         .sort((a, b) => Number(a.dataset.journeyOrder) - Number(b.dataset.journeyOrder));
       if (!paths.length) return;
 
-      const lengths = paths.map((path) => path.getTotalLength());
+      const lengths = paths.map((path) => geometryFor(path).length);
       const totalLength = lengths.reduce((total, length) => total + length, 0);
       const journeyTop = window.scrollY + journeyRect.top;
       const startScroll = Math.max(0, journeyTop - 110);
       const endScroll = Math.max(startScroll + 1, journeyTop + journeyRect.height - window.innerHeight * .68);
       const progress = Math.min(1, Math.max(0, (window.scrollY - startScroll) / (endScroll - startScroll)));
+
+      // 完全离开视口且已到稳定终点（顶部=0、底部=1）时不再计算与写入；
+      // 反向滚动进入时 rect 会重新进入视口，draw 立即恢复。
+      const fullyBelowViewport = journeyRect.top > window.innerHeight;
+      const fullyAboveViewport = journeyRect.bottom < 0;
+      if ((fullyBelowViewport && progress <= 0) || (fullyAboveViewport && progress >= 1)) return;
       const introSegmentLength = lengths[0] ?? 0;
       const revealedIntroDistance = introReveal * introSegmentLength;
       const routeDistance = revealedIntroDistance + progress * (totalLength - revealedIntroDistance);
       let completedLength = 0;
       paths.forEach((path, index) => {
         const segmentProgress = Math.min(1, Math.max(0, (routeDistance - completedLength) / lengths[index]));
-        path.style.strokeDashoffset = String(1 - segmentProgress);
-        path.style.opacity = segmentProgress > 0 ? "1" : "0";
+        const offset = (1 - segmentProgress).toFixed(5);
+        const opacity = segmentProgress > 0 ? "1" : "0";
+        const previous = pathState.get(path);
+        if (!previous || previous.offset !== offset) path.style.strokeDashoffset = offset;
+        if (!previous || previous.opacity !== opacity) path.style.opacity = opacity;
+        if (!previous || previous.offset !== offset || previous.opacity !== opacity) {
+          pathState.set(path, { offset, opacity });
+        }
         completedLength += lengths[index];
       });
 
@@ -122,33 +217,84 @@ export function TimelineJourneyTraveler() {
 
       const matrix = activePath.getScreenCTM();
       if (!matrix) return;
-      const point = activePath.getPointAtLength(activeDistance);
+      const point = pointAtDistance(geometryFor(activePath), activeDistance);
       const screenPoint = new DOMPoint(point.x, point.y).matrixTransform(matrix);
-      traveler.style.left = `${screenPoint.x - journeyRect.left}px`;
-      traveler.style.top = `${screenPoint.y - journeyRect.top}px`;
-      traveler.style.opacity = "1";
-      const position = { x: screenPoint.x - journeyRect.left, y: screenPoint.y - journeyRect.top };
+      const nextLeft = screenPoint.x - journeyRect.left;
+      const nextTop = screenPoint.y - journeyRect.top;
+      // 位移只走合成（translate 属性参与 transform 矩阵），不写 left/top 触发布局。
+      if (!(Math.abs(nextLeft - travelerState.x) < POSITION_EPSILON) || !(Math.abs(nextTop - travelerState.y) < POSITION_EPSILON)) {
+        traveler.style.translate = `${nextLeft}px ${nextTop}px`;
+        travelerState.x = nextLeft;
+        travelerState.y = nextTop;
+      }
+      if (travelerState.opacity !== "1") {
+        traveler.style.opacity = "1";
+        travelerState.opacity = "1";
+      }
+      const position = { x: nextLeft, y: nextTop };
       const moved = previousPosition !== null
         && Math.hypot(position.x - previousPosition.x, position.y - previousPosition.y) > .5;
       previousPosition = position;
       // Intro motion and its parked endpoint never hide the entry. Detect
       // actual passage only after the car leaves the Hero for the timeline.
-      if (reduceMotion || mobileQuery.matches || activePath === introPath || !machineButton) {
+      if (reduceMotion || mobileQuery.matches || activePath === introPath || !machineButton || !machineDocBox) {
         setMachineHidden(false);
       } else if (moved || machineHidden) {
+        const carLeft = journeyRect.left + nextLeft + travelerBox.offsetX;
+        const carTop = journeyRect.top + nextTop + travelerBox.offsetY;
+        const machineBounds = {
+          left: machineDocBox.left - window.scrollX,
+          top: machineDocBox.top - window.scrollY,
+          width: machineDocBox.width,
+          height: machineDocBox.height,
+          right: machineDocBox.left - window.scrollX + machineDocBox.width,
+          bottom: machineDocBox.top - window.scrollY + machineDocBox.height,
+        };
         setMachineHidden(shouldOccludeTimeMachine(
-          traveler.getBoundingClientRect(), machineButton.getBoundingClientRect(), machineHidden,
+          {
+            left: carLeft,
+            top: carTop,
+            width: travelerBox.width,
+            height: travelerBox.height,
+            right: carLeft + travelerBox.width,
+            bottom: carTop + travelerBox.height,
+          },
+          machineBounds,
+          machineHidden,
         ));
       }
     };
 
+    const invalidateGeometry = () => {
+      geometryCache.clear();
+      resetWriteCache();
+      measureLayout();
+    };
+
     const requestDraw = () => {
+      if (pageHidden) return;
       if (!scrollFrame) {
         scrollFrame = window.requestAnimationFrame(() => {
           scrollFrame = 0;
           draw();
         });
       }
+    };
+
+    const handleVisibility = () => {
+      const hidden = document.visibilityState !== "visible";
+      if (hidden === pageHidden) return;
+      pageHidden = hidden;
+      if (hidden) {
+        if (scrollFrame) {
+          window.cancelAnimationFrame(scrollFrame);
+          scrollFrame = 0;
+        }
+        return;
+      }
+      // 回到可见：清空写入缓存并按当前滚动位置重新同步，避免使用隐藏期间的旧值。
+      resetWriteCache();
+      requestDraw();
     };
 
     const revealIntro = (timestamp: number) => {
@@ -159,10 +305,18 @@ export function TimelineJourneyTraveler() {
       if (elapsed < 1) introFrame = window.requestAnimationFrame(revealIntro);
     };
 
+    measureLayout();
     draw();
     if (!reduceMotion) introFrame = window.requestAnimationFrame(revealIntro);
+    // 字体加载会改变按钮位置：就绪后重新测量一次。
+    void document.fonts?.ready.then(() => { if (disposed) return; measureLayout(); requestDraw(); }).catch(() => {});
+    const handleResize = () => {
+      invalidateGeometry();
+      requestDraw();
+    };
     window.addEventListener("scroll", requestDraw, { passive: true });
-    window.addEventListener("resize", requestDraw);
+    window.addEventListener("resize", handleResize);
+    document.addEventListener("visibilitychange", handleVisibility);
     const handlePreferences = () => {
       reduceMotion = motionQuery.matches;
       if (reduceMotion || mobileQuery.matches) setMachineHidden(false);
@@ -170,15 +324,18 @@ export function TimelineJourneyTraveler() {
         window.cancelAnimationFrame(introFrame);
         introReveal = 1;
       }
+      invalidateGeometry();
       requestDraw();
     };
     motionQuery.addEventListener("change", handlePreferences);
     mobileQuery.addEventListener("change", handlePreferences);
     return () => {
+      disposed = true;
       if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
       if (introFrame) window.cancelAnimationFrame(introFrame);
       window.removeEventListener("scroll", requestDraw);
-      window.removeEventListener("resize", requestDraw);
+      window.removeEventListener("resize", handleResize);
+      document.removeEventListener("visibilitychange", handleVisibility);
       motionQuery.removeEventListener("change", handlePreferences);
       mobileQuery.removeEventListener("change", handlePreferences);
       setMachineHidden(false);
