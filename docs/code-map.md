@@ -347,7 +347,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 | --- | --- | --- |
 | 顶部品牌、访客数、签到胶囊、导航 | `components/site-header.tsx`, `site-navigation.tsx`, `visitor-banner.tsx`, `home-checkin-pill.tsx` | `app/globals.css`, `lib/visitor-client.ts`, `/api/v1/visitors`, `/api/account/check-in` |
 | 首页 Hero / 首页精选轮播 | `app/page.tsx`, `components/moment-replay.tsx` | `app/globals.css`, `lib/home-moments.ts`, `content/home-moments.json` |
-| 时间线节点、事件卡、事件弹窗 | `components/timeline-explorer.tsx`, `timeline-event-modal.tsx` | `app/globals.css`（基础布局与响应式）、`app/home-brand.css`（首页 Brand V1 时间轴材质，`[data-niu-home]` 作用域）、`lib/timeline-events.ts`；验收 `scripts/check-home-timeline-ui.mjs` / `docs/BRAND_V1_HOME_TIMELINE_V1.md` |
+| 时间线节点、事件卡、事件弹窗 | `components/timeline-explorer.tsx`, `timeline-event-modal.tsx` | `app/globals.css`（基础布局与响应式）、`app/home-brand.css`（首页 Brand V1 时间轴材质，`[data-niu-home]` 作用域）、`app/brand-v1.css`（事件弹窗纸面材质；portal 根节点补 `[data-niu-brand]`）、`lib/timeline-events.ts`；验收 `scripts/check-home-timeline-ui.mjs` / `docs/BRAND_V1_HOME_TIMELINE_V1.md` / `docs/BRAND_V1_EVENT_MODAL_V1.md` |
 | 账号侧栏、用户信息和账号内容列表 | `components/account-controls.tsx` | `app/account.css`, `/api/account` |
 | 通行证/居住许可封面 | `components/account-passport.tsx` | `app/account.css` 中 `.account-passport-*`；`public/images/account/passport-cover*.png` |
 | 通行证头像 | `components/account-passport.tsx`, `components/account-avatar-editor.tsx` | `.account-passport-*`, `.account-avatar-*`; `/api/account/avatar` |

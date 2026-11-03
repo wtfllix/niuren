@@ -1364,3 +1364,210 @@
     width: 200px;
   }
 }
+
+/* ---------------------------------------------------------------- 阶段 F
+ * 时间轴事件弹窗（首页时间轴节点 / 行程评分榜共用）。
+ *
+ * 弹窗通过 portal 挂到 body，天然落在 SiteShell 的作用域之外；组件在 portal
+ * 根节点补上 data-niu-brand，让共享 tokens 与下面的材质继续生效。
+ *
+ * 材质口径与首页时间轴一致：奶油纸面、照片纸拍立得、薄纸板厚度、接触/环境阴影；
+ * 只替换颜色、背景、边缘与阴影，不改尺寸、排版、滚动、焦点与交互逻辑。
+ */
+[data-niu-brand].person-modal-backdrop {
+  background:
+    radial-gradient(120% 96% at 50% 4%, rgba(96, 70, 38, 0.16) 0%, rgba(56, 41, 24, 0.34) 54%, rgba(40, 30, 18, 0.48) 100%);
+  backdrop-filter: blur(5px) saturate(0.94);
+}
+
+/* 弹窗本体：与时间轴舞台同一套奶油纸面与纸板厚度。 */
+[data-niu-brand] .event-modal {
+  background:
+    radial-gradient(64% 34% at 8% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(58% 30% at 96% 100%, rgba(186, 138, 82, 0.14) 0%, rgba(186, 138, 82, 0) 70%),
+    repeating-linear-gradient(0deg, rgba(119, 94, 55, 0.02) 0, rgba(119, 94, 55, 0.02) 1px, transparent 1px, transparent 4px),
+    linear-gradient(168deg, #fdf5e6 0%, #f8efdd 48%, #eee0c6 100%);
+  border: 1px solid rgba(203, 187, 158, 0.9);
+  border-radius: 30px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(147, 112, 66, 0.12),
+    0 3px 0 var(--home-side),
+    0 40px 90px -44px rgba(60, 44, 24, 0.6);
+}
+
+/* 左栏：纸面留白稍亮，与右栏之间用印刷虚线分隔，而不是墨色实线。 */
+[data-niu-brand] .event-modal .person-modal-profile {
+  background:
+    radial-gradient(80% 60% at 8% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(160deg, rgba(255, 254, 249, 0.7) 0%, rgba(249, 240, 222, 0.46) 100%);
+  border-right: 1px dashed rgba(150, 116, 72, 0.28);
+}
+
+[data-niu-brand] .event-modal .person-modal-videos {
+  background: rgba(255, 254, 249, 0.5);
+}
+
+[data-niu-brand] .event-modal .person-modal-video-heading {
+  border-bottom-color: rgba(203, 187, 158, 0.8);
+}
+
+/* 现场照片：照片纸白边 + 纸板底边 + 接触/环境阴影，和拍立得同一语言。 */
+[data-niu-brand] .event-modal .person-modal-photo {
+  background: #fffdf6;
+  border: 7px solid #fffdf6;
+  border-radius: 4px 6px 5px 7px;
+  box-shadow:
+    0 0 0 1px rgba(150, 116, 72, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 rgba(216, 198, 164, 0.72),
+    0 4px 8px -4px rgba(70, 52, 30, 0.26),
+    0 22px 34px -24px rgba(70, 52, 30, 0.5);
+}
+
+/* 关闭按钮：奶油圆钮，替代原来的暖金硬影。 */
+[data-niu-brand] .event-modal .person-modal-close {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, #fffefa, #f8efdd 72%);
+  border: 1px solid rgba(203, 187, 158, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 0 rgba(216, 198, 164, 0.72),
+    0 8px 16px -12px rgba(70, 52, 30, 0.5);
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease);
+}
+
+[data-niu-brand] .event-modal .person-modal-close:hover {
+  transform: translateY(var(--home-nav-lift));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 3px 0 rgba(216, 198, 164, 0.72),
+    0 12px 20px -12px rgba(70, 52, 30, 0.5);
+}
+
+[data-niu-brand] .event-modal .person-modal-close:focus-visible {
+  outline: 3px solid var(--home-forest);
+  outline-offset: 3px;
+}
+
+/* 影像列表：轻实体纸卡，封面保留原有识别色。 */
+[data-niu-brand] .event-modal .person-modal-video-list li {
+  background: linear-gradient(160deg, #fffefa 0%, #faf1df 100%);
+  border: 1px solid rgba(203, 187, 158, 0.72);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 0 rgba(216, 198, 164, 0.55),
+    0 14px 26px -22px rgba(70, 52, 30, 0.5);
+}
+
+[data-niu-brand] .event-modal .person-modal-video-cover {
+  border-radius: 9px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 6px 14px -10px rgba(60, 44, 24, 0.5);
+}
+
+/* 「去 B 站考古」保留粉色识别，补上品牌按钮的左上受光与 2px 厚度。 */
+[data-niu-brand] .event-modal .person-modal-video-list a {
+  background: linear-gradient(150deg, #f07f9d 0%, #e4658a 55%, #d95880 100%);
+  border: 1px solid rgba(160, 55, 88, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 2px 0 rgba(170, 60, 92, 0.85),
+    0 8px 14px -9px rgba(120, 40, 70, 0.5);
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease);
+}
+
+[data-niu-brand] .event-modal .person-modal-video-list a:hover {
+  background: linear-gradient(150deg, #f38ba6 0%, #e97496 55%, #dd6388 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 3px 0 rgba(170, 60, 92, 0.85),
+    0 12px 20px -10px rgba(120, 40, 70, 0.52);
+  transform: translateY(var(--home-nav-lift));
+}
+
+/* 标签、资料来源与留言：统一到纸面 + 描边，避免墨色硬边在奶油底上过重。 */
+[data-niu-brand] .event-modal .card-tags span {
+  color: var(--home-ink);
+  background: linear-gradient(145deg, rgba(255, 254, 249, 0.92), rgba(246, 235, 214, 0.72));
+  border: 1px solid rgba(203, 187, 158, 0.85);
+  border-radius: var(--home-radius-pill);
+}
+
+[data-niu-brand] .event-modal .event-modal-sources {
+  border-top: 1px dashed rgba(150, 116, 72, 0.28);
+}
+
+[data-niu-brand] .event-modal .event-modal-sources a,
+[data-niu-brand] .event-modal .event-modal-sources span {
+  color: var(--home-muted);
+  background: rgba(255, 254, 249, 0.72);
+  border-color: rgba(203, 187, 158, 0.8);
+}
+
+[data-niu-brand] .event-modal .person-comments {
+  border-top: 1px dashed rgba(150, 116, 72, 0.26);
+}
+
+[data-niu-brand] .event-modal .person-comments-sort button,
+[data-niu-brand] .event-modal .person-comments-pagination button {
+  background: rgba(255, 254, 249, 0.8);
+  border-color: rgba(203, 187, 158, 0.75);
+}
+
+/* 选中的排序按钮保持森林绿实底，避免奶油底 + 白字不可读。 */
+[data-niu-brand] .event-modal .person-comments-sort button[aria-pressed="true"],
+[data-niu-brand] .event-modal .person-comments-pagination button:hover:not(:disabled) {
+  color: var(--home-cream-light);
+  background: var(--home-forest);
+  border-color: var(--home-forest);
+}
+
+[data-niu-brand] .event-modal .person-comment-list li,
+[data-niu-brand] .event-modal .person-comments-loading,
+[data-niu-brand] .event-modal .person-comments-empty {
+  background: rgba(255, 254, 249, 0.62);
+  border-color: rgba(203, 187, 158, 0.6);
+}
+
+[data-niu-brand] .event-modal .person-comment-form textarea {
+  background: rgba(255, 254, 249, 0.9);
+  border-color: rgba(203, 187, 158, 0.8);
+}
+
+[data-niu-brand] .event-modal .person-comment-form textarea:focus {
+  border-color: var(--home-forest);
+  box-shadow: 0 0 0 3px rgba(63, 115, 101, 0.14);
+}
+
+@media (max-width: 760px) {
+  /* 移动端弹窗铺满屏幕：保留纸面与薄边，去掉桌面的大圆角和外投影。 */
+  [data-niu-brand] .event-modal {
+    border-radius: 20px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 2px 0 var(--home-side),
+      0 24px 44px -30px rgba(60, 44, 24, 0.5);
+  }
+
+  /* 单列布局时左右分栏变成上下分栏：虚线改到底部，避免右缘多出竖线。 */
+  [data-niu-brand] .event-modal .person-modal-profile {
+    border-right: 0;
+    border-bottom: 1px dashed rgba(150, 116, 72, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 减少动态效果时保留材质与颜色，只取消位移和过渡。 */
+  [data-niu-brand] .event-modal .person-modal-close,
+  [data-niu-brand] .event-modal .person-modal-video-list a {
+    transition: none;
+  }
+
+  [data-niu-brand] .event-modal .person-modal-close:hover,
+  [data-niu-brand] .event-modal .person-modal-video-list a:hover {
+    transform: none;
+  }
+}
