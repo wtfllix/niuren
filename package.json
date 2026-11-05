@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "next dev",
     "community:prepare": "node scripts/prepare-community.mjs",
+    "test:community-recommendation": "vitest run tests/community-recommendation.test.mjs",
+    "test:community-recommendation-contract": "node scripts/check-community-recommendation.mjs",
+    "test:community-recommendation-ui": "node scripts/check-community-recommendation-ui.mjs",
     "community:test-db": "bash scripts/start-community-test-mysql.sh",
     "test:community-v1a": "vitest run tests/community-",
     "test:community-v1b": "vitest run tests/community-",

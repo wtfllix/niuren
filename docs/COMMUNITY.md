@@ -35,6 +35,8 @@ node scripts/deploy-community.mjs release https://xns.niu123.net
 
 上游固定为 [ZTMYO/XiaoShiLiu](https://github.com/ZTMYO/XiaoShiLiu) 的 `2a499ffe55ffa5a40bb102c14681fa96199300df`。构建脚本校验下载包 SHA-256，在 `.local/community/source/` 生成适配后的源码，原仓库不混入主站源码或依赖。社区前端保留原作者与许可证，并提供 `/source.tar.gz` 下载该版本的社区源码及适配代码。
 
+社区推荐频道的小内容池混排、近期阅读降权和稳定分页见 [推荐信息流](COMMUNITY_RECOMMENDATION.md)。
+
 ## 登录流程
 
 1. 主站导航 → `/community`；未登录时复用主站邮箱登录弹窗，成功后继续进入社区。
