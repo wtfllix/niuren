@@ -95,7 +95,7 @@ try {
   assert.equal((await request('/api/posts/'+postId,{actor:3})).data.status,3);
   assert.equal((await request('/api/posts/'+postId,{method:'PUT',actor:3,body})).code,200);
   checks.push('owner edits re-review with immutable version; rejected=3 remains private and can resubmit');
-  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),Buffer.alloc(64)]);
+  const png=await require('sharp')({create:{width:64,height:48,channels:3,background:'#65785a'}}).png().toBuffer();
   const form=new FormData();form.append('file',new Blob([png],{type:'image/png'}),'fixture.png');
   const uploaded=await request('/api/upload/single',{method:'POST',actor:3,form});assert.equal(uploaded.code,200,JSON.stringify(uploaded));
   const image=uploaded.data.url;

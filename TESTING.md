@@ -20,6 +20,8 @@
 | 社区单元回归 | `npm run test:community-v1a` 或 `npm run test:community-v1b` | 无额外必填环境变量；两入口当前均执行 `vitest run tests/community-` | 无浏览器 URL | 不需要 Web 服务；其中备份测试会执行本机子进程 |
 | 社区推荐单元 / 生成契约 | `npm run test:community-recommendation`；`npm run test:community-recommendation-contract` | 无额外配置 | 无 HTTP 服务 | 单元无需生成源码；契约需已准备并安装依赖的社区源码，无数据库 |
 | 社区推荐定向 UI | `npm run test:community-recommendation-ui` | 无额外配置 | 自建本机 Vite，读取实际监听端口 | 需准备社区前端及依赖、Chromium；API 使用隔离 fixture，自行关闭服务；不访问生产 |
+| 社区图片处理 / 生成契约 | `npm run test:community-images`；`npm run test:community-images-contract` | 无额外配置 | 无 HTTP 服务 | 单元使用真实 Sharp 与临时文件；契约需准备社区源码，不连接数据库 |
+| 社区图片定向 UI | `npm run test:community-images-ui` | 无额外配置 | Chromium 拦截 `https://community.test`，从本地生产构建提供资源，无 HTTP 监听 | 需先构建社区前端、安装 Chromium；使用隔离账号/API fixture 和临时媒体目录，结束清理；不访问生产 |
 | 社区发布 MySQL 集成 | `npm run test:community-publication-mysql -- <socket>`；socket 必填 | 不读取 `.env`；启动库可选 `COMMUNITY_MYSQL_RUNTIME_DIR`、`COMMUNITY_MYSQL_TEST_DIR` | 仅专用 `/tmp/niuren-community-v1a-*/mysql.sock`；HTTP 动态本机端口 | 先准备社区源码/后端依赖，再 `npm run community:test-db`；不需要预启 Web |
 | 社区机器人 MySQL / UI | `npm run test:community-bots-mysql -- <socket>`；可选 `--ui` | 不读取 `.env`；库启动变量同上 | `/tmp/niuren-community-v1a-*/mysql.sock` 或脚本允许的 v1b 专用路径；HTTP 动态端口，Vite 自动选取可用端口 | 先准备生成源码、后端依赖；带 `--ui` 还需前端依赖和 Chromium；先启动专用 MySQL |
 | 社区 B 站卡片 UI（Preflight 试点） | `npm run test:community-bilibili-ui`；无必需 CLI 参数 | 无必填环境变量，不使用真实社区登录配置 | 自建 `127.0.0.1` Vite 服务，读取实际端口；页面 `/post?id=7`、`/publish` | 先准备社区源码/前端依赖；脚本自行启动和关闭 Vite，无需预启 Web/数据库 |

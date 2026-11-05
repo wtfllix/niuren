@@ -3,6 +3,9 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
+const { processImage, imageMessages } = require('./image-processing.cjs');
+const thumbnailKey = key => key.replace(/\.webp$/, '.thumb.webp');
+const parentKey = key => /^images\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.thumb\.webp$/.test(key) ? key.slice(0, -11) + '.webp' : null;
 
 const types = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 const digest = data => createHash('sha256').update(data).digest('hex');
@@ -51,43 +54,57 @@ function createMediaStore({ pool, env = process.env, directory, ossFactory } = {
     if (!info.isFile() || info.isSymbolicLink() || await fs.realpath(file) !== file) throw new Error('Invalid local media file');
     return { file, info };
   }
-  async function register(key, buffer, mime, actor) {
+  async function registerAll(assets, actor) {
     const write = async db => {
-      await db.execute('INSERT INTO niuren_media (media_key, byte_size, sha256, content_type) VALUES (?, ?, ?, ?)', [key, buffer.length, digest(buffer), mime]);
-      if (actor) {
-        if (!['user','admin'].includes(actor.kind) || !/^[1-9]\d{0,18}$/.test(String(actor.id))) throw new Error('Invalid media owner');
-        await db.execute('INSERT INTO niuren_media_owners (media_key,actor_kind,actor_id) VALUES (?,?,?)', [key,actor.kind,String(actor.id)]);
+      for (const { key, buffer, mime } of assets) {
+        await db.execute('INSERT INTO niuren_media (media_key, byte_size, sha256, content_type) VALUES (?, ?, ?, ?)', [key, buffer.length, digest(buffer), mime]);
+        if (actor) {
+          if (!['user','admin'].includes(actor.kind) || !/^[1-9]\d{0,18}$/.test(String(actor.id))) throw new Error('Invalid media owner');
+          await db.execute('INSERT INTO niuren_media_owners (media_key,actor_kind,actor_id) VALUES (?,?,?)', [key,actor.kind,String(actor.id)]);
+        }
       }
     };
     if (actor) await require('./publication.cjs').transaction(pool, write);
     else await write(pool); // Explicit inventory of historical files has no inferred owner.
   }
-  async function upload(buffer, filename, claimedMime, actor) {
+  async function register(key, buffer, mime, actor) {
+    return registerAll([{key,buffer,mime}], actor);
+  }
+  async function upload(buffer, filename, claimedMime, actor, purpose = 'post') {
     let key;
     try {
       if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('文件为空。');
-      const [mime, extension] = sniff(buffer);
+      let [mime, extension] = sniff(buffer);
       if (mime !== claimedMime && !(mime === 'image/jpeg' && claimedMime === 'image/jpg')) throw new Error('文件内容与声明类型不一致。');
       const kind = mime.startsWith('image/') ? 'images' : 'videos';
       if (buffer.length > (kind === 'images' ? maxImage : maxVideo)) throw new Error('文件超过上传大小限制。');
+      let thumbnail = null;
+      if (kind === 'images') {
+        const processed = await processImage(buffer, purpose);
+        buffer = processed.data; mime = processed.mime; extension = processed.extension; thumbnail = processed.thumbnail;
+        if (buffer.length > maxImage) throw new Error('文件超过上传大小限制。');
+      } else if (purpose !== 'post') throw new Error('图片用途无效。');
       await fs.mkdir(path.join(root, kind), { recursive: true });
       const disk = await fs.statfs(root);
-      if (disk.bavail * disk.bsize - buffer.length < reserve) throw new Error('存储空间不足，请稍后再试。');
+      if (disk.bavail * disk.bsize - buffer.length - (thumbnail?.length || 0) < reserve) throw new Error('存储空间不足，请稍后再试。');
       key = `${kind}/${randomUUID()}${extension}`;
-      const file = localPath(key);
-      const handle = await fs.open(file, 'wx', 0o640);
-      try { await handle.writeFile(buffer); await handle.sync(); } finally { await handle.close(); }
-      await register(key, buffer, mime, actor);
-      if (writeStorage === 'oss') {
-        await copyToOss(key);
-        await activateOss(key);
+      const assets = [{key,buffer,mime}];
+      if (thumbnail) assets.push({key:thumbnailKey(key),buffer:thumbnail,mime:'image/webp'});
+      for (const asset of assets) {
+        const handle = await fs.open(localPath(asset.key), 'wx', 0o640);
+        try { await handle.writeFile(asset.buffer); await handle.sync(); } finally { await handle.close(); }
       }
-      return { success: true, url: `${publicOrigin}/api/files/${key}`, mediaKey: key };
+      await registerAll(assets, actor);
+      if (writeStorage === 'oss') {
+        for (const asset of assets) { await copyToOss(asset.key); await activateOss(asset.key); }
+      }
+      return { success: true, url: `${publicOrigin}/api/files/${key}`, mediaKey: key, size:buffer.length,
+        ...(thumbnail ? {thumbnailUrl:`${publicOrigin}/api/files/${key}?variant=thumbnail`} : {}) };
     } catch (error) {
       // A failed database write leaves an unreferenced file for explicit inventory/recovery.
       // Never delete historical files or expose filesystem/cloud credentials in responses.
       const safe = ['文件为空。', '仅支持 JPEG、PNG、GIF、WebP 图片及 MP4 视频。', '文件内容与声明类型不一致。', '文件超过上传大小限制。', '存储空间不足，请稍后再试。'];
-      return { success: false, message: safe.includes(error.message) ? error.message : '媒体保存失败，请稍后重试。' };
+      return { success: false, message: [...safe,...imageMessages].includes(error.message) ? error.message : '媒体保存失败，请稍后重试。' };
     }
   }
   function ossSettings() {
@@ -214,10 +231,19 @@ function createMediaStore({ pool, env = process.env, directory, ossFactory } = {
   }
   async function serve(req, res) {
     try {
-      const key = `${req.params.kind}/${req.params.filename}`;
+      let key = `${req.params.kind}/${req.params.filename}`;
       if (!validKey(key)) return res.status(400).end();
-      const row = await find(key);
+      let row = await find(key);
       if (!row || row.retired_at) return res.status(404).end();
+      const parent = parentKey(key);
+      if (parent) {
+        const original = await find(parent);
+        if (!original || original.retired_at) return res.status(404).end();
+      } else if (req.query?.variant === 'thumbnail' && key.startsWith('images/') && key.endsWith('.webp')) {
+        const small = await find(thumbnailKey(key));
+        // Old images and avatars have no derivative: serve their existing file unchanged.
+        if (small && !small.retired_at) { row = small; key = small.media_key; }
+      }
       res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
       if (row.storage_provider === 'oss') {
         const { object } = expectedObject(row);

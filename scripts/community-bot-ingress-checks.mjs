@@ -15,7 +15,7 @@ export async function runIngressChecks({pool,request,ok,source,socket,setTextRis
   const ingress=require('./niuren-bot-ingress-runtime.cjs').service;
   const {migrate}=require('./niuren-migrate.cjs');
   const checks=[];
-  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),Buffer.alloc(64)]);
+  const png=await require('sharp')({create:{width:64,height:48,channels:3,background:'#65785a'}}).png().toBuffer();
   async function externalRequest(url,key,body,{nonce=randomUUID(),form,method='POST'}={}){
     return request(url,{method,actor:null,body,form,headers:{Authorization:`Bearer ${key}`,'X-Niuren-Timestamp':String(Math.floor(Date.now()/1000)),'X-Niuren-Nonce':nonce}});
   }

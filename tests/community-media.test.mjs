@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,13 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createMediaStore, validKey } = require('../deploy/community/media.cjs');
 
-const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64)]);
+const sharp = require('sharp');
+const { processImage } = require('../deploy/community/image-processing.cjs');
+let png, normalized;
+beforeAll(async () => {
+  png = await sharp({create:{width:64,height:48,channels:4,background:{r:35,g:90,b:140,alpha:0.5}}}).png().toBuffer();
+  normalized = (await processImage(png, 'avatar')).data;
+});
 const mp4 = Buffer.concat([Buffer.from('000000186674797069736f6d', 'hex'), Buffer.alloc(64)]);
 let directory;
 beforeEach(async () => { directory = await fs.mkdtemp(path.join(os.tmpdir(), 'niuren-community-media-')); });
@@ -16,10 +22,12 @@ afterEach(async () => { await fs.rm(directory, { recursive: true, force: true })
 function setup(overrides = {}) {
   const rows = new Map();
   const objects = new Map();
+  const owners = new Map();
   const execute = vi.fn(async (sql, args) => {
     if (sql.startsWith('SELECT *') && sql.includes('WHERE')) return [[rows.get(args[0])].filter(Boolean)];
     if (sql.startsWith('SELECT *')) return [[...rows.values()]];
-    if (sql.startsWith('INSERT')) {
+    if (sql.startsWith('INSERT INTO niuren_media_owners')) { owners.set(args[0], {kind:args[1],id:args[2]}); }
+    else if (sql.startsWith('INSERT')) {
       if (rows.has(args[0])) throw new Error('Duplicate key');
       rows.set(args[0], { media_key: args[0], byte_size: args[1], sha256: args[2], content_type: args[3], storage_provider: 'local' });
     } else if (sql.includes('SET oss_bucket')) {
@@ -38,15 +46,17 @@ function setup(overrides = {}) {
     signatureUrlV4: vi.fn(async method => `https://private-oss.example/file?method=${method}&signature=temporary`)
   };
   const env = { COMMUNITY_MEDIA_RESERVE_BYTES: '0', COMMUNITY_MEDIA_OSS_BUCKET: 'community-only', COMMUNITY_MEDIA_OSS_REGION: 'oss-cn-hongkong', COMMUNITY_URL: 'https://community.niu123.net', ...overrides };
-  const media = createMediaStore({ pool: { execute }, env, directory, ossFactory: () => cloud });
-  return { media, rows, objects, execute, cloud, env };
+  let savedRows, savedOwners;
+  const connection={execute,beginTransaction:async()=>{savedRows=new Map(rows);savedOwners=new Map(owners);},commit:vi.fn(async()=>{}),rollback:vi.fn(async()=>{rows.clear();owners.clear();for(const [key,value] of savedRows)rows.set(key,value);for(const [key,value] of savedOwners)owners.set(key,value);}),release:vi.fn()};
+  const media = createMediaStore({ pool: { execute, getConnection:async()=>connection }, env, directory, ossFactory: () => cloud });
+  return { media, rows, objects, execute, cloud, env, owners, connection };
 }
 function response() {
   const res = { headersSent: false };
   for (const name of ['status', 'end', 'set', 'sendFile', 'redirect']) res[name] = vi.fn(() => res);
   return res;
 }
-const upload = s => s.media.upload(png, 'original-filename.png', 'image/png');
+const upload = s => s.media.upload(png, 'original-filename.png', 'image/png', undefined, 'avatar');
 const req = key => ({ params: { kind: key.split('/')[0], filename: key.split('/')[1] }, method: 'GET' });
 
 describe('community local media and migration', () => {
@@ -55,8 +65,8 @@ describe('community local media and migration', () => {
     expect(result.success).toBe(true);
     expect(result.url).toBe(`/api/files/${result.mediaKey}`);
     expect(result).not.toHaveProperty('filePath');
-    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(png);
-    expect(s.rows.get(result.mediaKey)).toMatchObject({ storage_provider: 'local', content_type: 'image/png', byte_size: png.length });
+    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(normalized);
+    expect(s.rows.get(result.mediaKey)).toMatchObject({ storage_provider: 'local', content_type: 'image/webp', byte_size: normalized.length });
     expect(s.rows.get(result.mediaKey).sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(s.cloud.put).not.toHaveBeenCalled();
   });
@@ -72,7 +82,7 @@ describe('community local media and migration', () => {
     expect(result.success).toBe(true);
     expect(result.url).toBe(`/api/files/${result.mediaKey}`);
     expect(s.rows.get(result.mediaKey).storage_provider).toBe('oss');
-    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(png);
+    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(normalized);
   });
   it('does not silently fall back when the configured OSS upload fails', async () => {
     const s = setup({ COMMUNITY_MEDIA_WRITE_STORAGE: 'oss' }); s.cloud.put.mockRejectedValue(new Error('cloud unavailable'));
@@ -101,7 +111,7 @@ describe('community local media and migration', () => {
     const row = s.rows.get(result.mediaKey);
     expect(row.storage_provider).toBe('local'); expect(row.oss_verified_at).toBeTruthy();
     expect(s.cloud.put.mock.calls[0][2].headers['x-oss-forbid-overwrite']).toBe('true');
-    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(png);
+    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(normalized);
     expect(row.oss_key).toBe(`community/${result.mediaKey}`);
   });
   it('refuses to switch until copy has been independently verified', async () => {
@@ -136,7 +146,7 @@ describe('community local media and migration', () => {
     await fs.writeFile(s.media.localPath(result.mediaKey), Buffer.alloc(png.length));
     await expect(s.media.rollbackLocal(result.mediaKey)).rejects.toThrow('mismatch');
     expect(s.rows.get(result.mediaKey).storage_provider).toBe('oss');
-    await fs.writeFile(s.media.localPath(result.mediaKey), png);
+    await fs.writeFile(s.media.localPath(result.mediaKey), normalized);
     await s.media.rollbackLocal(result.mediaKey);
     expect(s.rows.get(result.mediaKey).storage_provider).toBe('local');
   });
@@ -158,7 +168,7 @@ describe('community local media and migration', () => {
     expect(await s.media.retire(s.media.localPath(result.mediaKey))).toBe(true);
     const res = response(); await s.media.serve(req(result.mediaKey), res);
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(png);
+    expect(await fs.readFile(s.media.localPath(result.mediaKey))).toEqual(normalized);
     await s.media.rollbackLocal(result.mediaKey);
     expect(s.rows.get(result.mediaKey).retired_at).toBeTruthy();
     await expect(s.media.copyToOss(result.mediaKey)).rejects.toThrow('not available');
@@ -174,4 +184,59 @@ describe('community local media and migration', () => {
     expect(s.rows.size).toBe(0);
     expect(await s.media.indexLocal()).toEqual({ indexed: 1, existing: 0 });
   });
+  it('stores normalized post images and thumbnails with independent inventory hashes',async()=>{
+    const s=setup(),result=await s.media.upload(png,'post.png','image/png');
+    expect(result.success).toBe(true);expect(s.rows.size).toBe(2);
+    const small=result.mediaKey.replace('.webp','.thumb.webp');
+    expect(await sharp(await fs.readFile(s.media.localPath(result.mediaKey))).metadata()).toMatchObject({format:'webp',width:64,height:48,hasAlpha:true});
+    expect(result.thumbnailUrl).toBe(result.url+'?variant=thumbnail');
+    expect(s.rows.get(small).content_type).toBe('image/webp');
+    expect(result.size).toBe(s.rows.get(result.mediaKey).byte_size);
+    const res=response();await s.media.serve({...req(result.mediaKey),query:{variant:'thumbnail'}},res);
+    expect(res.sendFile).toHaveBeenCalledWith(s.media.localPath(small),expect.any(Object),expect.any(Function));
+    expect(await s.media.verifyLocal()).toMatchObject({verified:2});
+  });
+  it('keeps thumbnail delivery tied to the parent publication status',async()=>{
+    const s=setup(),result=await s.media.upload(png,'post.png','image/png'),small=result.mediaKey.replace('.webp','.thumb.webp');
+    // Simulate retirement by publication/moderation, which also writes retired_at directly.
+    s.rows.get(result.mediaKey).retired_at=new Date();
+    for(const request of [{...req(result.mediaKey),query:{variant:'thumbnail'}},req(small)]){
+      const res=response();await s.media.serve(request,res);expect(res.status).toHaveBeenCalledWith(404);expect(res.sendFile).not.toHaveBeenCalled();
+    }
+    expect(await fs.readFile(s.media.localPath(small))).toBeInstanceOf(Buffer);
+  });
+  it('falls back to original delivery for historical files and avatars without thumbnails',async()=>{
+    const s=setup();await fs.mkdir(path.join(directory,'images'));await fs.writeFile(path.join(directory,'images/old.png'),png);await s.media.indexLocal();
+    const avatar=await upload(s);
+    for(const key of ['images/old.png',avatar.mediaKey]){
+      const res=response();await s.media.serve({...req(key),query:{variant:'thumbnail'}},res);
+      expect(res.sendFile).toHaveBeenCalledWith(s.media.localPath(key),expect.any(Object),expect.any(Function));
+    }
+    expect(await fs.readFile(s.media.localPath('images/old.png'))).toEqual(png);
+  });
+  it('copies both derivatives to OSS and signs the thumbnail object for HEAD',async()=>{
+    const s=setup({COMMUNITY_MEDIA_WRITE_STORAGE:'oss'}),result=await s.media.upload(png,'post.png','image/png');
+    expect(result.success).toBe(true);expect(s.cloud.put).toHaveBeenCalledTimes(2);
+    const small=result.mediaKey.replace('.webp','.thumb.webp');
+    const res=response();await s.media.serve({...req(result.mediaKey),method:'HEAD',query:{variant:'thumbnail'}},res);
+    expect(s.cloud.signatureUrlV4).toHaveBeenLastCalledWith('HEAD',300,{},'community/'+small);
+  });
+  it('registers both derivatives and owners in one transaction and rolls back partial writes',async()=>{
+    const s=setup(),actor={kind:'user',id:'7'};
+    const result=await s.media.upload(png,'post.png','image/png',actor);
+    expect(result.success).toBe(true);expect(s.owners.size).toBe(2);expect(s.connection.commit).toHaveBeenCalledTimes(1);
+    const other=setup(),execute=other.execute.getMockImplementation();
+    other.execute.mockImplementation(async(sql,args)=>{
+      if(sql.startsWith('INSERT INTO niuren_media_owners')&&args[0].endsWith('.thumb.webp'))throw Error('fixture database failure');
+      return execute(sql,args);
+    });
+    expect((await other.media.upload(png,'post.png','image/png',actor)).success).toBe(false);
+    expect(other.rows.size).toBe(0);expect(other.owners.size).toBe(0);expect(other.connection.rollback).toHaveBeenCalledTimes(1);
+  });
+  it('rejects a forged PNG header rather than persisting an undecodable image',async()=>{
+    const s=setup(),fake=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),Buffer.alloc(64)]);
+    const result=await s.media.upload(fake,'fake.png','image/png');
+    expect(result.success).toBe(false);expect(result.message).toContain('无法解码');expect(s.rows.size).toBe(0);
+  });
+
 });

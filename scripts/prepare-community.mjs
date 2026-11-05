@@ -9,6 +9,7 @@ import { applyBots } from '../deploy/community/apply-bots.mjs';
 import { applyAdminUi } from '../deploy/community/apply-admin-ui.mjs';
 import { applyPublication } from '../deploy/community/apply-publication.mjs';
 import { applyCivility } from '../deploy/community/apply-civility.mjs';
+import { applyImages } from '../deploy/community/apply-images.mjs';
 import { applyRecommendation } from '../deploy/community/apply-recommendation.mjs';
 import { applyBilibili } from '../deploy/community/apply-bilibili.mjs';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +81,7 @@ try {
   await applyAdminUi(source);
   await applyBilibili(source);
   await applyRecommendation(source);
+  await applyImages(source);
   for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
   await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
   const integration = path.join(source, 'niuren-integration');
@@ -94,6 +96,7 @@ try {
   await cp(path.join(adapter,'apply-admin-ui.mjs'),path.join(integration,'apply-admin-ui.mjs'));
   await cp(path.join(adapter,'admin-ui'),path.join(integration,'admin-ui'),{recursive:true});
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });
+  for (const name of ['apply-images.mjs','image-processing.cjs','image-dependencies.json']) await cp(path.join(adapter,name),path.join(integration,name));
   for (const name of ['apply-recommendation.mjs','recommendation.cjs','recommendation-client.js']) await cp(path.join(adapter,name),path.join(integration,name));
   for (const name of ['apply-bilibili.mjs','apply-bilibili-editor.mjs','bilibili.cjs','bilibili-links.js','bilibili-editor.js','BilibiliCard.vue','BilibiliEditorCard.vue','BilibiliInsert.vue']) await cp(path.join(adapter,name),path.join(integration,name));
   await cp(path.join(adapter, 'ip-location.cjs'), path.join(integration, 'ip-location.cjs'));

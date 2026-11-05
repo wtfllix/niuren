@@ -115,7 +115,7 @@ try{
   const detail=await ok('/api/admin/bot-drafts/'+d.id);assert.equal(detail.versions.length,2);assert(detail.versions.some(v=>v.status==='superseded'));assert.equal(detail.reviews.length,1);assert.equal(detail.status,'draft');
   checks.push('unreviewed drafts never become posts; duplicate review is idempotent; edits invalidate old approvals');
   async function approveDraft(value){await ok(`/api/admin/bot-drafts/${value.id}/submit`,{method:'POST',body:{revision_id:value.revision_id}});return ok(`/api/admin/bot-drafts/${value.id}/approve`,{method:'POST',body:{revision_id:value.revision_id}})}
-  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),Buffer.alloc(64)]),form=new FormData();form.append('file',new Blob([png],{type:'image/png'}),'test.png');
+  const png=await require('sharp')({create:{width:64,height:48,channels:3,background:'#65785a'}}).png().toBuffer(),form=new FormData();form.append('file',new Blob([png],{type:'image/png'}),'test.png');
   const image=(await ok('/api/admin/bot-media/single',{method:'POST',form})).url;
   await ok('/api/admin/bots/'+bot.id,{method:'PUT',body:{nickname:'测试机器人已更新',bio:'更新后的简介',avatar:image}});
   assert.equal((await ok('/api/users/'+botUser.user_id,{actor:null})).avatar,image);
