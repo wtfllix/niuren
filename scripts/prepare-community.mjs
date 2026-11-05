@@ -6,6 +6,7 @@ import path from 'node:path';
 import { applyBrand } from '../deploy/community/brand/apply.mjs';
 import { applyModeration } from '../deploy/community/apply-moderation.mjs';
 import { applyBots } from '../deploy/community/apply-bots.mjs';
+import { applyAdminUi } from '../deploy/community/apply-admin-ui.mjs';
 import { applyPublication } from '../deploy/community/apply-publication.mjs';
 import { applyCivility } from '../deploy/community/apply-civility.mjs';
 import { applyBilibili } from '../deploy/community/apply-bilibili.mjs';
@@ -75,6 +76,7 @@ try {
   await applyCivility(source);
   await applyPublication(source);
   await applyBots(source);
+  await applyAdminUi(source);
   await applyBilibili(source);
   for (const name of ['backend.Dockerfile', 'frontend.Dockerfile', 'bridge.sql', 'media.sql', 'moderation.sql']) await cp(path.join(adapter, name), path.join(source, name));
   await writeFile(path.join(source, '.dockerignore'), '**/node_modules\n**/dist\n**/.env*\n.env*\n.git\n');
@@ -87,6 +89,8 @@ try {
   await cp(new URL(import.meta.url), path.join(source, 'niuren-integration/prepare-community.mjs'));
   for (const name of ['apply-publication.mjs', 'publication.cjs', 'publication-runtime.cjs', 'comment-review.cjs', 'publication-start.cjs', 'migrate.cjs', 'migrations']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
   for (const name of ['apply-bots.mjs','bots.cjs','bots-runtime.cjs','bot-authority.cjs','bot-ingress.cjs','bot-ingress-runtime.cjs','bots-ui']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
+  await cp(path.join(adapter,'apply-admin-ui.mjs'),path.join(integration,'apply-admin-ui.mjs'));
+  await cp(path.join(adapter,'admin-ui'),path.join(integration,'admin-ui'),{recursive:true});
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });
   for (const name of ['apply-bilibili.mjs','apply-bilibili-editor.mjs','bilibili.cjs','bilibili-links.js','bilibili-editor.js','BilibiliCard.vue','BilibiliEditorCard.vue','BilibiliInsert.vue']) await cp(path.join(adapter,name),path.join(integration,name));
   await cp(path.join(adapter, 'ip-location.cjs'), path.join(integration, 'ip-location.cjs'));
