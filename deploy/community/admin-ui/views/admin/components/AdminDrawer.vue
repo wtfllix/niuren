@@ -2,7 +2,7 @@
 <template>
   <Teleport to="body">
     <Transition name="admin-drawer">
-      <div v-if="visible" class="admin-drawer-overlay" @mousedown.self="onOverlay">
+      <div v-if="visible" class="admin-drawer-overlay" :class="{ 'admin-drawer-overlay--modal': variant === 'modal' }" @mousedown.self="onOverlay">
         <aside ref="drawerRef" class="admin-drawer" :class="[`admin-drawer--${size}`]" role="dialog"
           aria-modal="true" :aria-labelledby="titleId" tabindex="-1" @keydown="onKeydown">
           <header class="admin-drawer__header">
@@ -14,6 +14,7 @@
               <SvgIcon name="close" />
             </button>
           </header>
+          <slot name="tabs" />
           <div class="admin-drawer__body">
             <slot />
           </div>
@@ -36,6 +37,7 @@ const props = defineProps({
   title: { type: String, default: '' },
   description: { type: String, default: '' },
   size: { type: String, default: 'md' },
+  variant: { type: String, default: 'drawer' },
   busy: { type: Boolean, default: false },
   closeOnOverlay: { type: Boolean, default: true }
 })
@@ -117,6 +119,14 @@ onBeforeUnmount(() => {
 }
 .admin-drawer--sm { width: min(440px, 96vw); }
 .admin-drawer--lg { width: min(760px, 96vw); }
+.admin-drawer-overlay--modal { align-items: center; justify-content: center; padding: 24px; }
+.admin-drawer-overlay--modal .admin-drawer {
+  width: min(860px, 100%);
+  height: min(760px, 86dvh);
+  border: 1px solid var(--border-color-primary);
+  border-radius: 16px;
+  overflow: hidden;
+}
 .admin-drawer__header {
   display: flex;
   align-items: flex-start;
@@ -148,6 +158,8 @@ onBeforeUnmount(() => {
 .admin-drawer-leave-to .admin-drawer { transform: translateX(24px); }
 
 @media (max-width: 640px) {
+  .admin-drawer-overlay--modal { padding: 12px; }
+  .admin-drawer-overlay--modal .admin-drawer { height: calc(100dvh - 24px); width: 100%; }
   .admin-drawer-overlay { align-items: stretch; }
   .admin-drawer,
   .admin-drawer--sm,

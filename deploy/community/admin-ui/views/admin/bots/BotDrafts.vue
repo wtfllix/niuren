@@ -27,7 +27,7 @@
             <button v-if="['draft','awaiting_review'].includes(current.status)" class="bot-button" :disabled="busy||dirty" @click="act('submit')">{{current.status==='awaiting_review'?'重试图文检测':'提交审核并检测图文'}}</button>
             <template v-if="current.status==='awaiting_review'"><button class="bot-button primary" :disabled="busy||dirty||current.current.safety_result?.reason!=='clean'" @click="act('approve')">批准当前版本</button><button class="bot-button" :disabled="busy||dirty" @click="act('reject')">驳回当前版本</button></template>
             <button v-if="current.status==='approved'" class="bot-button primary" :disabled="busy||dirty" @click="publishVisible=true">发布当前版本</button>
-            <a v-if="current.post_id" :href="'/post/'+current.post_id" target="_blank" rel="noopener">查看正式帖子</a>
+            <a v-if="current.post_id" :href="'/post?id='+current.post_id" target="_blank" rel="noopener">查看正式帖子</a>
           </div>
           <label v-if="current.status==='awaiting_review'">审核备注<input v-model="remark" maxlength="500" /></label>
           <h3>版本差异</h3><p class="bot-muted">左侧为上一个审核版本（无审核时为上一保存版本），右侧为当前待审核版本。修改后必须重新批准。</p>

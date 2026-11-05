@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Admin console redesign for the pinned XiaoShiLiu source.
 // These files are copied after brand/bots so the shared layout keeps bot navigation.
-import { cp, mkdir } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -37,6 +37,17 @@ const files = [
 
 export async function applyAdminUi(source) {
   const front = path.join(source, 'vue3-project/src')
+  // Hidden upstream image viewers must not consume editor Escape/arrow keys.
+  const viewerFile = path.join(front, 'components/ImageViewer.vue')
+  const viewer = await readFile(viewerFile, 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return null // Isolated injection fixtures omit upstream files.
+    throw error
+  })
+  if (viewer !== null && !viewer.includes('if (!props.visible) return')) {
+    const anchor = 'const handleKeydown = (event) => {'
+    if (!viewer.includes(anchor)) throw new Error('ImageViewer keyboard patch anchor missing')
+    await writeFile(viewerFile, viewer.replace(anchor, `${anchor}\n  if (!props.visible) return`))
+  }
   for (const relative of files) {
     const target = path.join(front, relative)
     await mkdir(path.dirname(target), { recursive: true })

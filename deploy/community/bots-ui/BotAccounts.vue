@@ -44,7 +44,7 @@
           <p v-if="!externalRequests.length" class="bot-muted">暂无外部提交</p>
           <div v-else class="bot-log"><table><thead><tr><th>Workflow / 外部 ID</th><th>草稿</th><th>请求次数</th><th>最近请求</th></tr></thead><tbody><tr v-for="item in externalRequests" :key="item.workflow_id+item.external_id"><td>{{item.workflow_id}} / {{item.external_id}}</td><td><RouterLink :to="'/admin/bot-drafts?draft_id='+item.draft_id">{{item.draft_id}}</RouterLink></td><td>{{item.request_count}}</td><td>{{time(item.last_requested_at)}}</td></tr></tbody></table></div>
         </section>
-        <template v-if="form.id"><h3>发布记录</h3><p v-if="!history.length" class="bot-muted">暂无发布记录</p><div class="bot-log"><table v-if="history.length"><thead><tr><th>帖子</th><th>发布人</th><th>发布时间</th></tr></thead><tbody><tr v-for="row in history" :key="row.id"><td><a :href="'/post/'+row.post_id" target="_blank" rel="noopener">{{row.title||'帖子已删除'}}</a></td><td>{{row.published_by}}</td><td>{{row.published_at}}</td></tr></tbody></table></div></template>
+        <template v-if="form.id"><h3>发布记录</h3><p v-if="!history.length" class="bot-muted">暂无发布记录</p><div class="bot-log"><table v-if="history.length"><thead><tr><th>帖子</th><th>发布人</th><th>发布时间</th></tr></thead><tbody><tr v-for="row in history" :key="row.id"><td><a :href="'/post?id='+row.post_id" target="_blank" rel="noopener">{{row.title||'帖子已删除'}}</a></td><td>{{row.published_by}}</td><td>{{row.published_at}}</td></tr></tbody></table></div></template>
       </section>
 
       <section class="bot-panel">

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,8 @@ describe('community admin redesign injection', () => {
     const root = await mkdtemp(path.join(tmpdir(), 'niuren-admin-ui-'));
     roots.push(root);
     await mkdir(path.join(root, 'vue3-project/src/router'), { recursive: true });
+    await mkdir(path.join(root, 'vue3-project/src/components'), { recursive: true });
+    await writeFile(path.join(root, 'vue3-project/src/components/ImageViewer.vue'), 'const handleKeydown = (event) => {\n  event.stopPropagation()\n}');
 
     await applyAdminUi(root);
 
@@ -26,6 +28,7 @@ describe('community admin redesign injection', () => {
     const user = await readFile(path.join(base, 'views/admin/UserManagement.vue'), 'utf8');
     const post = await readFile(path.join(base, 'views/admin/PostManagement.vue'), 'utf8');
     const botDrafts = await readFile(path.join(base, 'views/admin/bots/BotDrafts.vue'), 'utf8');
+    const botAccounts = await readFile(path.join(base, 'views/admin/bots/BotAccounts.vue'), 'utf8');
 
     expect(layout).toContain('admin-ui.css');
     expect(layout).toContain('menuGroups');
@@ -44,6 +47,12 @@ describe('community admin redesign injection', () => {
     expect(botDrafts).toContain('title="预览草稿"');
     expect(botDrafts).toContain('form && !preview');
     expect(botDrafts).not.toContain('<section v-if="preview"');
+    // The admin injection replaces the base bot templates: validate the final files.
+    expect(botAccounts).toContain("'/post?id='+row.post_id");
+    expect(botDrafts).toContain("'/post?id='+current.post_id");
+    expect(botAccounts).not.toContain("'/post/'+");
+    expect(botDrafts).not.toContain("'/post/'+");
+    expect(await readFile(path.join(base, 'components/ImageViewer.vue'), 'utf8')).toContain('if (!props.visible) return');
     expect(router).not.toContain('UserEdit');
     expect(router).not.toContain('PostEdit');
     expect((await stat(path.join(base, 'views/admin/components/AdminDrawer.vue'))).isFile()).toBe(true);
