@@ -24,6 +24,15 @@ export async function applyBrand(source) {
   await edit(front, 'index.html', [['<html lang="">', '<html lang="zh-CN">'], ['小石榴 - 你的校园图文部落', '小牛书· 分享你的牛棚记忆'], ['<meta charset="UTF-8">', '<meta charset="UTF-8">\n    <meta name="description" content="分享生活日常、赛事讨论、直播趣事与每一份牛棚回忆。">\n    <meta name="theme-color" content="#344438">'], ['    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">', '    <!-- Keep the original responsive viewport and allow browser zoom. -->']]);
   const manifestPath = path.join(front, 'public/manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  // Version every icon reference when its source changes, including Safari's home-screen icon.
+  const assetSources = JSON.parse(await readFile(path.join(here, 'assets/sources.json'), 'utf8'));
+  const iconVersion = assetSources.sources.icon.sha256.slice(0, 12);
+  const iconNames = ['logo.ico', 'favicon-32x32.png', 'favicon-64x64.png', 'apple-touch-icon.png', 'android-icon-192x192.png', 'android-icon-512x512.png'];
+  await edit(front, 'index.html', [...iconNames.filter(name => !name.startsWith('android-')), 'manifest.json'].map(name => [`href="/${name}"`, `href="/${name}?v=${iconVersion}"`]));
+  for (const icon of manifest.icons) {
+    if (!iconNames.includes(icon.src.replace(/^\//, ''))) throw new Error('Unexpected community icon: ' + icon.src);
+    icon.src += `?v=${iconVersion}`;
+  }
   Object.assign(manifest, { name: '三千牛棚社区', short_name: '小牛书', description: '分享生活日常、赛事讨论、直播趣事与每一份牛棚回忆。', theme_color: '#344438', background_color: '#f8f3e8', lang: 'zh-CN' });
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   for (const [base, description] of [[front, '小牛书 · 三千牛棚社区 Vue3 图文交流前端，基于 XiaoShiLiu 二次开发'], [back, '小牛书 · 三千牛棚社区 Express 图文交流后端，基于 XiaoShiLiu 二次开发']]) {
