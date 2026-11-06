@@ -19,15 +19,23 @@ assert.equal(manifest.name, '三千牛棚社区');
 assert.equal(manifest.short_name, '小牛书');
 assert.equal(manifest.theme_color, '#344438');
 const html = await read(path.join(front, 'index.html'));
+const assetSources = await json(path.join(root, 'deploy/community/brand/assets/sources.json'));
+const iconVersion = assetSources.sources.icon.sha256.slice(0, 12);
+assert(html.includes(`<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=${iconVersion}">`));
 assert(html.includes('<title>小牛书· 分享你的牛棚记忆</title>'));
 assert(!html.includes('href="/source.tar.gz"'));
 assert(!html.includes('niuren-source-notice'));
 assert(!html.includes('社区源码 · XiaoShiLiu / ZTMYO · AGPL-3.0'));
 assert.equal((html.match(/name="viewport"/g) || []).length, 1);
 for (const icon of manifest.icons) {
-  const meta = await sharp(path.join(front, 'public', icon.src)).metadata();
+  const iconUrl = new URL(icon.src, 'https://community.invalid');
+  assert.equal(iconUrl.searchParams.get('v'), iconVersion);
+  const iconFile = path.join(front, 'public', iconUrl.pathname);
+  const meta = await sharp(iconFile).metadata();
   const [width, height] = icon.sizes.split('x').map(Number);
   assert.equal(meta.width, width); assert.equal(meta.height, height);
+  assert.equal(meta.hasAlpha, false, 'Home-screen icons must be opaque');
+  assert((await readFile(iconFile)).equals(await readFile(path.join(root, 'deploy/community/brand/assets', iconUrl.pathname))), 'Prepared icon must match the maintained brand asset');
 }
 assert.equal((await readFile(path.join(front, 'public/logo.ico'))).readUInt16LE(2), 1);
 assert.equal(await read(path.join(source, 'LICENSE')), await read(path.join(front, 'public/LICENSE.txt')));

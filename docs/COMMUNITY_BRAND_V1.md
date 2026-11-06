@@ -46,8 +46,8 @@
 | --- | --- |
 | 站点 Logo | 用户提供「小牛书立体萌趣徽章.png」，原图 2109×745、透明 PNG；原文件保存在 `deploy/community/brand/source-logo.png`，等比缩放为宽 640 PNG，页头以 120×42 容器完整显示 |
 | 默认头像及 avatar_1～24 | 主站 `public/images/say-note-cow.png`，中性牛崽、无个人身份或荣誉含义；256×256，24 个兼容路径暂共用同一图 |
-| favicon / logo.ico | 主站 `app/icon.png`，PNG 32/64 和有效 ICO；修复不存在的 /logo.ico |
-| iOS / Android | 同一官方图标，180/192/512 PNG |
+| favicon / logo.ico | 用户提供「戴皇冠的萌萌奶牛宝宝icon.png」，原图 1254×1254、不透明 RGB PNG，保存在 `deploy/community/brand/source-icon.png`；使用内置 image_gen 延伸绿色背景、去除黑色四角，成品为 `source-icon-square.png`，再生成 PNG 32/64 和有效 ICO |
+| iOS / Android | 同一皇冠奶牛图标，180/192/512 不透明 PNG；绿色背景铺满正方形，由系统裁圆角，HTML 和 manifest 的图标引用使用成品源文件 hash 版本参数 |
 | 未加载图 | 640×480 奶油白/浅绿几何图片占位图，SVG 源文件保留；没有绘制新角色 |
 | 原作者头像 ztmyo.png | 原文件保留，仅用于 @ZTMYO 署名，没有换成牛崽或其他身份 |
 
