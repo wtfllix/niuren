@@ -144,7 +144,7 @@ export function SiteNavigation() {
   return (
     <nav ref={navRef} className="main-nav" aria-label={copy.accessibility.mainNavigationLabel}>
       <NavigationLink item={homeItem} pathname={pathname} />
-      {communityEnabled && <NavigationLink item={{ label: "牛棚社区", href: "/community", kind: "interactive" }} pathname={pathname} />}
+      {communityEnabled && <NavigationLink item={{ label: "小牛书入口", href: "/community", kind: "interactive" }} pathname={pathname} />}
       {menus.map((menu) => {
         const isOpen = openMenu === menu.name;
         const isCurrent = menu.items.some((item) => item.kind !== "external" && isCurrentPath(pathname, item.href, item.exact));

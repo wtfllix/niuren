@@ -56,6 +56,11 @@ export async function applyBrand(source) {
   await edit(front, 'src/assets/css/theme.css', [['#ff2442', '#344438'], ['#b31f35', '#1e2821'], ['rgba(254, 40, 67, 0.3)', 'rgba(52, 68, 56, 0.3)'], ['--bg-color-primary: #fff;', '--bg-color-primary: #f8f3e8;'], ['--bg-color-secondary: #f7f7f7;', '--bg-color-secondary: #eee9de;'], ['--text-color-primary: #333;', '--text-color-primary: #283128;']]);
   await cp(path.join(here, 'mobile-layout.css'), path.join(front, 'src/assets/css/niuren-mobile-layout.css'));
   await edit(front, 'src/assets/css/index.css', [["@import './theme.css';", "@import './theme.css';\n@import './niuren-mobile-layout.css';"]]);
+  // Homepage-only card finish; preserve shared feed behavior and column allocation.
+  await edit(front, 'src/components/WaterfallFlow.vue', [
+    [':style="{ gap: columnGap + \'px\' }"', ':style="{ gap: \'var(--community-feed-column-gap, \' + columnGap + \'px)\' }"'],
+    ['</style>', '\n' + await readFile(path.join(here, 'waterfall-cards.css'), 'utf8') + '\n</style>'],
+  ]);
   await edit(front, 'src/views/layout/components/LayoutFooter.vue', [
     ['    height: 48px;', '    height: var(--community-bottom-nav-height);\n    box-sizing: content-box;'],
     ['    padding-bottom: constant(safe-area-inset-bottom);\n    padding-bottom: env(safe-area-inset-bottom);', '    padding-bottom: var(--community-safe-area-bottom);']

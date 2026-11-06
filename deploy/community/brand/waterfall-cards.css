@@ -1,0 +1,63 @@
+/* Injected into WaterfallFlow.vue's scoped style. Other uses retain their existing finish. */
+.explore-container .waterfall-column {
+    gap: 20px;
+}
+
+.explore-container .waterfall-item {
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+    /* Paint containment would cut off the cover's soft outer shadow. */
+    contain: layout style;
+}
+
+.explore-container .content-img {
+    box-sizing: border-box;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--text-color-primary) 3.5%, transparent);
+    box-shadow:
+        0 2px 8px rgba(40, 45, 30, 0.035),
+        0 8px 20px rgba(40, 45, 30, 0.025);
+}
+
+.explore-container .content-img img {
+    /* Clip once at the wrapper; preserve each image's natural aspect ratio. */
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    height: auto;
+    object-fit: contain;
+}
+
+.explore-container .content-title {
+    margin: 8px 0 10px;
+}
+
+.explore-container .contentlist {
+    padding: 0;
+    gap: 6px;
+}
+
+.explore-container .contentlist img {
+    flex-shrink: 0;
+    margin-right: 0;
+}
+
+.explore-container .contentlist-name {
+    min-width: 0;
+}
+
+.explore-container .action-wrapper {
+    flex-shrink: 0;
+}
+
+[data-theme="dark"] .explore-container .content-img {
+    border-color: color-mix(in srgb, var(--border-color-primary) 65%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow-color) 35%, transparent);
+}
+
+@media (max-width: 600px) {
+    .explore-container .waterfall-container {
+        --community-feed-column-gap: 14px;
+    }
+}
