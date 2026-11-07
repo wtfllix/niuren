@@ -2,8 +2,8 @@
 
 投稿正文下的“添加 B 站视频”接受 BV 号、`bilibili.com/video/BV…` 链接和 `b23.tv` 短链，在编辑器中直接显示卡片；直接粘贴链接也会转换，手动键入的链接在失焦后转换。卡片支持替换链接和删除，替换弹窗校验网址并支持键盘操作。撤销/重做、复制/剪切和草稿回填使用底层网址，不把标题、封面或操作按钮写入正文。发布后的帖子详情（含详情弹窗）同样展示卡片。卡片显示视频标题、封面和 UP 主，点击在新标签页打开 B 站；不内嵌播放器、不下载视频。
 
-正文仍存普通文字链接，复用现有保存、草稿、编辑、审核和机器人发布链路；含有效 B 站视频链接的图文帖子无需额外上传图片，详情页隐藏空媒体占位。没有新数据库字段，也不开放任意 HTML 链接。评论和回复不自动转换。每条正文最多转换前三个视频链接，其余保留文字。支持 `p` 分 P 参数，移除分享追踪参数；暂不支持 AV 号、番剧和直播链接。
+正文仍存普通文字链接，复用现有保存、草稿、编辑、审核和机器人发布链路；含有效 B 站视频链接的图文帖子无需额外上传图片，详情页隐藏空媒体占位。没有新数据库字段，也不开放任意 HTML 链接。评论和回复不自动转换。正文展示会转换全部有效视频链接，不再限制条数，包含 18 条视频的汇总帖也会全部显示为卡片；投稿编辑器内仍最多同时生成三张可编辑卡片，其余链接保留文字，发布后按全部链接展示。支持 `p` 分 P 参数，移除分享追踪参数；暂不支持 AV 号、番剧和直播链接。
 
 `GET /api/bilibili/video?input=…` 是公开只读元数据接口。仅请求固定 B 站元数据 API；短链逐跳验证，只向 `b23.tv` 发请求。请求限时 6 秒，响应上限 512 KiB，最多 4 个并发上游任务、256 条缓存，缓存 15 分钟，单 IP 每分钟 60 次。封面仅接受 B 站图片域名，标题以 Vue 文本插值展示。元数据读取失败时仍展示可点击的 B 站入口。
 
-`apply-bilibili.mjs` 由 `scripts/prepare-community.mjs` 在固定上游版本适配后运行，`apply-bilibili-editor.mjs` 接入编辑器；`bilibili-editor.js` 管理不可编辑卡片节点及其 Vue 组件生命周期，`ContentEditableInput` 仍以链接字符串序列化。卡片编辑能力仅在投稿页启用。适配器及组件也收入社区对应源码包。测试见 `tests/community-bilibili.test.mjs` 和 `scripts/check-community-bilibili-ui.mjs`，覆盖替换/删除/撤销、复制粘贴、草稿保存回填和最终投稿。
+`apply-bilibili.mjs` 由 `scripts/prepare-community.mjs` 在固定上游版本适配后运行，`apply-bilibili-editor.mjs` 接入编辑器；`bilibili-editor.js` 管理不可编辑卡片节点及其 Vue 组件生命周期，`ContentEditableInput` 仍以链接字符串序列化。卡片编辑能力仅在投稿页启用。适配器及组件也收入社区对应源码包。测试见 `tests/community-bilibili.test.mjs`、`tests/community-bilibili-dom.test.mjs` 和 `scripts/check-community-bilibili-ui.mjs`，覆盖超过三条链接的正文转换、替换/删除/撤销、复制粘贴、草稿保存回填和最终投稿。

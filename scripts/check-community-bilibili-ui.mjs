@@ -17,6 +17,8 @@ const bvid='BV1B7411m7LV',url=`https://www.bilibili.com/video/${bvid}/`;
 const user={id:7,user_id:'preview',nickname:'预览用户',avatar:'',verified:0};
 const pagination={page:1,limit:20,total:0,pages:1};
 const post={id:7,title:'B 站视频分享',content:`推荐观看：\n${url}?p=2&share_source=copy\n看完再来聊聊。`,user_id:7,author_auto_id:7,author_account:'preview',nickname:'预览用户',type:1,status:0,images:[],tags:[],created_at:'2026-10-31T10:00:00Z'};
+const manyBvids=Array.from({length:18},(_,index)=>`BV1B7411m7L${index.toString(36).toUpperCase()}`);
+const manyPost={...post,id:9,title:'B 站视频汇总',content:manyBvids.map((id,index)=>`第 ${index+1} 条 https://www.bilibili.com/video/${id}/`).join('\n')};
 const out=root+'artifacts/community-bilibili';
 let submitted, savedDraft, failMetadata=false;
 try {
@@ -45,6 +47,7 @@ try {
    else if(p==='/api/posts' && request.method()==='POST'){submitted=request.postDataJSON();if(submitted.status===1)savedDraft={...post,...submitted,id:8,category:'日常'};data={id:8,status:submitted.status};}
    else if(p==='/api/posts/8' && request.method()==='PUT'){submitted=request.postDataJSON();data={id:8,status:submitted.status};}
    else if(p==='/api/posts/8')data=savedDraft;
+   else if(p==='/api/posts/9')data=manyPost;
    else if(p.endsWith('/comments'))data={comments:[],pagination};
    else if(p.includes('/posts'))data={posts:[],pagination};
    else if(p.includes('tags')||p.includes('suggest'))data=[];
@@ -161,15 +164,24 @@ try {
  await Promise.all([page.waitForRequest(r=>new URL(r.url()).pathname==='/api/posts/8'&&r.method()==='PUT'),page.locator('.publish-btn').click()]);
  assert(submitted.content.includes(replacement)); assert.equal(submitted.status,2); assert.deepEqual(submitted.images,[]);
  assert(!submitted.content.includes('替换链接')); assert(!submitted.content.includes('一起看看'));
- // Exercise text-node matching: tags, mention anchors and deceptive domains must survive untouched.
- const segments=await page.evaluate(async()=>{
+ // Exercise text-node matching and an 18-video roundup: tags, mention anchors and deceptive domains must survive untouched.
+ const summary=await page.evaluate(async bvids=>{
    const {videoSegments}=await import('/src/utils/niuren-bilibili.js');
-   return videoSegments('前文 https://www.bilibili.com/video/BV1B7411m7LV/。<a class="mention-link" href="/user/7">@牛崽</a> https://bilibili.com.evil.test/video/BV1B7411m7LV/');
- });
- assert.equal(segments.filter(s=>s.url).length,1);
- assert(segments.some(s=>s.html?.includes('mention-link')));
+   const content=bvids.map((id,index)=>`第 ${index+1} 条 https://www.bilibili.com/video/${id}/`).join('\n')
+     +'。<a class="mention-link" href="/user/7">@牛崽</a> https://bilibili.com.evil.test/video/'+bvids[0]+'/';
+   const segments=videoSegments(content);
+   return {urls:segments.filter(s=>s.url).map(s=>s.url),html:segments.filter(s=>s.html).map(s=>s.html).join('')};
+ },manyBvids);
+ assert.equal(summary.urls.length,18);
+ assert.equal(new Set(summary.urls).size,18);
+ assert(summary.html.includes('mention-link'));
+ assert(summary.html.includes('bilibili.com.evil.test'));
+ await page.goto(base+'/post?id=9',{waitUntil:'domcontentloaded'});
+ const summaryCards=page.locator('.bilibili-card');
+ await summaryCards.nth(17).waitFor();
+ assert.equal(await summaryCards.count(),18);
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({desktop:true,mobile:true,metadataFallback:true,editorCards:true,replaceDeleteUndo:true,copyPaste:true,draftRoundTrip:true,submitWithoutImage:true,pageErrors:errors}));
+ console.log(JSON.stringify({desktop:true,mobile:true,metadataFallback:true,editorCards:true,replaceDeleteUndo:true,copyPaste:true,draftRoundTrip:true,submitWithoutImage:true,summaryCards:true,pageErrors:errors}));
 } catch(error) {
  console.error(classifyFailure(error).message);
  console.error(JSON.stringify({pageErrors:errors,body:await page?.locator('body').innerText()}));

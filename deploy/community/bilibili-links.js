@@ -34,13 +34,13 @@ export function videoSegments(html) {
   while ((node = walker.nextNode())) nodes.push(node)
   const urls = []
   for (const text of nodes) {
-    if (text.parentElement.closest('a') || urls.length >= 3) continue
+    if (text.parentElement.closest('a')) continue
     const pattern = /https?:\/\/[^\s<>"'，。！？、（）【】]+/g
     const fragment = document.createDocumentFragment(); let cursor = 0
     for (const match of text.textContent.matchAll(pattern)) {
       const raw = match[0].replace(/[.,!?;:)\]]+$/, '')
       const url = videoInput(raw)
-      if (!url || urls.length >= 3) continue
+      if (!url) continue
       fragment.append(document.createTextNode(text.textContent.slice(cursor, match.index)))
       const marker = document.createElement('niuren-bilibili-card')
       marker.setAttribute('data-index', String(urls.length)); urls.push(url)
