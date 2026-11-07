@@ -204,23 +204,39 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
   async function clean(db,row,bot) {
     if(parse(row.current.safety_result)?.reason!=='clean' || !(await moderation.verifyDraft(db,row.body,String(bot.user_id),row.current.safety_hash,row.current.policy_hash)))fail(409,'当前版本未通过必需的图文安全检测，请重新保存并送审');
   }
-  async function review(actor,draftId,revision,decision,remark='') {
+  async function approvedEvidence(db,row,bot,review) {
+    if (review.manual_override) {
+      if (!review.remark?.trim() || !(await moderation.verifyDraft(db,row.body,String(bot.user_id),review.evidence_hash,review.policy_hash,{manual:true})))
+        fail(409,'人工批准后内容、媒体或策略已变化，请保存新版本并重新审批');
+    } else await clean(db,row,bot);
+  }
+  async function review(actor,draftId,revision,decision,remark='',manualOverride=false) {
     if(!['approved','rejected'].includes(decision)||typeof remark!=='string'||remark.length>500)fail(400,'审核参数无效');
+    if(typeof manualOverride!=='boolean'||(manualOverride&&decision!=='approved'))fail(400,'人工审批参数无效');
+    if(manualOverride&&!remark.trim())fail(400,'请填写人工审批原因');
     return transaction(pool,async db=>{await authorize(db,actor,'review');const row=await draft(db,draftId,revision);const bot=await account(db,row.bot_id);
       if(row.status===decision)return {id:row.id,revision_id:revision,status:decision};
-      if(row.status!=='awaiting_review')fail(409,'草稿不在待审核状态');
+      if(row.status!=='awaiting_review'&&!(manualOverride&&row.status==='draft'))fail(409,'草稿不在待审核状态');
       if(bot.retired_at)fail(409,'机器人已退役');
-      if(decision==='approved')await clean(db,row,bot);
-      await db.execute('INSERT INTO niuren_bot_reviews (draft_id,revision_id,decision,reviewed_by,remark) VALUES (?,?,?,?,?)',[row.id,revision,decision,actor.id,remark]);
+      let evidence=null;
+      if(decision==='approved') {
+        const body=await normalize(db,actor,bot,{},row.body,true);
+        if(digest(body)!==row.current.content_hash)fail(409,'草稿内容已变化，请重新保存');
+        if(manualOverride) {
+          evidence=await moderation.draftEvidence(db,row.body,String(bot.user_id));
+          await approvedEvidence(db,row,bot,{manual_override:1,remark,evidence_hash:evidence.hash,policy_hash:moderation.config.policyHash});
+        } else await clean(db,row,bot);
+      }
+      await db.execute('INSERT INTO niuren_bot_reviews (draft_id,revision_id,decision,reviewed_by,remark,manual_override,evidence_hash,policy_hash) VALUES (?,?,?,?,?,?,?,?)',[row.id,revision,decision,actor.id,remark,Number(manualOverride),evidence?.hash||null,evidence?moderation.config.policyHash:null]);
       await db.execute('UPDATE niuren_bot_drafts SET status=?,reviewed_by=?,last_error=NULL WHERE id=?',[decision,actor.id,row.id]);
       await db.execute('UPDATE niuren_bot_draft_revisions SET status=? WHERE revision_id=?',[decision,revision]);
-      await log(db,actor,'draft.'+decision,bot.id,row.id,revision,{remark});return {id:row.id,revision_id:revision,status:decision};});
+      await log(db,actor,manualOverride?'draft.manual_approved':'draft.'+decision,bot.id,row.id,revision,{remark,manual_override:manualOverride,safety_result:parse(row.current.safety_result),evidence_hash:evidence?.hash||null});return {id:row.id,revision_id:revision,status:decision};});
   }
   async function resume(actor,draftId,revision) {
     return transaction(pool,async db=>{await authorize(db,actor,'review');const row=await draft(db,draftId,revision);
       if(!['failed','paused'].includes(row.status))fail(409,'只有失败或暂停草稿可以恢复');
-      const [[review]]=await db.execute("SELECT id FROM niuren_bot_reviews WHERE revision_id=? AND decision='approved'",[revision]);
-      const bot=await account(db,row.bot_id);if(!review||bot.retired_at)fail(409,'请修改并重新审核');await clean(db,row,bot);
+      const [[review]]=await db.execute("SELECT * FROM niuren_bot_reviews WHERE revision_id=? AND decision='approved'",[revision]);
+      const bot=await account(db,row.bot_id);if(!review||bot.retired_at)fail(409,'请修改并重新审核');await approvedEvidence(db,row,bot,review);
       await db.execute("UPDATE niuren_bot_drafts SET status='approved',last_error=NULL WHERE id=?",[row.id]);await db.execute("UPDATE niuren_bot_draft_revisions SET status='approved' WHERE revision_id=?",[revision]);await log(db,actor,'draft.resume',bot.id,row.id,revision);return {status:'approved'};});
   }
   async function publish(actor,draftId,revision) {
@@ -232,10 +248,10 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
       if(existing)return {id:row.id,status:'published',post_id:existing.post_id};
       if(settings.pause_all||!bot.enabled||bot.retired_at)fail(423,'全局暂停或机器人停用，发布已暂停');
       if(row.status!=='approved')fail(409,'仅当前版本审核通过后才能发布');
-      const [[review]]=await db.execute("SELECT reviewed_by FROM niuren_bot_reviews WHERE revision_id=? AND decision='approved'",[revision]);
+      const [[review]]=await db.execute("SELECT * FROM niuren_bot_reviews WHERE revision_id=? AND decision='approved'",[revision]);
       if(!review||String(review.reviewed_by)!==String(row.reviewed_by))fail(409,'缺少当前版本的批准记录');
       const normalized=await normalize(db,actor,bot,{},row.body,true);if(digest(normalized)!==row.current.content_hash)fail(409,'草稿内容已变化');
-      await clean(db,row,bot);
+      await approvedEvidence(db,row,bot,review);
       const [[day]]=await db.execute("SELECT DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR),'%Y-%m-%d') AS day");
       const [[counts]]=await db.execute('SELECT COUNT(*) AS total,COALESCE(SUM(bot_id=?),0) AS per_bot FROM niuren_bot_publications WHERE quota_day=?',[bot.id,day.day]);
       if(counts.total>=settings.daily_publish_limit||counts.per_bot>=settings.max_posts_per_bot_per_day)fail(429,'今日发布配额已用完');
@@ -250,7 +266,7 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
       const [[final]]=await db.execute('SELECT pause_all FROM niuren_bot_settings WHERE id=1 FOR UPDATE');if(final.pause_all)fail(423,'全局发布已暂停');
       await db.execute("UPDATE niuren_bot_drafts SET status='published',last_error=NULL WHERE id=?",[row.id]);
       await db.execute("UPDATE niuren_bot_draft_revisions SET status='published' WHERE revision_id=?",[revision]);
-      await log(db,actor,'draft.publish',bot.id,row.id,revision,{post_id:result.data.id,reviewed_by:row.reviewed_by});
+      await log(db,actor,'draft.publish',bot.id,row.id,revision,{post_id:result.data.id,reviewed_by:row.reviewed_by,manual_override:!!review.manual_override});
       return {id:row.id,status:'published',post_id:result.data.id};
     })}catch(error){
       // The post transaction has rolled back. Record a resumable state without resurrecting edits/publications.
@@ -287,7 +303,7 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
         (SELECT DATE_FORMAT(x.last_requested_at,'%Y-%m-%dT%H:%i:%s.%fZ') FROM niuren_bot_external_requests x JOIN niuren_bot_workflows w ON w.workflow_id=x.workflow_id WHERE w.bot_id=b.id ORDER BY x.last_requested_at DESC LIMIT 1) AS last_external_at
         FROM niuren_bot_accounts b JOIN users u ON u.id=b.user_id
         ORDER BY b.id DESC LIMIT 30 OFFSET ${offset}`);return list(db,'niuren_bot_accounts',rows)}
-      if(kind==='options'){const [bots]=await db.execute('SELECT b.id,b.enabled,u.nickname FROM niuren_bot_accounts b JOIN users u ON u.id=b.user_id WHERE b.retired_at IS NULL ORDER BY b.id');const [categories]=await db.execute('SELECT id,name,is_enabled FROM categories WHERE is_enabled=1 ORDER BY id');return {bots,categories,manual_only:true}}
+      if(kind==='options'){const [bots]=await db.execute('SELECT b.id,b.enabled,u.nickname,u.avatar,u.user_id AS public_id FROM niuren_bot_accounts b JOIN users u ON u.id=b.user_id WHERE b.retired_at IS NULL ORDER BY b.id');const [categories]=await db.execute('SELECT id,name,is_enabled FROM categories WHERE is_enabled=1 ORDER BY id');return {bots,categories,manual_only:true}}
       if(kind==='workflows'){const [rows]=await db.execute(`SELECT id,workflow_id,bot_id,label,secret_prefix,enabled,revoked_at,
         DATE_FORMAT(last_used_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS last_used_at,
         DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS created_at
@@ -298,7 +314,7 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
         FROM niuren_bot_external_requests er JOIN niuren_bot_workflows w ON w.workflow_id=er.workflow_id
         WHERE w.bot_id=? ORDER BY er.last_requested_at DESC LIMIT 30`,[id(target)]);return {data:rows}}
       if(kind==='drafts'){const [rows]=await db.execute(`SELECT d.*,r.title,u.nickname FROM niuren_bot_drafts d JOIN niuren_bot_draft_revisions r ON r.revision_id=d.revision_id JOIN niuren_bot_accounts b ON b.id=d.bot_id JOIN users u ON u.id=b.user_id ORDER BY d.id DESC LIMIT 30 OFFSET ${offset}`);return list(db,'niuren_bot_drafts',rows)}
-      if(kind==='draft'){const row=await draft(db,target);const [[published]]=await db.execute('SELECT post_id FROM niuren_bot_publications WHERE draft_id=?',[row.id]);const [versions]=await db.execute('SELECT revision_id,title,content,category_id,body,status,created_by,created_at,superseded_at FROM niuren_bot_draft_revisions WHERE draft_id=? ORDER BY created_at DESC,revision_id DESC',[id(target)]);const [reviews]=await db.execute('SELECT revision_id,decision,reviewed_by,remark,created_at FROM niuren_bot_reviews WHERE draft_id=? ORDER BY id DESC',[target]);return {...row,post_id:published?.post_id,current:{...row.current,safety_result:parse(row.current.safety_result)},versions:versions.map(v=>({...v,body:parse(v.body)})),reviews}}
+      if(kind==='draft'){const row=await draft(db,target);const [[published]]=await db.execute('SELECT post_id FROM niuren_bot_publications WHERE draft_id=?',[row.id]);const [versions]=await db.execute('SELECT revision_id,title,content,category_id,body,status,created_by,created_at,superseded_at FROM niuren_bot_draft_revisions WHERE draft_id=? ORDER BY created_at DESC,revision_id DESC',[id(target)]);const [reviews]=await db.execute('SELECT revision_id,decision,reviewed_by,remark,manual_override,created_at FROM niuren_bot_reviews WHERE draft_id=? ORDER BY id DESC',[target]);return {...row,post_id:published?.post_id,current:{...row.current,safety_result:parse(row.current.safety_result)},versions:versions.map(v=>({...v,body:parse(v.body)})),reviews}}
       if(kind==='publications'){const [rows]=await db.execute(`SELECT bp.*,p.title,p.status AS post_status FROM niuren_bot_publications bp LEFT JOIN posts p ON p.id=bp.post_id WHERE bp.bot_id=? ORDER BY bp.id DESC LIMIT 30 OFFSET ${offset}`,[id(target)]);return list(db,'niuren_bot_publications',rows,' WHERE bot_id=?',[id(target)])}
       if(kind==='audit'){const [rows]=await db.execute(`SELECT * FROM niuren_admin_audit_log ORDER BY id DESC LIMIT 30 OFFSET ${offset}`);return list(db,'niuren_admin_audit_log',rows)}
       fail(404,'不存在的查询');

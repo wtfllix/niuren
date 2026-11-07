@@ -16,11 +16,8 @@
     </template>
   </CrudTable>
 
-  <div v-if="showPreview" class="audit-detailcard-readonly">
-    <DetailCard :item="previewItem" :click-position="previewClickPosition" :page-mode="false"
-      :disable-auto-fetch="true" :target-comment-id="previewCommentId" :highlight-words="previewHighlightWords"
-      @close="closePreview" />
-  </div>
+  <AdminPostPreview v-model:visible="showPreview" :item="previewItem" :target-comment-id="previewCommentId"
+    :highlight-words="previewHighlightWords" @update:visible="!$event && closePreview()" />
 
   <!-- 消息提示 -->
   <MessageToast v-if="showToast" :message="toastMessage" :type="toastType" @close="handleToastClose" />
@@ -35,7 +32,7 @@
 <script setup>
 import { ref } from 'vue'
 import CrudTable from './components/CrudTable.vue'
-import DetailCard from '@/components/DetailCard.vue'
+import AdminPostPreview from './components/AdminPostPreview.vue'
 import MessageToast from '@/components/MessageToast.vue'
 import AdminConfirmDialog from './components/AdminConfirmDialog.vue'
 import { apiConfig } from '@/config/api'
@@ -294,48 +291,4 @@ const closePreview = () => {
   cursor: default;
 }
 
-/* 审核预览：只读模式（不改DetailCard源码，直接在此处禁用交互） */
-.audit-detailcard-readonly :deep(.footer-actions) {
-  display: none;
-}
-
-.audit-detailcard-readonly :deep(.author-avatar),
-.audit-detailcard-readonly :deep(.author-name),
-.audit-detailcard-readonly :deep(.user-hover-card-trigger),
-.audit-detailcard-readonly :deep(.comment-avatar),
-.audit-detailcard-readonly :deep(.comment-username),
-.audit-detailcard-readonly :deep(.reply-username) {
-  pointer-events: none;
-}
-
-.audit-detailcard-readonly :deep(button),
-.audit-detailcard-readonly :deep(input),
-.audit-detailcard-readonly :deep(textarea),
-.audit-detailcard-readonly :deep(.follow-btn),
-.audit-detailcard-readonly :deep(.follow-button),
-.audit-detailcard-readonly :deep(.like-button),
-.audit-detailcard-readonly :deep(.collect-button),
-.audit-detailcard-readonly :deep(.comment-reply),
-.audit-detailcard-readonly :deep(.reply-reply),
-.audit-detailcard-readonly :deep(.comment-delete-btn),
-.audit-detailcard-readonly :deep(.toggle-replies-btn),
-.audit-detailcard-readonly :deep(.sort-menu),
-.audit-detailcard-readonly :deep(.sort-option),
-.audit-detailcard-readonly :deep(.comment-replay-icon),
-.audit-detailcard-readonly :deep(.reply-replay-icon) {
-  pointer-events: none;
-}
-
-.audit-detailcard-readonly :deep(.close-btn) {
-  pointer-events: auto;
-}
-
-.audit-detailcard-readonly :deep(.nav-btn),
-.audit-detailcard-readonly :deep(.mobile-nav-btn),
-.audit-detailcard-readonly :deep(.slider-image),
-.audit-detailcard-readonly :deep(.mobile-slider-image),
-.audit-detailcard-readonly :deep(.image-zoomable),
-.audit-detailcard-readonly :deep(video) {
-  pointer-events: auto;
-}
 </style>

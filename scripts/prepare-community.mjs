@@ -93,6 +93,7 @@ try {
   await cp(new URL(import.meta.url), path.join(source, 'niuren-integration/prepare-community.mjs'));
   for (const name of ['apply-publication.mjs', 'publication.cjs', 'publication-runtime.cjs', 'comment-review.cjs', 'publication-start.cjs', 'migrate.cjs', 'migrations']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
   for (const name of ['apply-bots.mjs','bots.cjs','bots-runtime.cjs','bot-authority.cjs','bot-ingress.cjs','bot-ingress-runtime.cjs','bots-ui']) await cp(path.join(adapter,name),path.join(integration,name),{recursive:true});
+  await cp(path.join(adapter,'apply-admin-preview.mjs'),path.join(integration,'apply-admin-preview.mjs'));
   await cp(path.join(adapter,'apply-admin-ui.mjs'),path.join(integration,'apply-admin-ui.mjs'));
   await cp(path.join(adapter,'admin-ui'),path.join(integration,'admin-ui'),{recursive:true});
   await cp(path.join(adapter, 'brand'), path.join(integration, 'brand'), { recursive: true });

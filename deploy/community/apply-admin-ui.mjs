@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Admin console redesign for the pinned XiaoShiLiu source.
 // These files are copied after brand/bots so the shared layout keeps bot navigation.
+import {applyAdminPreview} from './apply-admin-preview.mjs'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,6 +27,7 @@ const files = [
   'views/admin/components/AdminMoreMenu.vue',
   'views/admin/components/AdminDrawer.vue',
   'views/admin/components/PostPreviewDrawer.vue',
+  'views/admin/components/AdminPostPreview.vue',
   'views/admin/components/UserDetailDrawer.vue',
   'views/admin/composables/useAdminScrollLock.js',
   'views/admin/composables/useConfirm.js',
@@ -36,6 +38,7 @@ const files = [
 ]
 
 export async function applyAdminUi(source) {
+  await applyAdminPreview(source)
   const front = path.join(source, 'vue3-project/src')
   // Hidden upstream image viewers must not consume editor Escape/arrow keys.
   const viewerFile = path.join(front, 'components/ImageViewer.vue')

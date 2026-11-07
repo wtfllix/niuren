@@ -54,6 +54,7 @@
     "test:companion-store-ui": "node scripts/check-companion-store-ui.mjs",
     "test:companion-ui": "node scripts/check-companion-ui.mjs",
     "test:companion-theme-ui": "node scripts/check-companion-theme-ui.mjs",
+    "test:community-admin-preview-ui": "node scripts/check-community-admin-preview-ui.mjs",
     "test:community-bilibili-ui": "node scripts/check-community-bilibili-ui.mjs",
     "test:pubg-rangefinder-ui": "node scripts/check-pubg-rangefinder-ui.mjs",
     "test:swing-ui": "node scripts/check-swing-ui.mjs",

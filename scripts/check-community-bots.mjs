@@ -131,7 +131,19 @@ try{
   assert.equal((await request(`/api/admin/bot-drafts/${risky.id}/approve`,{method:'POST',body:{revision_id:risky.revision_id}})).http,409);textRisk='none';
   await ok(`/api/admin/bot-drafts/${risky.id}/reject`,{method:'POST',body:{revision_id:risky.revision_id,remark:'需要修改'}});
   const oldEnabled=moderation.config.enabled;moderation.config.enabled=false;const disabledSafety=await createDraft();await ok(`/api/admin/bot-drafts/${disabledSafety.id}/submit`,{method:'POST',body:{revision_id:disabledSafety.revision_id}});assert.equal((await request(`/api/admin/bot-drafts/${disabledSafety.id}/approve`,{method:'POST',body:{revision_id:disabledSafety.revision_id}})).http,409);moderation.config.enabled=oldEnabled;
-  checks.push('human approval cannot override risky or disabled machine safety checks');
+  checks.push('ordinary approval cannot override risky or disabled machine safety checks');
+  const manualDraft=await createDraft({images:[image]});
+  moderation.config.enabled=false;
+  for(const actor of [null,4,'local'])assert([401,403].includes((await request(`/api/admin/bot-drafts/${manualDraft.id}/approve`,{method:'POST',actor,body:{revision_id:manualDraft.revision_id,manual_override:true,remark:'人工检查'}})).http));
+  assert.equal((await request(`/api/admin/bot-drafts/${manualDraft.id}/approve`,{method:'POST',body:{revision_id:manualDraft.revision_id,manual_override:true,remark:' '}})).http,400);
+  await ok(`/api/admin/bot-drafts/${manualDraft.id}/approve`,{method:'POST',body:{revision_id:manualDraft.revision_id,manual_override:true,remark:'已人工检查全部图文，允许发布'}});
+  const manualDetail=await ok('/api/admin/bot-drafts/'+manualDraft.id);assert.equal(manualDetail.reviews[0].manual_override,1);assert.equal(manualDetail.current.safety_result,null);
+  const manualFile=media.store().localPath(image.slice('/api/files/'.length)),manualBytes=Buffer.from(png);manualBytes[20]=9;await fs.writeFile(manualFile,manualBytes);
+  assert.equal((await request(`/api/admin/bot-drafts/${manualDraft.id}/publish`,{method:'POST',body:{revision_id:manualDraft.revision_id}})).http,409);
+  await fs.writeFile(manualFile,png);await ok(`/api/admin/bot-drafts/${manualDraft.id}/resume`,{method:'POST',body:{revision_id:manualDraft.revision_id}});
+  const manualPost=await ok(`/api/admin/bot-drafts/${manualDraft.id}/publish`,{method:'POST',body:{revision_id:manualDraft.revision_id}});assert.equal((await ok('/api/posts/'+manualPost.post_id,{actor:null})).status,0);
+  moderation.config.enabled=oldEnabled;
+  checks.push('explicit main-site admin approval requires a reason, preserves machine evidence, verifies media bytes, and publishes with moderation disabled');
   const mediaDraft=await createDraft({images:[image]});await approveDraft(mediaDraft);
   const file=media.store().localPath(image.slice('/api/files/'.length)),changedBytes=Buffer.from(png);changedBytes[20]=9;await fs.writeFile(file,changedBytes);
   assert.equal((await request(`/api/admin/bot-drafts/${mediaDraft.id}/publish`,{method:'POST',body:{revision_id:mediaDraft.revision_id}})).http,409);await fs.writeFile(file,png);
@@ -188,7 +200,15 @@ try{
     await page.locator('.bot-form .dropdown-toggle').nth(0).click();await page.locator('.bot-form .dropdown-option').filter({hasText:'测试机器人已更新'}).click();await page.locator('.bot-form .dropdown-toggle').nth(1).click();await page.locator('.bot-form .dropdown-option').first().click();
     await page.getByRole('button',{name:'保存新版本',exact:true}).click();await page.getByRole('button',{name:'提交审核并检测图文',exact:true}).waitFor();await page.getByRole('button',{name:'提交审核并检测图文',exact:true}).click();await page.getByRole('button',{name:'批准当前版本',exact:true}).waitFor({state:'visible'});await page.getByRole('button',{name:'批准当前版本',exact:true}).click();await page.getByRole('button',{name:'发布当前版本',exact:true}).waitFor();
     setting=await ok('/api/admin/bot-settings');await ok('/api/admin/bot-settings',{method:'PUT',body:{...setting,pause_all:false,pause_auto_publish:true,default_review_required:true,daily_publish_limit:100,max_posts_per_bot_per_day:100}});
-    await page.getByRole('button',{name:'发布当前版本',exact:true}).click();await page.locator('.confirm-dialog').getByRole('button',{name:'发布',exact:true}).click();await page.getByRole('link',{name:'查看正式帖子',exact:true}).waitFor();
+    await page.getByRole('button',{name:'发布当前版本',exact:true}).click();await page.getByRole('dialog',{name:'发布当前版本',exact:true}).getByRole('button',{name:'发布',exact:true}).click();await page.getByRole('link',{name:'查看正式帖子',exact:true}).waitFor();
+    // Verify the actual drawer and confirmation flow for a machine-risk draft.
+    textRisk='medium';const uiManual=await createDraft({title:'浏览器人工审批草稿'});await ok(`/api/admin/bot-drafts/${uiManual.id}/submit`,{method:'POST',body:{revision_id:uiManual.revision_id}});textRisk='none';
+    await page.goto(uiOrigin+'/admin/bot-drafts');const manualRow=page.locator('tr').filter({hasText:'浏览器人工审批草稿'});await manualRow.getByRole('button',{name:'编辑',exact:true}).click();
+    const manualButton=page.getByRole('button',{name:'人工审批通过',exact:true});await manualButton.waitFor();assert(await manualButton.isDisabled());assert(await page.getByRole('button',{name:'批准当前版本',exact:true}).isDisabled());
+    await page.getByLabel('审核备注（人工审批必填）',{exact:true}).fill('已人工检查，允许发布');await manualButton.click();
+    await page.getByRole('dialog',{name:'人工审批通过',exact:true}).getByRole('button',{name:'取消',exact:true}).click();assert.equal((await ok('/api/admin/bot-drafts/'+uiManual.id)).status,'awaiting_review');
+    await manualButton.click();await page.getByRole('button',{name:'确认人工批准',exact:true}).click();await page.getByText('管理员人工批准',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'发布当前版本',exact:true}).click();await page.getByRole('dialog',{name:'发布当前版本',exact:true}).getByRole('button',{name:'发布',exact:true}).click();await page.getByRole('link',{name:'查看正式帖子',exact:true}).waitFor();
     await page.screenshot({path:path.join(artifacts,'draft-published-desktop.png'),fullPage:true});await page.setViewportSize({width:390,height:844});await page.goto(uiOrigin+'/admin/bots');await page.getByRole('button',{name:'保存全局设置'}).waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.screenshot({path:path.join(artifacts,'settings-mobile.png'),fullPage:true});await page.locator('.mobile-theme-toggle-btn').click();await page.screenshot({path:path.join(artifacts,'settings-mobile-theme.png'),fullPage:true});
     await page.goto(uiOrigin+'/user/'+botUser.user_id);await page.locator('.user-nickname .official-bot-badge').waitFor();await page.locator('.contentlist .official-bot-badge').first().waitFor();await page.screenshot({path:path.join(artifacts,'bot-profile-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);await context.close();

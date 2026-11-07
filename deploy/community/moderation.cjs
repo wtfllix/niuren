@@ -143,16 +143,17 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     });
   }
 
-  async function checkedImage(media) {
-    if (!media.sha256 || media.retired_at || media.unsupported || !['image/jpeg', 'image/png', 'image/webp'].includes(media.content_type)) throw new Error('unsupported_image');
+  async function checkedImage(media,{manual=false}={}) {
+    const supported = manual ? ['image/jpeg','image/png','image/webp','image/gif'] : ['image/jpeg','image/png','image/webp'];
+    if (!media.sha256 || media.retired_at || media.unsupported || !supported.includes(media.content_type)) throw new Error('unsupported_image');
     const file = path.resolve(env.COMMUNITY_MEDIA_DIR || '/app/uploads', media.key);
     const stat = await fs.lstat(file);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 10 * 1024 * 1024 || await fs.realpath(file) !== file) throw new Error('unsupported_image');
     const data = await fs.readFile(file);
     if (data.length !== Number(media.byte_size) || hash(data) !== media.sha256) throw new Error('media_changed');
     // The synchronous image API checks one frame only. Animated images stay manual.
-    if (media.content_type === 'image/webp' && data.includes(Buffer.from('ANIM'))) throw new Error('unsupported_image');
-    if (media.content_type === 'image/png' && data.includes(Buffer.from('acTL'))) throw new Error('unsupported_image');
+    if (!manual && media.content_type === 'image/webp' && data.includes(Buffer.from('ANIM'))) throw new Error('unsupported_image');
+    if (!manual && media.content_type === 'image/png' && data.includes(Buffer.from('acTL'))) throw new Error('unsupported_image');
   }
 
   async function inspect(snap, job, persist = true) {
@@ -234,6 +235,10 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
   }
   async function draftEvidence(db, body, userId) {
     const images = (body.images || []).map(url => ({ image_url:url, description:body.imageDescriptions?.[url] || null }));
+    // Manual review may cover inline images that the machine inspector cannot check.
+    for (const match of (body.content || '').matchAll(/<img\b[^>]*src="([^"]+)"[^>]*>/gi)) {
+      if (!images.some(image => image.image_url === match[1])) images.push({image_url:match[1],description:null});
+    }
     const media = [];
     for (const image of images) {
       const ref = imageKey(image.image_url,env);
@@ -249,12 +254,12 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     if (!config.enabled) return {hash:evidence.hash,policyHash:config.policyHash,result:{reason:'moderation_disabled',checks:[]}};
     return {hash:evidence.hash,policyHash:config.policyHash,result:await inspect(evidence.snap,{revision,result:null},false)};
   }
-  async function verifyDraft(db,body,userId,expectedHash,policyHash) {
-    if (!config.enabled || policyHash !== config.policyHash) return false;
+  async function verifyDraft(db,body,userId,expectedHash,policyHash,{manual=false}={}) {
+    if ((!manual && !config.enabled) || policyHash !== config.policyHash) return false;
     const evidence = await draftEvidence(db,body,userId);
     if (evidence.hash !== expectedHash) return false;
     for (const media of evidence.snap.media) {
-      try { await checkedImage(media); } catch { return false; }
+      try { await checkedImage(media,{manual}); } catch { return false; }
     }
     return true;
   }

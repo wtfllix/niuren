@@ -44,7 +44,15 @@ describe('community admin redesign injection', () => {
     expect(user).toContain("type: 'switch'");
     expect(user).toContain('inline: true');
     expect(post).toContain("group: '发布设置'");
-    expect(botDrafts).toContain('title="预览草稿"');
+    expect(botDrafts).toContain('<AdminPostPreview');
+    expect(botDrafts).toContain('sanitizeContent(form.value.content)');
+    expect(botDrafts).not.toContain('v-html="current.body.content"');
+    const preview = await readFile(path.join(base, 'views/admin/components/AdminPostPreview.vue'), 'utf8');
+    expect(preview).toContain('<DetailCard');
+    expect(preview).toContain(':read-only="true"');
+    expect(preview).toContain(':disable-auto-fetch="true"');
+    for (const relative of ['PostPreviewDrawer.vue']) expect(await readFile(path.join(base,'views/admin/components',relative),'utf8')).toContain('<AdminPostPreview');
+    expect(await readFile(path.join(base,'views/admin/CommentAudit.vue'),'utf8')).toContain('<AdminPostPreview');
     expect(botDrafts).toContain('form && !preview');
     expect(botDrafts).not.toContain('<section v-if="preview"');
     // The admin injection replaces the base bot templates: validate the final files.

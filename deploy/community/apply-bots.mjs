@@ -38,6 +38,7 @@ router.use(async (req,res,next) => {
     next();
   } catch { res.status(503).json({code:503,message:'暂时无法校验账号身份'}); }
 });`);
+  await edit(path.join(back,'routes/admin.js'),'u.nickname, u.avatar as user_avatar, COALESCE', 'u.nickname, u.avatar as user_avatar, u.user_id AS author_account, u.id AS author_auto_id, u.verified, EXISTS(SELECT 1 FROM niuren_bot_accounts nb WHERE nb.user_id=u.id) AS official_bot, COALESCE');
   // Identity fields are derived exclusively from the registry, including retired historical bots.
   for(const name of ['posts','users','search','comments','notifications']){
     const file=path.join(back,'routes',name+'.js');let text=await readFile(file,'utf8');
