@@ -280,6 +280,8 @@ Server logic/types: `lib/shanghai-prediction-server.ts`, `lib/shanghai-predictio
 
 Group-result email template: `docs/email-templates/shanghai-group-results.html` and `.txt`; recipient selection, production aggregate audit, and variable mapping are in `docs/SHANGHAI_GROUP_MAIL_PLAN.md`。`scripts/send-shanghai-group-mail.mjs` owns dry-run/send/status operations and the persistent campaign ledger (`deploy/postgres/032-mail-campaign-deliveries.sql`); `scripts/shanghai-group-mail-core.mjs` reuses scoring/bracket validation, fills variables, and calls Tencent SES. `scripts/build-shanghai-group-mail-runtime.mjs` prepares the stdin module for the existing production container.
 
+小牛书上线邮件：`docs/COMMUNITY_LAUNCH_MAIL_PLAN.md`、`docs/email-templates/community-launch.{html,txt}`；`scripts/send-community-launch-mail.mjs` 提供 dry-run/send/status，`community-launch-mail-core.mjs` 管理注册用户收件范围、模板/名单摘要和试发去重，`build-community-launch-mail-runtime.mjs` 构建私有 stdin runtime；与上海活动共享 `scripts/tencent-ses.mjs` 和 `mail_campaign_deliveries` 表，活动键独立。定向测试 `tests/community-launch-mail.test.mjs`。
+
 Admin page/API: `app/manage/shanghai-2026/page.tsx` -> `components/shanghai-prediction-manager.tsx` -> `app/api/manage/tournaments/shanghai-2026/route.ts`。
 
 Database: `deploy/postgres/014-champions-shanghai-predictions.sql`, `015-tournament-match-undecided-times.sql`, `016-tournament-match-scores.sql`, `017-champions-prediction-scoring.sql`, `018-champions-group-standings.sql`, `019-champions-coin-thresholds.sql`, `025-champions-shanghai-schedule.sql`, `027-champions-shanghai-groups.sql`, `028-champions-shanghai-playoffs.sql`, `030-champions-shanghai-playoff-deadline.sql`。

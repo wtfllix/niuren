@@ -17,6 +17,7 @@
 /.agents/
 /.codex/
 /.deploy-target
+/.tmp/
 /public/audio/*
 !/public/audio/.gitkeep
 *.pem

@@ -31,6 +31,10 @@
 | 时光机 UI | `npm run test:time-machine-ui`；无必需 CLI 参数 | 可选 `TIME_MACHINE_UI_URL` | `http://127.0.0.1:4178`，首页 | 先启动 Next 服务；需要当前时光机静态素材和 Chromium/WebGL 能力 |
 | Preflight 定向回归 | `npm test -- tests/testing-preflight.test.mjs` | 无必填环境变量 | 测试自建动态端口 HTTP 服务 | 无需开发服务/数据库/浏览器；执行环境需允许本地监听 |
 
+### 邮件群发定向验证
+
+`npm test -- tests/community-launch-mail.test.mjs tests/shanghai-group-mail.test.mjs` 使用隔离临时 PostgreSQL 和测试回执，验证收件人范围、去重、模板校验和发送状态，不连接生产、不发送真实邮件。无需 Web 服务或 Playwright；需要本地监听权限。操作说明见 `docs/COMMUNITY_LAUNCH_MAIL_PLAN.md`。
+
 ### 身份、数据与常见失败
 
 | 入口 | 数据库隔离 | 测试身份 | 创建/删除数据与资源 | 常见失败原因 |

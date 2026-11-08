@@ -7,8 +7,9 @@ const encode = (source) => "data:text/javascript;base64," + Buffer.from(source).
 const compile = async (path) => encode(ts.transpileModule(await readFile(path, "utf8"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText);
+const ses = encode(await readFile("scripts/tencent-ses.mjs", "utf8"));
 let core = await readFile("scripts/shanghai-group-mail-core.mjs", "utf8");
-core = core.replace("../lib/prediction-scoring.ts", await compile("lib/prediction-scoring.ts"))
+core = core.replace("./tencent-ses.mjs", ses).replace("../lib/prediction-scoring.ts", await compile("lib/prediction-scoring.ts"))
   .replace("../lib/shanghai-playoff-bracket.ts", await compile("lib/shanghai-playoff-bracket.ts"));
 let worker = await readFile("scripts/send-shanghai-group-mail.mjs", "utf8");
 worker = worker.replace("./shanghai-group-mail-core.mjs", encode(core));
