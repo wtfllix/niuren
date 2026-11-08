@@ -88,7 +88,7 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     const [[pending]] = await db.execute('SELECT id FROM audit WHERE type=3 AND target_id=? AND status=0 LIMIT 1', [postId]);
     if (!pending) await db.execute('INSERT INTO audit (type,target_id,status,source) VALUES (3,?,0,1)', [postId]);
     await db.execute('UPDATE audit SET status=1,audit_time=NOW(),admin_id=?,remark=? WHERE type=3 AND target_id=? AND status=0',
-      [adminId, adminId === null ? '阿里云图文机审通过，自动发布' : '管理员审核通过', postId]);
+      [adminId, actor?.kind === 'bot_service' ? '机器人直接发布（无需审核）' : adminId === null ? '阿里云图文机审通过，自动发布' : '管理员审核通过', postId]);
     const retainedMentionIds = [];
     if (mentions && notifications && mentions.hasMentions(snap.post.content || '')) {
       const ids = new Set(mentions.extractMentionedUsers(snap.post.content).map(u => u.userId));
@@ -108,7 +108,7 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
         (retainedMentionIds.length ? ' AND user_id NOT IN (' + retainedMentionIds.map(() => '?').join(',') + ')' : ''),
         [postId, snap.post.user_id, ...retainedMentionIds]);
     }
-    await recordEvent(db, postId, { kind: adminId === null ? 'moderation' : 'admin', id: adminId === null ? 'machine' : String(adminId) }, 'publish');
+    await recordEvent(db, postId, actor?.kind === 'bot_service' ? actor : { kind: adminId === null ? 'moderation' : 'admin', id: adminId === null ? 'machine' : String(adminId) }, 'publish');
     return true;
   }
 
@@ -119,7 +119,7 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     // When disabled on an older schema, ordinary manual approval still works.
     if (config.enabled) await db.execute("UPDATE niuren_moderation_jobs SET state='superseded',lease_token=NULL WHERE post_id=? AND state<>'superseded'", [postId]);
     await publish(db, snap, adminId, actor);
-    if (config.enabled) await db.execute('INSERT INTO niuren_moderation_jobs (post_id,revision,content_hash,policy_hash,state,result) VALUES (?,?,?,?,?,?)',
+    if (config.enabled && actor?.kind !== 'bot_service') await db.execute('INSERT INTO niuren_moderation_jobs (post_id,revision,content_hash,policy_hash,state,result) VALUES (?,?,?,?,?,?)',
       [postId, randomUUID(), snap.contentHash, config.policyHash, 'human_approved', JSON.stringify({ reason: 'human_approved' })]);
     return { code: 200, message: '审核通过成功' };
   }

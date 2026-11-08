@@ -14,7 +14,7 @@
         <p class="bot-muted">暂停不会删除已有草稿；n8n 提交和正式发布都会停止。</p>
       </section>
 
-      <div class="bot-toolbar"><button class="admin-btn admin-btn--primary" @click="edit()">创建机器人</button><span class="bot-muted">n8n 只能通过受限 API 创建草稿，仍需人工送审、批准和发布。</span></div>
+      <div class="bot-toolbar"><button class="admin-btn admin-btn--primary" @click="edit()">创建机器人</button><span class="bot-muted">n8n 推送成功后直接发布，无需机审或人工审核。</span></div>
       <CrudTable ref="table" title="机器人账号" entity-name="机器人" api-endpoint="/admin/bots" :columns="columns" :form-fields="[]" :show-create-button="false" :allow-batch-delete="false" :custom-actions="actions" @custom-action="edit($event.item)" />
 
       <AdminDrawer :visible="!!form" :title="form?.id ? '编辑机器人' : '创建机器人'" variant="modal" size="lg"
@@ -42,8 +42,8 @@
                   <label>更换头像<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="avatar" /><span class="bot-muted">支持 PNG、JPG、WebP、GIF</span></label>
                 </div>
                 <div v-if="form.id" class="bot-publish-setting bot-profile-full">
-                  <label class="bot-checkbox"><input v-model="form.enabled" type="checkbox" />允许审核通过后发布</label>
-                  <p class="bot-muted">发布仍需人工批准，并遵守全局暂停与每日配额。</p>
+                  <label class="bot-checkbox"><input v-model="form.enabled" type="checkbox" />允许直接发布</label>
+                  <p class="bot-muted">推送内容直接发布，并遵守全局暂停与每日配额。</p>
                 </div>
               </fieldset>
             </form>
@@ -149,7 +149,7 @@ async function confirmWorkflow(){
 }
 async function saveSettings(){
   busy.value=true;error.value='';message.value=''
-  try{settings.value=await botApi('put','bot-settings',{...settings.value,pause_all:!!settings.value.pause_all,pause_auto_publish:true,default_review_required:true});settings.value={...settings.value,pause_all:!!settings.value.pause_all};message.value='全局设置已保存'}
+  try{settings.value=await botApi('put','bot-settings',{...settings.value,pause_all:!!settings.value.pause_all,pause_auto_publish:false,default_review_required:false});settings.value={...settings.value,pause_all:!!settings.value.pause_all};message.value='全局设置已保存'}
   catch(e){error.value=e.message}finally{busy.value=false}
 }
 async function avatar(event){if(!event.target.files[0])return;busy.value=true;error.value='';try{form.value.avatar=await uploadBotImage(event.target.files[0])}catch(e){error.value=e.message}finally{busy.value=false;event.target.value=''}}

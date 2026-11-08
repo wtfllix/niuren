@@ -29,7 +29,7 @@ export async function runIngressChecks({pool,request,ok,source,socket,setTextRis
   }
   async function settings(values={}){
     const current=await ok('/api/admin/bot-settings');
-    return ok('/api/admin/bot-settings',{method:'PUT',body:{...current,pause_all:false,pause_auto_publish:true,default_review_required:true,daily_publish_limit:100,max_posts_per_bot_per_day:100,...values}});
+    return ok('/api/admin/bot-settings',{method:'PUT',body:{...current,pause_all:false,pause_auto_publish:false,default_review_required:false,daily_publish_limit:100,max_posts_per_bot_per_day:100,...values}});
   }
 
   await settings();
@@ -50,19 +50,19 @@ export async function runIngressChecks({pool,request,ok,source,socket,setTextRis
   const [[bound]]=await pool.execute('SELECT COUNT(*) AS total FROM niuren_bot_media WHERE bot_id=? AND media_key=?',[bot.id,media.data.media_id]);assert.equal(bound.total,1);
   setTextRisk('medium');
   const riskyForm=new FormData();riskyForm.append('bot_id',String(bot.id));riskyForm.append('file',new Blob([png],{type:'image/png'}),'risky.png');
-  assert.equal((await externalRequest('/api/internal/bot-media',main.api_key,null,{form:riskyForm})).http,400);
+  assert.equal((await externalRequest('/api/internal/bot-media',main.api_key,null,{form:riskyForm})).http,201);
   setTextRisk('none');
   checks.push('external image upload validates real bytes, reuses media storage and authorizes it for the mapped bot');
 
   const body={bot_id:bot.id,workflow_id:main.workflow_id,external_id:'daily-2026-10-29',title:'今日赛事日报',content:'n8n 生成的外部内容',category_id:1,media_ids:[media.data.media_id],source_urls:['https://example.test/source']};
   const first=await externalRequest('/api/internal/bot-content',main.api_key,body);assert.equal(first.http,201,JSON.stringify(first));assert.equal(first.data.status,'created');
-  const draft=await ok(`/api/admin/bot-drafts/${first.data.draft_id}`);assert.equal(draft.status,'draft');assert.equal(draft.body.images.length,1);
-  const [[directPosts]]=await pool.execute('SELECT COUNT(*) AS total FROM posts WHERE user_id=?',[bot.user_id]);assert.equal(directPosts.total,0);
+  const draft=await ok(`/api/admin/bot-drafts/${first.data.draft_id}`);assert.equal(draft.status,'published');assert.equal(first.data.publication_status,'published');assert(first.data.post_id);assert.equal(draft.body.images.length,1);
+  const [[directPosts]]=await pool.execute('SELECT COUNT(*) AS total FROM posts WHERE user_id=?',[bot.user_id]);assert.equal(directPosts.total,1);
   const [[externalRow]]=await pool.execute('SELECT draft_id,request_count,source_urls FROM niuren_bot_external_requests WHERE workflow_id=? AND external_id=?',[main.workflow_id,body.external_id]);
   assert.equal(String(externalRow.draft_id),first.data.draft_id);assert.equal(externalRow.request_count,1);assert(externalRow.source_urls);
-  checks.push('valid n8n content creates one linked draft with source metadata and authorized media');
+  checks.push('valid n8n content publishes immediately with linked history, post ID and authorized media');
 
-  const duplicate=await externalRequest('/api/internal/bot-content',main.api_key,body);assert.equal(duplicate.http,200);assert.equal(duplicate.data.status,'duplicate');assert.equal(duplicate.data.draft_id,first.data.draft_id);
+  const duplicate=await externalRequest('/api/internal/bot-content',main.api_key,body);assert.equal(duplicate.http,200);assert.equal(duplicate.data.status,'duplicate');assert.equal(duplicate.data.draft_id,first.data.draft_id);assert.equal(duplicate.data.post_id,first.data.post_id);assert.equal(duplicate.data.publication_status,'published');
   const conflict=await externalRequest('/api/internal/bot-content',main.api_key,{...body,title:'不同标题'});assert.equal(conflict.http,409);
   const replayNonce='replay-nonce-1234567890';
   const replayBody={...body,external_id:'replay-external'};
@@ -73,10 +73,10 @@ export async function runIngressChecks({pool,request,ok,source,socket,setTextRis
   const concurrentBody={...body,external_id:'concurrent-external'};
   const concurrent=await Promise.all(Array.from({length:8},()=>externalRequest('/api/internal/bot-content',main.api_key,concurrentBody)));
   assert(concurrent.every(result=>[200,201].includes(result.http)),JSON.stringify(concurrent));
-  assert.equal(new Set(concurrent.map(result=>result.data?.draft_id)).size,1);
+  assert.equal(new Set(concurrent.map(result=>result.data?.draft_id)).size,1);assert.equal(new Set(concurrent.map(result=>result.data?.post_id)).size,1);assert(concurrent.every(r=>r.data.post_id));
   const [[concurrentCount]]=await pool.execute('SELECT COUNT(*) AS total FROM niuren_bot_drafts d JOIN niuren_bot_external_requests er ON er.draft_id=d.id WHERE er.workflow_id=? AND er.external_id=?',[main.workflow_id,concurrentBody.external_id]);
   assert.equal(concurrentCount.total,1);
-  checks.push('eight concurrent identical external requests create exactly one draft');
+  checks.push('eight concurrent identical external requests create exactly one post');
 
   assert.equal((await externalRequest('/api/internal/bot-content',main.api_key,{...body,bot_id:other.id,external_id:'wrong-bot'})).http,403);
   assert.equal((await externalRequest('/api/internal/bot-content',otherWorkflow.api_key,{...body,bot_id:other.id,workflow_id:otherWorkflow.workflow_id,external_id:'other-content',media_ids:[]})).http,201);
@@ -94,10 +94,14 @@ export async function runIngressChecks({pool,request,ok,source,socket,setTextRis
   assert.equal((await request(`/api/internal/bot-drafts/${first.data.draft_id}/approve`,{method:'POST',actor:null,body:{},headers:{Authorization:`Bearer ${main.api_key}`,'X-Niuren-Timestamp':String(Math.floor(Date.now()/1000)),'X-Niuren-Nonce':randomUUID()}})).http,404);
   checks.push('the internal API exposes no approval or publication route');
 
-  await ok(`/api/admin/bot-drafts/${first.data.draft_id}/submit`,{method:'POST',body:{revision_id:draft.revision_id}});
-  await ok(`/api/admin/bot-drafts/${first.data.draft_id}/approve`,{method:'POST',body:{revision_id:draft.revision_id}});
-  const published=await ok(`/api/admin/bot-drafts/${first.data.draft_id}/publish`,{method:'POST',body:{revision_id:draft.revision_id}});assert(published.post_id);
-  checks.push('external draft completes existing moderation, human approval and unified publication');
+  assert.equal((await ok('/api/posts/'+first.data.post_id,{actor:null})).status,0);
+  const [[reviewCount]]=await pool.execute('SELECT COUNT(*) AS total FROM niuren_bot_reviews WHERE draft_id=?',[first.data.draft_id]);assert.equal(reviewCount.total,0);
+  // Quota failures roll back ingress idempotency, allowing the same payload to retry later.
+  await settings({daily_publish_limit:0});
+  const blockedBody={...body,external_id:'quota-retry'};assert.equal((await externalRequest('/api/internal/bot-content',main.api_key,blockedBody)).http,429);
+  const [[blocked]]=await pool.execute('SELECT COUNT(*) AS total FROM niuren_bot_external_requests WHERE workflow_id=? AND external_id=?',[main.workflow_id,blockedBody.external_id]);assert.equal(blocked.total,0);
+  await settings();assert.equal((await externalRequest('/api/internal/bot-content',main.api_key,blockedBody)).http,201);
+  checks.push('external publishing has no review record; quota failures roll back and the same payload can retry');
 
   const inFlight=await ingress.authenticate(main.api_key);
   const rotated=await ok(`/api/admin/bot-workflows/${main.id}/rotate`,{method:'POST',body:{}});assert(rotated.api_key);
@@ -130,7 +134,7 @@ async function verifyMigrations({require,socket,source,migrate}){
   const mysql=require('mysql2/promise');
   const full=path.join(source,'niuren-migrations');
   const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'niuren-community-ingress-migrations-'));
-  const stages={};
+  const stages={};const migrationCount=(await fs.readdir(full)).filter(n=>n.endsWith('.sql')).length;
   for(const count of [3,4]){
     const directory=path.join(scratch,'001-00'+count);
     await fs.mkdir(directory);
@@ -157,9 +161,9 @@ async function verifyMigrations({require,socket,source,migrate}){
     return {ledger:row.total,workflows:table.total};
   };
   try{
-    await database('ingress_clean',async target=>{await migrate(target,full);assert.deepEqual(await ledger(target),{ledger:5,workflows:1})});
-    await database('ingress_003',async target=>{await migrate(target,stages[3]);assert.deepEqual(await ledger(target),{ledger:3,workflows:0});await migrate(target,full);assert.deepEqual(await ledger(target),{ledger:5,workflows:1})});
-    await database('ingress_004',async target=>{await migrate(target,stages[4]);assert.deepEqual(await ledger(target),{ledger:4,workflows:0});await migrate(target,full);assert.deepEqual(await ledger(target),{ledger:5,workflows:1})});
+    await database('ingress_clean',async target=>{await migrate(target,full);assert.deepEqual(await ledger(target),{ledger:migrationCount,workflows:1})});
+    await database('ingress_003',async target=>{await migrate(target,stages[3]);assert.deepEqual(await ledger(target),{ledger:3,workflows:0});await migrate(target,full);assert.deepEqual(await ledger(target),{ledger:migrationCount,workflows:1})});
+    await database('ingress_004',async target=>{await migrate(target,stages[4]);assert.deepEqual(await ledger(target),{ledger:4,workflows:0});await migrate(target,full);assert.deepEqual(await ledger(target),{ledger:migrationCount,workflows:1})});
     await database('ingress_legacy',async target=>{
       await migrate(target,stages[3]);
       await target.execute("INSERT INTO niuren_schema_migrations (version,filename,checksum,state,applied_at) VALUES ('004','004-bot-jobs.sql',REPEAT('a',64),'applied',NOW())");

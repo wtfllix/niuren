@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Private-network-first HTTPS ingress for n8n. Draft creation only.
-const {randomUUID} = require('node:crypto');
+// Private-network-first HTTPS ingress for n8n. Direct publication.
 const express = require('express');
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
 const {pool} = require('./config/config');
 const {createIngress} = require('./niuren-bot-ingress.cjs');
 const bots = require('./niuren-bots-runtime.cjs').service;
-const moderation = require('./niuren-moderation-runtime.cjs');
 const media = require('./niuren-media.cjs').store();
 
 const ingress = createIngress({pool,bots});
@@ -45,7 +43,7 @@ async function authenticate(req,res,next){
     if(!workflow){log('bot.api.rejected',req,401,{reason:'INVALID_CREDENTIAL'});return res.status(401).json({code:401,message:'凭据无效或已撤销'});}
     req.botWorkflow=workflow;req.ingressNonce=nonce;
     next();
-  }catch(error){
+  }catch{
     log('bot.api.rejected',req,503,{reason:'AUTH_UNAVAILABLE'});res.status(503).json({code:503,message:'暂时无法验证凭据'});
   }
 }
@@ -56,7 +54,7 @@ router.post('/bot-content',authenticate,workflowLimiter,express.json({limit:proc
   try{
     const result=await ingress.createDraft(req.botWorkflow,req.body,{nonce:req.ingressNonce,...metadata(req)});
     log('bot.api.draft',req,result.status==='created'?201:200,{external_id:result.external_id,draft_id:result.draft_id,result:result.status});
-    res.status(result.status==='created'?201:200).json({code:result.status==='created'?201:200,message:result.status==='created'?'草稿已创建':'已返回原草稿',data:result});
+    res.status(result.status==='created'?201:200).json({code:result.status==='created'?201:200,message:result.status==='created'?'内容已发布':'已返回原发布结果',data:result});
   }catch(error){log('bot.api.rejected',req,error.code||500,{reason:error.code||'INTERNAL'});replyError(res,error);}
 });
 router.post('/bot-media',authenticate,workflowLimiter,upload.single('file'),async(req,res)=>{
@@ -70,13 +68,6 @@ router.post('/bot-media',authenticate,workflowLimiter,upload.single('file'),asyn
     const workflow=await ingress.mediaContext(req.botWorkflow,botId,req.ingressNonce);
     uploaded=await media.upload(req.file.buffer,req.file.originalname,req.file.mimetype,{kind:'admin',id:String(workflow.created_by)});
     if(!uploaded.success)return res.status(400).json({code:400,message:uploaded.message||'图片保存失败'});
-    const revision='external-media-'+randomUUID();
-    const safety=await moderation.checkDraft({title:'外部图片安全检测',content:'外部图片安全检测',category_id:1,images:[uploaded.url],imageDescriptions:{},tags:[]},String(workflow.user_id),revision);
-    if(safety.result.reason!=='clean'){
-      await media.retire(media.pathFromUrl(uploaded.url));
-      const code=['provider_unavailable','safety_unavailable'].includes(safety.result.reason)?503:400;
-      return res.status(code).json({code,message:code===503?'图片安全检测暂不可用':'图片未通过安全检测'});
-    }
     try{await ingress.bindMedia(req.botWorkflow,botId,uploaded.mediaKey,{workflow_id:req.botWorkflow.workflow_id,operation:'media_upload',source_ip:req.ip||null});}
     catch(error){await media.retire(media.pathFromUrl(uploaded.url));throw error;}
     log('bot.api.media',req,201,{media_id:uploaded.mediaKey});

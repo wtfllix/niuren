@@ -193,7 +193,8 @@ function createPublication({ pool, moderation, sanitizeContent, env = process.en
         await db.execute('INSERT INTO audit (type,target_id,status,source) VALUES (3,?,0,1)', [postId]);
         await event(db, postId, actor, 'submit');
       }
-      await moderation.enqueue(db, postId);
+      // Trusted bot publication is immediate; ordinary submissions retain moderation.
+      if (actor.kind !== 'bot_service' || desired !== 0) await moderation.enqueue(db, postId);
       if (['admin','bot_service'].includes(actor.kind) && desired === 0) {
         const adminId = actor.kind === 'bot_service' ? botAuthority.context(db,actor).adminId : actor.id;
         const approved = actor.kind === 'bot_service' ? await moderation.approveInTransaction(db,postId,adminId,actor) : await moderation.approveInTransaction(db,postId,adminId);

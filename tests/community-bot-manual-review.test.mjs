@@ -9,7 +9,7 @@ const {createBots,digest}=require('../deploy/community/bots.cjs');
 const {createModeration}=require('../deploy/community/moderation.cjs');
 const {createBotAuthority}=require('../deploy/community/bot-authority.cjs');
 
-// Exercise the service transaction and real evidence checks without a production database.
+// Direct publication retains transaction, identity, revision and media integrity checks.
 function setup({reason='risk_detected',enabled=true,status='awaiting_review'}={}) {
   const actor={kind:'admin',id:'9',token:'test-session'};
   const body={title:'标题',content:'正文',category_id:1,type:1,tags:[],images:[],imageDescriptions:{}};
@@ -17,20 +17,17 @@ function setup({reason='risk_detected',enabled=true,status='awaiting_review'}={}
   const current={body,content_hash:digest(body),safety_result:reason?{reason}:null};
   const bot={id:'2',user_id:'12',enabled:1,retired_at:null};
   const settings={pause_all:0,daily_publish_limit:20,max_posts_per_bot_per_day:5};
-  let review=null,post=null;
+  let post=null;
   const db={beginTransaction:vi.fn(),commit:vi.fn(),rollback:vi.fn(),release:vi.fn(),execute:vi.fn(async(sql,args=[])=>{
     if(sql.includes('FROM admin_sessions'))return [[{id:'9',main_id:'owner'}]];
     if(sql.startsWith('SELECT * FROM niuren_bot_drafts'))return [[{...row}]];
     if(sql.startsWith('SELECT * FROM niuren_bot_draft_revisions'))return [[{...current}]];
     if(sql.includes('FROM niuren_bot_accounts'))return [[bot]];
     if(sql.includes('FROM niuren_bot_settings'))return [[settings]];
-    if(sql.includes('FROM niuren_bot_reviews'))return [[review].filter(Boolean)];
+    if(sql.includes('niuren_bot_reviews'))throw new Error('Direct publication must not use reviews');
     if(sql.includes('SELECT post_id FROM niuren_bot_publications'))return [[post].filter(Boolean)];
     if(sql.startsWith('SELECT DATE_FORMAT'))return [[{day:'2026-11-07'}]];
     if(sql.startsWith('SELECT COUNT(*)'))return [[{total:0,per_bot:0}]];
-    if(sql.startsWith('INSERT INTO niuren_bot_reviews')) {
-      review={reviewed_by:args[3],remark:args[4],manual_override:args[5],evidence_hash:args[6],policy_hash:args[7]};return [{}];
-    }
     if(sql.startsWith('INSERT INTO niuren_bot_publications')){post={post_id:args[3]};return [{}]}
     if(sql.startsWith('UPDATE niuren_bot_drafts SET status=?')) {row.status=args[0];if(args.length===3)row.reviewed_by=args[1];return [{}]}
     if(sql.startsWith('UPDATE niuren_bot_drafts SET status=')) {row.status=sql.match(/status='(\w+)'/)[1];return [{}]}
@@ -41,43 +38,42 @@ function setup({reason='risk_detected',enabled=true,status='awaiting_review'}={}
   const moderation=createModeration({pool,client:{text:vi.fn(),image:vi.fn()},env:{COMMUNITY_MODERATION_ENABLED:String(enabled),COMMUNITY_MODERATION_ACCESS_KEY_ID:'test-only',COMMUNITY_MODERATION_ACCESS_KEY_SECRET:'test-only'}});
   const publication={prepareInTransaction:vi.fn(async()=>({...body,category:body.category_id,imageRows:[]})),createInTransaction:vi.fn(async()=>({data:{id:77}}))};
   const service=createBots({pool,moderation,publication,authority:createBotAuthority(),env:{COMMUNITY_ADMIN_MAIN_IDS:'owner'}});
-  return {service,actor,row,current,bot,settings,db,publication,moderation,get review(){return review}};
+  return {service,actor,row,current,bot,settings,db,publication,moderation,get post(){return post}};
 }
-const approve=x=>x.service.review(x.actor,'1','revision-1','approved','已人工检查全部图文',true);
 const publish=x=>x.service.publish(x.actor,'1','revision-1');
 
-describe('explicit administrator manual bot approval',()=>{
-  it.each([{reason:'risk_detected'},{reason:'provider_unavailable'},{reason:'moderation_disabled',enabled:false},{reason:null,status:'draft',enabled:false}])('publishes an explicitly reviewed revision: %j',async options=>{
-    const x=setup(options);await approve(x);
-    expect(x.review.manual_override).toBe(1);expect(x.current.safety_result?.reason??null).toBe(options.reason);
+describe('direct bot publication without review',()=>{
+  it.each(['draft','awaiting_review','approved','rejected','paused','failed'])('publishes a historical %s revision without approval',async status=>{
+    const x=setup({status,reason:'risk_detected',enabled:false});
+    const check=vi.spyOn(x.moderation,'checkDraft');
     expect(await publish(x)).toMatchObject({status:'published',post_id:77});
-    expect(x.db.execute.mock.calls.some(([sql,args])=>sql.includes('niuren_admin_audit_log')&&args[1]==='draft.manual_approved')).toBe(true);
-  });
-  it('keeps ordinary approval blocked by a failed machine result',async()=>{
-    const x=setup();await expect(x.service.review(x.actor,'1','revision-1','approved')).rejects.toMatchObject({code:409});expect(x.review).toBeNull();
-  });
-  it.each(['','   '])('requires a nonempty manual approval reason: %j',async remark=>{
-    const x=setup();await expect(x.service.review(x.actor,'1','revision-1','approved',remark,true)).rejects.toMatchObject({code:400});expect(x.review).toBeNull();
+    expect(check).not.toHaveBeenCalled();
+    expect(x.db.execute.mock.calls.some(([sql,args])=>sql.includes('niuren_admin_audit_log')&&args[1]==='draft.publish'&&JSON.parse(args[5]).mode==='direct')).toBe(true);
   });
   it('rejects untrusted identities and stale revisions',async()=>{
-    const x=setup();await expect(x.service.review({kind:'user',id:'9'},'1','revision-1','approved','原因',true)).rejects.toMatchObject({code:403});
-    await expect(x.service.review(x.actor,'1','old-revision','approved','原因',true)).rejects.toMatchObject({code:409});expect(x.review).toBeNull();
+    const x=setup();await expect(x.service.publish({kind:'user',id:'9'},'1','revision-1')).rejects.toMatchObject({code:403});
+    await expect(x.service.publish(x.actor,'1','old-revision')).rejects.toMatchObject({code:409});
+    expect(x.publication.createInTransaction).not.toHaveBeenCalled();
   });
-  it('does not reuse manual approval for an edited version',async()=>{
-    const x=setup();await approve(x);x.row.revision_id='revision-2';x.row.status='draft';x.row.reviewed_by=null;
-    await expect(x.service.publish(x.actor,'1','revision-2')).rejects.toMatchObject({code:409});expect(x.publication.createInTransaction).not.toHaveBeenCalled();
+  it('rejects a changed snapshot while allowing changes to moderation policy',async()=>{
+    const x=setup();x.current.body.content='修改后的正文';
+    await expect(publish(x)).rejects.toMatchObject({code:409});
+    expect(x.publication.createInTransaction).not.toHaveBeenCalled();
+    const y=setup();y.moderation.config.policyHash='changed';await publish(y);
   });
-  it('invalidates manual evidence after content or policy changes',async()=>{
-    for(const change of [x=>{x.current.body.content='修改后的正文'},x=>{x.moderation.config.policyHash='changed'}]) {
-      const x=setup();await approve(x);change(x);await expect(publish(x)).rejects.toMatchObject({code:409});expect(x.publication.createInTransaction).not.toHaveBeenCalled();
-    }
-  });
-  it.each(['pause','disabled','quota'])('retains the %s publication gate',async gate=>{
-    const x=setup();await approve(x);if(gate==='pause')x.settings.pause_all=1;if(gate==='disabled')x.bot.enabled=0;if(gate==='quota')x.settings.daily_publish_limit=0;
+  it.each(['pause','disabled','quota','retired'])('retains the %s publication gate',async gate=>{
+    const x=setup();if(gate==='pause')x.settings.pause_all=1;if(gate==='disabled')x.bot.enabled=0;if(gate==='quota')x.settings.daily_publish_limit=0;if(gate==='retired')x.bot.retired_at='2026-11-08';
     await expect(publish(x)).rejects.toMatchObject({code:gate==='quota'?429:423});expect(x.publication.createInTransaction).not.toHaveBeenCalled();
+    expect(x.db.rollback).toHaveBeenCalledOnce();
   });
-  it('can resume manual approval after a publication pause',async()=>{
-    const x=setup({enabled:false});await approve(x);x.row.status='paused';await x.service.resume(x.actor,'1','revision-1');expect(x.row.status).toBe('approved');await publish(x);
+  it('returns the same post on retry without a second publication',async()=>{
+    const x=setup();await publish(x);x.settings.pause_all=1;
+    expect(await publish(x)).toMatchObject({post_id:77});expect(x.publication.createInTransaction).toHaveBeenCalledOnce();
+  });
+  it('rolls back a failed publication and revokes its capability',async()=>{
+    const x=setup();let capability;x.publication.createInTransaction.mockImplementation(async(_db,actor)=>{capability=actor;throw new Error('database error')});
+    await expect(publish(x)).rejects.toThrow('database error');expect(x.db.rollback).toHaveBeenCalledOnce();expect(x.db.commit).not.toHaveBeenCalled();
+    expect(capability.kind).toBe('bot_service');
   });
 });
 

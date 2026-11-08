@@ -161,10 +161,12 @@ try {
   const migrationDir=await fs.mkdtemp(path.join(os.tmpdir(),'niuren-community-v1a-migrations-'));
   try {
     await fs.cp(path.join(source,'niuren-migrations'),migrationDir,{recursive:true});
-    await fs.writeFile(path.join(migrationDir,'006-failure.sql'),'CREATE TABLE ddl_partial (id INT); THIS IS NOT SQL;');
-    await fs.writeFile(path.join(migrationDir,'007-never.sql'),'CREATE TABLE must_not_exist (id INT);');
+    const next=1+Math.max(...(await fs.readdir(migrationDir)).filter(n=>n.endsWith('.sql')).map(n=>Number(n.slice(0,3))));
+    const failureVersion=String(next).padStart(3,'0');
+    await fs.writeFile(path.join(migrationDir,failureVersion+'-failure.sql'),'CREATE TABLE ddl_partial (id INT); THIS IS NOT SQL;');
+    await fs.writeFile(path.join(migrationDir,String(next+1).padStart(3,'0')+'-never.sql'),'CREATE TABLE must_not_exist (id INT);');
     await assert.rejects(migrate(pool,migrationDir));
-    const [[dirty]]=await pool.execute("SELECT state FROM niuren_schema_migrations WHERE version='006'");assert.equal(dirty.state,'dirty');
+    const [[dirty]]=await pool.execute("SELECT state FROM niuren_schema_migrations WHERE version=?",[failureVersion]);assert.equal(dirty.state,'dirty');
     const [[absent]]=await pool.execute("SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema=? AND table_name='must_not_exist'",[database]);assert.equal(absent.total,0);
     await assert.rejects(migrate(pool,migrationDir),/dirty/);
   } finally {await fs.rm(migrationDir,{recursive:true,force:true})}

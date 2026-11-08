@@ -127,7 +127,7 @@ try {
     'Set COMMUNITY_MEDIA_DIR=/app/uploads and COMMUNITY_MEDIA_WRITE_STORAGE=local. Mount persistent /app/uploads.',
     'Stable file URLs, inventory, verified OSS migration and backups are documented in niuren-integration/COMMUNITY_MEDIA.md.',
     'Optional machine review is disabled by default; configure COMMUNITY_MODERATION_* only after reading niuren-integration/COMMUNITY_MODERATION.md.',
-    'Optional bot drafts use the restricted /api/internal/bot-content API. Read niuren-integration/COMMUNITY_V1C.md for n8n credentials, media upload and idempotency.',
+    'Bot content uses direct publication through the restricted /api/internal/bot-content API. Read niuren-integration/COMMUNITY_V1C.md for n8n credentials, media upload and idempotency.',
     'The versioned civility notice and first-entry acknowledgement are documented in niuren-integration/COMMUNITY_CIVILITY.md.',
     'Frontend proxies the backend at backend:3001. The main website implements /api/community/authorize and /api/community/session; see adapter code for the protocol.',
     'Use HTTPS and keep callback access logs disabled. Create an administrator explicitly; no default account is installed.',

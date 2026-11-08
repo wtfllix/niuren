@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Restricted n8n ingress. It can create drafts, never review or publish.
+// Scoped n8n ingress: create and publish atomically, without content review.
 const {createHash} = require('node:crypto');
 const {canonicalJSON} = require('./publication.cjs');
 
@@ -121,7 +121,9 @@ function createIngress({pool,bots,env=process.env}){
         await db.execute(`UPDATE niuren_bot_external_requests SET request_count=request_count+1,source_ip=?,user_agent=?,
           last_requested_at=UTC_TIMESTAMP(3) WHERE workflow_id=? AND external_id=?`,
           [sourceIp||null,String(userAgent||'').slice(0,255),current.workflow_id,input.external_id]);
-        return {draft_id:String(request.draft_id),status:'duplicate',workflow_id:current.workflow_id,external_id:input.external_id};
+        const [[published]]=await db.execute('SELECT post_id FROM niuren_bot_publications WHERE draft_id=?',[request.draft_id]);
+        // Historical unposted requests are returned without publishing an old backlog.
+        return {draft_id:String(request.draft_id),post_id:published?.post_id||null,status:'duplicate',publication_status:published?'published':'draft',workflow_id:current.workflow_id,external_id:input.external_id};
       }
       const mediaUrls=input.media_ids.map(key=>new URL('/api/files/'+key,env.COMMUNITY_URL).href);
       const metadata={workflow_id:current.workflow_id,external_id:input.external_id,source_ip:sourceIp||null,source_urls:input.source_urls};
@@ -131,7 +133,7 @@ function createIngress({pool,bots,env=process.env}){
       },metadata);
       await db.execute(`UPDATE niuren_bot_external_requests SET draft_id=?,request_hash=?,source_urls=?,last_requested_at=UTC_TIMESTAMP(3)
         WHERE workflow_id=? AND external_id=?`,[draft.id,hash,JSON.stringify(input.source_urls),current.workflow_id,input.external_id]);
-      return {draft_id:String(draft.id),revision_id:draft.revision_id,status:'created',workflow_id:current.workflow_id,external_id:input.external_id};
+      return {draft_id:String(draft.id),revision_id:draft.revision_id,post_id:draft.post_id,publication_status:'published',status:'created',workflow_id:current.workflow_id,external_id:input.external_id};
     });
   }
 

@@ -69,7 +69,7 @@ const botMenuItems = [
 ]
 // 当前页面标题`);
   await edit(layout,'menuItems.find(item => item.path === route.path)','[...menuItems,...botMenuItems].find(item => item.path === route.path)');
-  await edit(layout,"    '/admin/monitor':", "    '/admin/bots':'管理官方机器人账号、自动生成与发布记录',\n    '/admin/bot-drafts':'编辑、审核与发布机器人图文',\n    '/admin/monitor':");
+  await edit(layout,"    '/admin/monitor':", "    '/admin/bots':'管理官方机器人账号、自动生成与发布记录',\n    '/admin/bot-drafts':'编辑与直接发布机器人图文',\n    '/admin/monitor':");
   await edit(layout,"const noFilterRoutes = ['/admin/monitor']", "const noFilterRoutes = ['/admin/monitor','/admin/bots','/admin/bot-drafts']");
   await edit(layout,"import { useScrollLock }", "import './bots/bot-admin.css'\nimport { useScrollLock }");
   const table=path.join(front,'views/admin/components/CrudTable.vue');

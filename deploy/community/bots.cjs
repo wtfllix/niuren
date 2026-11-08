@@ -56,7 +56,7 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400,'草稿内容无效');
     const body = {...(previous || {}),...input};
     body.category_id ??= bot.default_category_id;
-    if (Number(body.type || 1) !== 1 || body.video || body.video_url) fail(400,'V1-B 仅支持图文草稿，视频尚无可用安全检测');
+    if (Number(body.type || 1) !== 1 || body.video || body.video_url) fail(400,'机器人仅支持图文内容');
     if (typeof body.content !== 'string' && body.content !== undefined) fail(400,'正文无效');
     await bindMedia(db,actor,bot.id,body);
     const cap = authority.issue(db,{botId:String(bot.id),userId:String(bot.user_id),adminId:String(actor.id),phase:'draft',
@@ -160,13 +160,21 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
       return {id:draftId,revision_id:revision,status:'draft',bot_id:bot.id};
   }
   async function saveDraft(actor,input,draftId=null,connection=null) {
-    return connection?saveDraftCore(connection,actor,input,draftId):transaction(pool,db=>saveDraftCore(db,actor,input,draftId));
+    const run=async db=>{
+      // Match ingress/publish lock order before touching accounts or revisions.
+      await db.execute('SELECT id FROM niuren_bot_settings WHERE id=1 FOR UPDATE');
+      const saved=await saveDraftCore(db,actor,input,draftId);
+      const published=await publishInTransaction(db,actor,saved.id,saved.revision_id);
+      return {...saved,...published};
+    };
+    return connection?run(connection):transaction(pool,run);
   }
   async function createExternalDraftInTransaction(db,botId,body,metadata){
     const bot=await account(db,botId);
     if(!bot.enabled||bot.retired_at)fail(409,'机器人未启用或已退役');
     const actor={kind:'admin',id:String(bot.created_by)};
-    return saveDraftCore(db,actor,{bot_id:bot.id,body},null,{authorized:true,external:true,metadata});
+    const saved=await saveDraftCore(db,actor,{bot_id:bot.id,body},null,{authorized:true,external:true,metadata});
+    return {...saved,...await publishInTransaction(db,actor,saved.id,saved.revision_id,{external:true})};
   }
   async function bindExternalMediaInTransaction(db,botId,mediaKey,metadata){
     const bot=await account(db,botId);
@@ -175,121 +183,50 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
     await bindMedia(db,actor,bot.id,{images:[new URL('/api/files/'+mediaKey,env.COMMUNITY_URL).href]});
     await log(db,actor,'draft.external_media',bot.id,null,null,metadata);
   }
-  async function startSubmitInTransaction(db,actor,draftId,revision) {
-    await authorize(db,actor,'drafts');const row=await draft(db,draftId,revision);
-      if(!['draft','awaiting_review'].includes(row.status))fail(409,'请先保存新的草稿版本');
-      const bot=await account(db,row.bot_id);if(bot.retired_at)fail(409,'机器人已退役');
-      const body=await normalize(db,actor,bot,{},row.body,true);
-      if(digest(body)!==row.current.content_hash)fail(409,'内容校验不一致，请重新保存');
-      await db.execute("UPDATE niuren_bot_drafts SET status='awaiting_review',last_error=NULL WHERE id=?",[row.id]);
-      await db.execute("UPDATE niuren_bot_draft_revisions SET status='awaiting_review' WHERE revision_id=?",[revision]);
-      await log(db,actor,'draft.submit',bot.id,row.id,revision);
-      return {body,userId:String(bot.user_id),botId:bot.id};
-  }
-  async function finishSubmitInTransaction(db,actor,draftId,revision,safety) {
-    const [[owner]] = await db.execute('SELECT bot_id FROM niuren_bot_drafts WHERE id=?',[draftId]);
-    const work={botId:owner?.bot_id};
-    await authorize(db,actor,'drafts');const row=await draft(db,draftId,revision);
-      if(row.status!=='awaiting_review')fail(409,'草稿已由其他管理员处理');
-      await db.execute('UPDATE niuren_bot_draft_revisions SET safety_result=?,safety_hash=?,policy_hash=?,safety_checked_at=UTC_TIMESTAMP() WHERE revision_id=?',[JSON.stringify(safety.result),safety.hash,safety.policyHash,revision]);
-      await log(db,actor,'draft.safety',work.botId,row.id,revision,{reason:safety.result.reason});
-      return {id:row.id,revision_id:revision,status:row.status,safety:safety.result};
-  }
-  async function submit(actor,draftId,revision) {
-    const work=await transaction(pool,db=>startSubmitInTransaction(db,actor,draftId,revision));
-    let safety;
-    try{safety=await moderation.checkDraft(work.body,work.userId,revision)}catch{safety={result:{reason:'safety_unavailable',checks:[]},hash:null,policyHash:moderation.config.policyHash}}
-    return transaction(pool,db=>finishSubmitInTransaction(db,actor,draftId,revision,safety));
-  }
-  async function clean(db,row,bot) {
-    if(parse(row.current.safety_result)?.reason!=='clean' || !(await moderation.verifyDraft(db,row.body,String(bot.user_id),row.current.safety_hash,row.current.policy_hash)))fail(409,'当前版本未通过必需的图文安全检测，请重新保存并送审');
-  }
-  async function approvedEvidence(db,row,bot,review) {
-    if (review.manual_override) {
-      if (!review.remark?.trim() || !(await moderation.verifyDraft(db,row.body,String(bot.user_id),review.evidence_hash,review.policy_hash,{manual:true})))
-        fail(409,'人工批准后内容、媒体或策略已变化，请保存新版本并重新审批');
-    } else await clean(db,row,bot);
-  }
-  async function review(actor,draftId,revision,decision,remark='',manualOverride=false) {
-    if(!['approved','rejected'].includes(decision)||typeof remark!=='string'||remark.length>500)fail(400,'审核参数无效');
-    if(typeof manualOverride!=='boolean'||(manualOverride&&decision!=='approved'))fail(400,'人工审批参数无效');
-    if(manualOverride&&!remark.trim())fail(400,'请填写人工审批原因');
-    return transaction(pool,async db=>{await authorize(db,actor,'review');const row=await draft(db,draftId,revision);const bot=await account(db,row.bot_id);
-      if(row.status===decision)return {id:row.id,revision_id:revision,status:decision};
-      if(row.status!=='awaiting_review'&&!(manualOverride&&row.status==='draft'))fail(409,'草稿不在待审核状态');
-      if(bot.retired_at)fail(409,'机器人已退役');
-      let evidence=null;
-      if(decision==='approved') {
-        const body=await normalize(db,actor,bot,{},row.body,true);
-        if(digest(body)!==row.current.content_hash)fail(409,'草稿内容已变化，请重新保存');
-        if(manualOverride) {
-          evidence=await moderation.draftEvidence(db,row.body,String(bot.user_id));
-          await approvedEvidence(db,row,bot,{manual_override:1,remark,evidence_hash:evidence.hash,policy_hash:moderation.config.policyHash});
-        } else await clean(db,row,bot);
-      }
-      await db.execute('INSERT INTO niuren_bot_reviews (draft_id,revision_id,decision,reviewed_by,remark,manual_override,evidence_hash,policy_hash) VALUES (?,?,?,?,?,?,?,?)',[row.id,revision,decision,actor.id,remark,Number(manualOverride),evidence?.hash||null,evidence?moderation.config.policyHash:null]);
-      await db.execute('UPDATE niuren_bot_drafts SET status=?,reviewed_by=?,last_error=NULL WHERE id=?',[decision,actor.id,row.id]);
-      await db.execute('UPDATE niuren_bot_draft_revisions SET status=? WHERE revision_id=?',[decision,revision]);
-      await log(db,actor,manualOverride?'draft.manual_approved':'draft.'+decision,bot.id,row.id,revision,{remark,manual_override:manualOverride,safety_result:parse(row.current.safety_result),evidence_hash:evidence?.hash||null});return {id:row.id,revision_id:revision,status:decision};});
-  }
-  async function resume(actor,draftId,revision) {
-    return transaction(pool,async db=>{await authorize(db,actor,'review');const row=await draft(db,draftId,revision);
-      if(!['failed','paused'].includes(row.status))fail(409,'只有失败或暂停草稿可以恢复');
-      const [[review]]=await db.execute("SELECT * FROM niuren_bot_reviews WHERE revision_id=? AND decision='approved'",[revision]);
-      const bot=await account(db,row.bot_id);if(!review||bot.retired_at)fail(409,'请修改并重新审核');await approvedEvidence(db,row,bot,review);
-      await db.execute("UPDATE niuren_bot_drafts SET status='approved',last_error=NULL WHERE id=?",[row.id]);await db.execute("UPDATE niuren_bot_draft_revisions SET status='approved' WHERE revision_id=?",[revision]);await log(db,actor,'draft.resume',bot.id,row.id,revision);return {status:'approved'};});
+  async function publishInTransaction(db,actor,draftId,revision,{external=false}={}) {
+    // Ingress already locks settings before checking its Workflow capability.
+    const [[settings]]=await db.execute('SELECT * FROM niuren_bot_settings WHERE id=1 FOR UPDATE');
+    if(!external)await authorize(db,actor,'publish');
+    const row=await draft(db,draftId,revision);const bot=await account(db,row.bot_id);
+    const [[existing]]=await db.execute('SELECT post_id FROM niuren_bot_publications WHERE draft_id=?',[row.id]);
+    if(existing)return {id:row.id,revision_id:revision,status:'published',post_id:existing.post_id};
+    if(settings.pause_all||!bot.enabled||bot.retired_at)fail(423,'全局暂停或机器人停用，发布已暂停');
+    if(!['draft','awaiting_review','approved','rejected','paused','failed'].includes(row.status))fail(409,'该草稿不可发布');
+    const normalized=await normalize(db,actor,bot,{},row.body,true);
+    if(digest(normalized)!==row.current.content_hash)fail(409,'草稿内容已变化，请重新保存');
+    // Local file integrity only: no provider request, safety verdict or reviewer required.
+    const evidence=await moderation.draftEvidence(db,row.body,String(bot.user_id));
+    if(!(await moderation.verifyDraft(db,row.body,String(bot.user_id),evidence.hash,moderation.config.policyHash,{manual:true})))
+      fail(409,'图片文件已变化或不可用，请重新上传');
+    const [[day]]=await db.execute("SELECT DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR),'%Y-%m-%d') AS day");
+    const [[counts]]=await db.execute('SELECT COUNT(*) AS total,COALESCE(SUM(bot_id=?),0) AS per_bot FROM niuren_bot_publications WHERE quota_day=?',[bot.id,day.day]);
+    if(counts.total>=settings.daily_publish_limit||counts.per_bot>=settings.max_posts_per_bot_per_day)fail(429,'今日发布配额已用完');
+    await db.execute("UPDATE niuren_bot_drafts SET status='publishing',last_error=NULL WHERE id=?",[row.id]);
+    await db.execute("UPDATE niuren_bot_draft_revisions SET status='publishing' WHERE revision_id=?",[revision]);
+    const cap=authority.issue(db,{botId:String(bot.id),userId:String(bot.user_id),adminId:String(actor.id),phase:'publish',sanitized:true});
+    let result;
+    try {result=await publication.createInTransaction(db,cap,{...row.body,status:0},'bot:'+row.id+':'+revision)} finally {authority.revoke(cap)}
+    await db.execute('INSERT INTO niuren_bot_publications (bot_id,draft_id,revision_id,post_id,idempotency_key,quota_day,published_by,published_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())',[bot.id,row.id,revision,result.data.id,'bot:'+row.id+':'+revision,day.day,actor.id]);
+    const [[final]]=await db.execute('SELECT pause_all FROM niuren_bot_settings WHERE id=1 FOR UPDATE');
+    if(final.pause_all)fail(423,'全局发布已暂停');
+    await db.execute("UPDATE niuren_bot_drafts SET status='published',last_error=NULL WHERE id=?",[row.id]);
+    await db.execute("UPDATE niuren_bot_draft_revisions SET status='published' WHERE revision_id=?",[revision]);
+    await log(db,actor,'draft.publish',bot.id,row.id,revision,{post_id:result.data.id,mode:'direct',external});
+    return {id:row.id,revision_id:revision,status:'published',post_id:result.data.id};
   }
   async function publish(actor,draftId,revision) {
-    try{return await transaction(pool,async db=>{
-      // First lock is shared with pause/settings updates: no new publication commits after pause commits.
-      const [[settings]]=await db.execute('SELECT * FROM niuren_bot_settings WHERE id=1 FOR UPDATE');
-      await authorize(db,actor,'publish');const row=await draft(db,draftId,revision);const bot=await account(db,row.bot_id);
-      const [[existing]]=await db.execute('SELECT post_id FROM niuren_bot_publications WHERE draft_id=?',[row.id]);
-      if(existing)return {id:row.id,status:'published',post_id:existing.post_id};
-      if(settings.pause_all||!bot.enabled||bot.retired_at)fail(423,'全局暂停或机器人停用，发布已暂停');
-      if(row.status!=='approved')fail(409,'仅当前版本审核通过后才能发布');
-      const [[review]]=await db.execute("SELECT * FROM niuren_bot_reviews WHERE revision_id=? AND decision='approved'",[revision]);
-      if(!review||String(review.reviewed_by)!==String(row.reviewed_by))fail(409,'缺少当前版本的批准记录');
-      const normalized=await normalize(db,actor,bot,{},row.body,true);if(digest(normalized)!==row.current.content_hash)fail(409,'草稿内容已变化');
-      await approvedEvidence(db,row,bot,review);
-      const [[day]]=await db.execute("SELECT DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR),'%Y-%m-%d') AS day");
-      const [[counts]]=await db.execute('SELECT COUNT(*) AS total,COALESCE(SUM(bot_id=?),0) AS per_bot FROM niuren_bot_publications WHERE quota_day=?',[bot.id,day.day]);
-      if(counts.total>=settings.daily_publish_limit||counts.per_bot>=settings.max_posts_per_bot_per_day)fail(429,'今日发布配额已用完');
-      await db.execute("UPDATE niuren_bot_drafts SET status='publishing',last_error=NULL WHERE id=?",[row.id]);
-      await db.execute("UPDATE niuren_bot_draft_revisions SET status='publishing' WHERE revision_id=?",[revision]);
-      const cap=authority.issue(db,{botId:String(bot.id),userId:String(bot.user_id),adminId:String(actor.id),phase:'publish',sanitized:true});
-      const key='bot:'+row.id+':'+revision;
-      let result;
-      try { result=await publication.createInTransaction(db,cap,{...row.body,status:0},key); } finally { authority.revoke(cap); }
-      await db.execute('INSERT INTO niuren_bot_publications (bot_id,draft_id,revision_id,post_id,idempotency_key,quota_day,published_by,published_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())',[bot.id,row.id,revision,result.data.id,key,day.day,actor.id]);
-      // Final current read under the same settings lock; settings cannot race the commit.
-      const [[final]]=await db.execute('SELECT pause_all FROM niuren_bot_settings WHERE id=1 FOR UPDATE');if(final.pause_all)fail(423,'全局发布已暂停');
-      await db.execute("UPDATE niuren_bot_drafts SET status='published',last_error=NULL WHERE id=?",[row.id]);
-      await db.execute("UPDATE niuren_bot_draft_revisions SET status='published' WHERE revision_id=?",[revision]);
-      await log(db,actor,'draft.publish',bot.id,row.id,revision,{post_id:result.data.id,reviewed_by:row.reviewed_by,manual_override:!!review.manual_override});
-      return {id:row.id,status:'published',post_id:result.data.id};
-    })}catch(error){
-      // The post transaction has rolled back. Record a resumable state without resurrecting edits/publications.
-      if([423,429,500,503].includes(Number(error.code))||typeof error.code!=='number'){
-        await transaction(pool,async db=>{await authorize(db,actor,'publish');const row=await draft(db,draftId,revision);
-          if(row.status!=='approved')return;const status=[423,429].includes(error.code)?'paused':'failed';
-          await db.execute('UPDATE niuren_bot_drafts SET status=?,last_error=? WHERE id=?',[status,status==='failed'?'发布事务失败，请检查后手动恢复':error.message,row.id]);
-          await db.execute('UPDATE niuren_bot_draft_revisions SET status=? WHERE revision_id=?',[status,revision]);
-          await log(db,actor,'draft.'+status,row.bot_id,row.id,revision);
-        }).catch(()=>{});
-      }
-      throw error;
-    }
+    // On failure the entire transaction rolls back; the same revision may be retried.
+    return transaction(pool,db=>publishInTransaction(db,actor,draftId,revision));
   }
   async function settings(actor,input) {
     return transaction(pool,async db=>{const [[current]]=await db.execute('SELECT * FROM niuren_bot_settings WHERE id=1 FOR UPDATE');await authorize(db,actor,input?'settings':'read');
       if(!input)return {...current,pause_all:!!current.pause_all,pause_auto_publish:!!current.pause_auto_publish,default_review_required:!!current.default_review_required};
-      if(input.pause_auto_publish!==true||input.default_review_required!==true)fail(400,'V1-B 仅允许人工审核发布');
+      // Legacy clients may still send the old flags; direct publication is fixed.
       if(typeof input.pause_all!=='boolean')fail(400,'暂停设置无效');
       for(const key of ['daily_publish_limit','max_posts_per_bot_per_day'])if(!Number.isInteger(input[key])||input[key]<0||input[key]>10000)fail(400,'发布配额须为0–10000的整数');
       if(Number(input.version)!==Number(current.version))fail(409,'设置已变化，请刷新');
-      await db.execute('UPDATE niuren_bot_settings SET pause_all=?,pause_auto_publish=1,default_review_required=1,daily_publish_limit=?,max_posts_per_bot_per_day=?,updated_by=?,version=version+1 WHERE id=1',[Number(input.pause_all),input.daily_publish_limit,input.max_posts_per_bot_per_day,actor.id]);
-      await log(db,actor,input.pause_all?'settings.pause':'settings.update',null,null,null,{pause_all:input.pause_all,daily_publish_limit:input.daily_publish_limit,max_posts_per_bot_per_day:input.max_posts_per_bot_per_day});return {...input,version:current.version+1};});
+      await db.execute('UPDATE niuren_bot_settings SET pause_all=?,pause_auto_publish=0,default_review_required=0,daily_publish_limit=?,max_posts_per_bot_per_day=?,updated_by=?,version=version+1 WHERE id=1',[Number(input.pause_all),input.daily_publish_limit,input.max_posts_per_bot_per_day,actor.id]);
+      await log(db,actor,input.pause_all?'settings.pause':'settings.update',null,null,null,{pause_all:input.pause_all,daily_publish_limit:input.daily_publish_limit,max_posts_per_bot_per_day:input.max_posts_per_bot_per_day});return {...input,pause_auto_publish:false,default_review_required:false,version:current.version+1};});
   }
   async function read(actor,kind,target=null,page=1) {
     page=Math.max(1,Math.min(100000,Number.parseInt(page)||1));const offset=(page-1)*30;
@@ -303,7 +240,7 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
         (SELECT DATE_FORMAT(x.last_requested_at,'%Y-%m-%dT%H:%i:%s.%fZ') FROM niuren_bot_external_requests x JOIN niuren_bot_workflows w ON w.workflow_id=x.workflow_id WHERE w.bot_id=b.id ORDER BY x.last_requested_at DESC LIMIT 1) AS last_external_at
         FROM niuren_bot_accounts b JOIN users u ON u.id=b.user_id
         ORDER BY b.id DESC LIMIT 30 OFFSET ${offset}`);return list(db,'niuren_bot_accounts',rows)}
-      if(kind==='options'){const [bots]=await db.execute('SELECT b.id,b.enabled,u.nickname,u.avatar,u.user_id AS public_id FROM niuren_bot_accounts b JOIN users u ON u.id=b.user_id WHERE b.retired_at IS NULL ORDER BY b.id');const [categories]=await db.execute('SELECT id,name,is_enabled FROM categories WHERE is_enabled=1 ORDER BY id');return {bots,categories,manual_only:true}}
+      if(kind==='options'){const [bots]=await db.execute('SELECT b.id,b.enabled,u.nickname,u.avatar,u.user_id AS public_id FROM niuren_bot_accounts b JOIN users u ON u.id=b.user_id WHERE b.retired_at IS NULL ORDER BY b.id');const [categories]=await db.execute('SELECT id,name,is_enabled FROM categories WHERE is_enabled=1 ORDER BY id');return {bots,categories,manual_only:false,direct_publish:true}}
       if(kind==='workflows'){const [rows]=await db.execute(`SELECT id,workflow_id,bot_id,label,secret_prefix,enabled,revoked_at,
         DATE_FORMAT(last_used_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS last_used_at,
         DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS created_at
@@ -328,8 +265,8 @@ function createBots({pool,publication,moderation,authority,env=process.env}) {
     return rows.length===1&&(env.COMMUNITY_ADMIN_MAIN_IDS||'').split(',').map(v=>v.trim()).includes(rows[0].main_id);
   }
   return {authorizeInTransaction:authorize,ownerInTransaction,
-    saveDraftInTransaction:(db,actor,input)=>saveDraft(actor,input,null,db),startSubmitInTransaction,finishSubmitInTransaction,
+    saveDraftInTransaction:(db,actor,input)=>saveDraft(actor,input,null,db),
     createExternalDraftInTransaction,bindExternalMediaInTransaction,createWorkflow,rotateWorkflow,revokeWorkflow,
-    createAccount,updateAccount,retire,saveDraft,submit,review,resume,publish,settings,read};
+    createAccount,updateAccount,retire,saveDraft,publish,settings,read};
 }
 module.exports={createBots,digest};

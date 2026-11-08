@@ -14,7 +14,7 @@
         <p class="bot-muted">暂停不会删除已有草稿；n8n 提交和正式发布都会停止。</p>
       </section>
 
-      <div class="bot-toolbar"><button class="bot-button primary" @click="edit()">创建机器人</button><span class="bot-muted">n8n 只能通过受限 API 创建草稿，仍需人工送审、批准和发布。</span></div>
+      <div class="bot-toolbar"><button class="bot-button primary" @click="edit()">创建机器人</button><span class="bot-muted">n8n 推送成功后直接发布，无需机审或人工审核。</span></div>
       <CrudTable ref="table" title="机器人账号" entity-name="机器人" api-endpoint="/admin/bots" :columns="columns" :form-fields="[]" :show-create-button="false" :allow-batch-delete="false" :custom-actions="actions" @custom-action="edit($event.item)" />
 
       <section v-if="form" class="bot-panel">
@@ -26,7 +26,7 @@
           <template v-if="form.id">
             <label>上传头像<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" :disabled="busy||!!form.retired_at" @change="avatar" /></label>
             <div v-if="form.avatar" class="bot-media"><img :src="form.avatar" alt="机器人头像" /></div>
-            <label class="bot-checkbox"><input v-model="form.enabled" type="checkbox" :disabled="!!form.retired_at" />允许审核通过后发布</label>
+            <label class="bot-checkbox"><input v-model="form.enabled" type="checkbox" :disabled="!!form.retired_at" />允许直接发布</label>
             <p class="bot-muted">官方身份由服务端机器人注册表验证，不能由 Workflow 请求参数指定。</p>
           </template>
           <div class="bot-actions"><button class="bot-button primary" :disabled="busy||!!form.retired_at">保存</button><button type="button" class="bot-button" @click="form=null">关闭</button><button v-if="form.id&&!form.retired_at" type="button" class="bot-button" @click="retireVisible=true">退役机器人</button><RouterLink v-if="form.id&&!form.retired_at" :to="'/admin/bot-drafts?bot_id='+form.id">创建内容草稿</RouterLink></div>
@@ -103,7 +103,7 @@ async function confirmWorkflow(){
 }
 async function saveSettings(){
   busy.value=true;error.value='';message.value=''
-  try{settings.value=await botApi('put','bot-settings',{...settings.value,pause_all:!!settings.value.pause_all,pause_auto_publish:true,default_review_required:true});settings.value={...settings.value,pause_all:!!settings.value.pause_all};message.value='全局设置已保存'}
+  try{settings.value=await botApi('put','bot-settings',{...settings.value,pause_all:!!settings.value.pause_all,pause_auto_publish:false,default_review_required:false});settings.value={...settings.value,pause_all:!!settings.value.pause_all};message.value='全局设置已保存'}
   catch(e){error.value=e.message}finally{busy.value=false}
 }
 async function avatar(event){if(!event.target.files[0])return;busy.value=true;try{form.value.avatar=await uploadBotImage(event.target.files[0])}catch(e){error.value=e.message}finally{busy.value=false;event.target.value=''}}
