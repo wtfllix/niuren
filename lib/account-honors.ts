@@ -69,6 +69,7 @@ export const ACCOUNT_HONORS = [
   { id: "event_mviv1syp", label: "蔓越莓 · 小芳芳的由来", english: "2026.10.17", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mviv1syp.webp", unlockDescription: "上海 · 活动纪念", category: "event", sortOrder: 1013 },
   { id: "event_mvfeyu5b", label: "牛人 · 童话小镇", english: "2026.10.19", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mvfeyu5b.webp", unlockDescription: "童话小镇 · 活动纪念", category: "event", sortOrder: 1014 },
   { id: "event_mviacu7v", label: "图一双烟超苏芙 · 童话小镇", english: "2026.10.21", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mviacu7v.webp", unlockDescription: "童话小镇 · 活动纪念", category: "event", sortOrder: 1015 },
+  { id: "event_mwbiex45", label: "苏弟凯文 · 牛牛面试", english: "2026.11.10", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mwbiex45.webp", unlockDescription: "杭州 · 活动纪念", category: "event", sortOrder: 1016 },
 ] as const satisfies readonly HonorDefinition[];
 
 export type Honor = HonorDefinition;

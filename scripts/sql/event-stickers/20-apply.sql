@@ -23,7 +23,8 @@ WITH sticker(event_id) AS (
     ('event_mv6zhzlt'),
     ('event_mviv1syp'),
     ('event_mvfeyu5b'),
-    ('event_mviacu7v')
+    ('event_mviacu7v'),
+    ('event_mwbiex45')
 ),
 approved_comment AS (
   SELECT event_id, device_id_hash, MIN(COALESCE(reviewed_at, created_at)) AS first_approved_at
