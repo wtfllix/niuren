@@ -349,5 +349,25 @@
       "video_mvmtqre4_5814b6d9"
     ],
     "sources": []
+  },
+  {
+    "id": "event_mwbiex45",
+    "title": "苏弟凯文 · 牛牛面试",
+    "date": "2026-11-10",
+    "location": "杭州",
+    "participants": [
+      "凯文"
+    ],
+    "summary": "牛牛传媒面试直击！",
+    "tags": [],
+    "timelinePhoto": "/images/events/event-mwbiex45/timeline-1794364740372.png",
+    "videoIds": [
+      "video_mwbifw02_3a7e56da",
+      "video_mwbig0pq_50593ae7",
+      "video_mwbig5is_682d06ec",
+      "video_mwbig96o_abba5dbc",
+      "video_mwbigj1q_c9d010bf"
+    ],
+    "sources": []
   }
 ]
