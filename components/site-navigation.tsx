@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { AccountEntry } from "@/components/account-controls";
 import { copy } from "@/lib/copy";
+import { useCommunityEnabled } from "@/lib/use-community-status";
 
 type NavigationItem = {
   label: string;
@@ -62,20 +63,11 @@ function NavigationLink({ item, pathname, onNavigate }: { item: NavigationItem; 
 }
 
 export function SiteNavigation() {
-  const [communityEnabled, setCommunityEnabled] = useState(false);
+  const communityEnabled = useCommunityEnabled();
   const pathname = usePathname();
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/community/status", { signal: controller.signal, cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((status) => { if (!controller.signal.aborted) setCommunityEnabled(status?.enabled === true); })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
 
   function supportsDesktopHover() {
     return window.matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine)").matches;

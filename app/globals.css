@@ -1130,6 +1130,7 @@ body::before { opacity: .08; }
 .person-modal-empty { margin-top: 20px; padding: 70px 20px; color: var(--ink-soft); text-align: center; border: 1px dashed rgba(39,51,74,.28); }
 .rating-widget { margin-top: 13px; }
 .rating-widget-label { margin: 0 0 6px; color: var(--ink-soft); font-size: 9px; font-weight: 750; letter-spacing: .06em; }
+.rating-stars-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .rating-stars { display: flex; gap: 5px; }
 .rating-stars button { padding: 0; color: #c9bea9; background: transparent; border: 0; font-size: 38px; line-height: 1; cursor: pointer; transition: color .14s, transform .14s; }
 .rating-stars button.is-active { color: #f2ae3f; text-shadow: 0 1px #9b6623; }

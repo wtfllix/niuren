@@ -16,6 +16,11 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
   const dateLabel = event.endDate && event.endDate !== event.date
     ? `${formatDate(event.date)} — ${formatDate(event.endDate)}`
     : formatDate(event.date);
+  // 简介按换行拆段：每个非空段落独立成 <p>，连续空行折叠，不改动原始文本。
+  const summaryParagraphs = useMemo(
+    () => event.summary.split(/\r?\n/).map((paragraph) => paragraph.trim()).filter(Boolean),
+    [event.summary],
+  );
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -75,7 +80,11 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
               {event.location ? <p className="event-modal-location">地点 · {event.location}</p> : null}
               {event.participants.length ? <p className="event-modal-participants">同行 · {event.participants.join("、")}</p> : null}
               <EventRatingWidget key={`rating-${event.id}`} eventId={event.id} eventTitle={event.title} />
-              <p className="person-modal-summary">{event.summary}</p>
+              <div className="event-modal-summary">
+                {summaryParagraphs.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+              </div>
               <div className="card-tags large">{event.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
               {event.sources.length ? (
                 <div className="event-modal-sources">

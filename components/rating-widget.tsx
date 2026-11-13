@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { emptyRatingSummary, type RatingSummary } from "@/lib/rating-types";
 import type { InteractionReward } from "@/lib/interaction-rewards";
 import { notifyPointReward } from "@/lib/point-feedback";
+import { useCommunityEnabled } from "@/lib/use-community-status";
 
 type RatingResponse = {
   enabled?: boolean;
@@ -19,9 +20,10 @@ type RatingControlProps = {
   label: string;
   ariaLabel: string;
   showAverage?: boolean;
+  communityCta?: boolean;
 };
 
-function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = false }: RatingControlProps) {
+function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = false, communityCta = false }: RatingControlProps) {
   const [rating, setRating] = useState(() => emptyRatingSummary(targetId));
   const [hoveredScore, setHoveredScore] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -29,6 +31,8 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
   const [enabled, setEnabled] = useState(true);
   const [message, setMessage] = useState("");
   const [unlockMessage, setUnlockMessage] = useState("");
+  // 小牛书入口与全站导航同一开关：社区未配置/未就绪时不展示，避免死链。
+  const communityEnabled = useCommunityEnabled();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,23 +89,28 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
       title={enabled ? "为这组互动的默契感打分" : message}
     >
       <p className="rating-widget-label">{label}</p>
-      <div className="rating-stars" onMouseLeave={() => setHoveredScore(0)}>
-        {[1, 2, 3, 4, 5].map((score) => (
-          <button
-            type="button"
-            key={score}
-            disabled={loading || saving || !enabled}
-            className={score <= highlightedScore ? "is-active" : ""}
-            aria-label={`${score} 星`}
-            aria-pressed={rating.viewerScore === score}
-            onMouseEnter={() => setHoveredScore(score)}
-            onFocus={() => setHoveredScore(score)}
-            onBlur={() => setHoveredScore(0)}
-            onClick={() => void submitRating(score)}
-          >
-            ★
-          </button>
-        ))}
+      <div className="rating-stars-row">
+        <div className="rating-stars" onMouseLeave={() => setHoveredScore(0)}>
+          {[1, 2, 3, 4, 5].map((score) => (
+            <button
+              type="button"
+              key={score}
+              disabled={loading || saving || !enabled}
+              className={score <= highlightedScore ? "is-active" : ""}
+              aria-label={`${score} 星`}
+              aria-pressed={rating.viewerScore === score}
+              onMouseEnter={() => setHoveredScore(score)}
+              onFocus={() => setHoveredScore(score)}
+              onBlur={() => setHoveredScore(0)}
+              onClick={() => void submitRating(score)}
+            >
+              ★
+            </button>
+          ))}
+        </div>
+        {communityCta && communityEnabled ? (
+          <a className="rating-community-cta" href="/community">来小牛书投稿你的回忆吧！</a>
+        ) : null}
       </div>
       {showAverage ? (
         <div className="rating-widget-summary">
@@ -133,5 +142,6 @@ export function EventRatingWidget({ eventId, eventTitle }: { eventId: string; ev
     label="给这次行程打分"
     ariaLabel={`为行程“${eventTitle}”评分`}
     showAverage
+    communityCta
   />;
 }

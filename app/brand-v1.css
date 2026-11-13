@@ -1650,6 +1650,66 @@
   transform: translateY(var(--home-nav-lift));
 }
 
+/* 行程简介：按换行拆段的中文段落排版。
+ * 每段独立 <p>，首行缩进两字（含首段），段间 14px，末段不留额外底部间距；
+ * 自动折行不缩进。只改正文排版，不动标题/日期/地点/同行/评分等既有元素。 */
+[data-niu-brand] .event-modal .event-modal-summary {
+  margin: 22px 0 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+[data-niu-brand] .event-modal .event-modal-summary p {
+  margin: 0 0 14px;
+  text-indent: 2em;
+}
+
+[data-niu-brand] .event-modal .event-modal-summary p:last-child {
+  margin-bottom: 0;
+}
+
+/* 评分右侧的小牛书投稿入口：尺寸由星星行右侧剩余宽度反推——
+ * 1440 下五星占 210px、行宽 385px，右侧可用约 163px；按钮定 32px 高、
+ * 11px 文案 + 10px 内边距（实测 155×32），可单行放下且留 8px 余量。
+ * 更窄的窗口由 .rating-stars-row 的 flex-wrap 折到下一行并右对齐。 */
+[data-niu-brand] .event-modal .rating-community-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 10px;
+  color: #f8f3e8;
+  background: linear-gradient(150deg, #3b4c3f 0%, #344438 60%, #2b382e 100%);
+  border: 1px solid #1e2821;
+  border-radius: var(--home-radius-pill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 0 #1e2821;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: transform var(--home-duration) var(--home-ease), box-shadow var(--home-duration) var(--home-ease);
+}
+
+[data-niu-brand] .event-modal .rating-community-cta:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3px 0 #1e2821;
+}
+
+[data-niu-brand] .event-modal .rating-community-cta:focus-visible {
+  outline: 3px solid rgba(80, 104, 68, 0.45);
+  outline-offset: 2px;
+}
+
 /* 标签、资料来源与留言：统一到纸面 + 描边，避免墨色硬边在奶油底上过重。 */
 [data-niu-brand] .event-modal .card-tags span {
   color: var(--home-ink);
