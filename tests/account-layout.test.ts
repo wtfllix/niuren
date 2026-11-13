@@ -105,7 +105,7 @@ describe("account workspace", () => {
     expect(honorDialog).toContain("account-honor-requirements");
     expect(honorDialog).toContain('onCancel={(event) =>');
     expect(honorData.match(/type: "medal"/g)).toHaveLength(10);
-    expect(honorData.match(/type: "sticker"/g)).toHaveLength(28);
+    expect(honorData.match(/type: "sticker"/g)).toHaveLength(31);
     expect(honorData).toContain("Honor IDs are persistent database identifiers");
     expect(honorData).not.toContain("lucide-react");
     expect(honorArt).toContain("lucide-react");

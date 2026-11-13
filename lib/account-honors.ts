@@ -70,6 +70,9 @@ export const ACCOUNT_HONORS = [
   { id: "event_mvfeyu5b", label: "牛人 · 童话小镇", english: "2026.10.19", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mvfeyu5b.webp", unlockDescription: "童话小镇 · 活动纪念", category: "event", sortOrder: 1014 },
   { id: "event_mviacu7v", label: "图一双烟超苏芙 · 童话小镇", english: "2026.10.21", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mviacu7v.webp", unlockDescription: "童话小镇 · 活动纪念", category: "event", sortOrder: 1015 },
   { id: "event_mwbiex45", label: "苏弟凯文 · 牛牛面试", english: "2026.11.10", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mwbiex45.webp", unlockDescription: "杭州 · 活动纪念", category: "event", sortOrder: 1016 },
+  { id: "event_mwfa4i7k", label: "旅牛 · 江西三日行 D1", english: "2026.11.11", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mwfa4i7k.webp", unlockDescription: "江西葛仙村 · 活动纪念", category: "event", sortOrder: 1017 },
+  { id: "event_mwfazm03", label: "旅牛 · 江西三日行 D2", english: "2026.11.12", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mwfazm03.webp", unlockDescription: "江西三清山 · 活动纪念", category: "event", sortOrder: 1018 },
+  { id: "event_mwfbao6c", label: "旅牛 · 江西三日行 D3", english: "2026.11.13", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/events/event_mwfbao6c.webp", unlockDescription: "江西婺女洲 · 活动纪念", category: "event", sortOrder: 1019 },
 ] as const satisfies readonly HonorDefinition[];
 
 export type Honor = HonorDefinition;
