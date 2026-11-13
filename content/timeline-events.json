@@ -369,5 +369,77 @@
       "video_mwbigj1q_c9d010bf"
     ],
     "sources": []
+  },
+  {
+    "id": "event_mwfa4i7k",
+    "title": "旅牛 · 江西三日行 D1",
+    "date": "2026-11-11",
+    "endDate": "2026-11-14",
+    "location": "江西葛仙村",
+    "participants": [
+      "凯文",
+      "宙斯"
+    ],
+    "summary": "24小时直播生存挑战之大富翁游龙只能半夜睡帐篷再接爬三清山，凯文表示受不了了于是跟牛人一起女装，最后参加第二次牛牛传媒面试兼宙斯相亲局完美收官。\nD1 葛仙村读博讨口子 ➕ 凯文牛人帐篷一夜。",
+    "tags": [
+      "2026 旅游"
+    ],
+    "timelinePhoto": "/images/events/event-mwfa4i7k/timeline-1794593971152.png",
+    "videoIds": [
+      "video_mwfaxpnc_963d8fdd",
+      "video_mwfayxwb_7e73e814",
+      "video_mwfaz62p_534a2967",
+      "video_mwfazb6s_72358b9d",
+      "video_mwfazgya_ea6282de"
+    ],
+    "sources": []
+  },
+  {
+    "id": "event_mwfazm03",
+    "title": "旅牛 · 江西三日行 D2",
+    "date": "2026-11-12",
+    "endDate": "2026-11-14",
+    "location": "江西三清山",
+    "participants": [
+      "凯文",
+      "宙斯"
+    ],
+    "summary": "24小时直播生存挑战之大富翁游龙只能半夜睡帐篷再接爬三清山，凯文表示受不了了于是跟牛人一起女装，最后参加第二次牛牛传媒面试兼宙斯相亲局完美收官。\nD2 凯文小巧思无奈好心老板娘一眼识破，两人登山双腿发软仍遭宙斯蓝纹乳酪攻击。下山之后大战本地黑司机！",
+    "tags": [
+      "2026"
+    ],
+    "timelinePhoto": "/images/events/event-mwfazm03/timeline-1794594523251.png",
+    "videoIds": [
+      "video_mwfb9562_56e37b39",
+      "video_mwfb9c3n_e13cde58",
+      "video_mwfb9x33_5a67086b"
+    ],
+    "sources": []
+  },
+  {
+    "id": "event_mwfbao6c",
+    "title": "旅牛 · 江西三日行 D3",
+    "date": "2026-11-13",
+    "endDate": "2026-11-14",
+    "location": "江西婺女洲",
+    "participants": [
+      "凯文",
+      "宙斯"
+    ],
+    "summary": "24小时直播生存挑战之大富翁游龙只能半夜睡帐篷再接爬三清山，凯文表示受不了了于是跟牛人一起女装，最后参加第二次牛牛传媒面试兼宙斯相亲局完美收官。\nD3 二人女装大战婺女洲，途中游龙识得一帮好友组局第二次牛牛传媒面试，凯文忍了三天的怒火全部倾泻宙斯，险让宙斯与佳人把爱留在江西！",
+    "tags": [
+      "2026"
+    ],
+    "timelinePhoto": "/images/events/event-mwfbao6c/timeline-1794594875111.png",
+    "videoIds": [
+      "video_mwfbgwnz_c6ee7310",
+      "video_mwfbh3kb_f3751c03",
+      "video_mwfbhddj_1894a6ff",
+      "video_mwfbhknv_b86d367f",
+      "video_mwfbhoaf_e436b0ea",
+      "video_mwfbhvfh_9cfbabdd",
+      "video_mwfbi047_41c71829"
+    ],
+    "sources": []
   }
 ]
