@@ -228,6 +228,16 @@ function createModeration({ pool, env = process.env, client, mentions, notificat
     return { ...job, result: typeof job.result === 'string' ? JSON.parse(job.result) : job.result };
   }
   async function isCurrentApproved(db, postId) {
+    // A direct bot publication deliberately has no machine job. Recognize its
+    // committed publication record before consulting the ordinary UGC policy,
+    // otherwise a local keyword patrol sends it back to review indefinitely.
+    const [[direct]] = await db.execute(`SELECT bp.post_id FROM niuren_bot_publications bp
+      JOIN posts p ON p.id=bp.post_id AND p.status=0
+      JOIN niuren_bot_accounts b ON b.id=bp.bot_id AND b.user_id=p.user_id
+      JOIN niuren_bot_drafts d ON d.id=bp.draft_id AND d.bot_id=bp.bot_id
+        AND d.revision_id=bp.revision_id AND d.status='published'
+      WHERE bp.post_id=? LIMIT 1`, [postId]);
+    if (direct) return true;
     if (!config.enabled) return null;
     const snap = await snapshot(db, postId, env);
     const [[job]] = await db.execute('SELECT state,content_hash FROM niuren_moderation_jobs WHERE post_id=? ORDER BY id DESC LIMIT 1', [postId]);

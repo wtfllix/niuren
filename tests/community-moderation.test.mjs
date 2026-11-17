@@ -16,6 +16,7 @@ async function fixture(options = {}) {
   const state = { post: { id: 7, user_id: 3, title: '游戏日常', content: '今天一起开黑', category_id: 1, type: 1, status: 2 },
     images: [], tags: [{ name: 'PUBG' }], media: [], jobs: [], published: 0, notified: false };
   const execute = vi.fn(async (sql, values = []) => {
+    if (sql.startsWith('SELECT bp.post_id')) return [[]];
     if (sql.startsWith('SELECT id, user_id, title')) return [[state.post && { ...state.post }].filter(Boolean)];
     if (sql.startsWith('SELECT image_url')) return [structuredClone(state.images)];
     if (sql.startsWith('SELECT t.name')) return [structuredClone(state.tags)];
@@ -113,6 +114,18 @@ describe('Alibaba moderation protocol', () => {
 });
 
 describe('Community moderation lifecycle', () => {
+  it.each(['true', 'false'])('exempts committed direct bot publications from patrol with cloud moderation %s', async enabled => {
+    const s = await fixture({ env: { COMMUNITY_MODERATION_ENABLED: enabled } });
+    s.state.post.status = 0;
+    s.db.execute.mockImplementationOnce(async () => [[{ post_id: 7 }]]);
+    expect(await s.mod.isCurrentApproved(s.db, 7)).toBe(true);
+    expect(s.client.text).not.toHaveBeenCalled();
+    expect(s.state.jobs.some(job => job.state === 'approved')).toBe(false);
+  });
+  it('retains the ordinary audit fallback when cloud moderation is disabled', async () => {
+    const s = await fixture({ env: { COMMUNITY_MODERATION_ENABLED: 'false' } });
+    expect(await s.mod.isCurrentApproved(s.db, 7)).toBe(null);
+  });
   it('queues and atomically publishes clean content with audit and deduplicated mention notifications', async () => {
     const s = await fixture({ mentions: true });
     await s.mod.tick();

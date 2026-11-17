@@ -139,6 +139,36 @@ try{
   textRisk='medium';const risky=await createDraft({content:'无需内容审核'});assert.equal(risky.status,'published');textRisk='none';
   const oldEnabled=moderation.config.enabled;moderation.config.enabled=false;assert.equal((await createDraft()).status,'published');moderation.config.enabled=oldEnabled;
   checks.push('direct publishing does not depend on machine verdicts or moderation configuration');
+  // Exercise both real keyword patrol paths; direct publications have no
+  // machine jobs even while cloud moderation is enabled for ordinary users.
+  const patrol=require('./scripts/local-sensitive-word-check');
+  assert(await patrol.loadSensitiveWords());
+  const keyword=patrol.getSensitiveWordsSnapshot().find(word=>word.length>1&&word.length<=50&&!/[<>\x00-\x1f]/.test(word));
+  assert(keyword,'keyword fixture must come from the real local dictionary');
+  const patrolDraft=await createDraft({title:'巡检回归 '+keyword,content:'正文 '+keyword,tags:[keyword]});
+  const [ordinaryPatrol]=await pool.execute('INSERT INTO posts (user_id,title,content,status,type) VALUES (?,?,?,0,1)',[4,'普通用户巡检 '+keyword,'正文 '+keyword]);
+  for(const enabled of [true,false]){
+    moderation.config.enabled=enabled;
+    assert.equal(await moderation.isCurrentApproved(pool,patrolDraft.post_id),true);
+    await patrol.checkTagNames(pool);await patrol.checkPostContent(pool);
+    assert.equal((await ok('/api/posts/'+patrolDraft.post_id,{actor:null})).status,0);
+    const [[pending]]=await pool.execute('SELECT COUNT(*) AS total FROM audit WHERE type=3 AND target_id=? AND status=0',[patrolDraft.post_id]);assert.equal(pending.total,0);
+  }
+  const [[ordinaryStatus]]=await pool.execute('SELECT status FROM posts WHERE id=?',[ordinaryPatrol.insertId]);assert.equal(ordinaryStatus.status,2);
+  moderation.config.enabled=oldEnabled;
+  const [[noJob]]=await pool.execute('SELECT COUNT(*) AS total FROM niuren_moderation_jobs WHERE post_id=?',[patrolDraft.post_id]);assert.equal(noJob.total,0);
+  // A registration alone cannot exempt a mismatched author/version or an
+  // explicitly rejected/reported post. These changes are isolated test data.
+  const [[patrolPost]]=await pool.execute('SELECT user_id FROM posts WHERE id=?',[patrolDraft.post_id]);
+  await pool.execute('UPDATE posts SET user_id=? WHERE id=?',[4,patrolDraft.post_id]);
+  assert.equal(await moderation.isCurrentApproved(pool,patrolDraft.post_id),false);
+  await pool.execute('UPDATE posts SET user_id=?,status=2 WHERE id=?',[patrolPost.user_id,patrolDraft.post_id]);
+  assert.equal(await moderation.isCurrentApproved(pool,patrolDraft.post_id),false);
+  await pool.execute('UPDATE posts SET status=0 WHERE id=?',[patrolDraft.post_id]);
+  await pool.execute("UPDATE niuren_bot_drafts SET status='superseded' WHERE id=?",[patrolDraft.id]);
+  assert.equal(await moderation.isCurrentApproved(pool,patrolDraft.post_id),false);
+  await pool.execute("UPDATE niuren_bot_drafts SET status='published' WHERE id=?",[patrolDraft.id]);
+  checks.push('real title/content and tag patrols preserve direct publications with cloud moderation on/off; mismatched author, draft and pending status retain review');
   const mediaDraft=await legacyDraft({images:[image]});const file=media.store().localPath(image.slice('/api/files/'.length));
   const originalBytes=await fs.readFile(file);const bytes=Buffer.from(originalBytes);bytes[20]^=1;await fs.writeFile(file,bytes);
   assert.equal((await request(`/api/admin/bot-drafts/${mediaDraft.id}/publish`,{method:'POST',body:{revision_id:mediaDraft.revision_id}})).http,409);await fs.writeFile(file,originalBytes);
