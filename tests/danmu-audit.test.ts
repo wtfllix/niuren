@@ -209,6 +209,20 @@ describe("Danmu audit history", () => {
     expect((await queryAuditHistory({ range: { from: range.to, to: range.from } }, beforeMidnight)).status).toBe(400);
   });
 
+  it("passes and binds the nickname filter, and rejects a listener that does not support it", async () => {
+    const fetch = vi.fn<(url: URL) => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json([], { headers: { "X-Danmu-History-Name-Filter": "literal" } }))
+      .mockResolvedValueOnce(Response.json([]));
+    vi.stubGlobal("fetch", fetch);
+    const filters = { uid, keyword: "弹幕", senderName: "  牛_%  " };
+    const first = await queryAuditHistory(filters, now);
+    expect(first.status).toBe(200);
+    expect(fetch.mock.calls[0][0].searchParams.get("sender_name")).toBe("牛_%");
+    const { snapshot } = await first.json();
+    expect((await queryAuditHistory({ ...filters, snapshot, senderName: "别名" }, now)).status).toBe(400);
+    expect((await queryAuditHistory({ ...filters, snapshot }, now)).status).toBe(503);
+  });
+
   it.each([{ uid }, { keyword: "词" }, {}])("supports independent filters and empty results for %j", async (filters) => {
     const fetch = vi.fn(async () => Response.json([]));
     vi.stubGlobal("fetch", fetch);

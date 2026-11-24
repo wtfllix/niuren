@@ -3,10 +3,11 @@ export const AUDIT_LOGIN = "/danmu/audit/login";
 export const AUDIT_HISTORY_SIZE = 50;
 export const AUDIT_HOT_LIMIT = 50;
 export const AUDIT_UID_MAX = 128;
+export const AUDIT_SENDER_NAME_MAX = 128;
 export const AUDIT_KEYWORD_MAX = 8192;
 
 export type AuditWindow = "10s" | "30s";
-export type AuditFilters = { uid: string; keyword: string };
+export type AuditFilters = { uid: string; keyword: string; senderName?: string };
 export type AuditOrder = "asc" | "desc";
 export type AuditTimeRange = { from: string; to: string };
 export type AuditHistoryScope = { order: AuditOrder } & ({ dayOffset: number } | { date: string } | { range: AuditTimeRange });

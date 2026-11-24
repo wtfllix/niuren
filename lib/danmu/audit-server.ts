@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { hasAuditSession, signAuditSnapshot, validAuditSnapshot } from "./audit-auth";
 import { AuditUpstreamError, auditCursorSchema, fetchAuditMessages } from "./audit-client";
-import { AUDIT_HISTORY_SIZE, AUDIT_HOT_LIMIT, AUDIT_KEYWORD_MAX, AUDIT_UID_MAX, type AuditHistory } from "./audit-types";
+import { AUDIT_HISTORY_SIZE, AUDIT_HOT_LIMIT, AUDIT_KEYWORD_MAX, AUDIT_SENDER_NAME_MAX, AUDIT_UID_MAX, type AuditHistory } from "./audit-types";
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
@@ -14,6 +14,7 @@ const keyword = z.string().max(AUDIT_KEYWORD_MAX).refine((value) => !value.inclu
 const historyInput = z.strictObject({
   uid: uid.default(""),
   keyword: keyword.default(""),
+  senderName: z.string().max(AUDIT_SENDER_NAME_MAX).refine((value) => !value.includes("\0")).trim().default(""),
   order: z.enum(["asc", "desc"]).default("desc"),
   dayOffset: z.number().int().min(0).max(30).optional(),
   date: z.iso.date().optional(),
@@ -115,8 +116,9 @@ export function auditUpstreamFailure(error: unknown) {
 export async function queryAuditHistory(body: unknown, now = Date.now()) {
   const parsed = historyInput.safeParse(body);
   if (!parsed.success) return auditJson({ error: "查询条件或分页参数无效。" }, 400);
-  const { uid, keyword, order, dayOffset = 0, date, range, snapshot, cursor } = parsed.data;
+  const { uid, keyword, senderName, order, dayOffset = 0, date, range, snapshot, cursor } = parsed.data;
   const settings = [uid, keyword, order, range?.from ?? date ?? String(dayOffset), range?.to ?? ""];
+  if (senderName) settings.push(senderName);
   let anchor = String(now);
   if (snapshot) {
     const [issuedAt, signature] = snapshot.split(".");
@@ -148,7 +150,7 @@ export async function queryAuditHistory(body: unknown, now = Date.now()) {
   }
 
   try {
-    const rows = fromMs === toMs ? [] : await fetchAuditMessages({ uid, keyword }, from, to, order, cursor);
+    const rows = fromMs === toMs ? [] : await fetchAuditMessages({ uid, keyword, senderName }, from, to, order, cursor);
     const messages = rows.slice(0, AUDIT_HISTORY_SIZE);
     const last = messages.at(-1);
     const result: AuditHistory = {

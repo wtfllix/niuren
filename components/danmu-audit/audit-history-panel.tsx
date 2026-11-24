@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Copy, RotateCw } from "lucide-react";
 import {
-  AUDIT_API, AUDIT_HISTORY_SIZE, AUDIT_KEYWORD_MAX, AUDIT_UID_MAX,
+  AUDIT_API, AUDIT_HISTORY_SIZE, AUDIT_KEYWORD_MAX, AUDIT_SENDER_NAME_MAX, AUDIT_UID_MAX,
   type AuditCursor, type AuditFilters, type AuditHistory, type AuditHistoryScope,
   type AuditMessage, type AuditOrder,
 } from "@/lib/danmu/audit-types";
@@ -167,6 +167,10 @@ export function AuditHistoryPanel({ onUnauthorized, related, contextMessage }: {
       <label htmlFor="audit-uid">用户 UID
         <input id="audit-uid" value={draft.uid} maxLength={AUDIT_UID_MAX} placeholder="精确匹配"
           onChange={(event) => setDraft({ ...draft, uid: event.target.value })} />
+      </label>
+      <label htmlFor="audit-sender-name">发送者昵称
+        <input id="audit-sender-name" value={draft.senderName ?? ""} maxLength={AUDIT_SENDER_NAME_MAX}
+          placeholder="可输入部分昵称" onChange={(event) => setDraft({ ...draft, senderName: event.target.value })} />
       </label>
       <label htmlFor="audit-keyword">弹幕内容关键词
         <textarea id="audit-keyword" value={draft.keyword} rows={1} maxLength={AUDIT_KEYWORD_MAX}

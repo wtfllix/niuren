@@ -90,6 +90,9 @@ async function readUpstream<T>(
     if (params.get("order") === "asc" && response.headers.get("X-Danmu-History-Order") !== "asc") {
       throw new AuditUpstreamError(503);
     }
+    if (params.has("sender_name") && response.headers.get("X-Danmu-History-Name-Filter") !== "literal") {
+      throw new AuditUpstreamError(503);
+    }
     return schema.parse(await response.json());
   } catch (error) {
     if (error instanceof AuditUpstreamError) throw error;
@@ -104,6 +107,7 @@ export async function fetchAuditMessages(filters: AuditFilters, from: string, to
   });
   if (order === "asc") params.set("order", order);
   if (filters.uid) params.set("sender_uid", filters.uid);
+  if (filters.senderName) params.set("sender_name", filters.senderName);
   if (filters.keyword) params.set("keyword", filters.keyword);
   if (cursor) {
     params.set("cursor_at", cursor.occurred_at);

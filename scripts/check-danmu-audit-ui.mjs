@@ -71,7 +71,7 @@ function source(req, res) {
     if (params.keyword === "无命中") return reply(res, 200, []);
     if (params.keyword === "新查询") return reply(res, 200, records(1, 0, "新查询结果"));
     return reply(res, 200, params.cursor_at ? records(2, 50, "第二页第一条") : records(51),
-      { "X-Danmu-History-Order": params.order ?? "desc" });
+      { "X-Danmu-History-Order": params.order ?? "desc", "X-Danmu-History-Name-Filter": "literal" });
   }
   if (url.pathname !== "/api/v1/analytics/audit-frequency" || params.room_id !== room) {
     sourceViolation = true;
@@ -194,6 +194,7 @@ try {
   const nextPage = page.getByRole("button", { name: "下一页" });
   const previousPage = page.getByRole("button", { name: "上一页" });
   const uidInput = page.getByLabel("用户 UID", { exact: true });
+  const nameInput = page.getByLabel("发送者昵称", { exact: true });
   const keywordInput = page.getByLabel("弹幕内容关键词");
   const queryButton = page.getByRole("button", { name: "查询", exact: true });
   const pause = page.getByRole("button", { name: "暂停监控" });
@@ -236,11 +237,13 @@ try {
 
   const oldHistoryCount = historyCalls.length;
   await uidInput.fill(uid);
+  await nameInput.fill("private");
   await keywordInput.fill("100%_\\ + &");
   assert.equal(historyCalls.length, oldHistoryCount);
   await keywordInput.press("Enter");
   await expect(history.locator("mark")).toHaveText("100%_\\ + &");
   assert.equal(historyCalls.at(-1).sender_uid, uid);
+  assert.equal(historyCalls.at(-1).sender_name, "private");
   assert.equal(historyCalls.at(-1).keyword, "100%_\\ + &");
   await page.route("**/api/v1/danmu/audit/messages", (route) =>
     route.fulfill({ status: 504, contentType: "text/plain", body: "Gateway Timeout" }), { times: 1 });
@@ -250,6 +253,7 @@ try {
   await history.getByRole("button", { name: "重试查询" }).click();
   await expect(history.getByText("第二页第一条")).toBeVisible();
   assert.match(historyCalls.at(-1).cursor_at, /\.\d{6}Z$/);
+  assert.equal(historyCalls.at(-1).sender_name, "private");
   assert.equal(historyCalls.at(-1).ingest_id, undefined);
   assert.match(historyCalls.at(-1).cursor_id, /0951$/);
   await expect(nextPage).toBeDisabled();
