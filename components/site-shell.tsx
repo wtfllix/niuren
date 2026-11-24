@@ -8,18 +8,21 @@ export function SiteShell({
   decorations,
   music,
   footer,
+  siteEffects,
 }: {
   children: React.ReactNode;
   header: React.ReactNode;
   decorations: React.ReactNode;
   music: React.ReactNode;
   footer: React.ReactNode;
+  siteEffects: React.ReactNode;
 }) {
   const pathname = usePathname();
   const studioMode = pathname.startsWith("/danmu/studio");
+  const auditMode = pathname === "/danmu/audit" || pathname.startsWith("/danmu/audit/");
   const companionMode = pathname === "/companion";
   const gameMode = pathname === "/games/merge-calf";
-  const toolMode = studioMode || companionMode || gameMode || pathname === "/design-lab" || pathname.startsWith("/design-lab/");
+  const toolMode = studioMode || companionMode || auditMode || gameMode || pathname === "/design-lab" || pathname.startsWith("/design-lab/");
   // Brand V1 共享主题作用于主站页面：管理后台与独立工具工作台除外。
   // homeBrandScope 只保留给首页专属内容（轮播、时间轴、首页字体排版）；
   // brandScope 负责共享 Header、导航、签到、音乐与基础材质。
@@ -31,7 +34,7 @@ export function SiteShell({
   const brandScope = brandMode ? "v1" : undefined;
   return <>
     {toolMode ? null : <div data-niu-brand={brandScope} data-niu-home={homeBrandScope}>{header}</div>}
-    <main id="main-content" data-niu-brand={brandScope} data-niu-home={homeBrandScope} className={`site-main${studioMode ? " is-studio-workspace" : ""}${companionMode ? " is-companion-workspace" : ""}`}>
+    <main id="main-content" data-niu-brand={brandScope} data-niu-home={homeBrandScope} className={`site-main${studioMode ? " is-studio-workspace" : ""}${companionMode ? " is-companion-workspace" : ""}${auditMode ? " is-audit-workspace" : ""}`}>
       {toolMode ? null : decorations}
       {children}
     </main>
@@ -39,5 +42,6 @@ export function SiteShell({
         避免首页与其他页面之间导航时重新挂载播放器或中断播放状态。 */}
     {toolMode ? null : <div data-niu-brand={brandScope} data-niu-home={homeBrandScope}>{music}</div>}
     {toolMode ? null : footer}
+    {auditMode ? null : siteEffects}
   </>;
 }

@@ -1,0 +1,10 @@
+services:
+  web:
+    networks:
+      default: {}
+      danmu_audit: {}
+
+networks:
+  danmu_audit:
+    external: true
+    name: danmu-audit

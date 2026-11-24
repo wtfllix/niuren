@@ -472,6 +472,50 @@ sudo systemctl reload nginx
 
 如果旧 Access 应用曾覆盖这些路径，需要移除对应路径或增加范围严格的 Bypass 策略，否则主播会在看到站内密码页之前先被 Cloudflare 拦截。登录成功后 Cookie 默认有效 30 天；修改 `DANMU_STUDIO_PASSWORD` 或会话签名密钥会使现有登录失效。
 
+### 弹幕审计接入
+
+访问正式站点的 `/danmu/audit`。未认证时进入 `/danmu/audit/login`。先在监听器发布含 `audit-frequency` 的 V1.1 版本，并确认老接口使用现有管理凭证正常工作。为监听器配置独立的 `DANMU_READONLY_API_TOKEN`，使用不同于 `ADMIN_API_TOKEN` 的随机值。通过已有受信任配置或管理渠道确认内部房间 UUID。
+
+在 VPS 的主站私有 `.env` 配置以下服务端变量。Compose 仅将它们传入 `web`。缺少认证配置时审计入口拒绝登录，主站可正常启动。
+
+| 变量 | 配置 |
+| --- | --- |
+| `DANMU_AUDIT_PASSWORD` | 独立共享密码，最多 128 个字符 |
+| `DANMU_AUDIT_SESSION_SECRET` | 独立随机密钥，至少 32 个字符 |
+| `DANMU_AUDIT_API_BASE_URL` | 仅填 origin。内部 HTTP 固定为 `http://danmu-listener:3000`，也支持证书可验证的 HTTPS |
+| `DANMU_AUDIT_API_TOKEN` | 与监听器的 `DANMU_READONLY_API_TOKEN` 相同 |
+| `DANMU_AUDIT_ROOM_ID` | 监听器内部房间 UUID |
+
+#### 同机网络
+
+发布前由部署人员确认生产网络。若使用 HTTP，创建外部网络 `docker network create --internal danmu-audit`。将监听器的应用服务接入该网络并设置 `danmu-listener` 别名。两个应用仍连接原项目网络，数据库继续仅连接各自原网络。主站覆盖文件由日常发布脚本同步到 VPS。
+
+首次使用覆盖文件时，确认 VPS 已有该文件，再在主站 `.env` 配置 `COMPOSE_FILE=compose.yaml:deploy/compose.danmu-audit.yaml`。已有自定义覆盖文件时，将新路径附加到现有覆盖列表。这样发布和回滚中的 `docker compose` 都会使用同一组文件。使用 `docker compose config --quiet` 验证，避免输出渲染后的凭证。
+
+从 Web 容器内检查 `danmu-listener` DNS、容器间连通及两条只读 GET。验证凭证时由容器内进程读取环境变量，输出只保留 HTTP 状态。隔离条件不足时使用证书和主机名均可验证的 HTTPS origin。
+
+#### Nginx 与 Cloudflare
+
+将示例中的六个审计精确 `location` 合并进实际站点 TLS 配置。三个 POST 分别放行登录、退出及历史查询。审计路径禁用代理缓存，并对所有状态发送 `Cache-Control: private, no-store`。保留原站点其余方法限制与真实 IP 转发。运行 `sudo nginx -t` 后再 reload。日常发布脚本同步此模板，审计规则需要在实际生效配置中确认。
+
+在 Cloudflare 为两个页面和四个 API 配置 Cache Rule，选择 **Bypass cache**，并确保最后匹配的缓存资格规则保留此设置。可用以下精确路径集合。对同一路径连续发请求，检查 `Cache-Control` 及 `CF-Cache-Status`，确认没有缓存命中。 [Cloudflare Cache Rules 设置](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) · [规则顺序](https://developers.cloudflare.com/cache/how-to/cache-rules/order/)
+
+```text
+http.request.uri.path in {
+  "/danmu/audit" "/danmu/audit/login"
+  "/api/v1/danmu/audit/login" "/api/v1/danmu/audit/logout"
+  "/api/v1/danmu/audit/messages" "/api/v1/danmu/audit/hot"
+}
+```
+
+监听器侧若有请求日志或代理日志，对两条审计路由省略查询字符串和 Authorization。主站审计精确路径关闭 Nginx access log，HMAC、密码、只读令牌和搜索内容不得写入调试日志。
+
+#### 发布验收与回滚
+
+按第 0 节提交并运行 `./scripts/deploy-remote.sh`。上线后通过正式 HTTPS 验证匿名跳转、API 401、Secure Cookie、登录和退出、微秒游标续页、双榜单、空窗口、429 退避。再核对监听器实际保留期、采集缺口、2 秒轮询负载、30 天纯关键词查询耗时，以及主站公开弹幕与主播工作台。
+
+如需立即停用审计，清空主站审计密码或签名密钥并重建 `web`，使现有审计会话失效。如需回滚主站代码，按第 15 节恢复上一可用 Web SHA 并验证健康检查。保留部署前的 Nginx 配置与 Cloudflare 规则，以便恢复。主站审计没有数据库迁移。监听器回滚前先停用主站审计，保留原有管理凭证。
+
 ## 11. 上线验收
 
 先从服务器检查：

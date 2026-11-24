@@ -60,10 +60,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           decorations={<SiteDoodles />}
           music={<MusicPlayer {...music} />}
           footer={<SiteFooter />}
+          siteEffects={<><AnnouncementPrompt /><PointFeedback /><CloudflareAnalytics /></>}
         >{children}</SiteShell>
-        <AnnouncementPrompt />
-        <PointFeedback />
-        <CloudflareAnalytics />
         </CompanionToastProvider>
       </body>
     </html>

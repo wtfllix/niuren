@@ -264,6 +264,12 @@ State and types: `lib/danmu/studio-types.ts`, `lib/danmu/studio-events.ts`, `lib
 
 Access: `/danmu/studio/login` 将共享密码提交到 `/api/v1/danmu/studio/login`，由 `lib/danmu/studio-auth.ts` 服务端校验并签发 HttpOnly Cookie。页面、stream 和 bootstrap 独立验证该 Cookie；密码与 listener token 均不进入浏览器 URL。主播页通过 `components/site-shell.tsx` 隐藏全站 Header、Footer、音乐和背景装饰。
 
+### Danmu audit
+
+- `/danmu/audit` 与 `/danmu/audit/login` 由 `app/danmu/audit/` 提供。页面及样式入口在该目录，查询与双榜单位于 `components/danmu-audit/`。独立外壳由 `components/site-shell.tsx` 控制。
+- `app/api/v1/danmu/audit/` 提供登录、退出、历史及高频 API。`lib/danmu/audit-auth.ts` 管理独立 HMAC Cookie，`audit-server.ts` 校验权限、分页及限流，`audit-client.ts` 访问监听器的两个固定只读接口。
+- 同机网络覆盖位于 `deploy/compose.danmu-audit.yaml`。Nginx 精确路径位于 `deploy/nginx/niuren.conf.example`。接入与回滚见 [部署指南](../DEPLOYMENT.md#弹幕审计接入)。
+
 ### Shanghai Champions prediction and coins
 
 Purpose: 2026 上海冠军赛小组/淘汰赛竞猜、赛程、结果、分数、钻石币层级和竞猜荣誉。

@@ -47,6 +47,7 @@
     "test:interaction-points-ui": "node scripts/check-interaction-points-ui.mjs",
     "test:prediction-ui": "node scripts/check-shanghai-prediction-ui.mjs",
     "test:danmu-hot-ui": "node scripts/check-danmu-hot-ui.mjs",
+    "test:danmu-audit-ui": "node scripts/check-danmu-audit-ui.mjs",
     "test:studio-ui": "node scripts/check-studio-ui.mjs",
     "test:announcement-ui": "node scripts/check-announcement-ui.mjs",
     "test:announcement-upload-ui": "node scripts/check-announcement-upload-ui.mjs",
