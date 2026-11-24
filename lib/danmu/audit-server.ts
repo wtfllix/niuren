@@ -6,15 +6,22 @@ import { AuditUpstreamError, auditCursorSchema, fetchAuditMessages } from "./aud
 import { AUDIT_HISTORY_SIZE, AUDIT_HOT_LIMIT, AUDIT_KEYWORD_MAX, AUDIT_UID_MAX, type AuditHistory } from "./audit-types";
 
 const minute = 60_000;
-const retentionMs = 30 * 24 * 60 * minute;
+const day = 24 * 60 * minute;
+const beijingOffset = 8 * 60 * minute;
+const retentionMs = 30 * day;
 const uid = z.string().max(AUDIT_UID_MAX).refine((value) => !value.includes("\0"));
 const keyword = z.string().max(AUDIT_KEYWORD_MAX).refine((value) => !value.includes("\0"));
 const historyInput = z.strictObject({
   uid: uid.default(""),
   keyword: keyword.default(""),
+  order: z.enum(["asc", "desc"]).default("desc"),
+  dayOffset: z.number().int().min(0).max(30).optional(),
+  date: z.iso.date().optional(),
+  range: z.strictObject({ from: z.iso.datetime(), to: z.iso.datetime() }).optional(),
   snapshot: z.string().regex(/^\d{13}\.[A-Za-z0-9_-]{43}$/).optional(),
   cursor: auditCursorSchema.optional(),
-}).refine((input) => !input.cursor || input.snapshot);
+}).refine(({ cursor, snapshot, range, date, dayOffset }) =>
+  (!cursor || snapshot) && [range, date, dayOffset].filter((value) => value !== undefined).length <= 1);
 const decimal = (min: number, max: number, fallback: number) => z.string().regex(/^\d{1,4}$/)
   .transform(Number).pipe(z.number().int().min(min).max(max)).optional().transform((value) => value ?? fallback);
 const hotInput = z.strictObject({
@@ -108,12 +115,13 @@ export function auditUpstreamFailure(error: unknown) {
 export async function queryAuditHistory(body: unknown, now = Date.now()) {
   const parsed = historyInput.safeParse(body);
   if (!parsed.success) return auditJson({ error: "查询条件或分页参数无效。" }, 400);
-  const { uid, keyword, snapshot, cursor } = parsed.data;
+  const { uid, keyword, order, dayOffset = 0, date, range, snapshot, cursor } = parsed.data;
+  const settings = [uid, keyword, order, range?.from ?? date ?? String(dayOffset), range?.to ?? ""];
   let anchor = String(now);
   if (snapshot) {
     const [issuedAt, signature] = snapshot.split(".");
     anchor = issuedAt;
-    if (!validAuditSnapshot(signature, anchor, uid, keyword)) {
+    if (!validAuditSnapshot(signature, anchor, ...settings)) {
       return auditJson({ error: "分页条件已变化，请重新查询。" }, 400);
     }
     if (now < Number(anchor) || now - Number(anchor) >= retentionMs) {
@@ -121,22 +129,35 @@ export async function queryAuditHistory(body: unknown, now = Date.now()) {
     }
   }
 
-  const to = new Date(Number(anchor)).toISOString();
-  // Keep the query anchor fixed, while dropping data that has aged out since page one.
-  const from = new Date(now - retentionMs).toISOString();
+  const anchorMs = Number(anchor);
+  const midnight = Math.floor((anchorMs + beijingOffset) / day) * day - beijingOffset;
+  const dayStart = date ? Date.parse(`${date}T00:00:00+08:00`) : midnight - dayOffset * day;
+  const start = range ? Date.parse(range.from) : dayStart;
+  const end = range ? Date.parse(range.to) : dayStart + day;
+  const fromMs = Math.max(start, now - retentionMs);
+  const toMs = Math.min(end, anchorMs);
+  if (start >= end || fromMs > toMs || (fromMs === toMs && (range || dayOffset > 0))) {
+    return auditJson({ error: "请选择最近 30 天内有效的起止时间。" }, 400);
+  }
+  const from = new Date(fromMs).toISOString();
+  const to = new Date(toMs).toISOString();
   const lower = from.replace("Z", "000Z");
   const upper = to.replace("Z", "000Z");
   if (cursor && (cursor.occurred_at < lower || cursor.occurred_at >= upper)) {
-    return auditJson({ error: "游标已超出最近 30 天，请刷新当前查询。" }, 400);
+    return auditJson({ error: "游标已超出当前查询范围，请刷新查询。" }, 400);
   }
 
   try {
-    const rows = await fetchAuditMessages({ uid, keyword }, from, to, cursor);
+    const rows = fromMs === toMs ? [] : await fetchAuditMessages({ uid, keyword }, from, to, order, cursor);
     const messages = rows.slice(0, AUDIT_HISTORY_SIZE);
     const last = messages.at(-1);
     const result: AuditHistory = {
       messages,
-      snapshot: snapshot ?? `${anchor}.${signAuditSnapshot(anchor, uid, keyword)}`,
+      snapshot: snapshot ?? `${anchor}.${signAuditSnapshot(anchor, ...settings)}`,
+      range: { from, to },
+      olderDay: !range && dayStart > now - retentionMs
+        ? new Date(dayStart + beijingOffset - day).toISOString().slice(0, 10)
+        : null,
       next: last && rows.length > AUDIT_HISTORY_SIZE ? { occurred_at: last.occurred_at, ingest_id: last.ingest_id } : null,
     };
     return auditJson(result);

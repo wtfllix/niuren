@@ -16,7 +16,9 @@ export async function auditRequest<T>(url: string, options: RequestInit = {}): P
   const response = await fetch(url, { ...options, cache: "no-store", credentials: "same-origin" });
   if (!response.ok) {
     const data = await response.json().catch(() => null) as { error?: string } | null;
-    const message = typeof data?.error === "string" ? data.error : "请求失败，请稍后重试。";
+    const timedOut = response.status === 504 || response.status === 524;
+    const fallback = timedOut ? "请求超时，请稍后重试。" : "请求失败，请稍后重试。";
+    const message = typeof data?.error === "string" ? data.error : fallback;
     throw new AuditRequestError(response.status, message, response.headers.get("Retry-After"));
   }
   return response.json() as Promise<T>;

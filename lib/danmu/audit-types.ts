@@ -7,9 +7,18 @@ export const AUDIT_KEYWORD_MAX = 8192;
 
 export type AuditWindow = "10s" | "30s";
 export type AuditFilters = { uid: string; keyword: string };
+export type AuditOrder = "asc" | "desc";
+export type AuditTimeRange = { from: string; to: string };
+export type AuditHistoryScope = { order: AuditOrder } & ({ dayOffset: number } | { date: string } | { range: AuditTimeRange });
 export type AuditCursor = { occurred_at: string; ingest_id: string };
-export type AuditMessage = AuditCursor & { sender_uid: string | null; content: string };
-export type AuditHistory = { messages: AuditMessage[]; snapshot: string; next: AuditCursor | null };
+export type AuditMessage = AuditCursor & { sender_uid: string | null; sender_name: string; content: string };
+export type AuditHistory = {
+  messages: AuditMessage[];
+  snapshot: string;
+  next: AuditCursor | null;
+  range: AuditTimeRange;
+  olderDay: string | null;
+};
 
 export type AuditHot = {
   window: AuditWindow;

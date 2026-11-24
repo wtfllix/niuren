@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { AUDIT_HISTORY_SIZE, type AuditCursor, type AuditFilters, type AuditWindow } from "./audit-types";
+import { AUDIT_HISTORY_SIZE, type AuditCursor, type AuditFilters, type AuditOrder, type AuditWindow } from "./audit-types";
 
 const internalOrigin = "http://danmu-listener:3000";
 export const auditMicrosecondTime = z.iso.datetime({ precision: 6 });
@@ -87,6 +87,9 @@ async function readUpstream<T>(
     });
     if (response.status === 429) throw new AuditUpstreamError(429, safeRetryAfter(response.headers.get("retry-after")));
     if (!response.ok) throw new AuditUpstreamError(503);
+    if (params.get("order") === "asc" && response.headers.get("X-Danmu-History-Order") !== "asc") {
+      throw new AuditUpstreamError(503);
+    }
     return schema.parse(await response.json());
   } catch (error) {
     if (error instanceof AuditUpstreamError) throw error;
@@ -94,11 +97,12 @@ async function readUpstream<T>(
   }
 }
 
-export async function fetchAuditMessages(filters: AuditFilters, from: string, to: string, cursor?: AuditCursor) {
+export async function fetchAuditMessages(filters: AuditFilters, from: string, to: string, order: AuditOrder, cursor?: AuditCursor) {
   const config = upstream();
   const params = new URLSearchParams({
     from, to, keyword_mode: "literal", time_precision: "us", limit: String(AUDIT_HISTORY_SIZE + 1),
   });
+  if (order === "asc") params.set("order", order);
   if (filters.uid) params.set("sender_uid", filters.uid);
   if (filters.keyword) params.set("keyword", filters.keyword);
   if (cursor) {
@@ -107,7 +111,9 @@ export async function fetchAuditMessages(filters: AuditFilters, from: string, to
   }
   const rows = await readUpstream(config, "messages", params, z.array(message).max(AUDIT_HISTORY_SIZE + 1));
   if (rows.some((row) => row.room_id.toLowerCase() !== config.roomId)) throw new AuditUpstreamError(503);
-  return rows.map(({ ingest_id, occurred_at, sender_uid, content }) => ({ ingest_id, occurred_at, sender_uid, content }));
+  return rows.map(({ ingest_id, occurred_at, sender_uid, sender_name, content }) => ({
+    ingest_id, occurred_at, sender_uid, sender_name, content,
+  }));
 }
 
 const hotRequests = new Map<string, Promise<z.infer<typeof hot>>>();

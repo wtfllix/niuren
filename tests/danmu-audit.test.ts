@@ -162,7 +162,7 @@ describe("Danmu audit history", () => {
     expect(url.origin).toBe(upstreamOrigin);
     expect(url.pathname).toBe(`/api/v1/rooms/${room}/messages`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      from: new Date(now - 30 * day).toISOString(), to: new Date(now).toISOString(),
+      from: "2026-11-23T16:00:00.000Z", to: new Date(now).toISOString(),
       keyword_mode: "literal", time_precision: "us", limit: "51", sender_uid: uid, keyword: filters.keyword,
     });
     expect(url.search).toContain("100%25_%5C+%26%2B");
@@ -172,18 +172,41 @@ describe("Danmu audit history", () => {
     const page = await first.json();
     expect(page.messages).toHaveLength(50);
     expect(page.messages[0]).toEqual({
-      ingest_id: row(0).ingest_id, occurred_at: time, sender_uid: uid, content: row(0).content,
+      ingest_id: row(0).ingest_id, occurred_at: time, sender_uid: uid,
+      sender_name: row(0).sender_name, content: row(0).content,
     });
     expect(page.next).toEqual({ ingest_id: row(49).ingest_id, occurred_at: time });
     const next = await queryAuditHistory({ ...filters, snapshot: page.snapshot, cursor: page.next }, now + 1000);
     expect(await next.json()).toMatchObject({ next: null, messages: [{ ingest_id: row(50).ingest_id }] });
     expect(Object.fromEntries(result.mock.calls[1][0].searchParams)).toMatchObject({
-      from: new Date(now + 1000 - 30 * day).toISOString(), to: new Date(now).toISOString(),
+      from: "2026-11-23T16:00:00.000Z", to: new Date(now).toISOString(),
       cursor_at: time, cursor_id: row(49).ingest_id, sender_uid: uid, keyword: filters.keyword,
     });
     expect((await queryAuditHistory({ ...filters, keyword: "changed", snapshot: page.snapshot }, now)).status).toBe(400);
     expect((await queryAuditHistory({ ...filters, snapshot: page.snapshot }, now + 30 * day)).status).toBe(400);
     expect(result).toHaveBeenCalledTimes(2);
+  });
+
+  it("pins Beijing dates across midnight and binds time range and order to the snapshot", async () => {
+    const fetch = vi.fn(async (_url: URL) => Response.json([], { headers: { "X-Danmu-History-Order": "asc" } }));
+    vi.stubGlobal("fetch", fetch);
+    const scope = { dayOffset: 0, order: "asc" };
+    const beforeMidnight = Date.parse("2026-11-24T15:59:59Z");
+    const first = await queryAuditHistory(scope, beforeMidnight);
+    const { snapshot, olderDay, range } = await first.json();
+    expect(range).toEqual({ from: "2026-11-23T16:00:00.000Z", to: "2026-11-24T15:59:59.000Z" });
+    expect(olderDay).toBe("2026-11-23");
+    const next = await queryAuditHistory({ ...scope, snapshot }, beforeMidnight + 2000);
+    expect((await next.json()).range).toEqual(range);
+    expect(fetch.mock.calls.at(-1)?.[0].searchParams.get("order")).toBe("asc");
+    expect((await queryAuditHistory({ order: "desc", snapshot }, beforeMidnight)).status).toBe(400);
+    expect((await queryAuditHistory({ dayOffset: 1, order: "asc", snapshot }, beforeMidnight)).status).toBe(400);
+    const prior = await queryAuditHistory({ date: olderDay }, beforeMidnight + 2000);
+    expect((await prior.json()).range).toEqual({ from: "2026-11-22T16:00:00.000Z", to: "2026-11-23T16:00:00.000Z" });
+    const custom = await queryAuditHistory({ range, order: "asc", uid }, beforeMidnight);
+    expect((await custom.json()).olderDay).toBeNull();
+    expect(fetch.mock.calls.at(-1)?.[0].searchParams.get("sender_uid")).toBe(uid);
+    expect((await queryAuditHistory({ range: { from: range.to, to: range.from } }, beforeMidnight)).status).toBe(400);
   });
 
   it.each([{ uid }, { keyword: "词" }, {}])("supports independent filters and empty results for %j", async (filters) => {
@@ -207,6 +230,7 @@ describe("Danmu audit history", () => {
 
   it("rate limits history separately and converts a source timeout to 504", async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(now);
     const timeout = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
     const fetch = vi.fn(async (_url, options) => {

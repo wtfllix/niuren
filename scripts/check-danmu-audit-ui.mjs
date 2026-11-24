@@ -40,6 +40,7 @@ const reply = (res, status, body, headers) => {
   res.writeHead(status, { "Content-Type": "application/json", ...headers });
   res.end(JSON.stringify(body));
 };
+const firstOccurred = iso(Date.now() - 3500, "457");
 
 function source(req, res) {
   const url = new URL(req.url, "https://fixture.invalid");
@@ -59,7 +60,7 @@ function source(req, res) {
     }
     const records = (length, start = 0, content = malicious) => Array.from({ length }, (_, i) => ({
       ingest_id: `ffffffff-ffff-ffff-ffff-${String(1000 - start - i).padStart(12, "0")}`,
-      room_id: room, session_id: null, occurred_at: params.cursor_at ?? occurred,
+      room_id: room, session_id: null, occurred_at: params.cursor_at ?? firstOccurred,
       received_at: iso(now), sender_uid: uid, sender_name: "source-private-name",
       content: i === 0 ? content : `第 ${start + i + 1} 条弹幕`,
     }));
@@ -69,7 +70,8 @@ function source(req, res) {
     }
     if (params.keyword === "无命中") return reply(res, 200, []);
     if (params.keyword === "新查询") return reply(res, 200, records(1, 0, "新查询结果"));
-    return reply(res, 200, params.cursor_at ? records(2, 50, "第二页第一条") : records(51));
+    return reply(res, 200, params.cursor_at ? records(2, 50, "第二页第一条") : records(51),
+      { "X-Danmu-History-Order": params.order ?? "desc" });
   }
   if (url.pathname !== "/api/v1/analytics/audit-frequency" || params.room_id !== room) {
     sourceViolation = true;
@@ -211,9 +213,26 @@ try {
   assert.deepEqual(scrolling, [true, true, true]);
 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await history.getByRole("button", { name: `复制 UID ${uid}` }).first().click();
+  const firstMessage = history.getByRole("row").nth(1);
+  await expect(firstMessage.getByText("source-private-name", { exact: true })).toBeVisible();
+  const firstUid = firstMessage.getByText(uid, { exact: true });
+  await expect(firstUid).toBeHidden();
+  await firstMessage.getByText("查看 UID", { exact: true }).click();
+  await expect(firstUid).toBeVisible();
+  await firstMessage.getByRole("button", { name: `复制 UID ${uid}` }).click();
   await expect(history.getByText("UID 已复制")).toBeVisible();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), uid);
+
+  await firstMessage.getByRole("button", { name: "查看上下文" }).click();
+  const messageContext = page.getByRole("dialog", { name: "弹幕上下文" });
+  await expect(messageContext.locator(".audit-context-selected")).toHaveCount(1);
+  assert.equal(historyCalls.at(-1).order, "asc");
+  assert.equal(historyCalls.at(-1).sender_uid, undefined);
+  assert.equal(Date.parse(historyCalls.at(-1).from), Date.parse(firstOccurred) - 120_000);
+  await messageContext.getByRole("button", { name: "只看该用户" }).click();
+  await expect.poll(() => historyCalls.at(-1).sender_uid).toBe(uid);
+  await messageContext.getByRole("button", { name: "返回搜索结果" }).click();
+  await expect(firstMessage.getByText("source-private-name")).toBeVisible();
 
   const oldHistoryCount = historyCalls.length;
   await uidInput.fill(uid);
@@ -223,7 +242,12 @@ try {
   await expect(history.locator("mark")).toHaveText("100%_\\ + &");
   assert.equal(historyCalls.at(-1).sender_uid, uid);
   assert.equal(historyCalls.at(-1).keyword, "100%_\\ + &");
+  await page.route("**/api/v1/danmu/audit/messages", (route) =>
+    route.fulfill({ status: 504, contentType: "text/plain", body: "Gateway Timeout" }), { times: 1 });
   await nextPage.click();
+  await expect(history.getByRole("alert")).toHaveText("请求超时，请稍后重试。");
+  await expect(history.getByText("第 1 页 · 本页 50 条")).toBeVisible();
+  await history.getByRole("button", { name: "重试查询" }).click();
   await expect(history.getByText("第二页第一条")).toBeVisible();
   assert.match(historyCalls.at(-1).cursor_at, /\.\d{6}Z$/);
   assert.equal(historyCalls.at(-1).ingest_id, undefined);
@@ -258,6 +282,10 @@ try {
   await queryButton.click();
   await expect(history.getByText("没有符合条件的弹幕。")).toBeVisible();
   await expect(nextPage).toBeDisabled();
+  const todayStart = Date.parse(historyCalls.at(-1).from);
+  await history.getByRole("button", { name: /继续查/ }).click();
+  await expect.poll(() => Date.parse(historyCalls.at(-1).to)).toBe(todayStart);
+  assert.equal(Date.parse(historyCalls.at(-1).from), todayStart - 86_400_000);
   await page.getByRole("button", { name: "重置" }).click();
   await expect(history.getByRole("row")).toHaveCount(51);
   await page.getByRole("button", { name: "刷新查询" }).click();
