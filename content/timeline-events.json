@@ -441,5 +441,33 @@
       "video_mwfbi047_41c71829"
     ],
     "sources": []
+  },
+  {
+    "id": "event_mwund6pf",
+    "title": "牛牛传媒 · 长公主首秀",
+    "date": "2026-11-20",
+    "endDate": "2026-11-23",
+    "participants": [
+      "凯文",
+      "鲤鱼炫"
+    ],
+    "summary": "长公主驾到，统统闪开！",
+    "tags": [
+      "2026"
+    ],
+    "timelinePhoto": "/images/events/event-mwund6pf/timeline-1795522944109.webp",
+    "videoIds": [
+      "video_mwuo0xsx_0a80325c",
+      "video_mwuo15y7_51125eeb",
+      "video_mwupdq3t_e7d75358",
+      "video_mwupdta1_3b296368",
+      "video_mwupe2uj_74945f52",
+      "video_mwupe4t9_89141cc8",
+      "video_mwupe9ph_57cd0674",
+      "video_mwupeyhe_a4d61bd1",
+      "video_mwuphl8b_9b39389e",
+      "video_mwuphtkh_286a2fac"
+    ],
+    "sources": []
   }
 ]
