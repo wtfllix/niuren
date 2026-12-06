@@ -3459,7 +3459,6 @@ body:has(.studio-page.is-demo) nextjs-portal { display: none !important; }
   position: relative;
   display: flex;
 }
-.site-header:has(.nav-menu.is-open) { z-index: 900; }
 .nav-account-entry,
 .nav-account-placeholder {
   display: grid;

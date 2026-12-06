@@ -98,7 +98,7 @@ const readSnapshot = (page) => page.evaluate(() => {
     visitor: rect(".header-community-status .visitor-banner"),
     checkin: rect(".home-checkin-pill"),
     nav: rect(".main-nav"),
-    navItems: Array.from(document.querySelectorAll(".main-nav > .nav-bubble, .main-nav .nav-menu-trigger")).map((node) => {
+    navItems: Array.from(document.querySelectorAll(".main-nav > .nav-bubble, .main-nav .nav-menu-button")).map((node) => {
       const box = node.getBoundingClientRect();
       return {
         label: node.textContent.trim().replace(/\s+/g, " "),
@@ -311,9 +311,9 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   results.widths[width].musicCornerClip = launcherBox;
 
   // 下拉菜单：层级、位置、面板中心可点击、金色底边不拦截点击。
-  const trigger = page.locator(".main-nav .nav-menu-trigger").first();
+  const trigger = page.locator(".main-nav .nav-menu-button").first();
   await trigger.click();
-  const panel = page.locator(".nav-menu-panel:visible").first();
+  const panel = page.locator(".site-drawer-layer.is-visible .site-drawer").first();
   await expect(panel).toBeVisible();
   await page.waitForTimeout(250);
   const menu = await panel.evaluate((node) => {
@@ -334,12 +334,12 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   const edgeHit = await page.evaluate(({ y }) => {
     // 取左侧 10% 处，避开居中偏右的下拉面板，单独确认 Header 底边本身仍可命中。
     const probe = document.elementFromPoint(Math.round(innerWidth * 0.1), y);
-    return { tag: probe?.tagName || null, insideHeader: Boolean(probe?.closest(".site-header")), insidePanel: Boolean(probe?.closest(".nav-menu-panel")) };
+    return { tag: probe?.tagName || null, insideHeader: Boolean(probe?.closest(".site-header")), insidePanel: Boolean(probe?.closest(".site-drawer")) };
   }, { y: headerBox.y + headerBox.height - 1 });
   results.widths[width].menu = { ...menu, edgeHit, headerBottom: +(headerBox.y + headerBox.height).toFixed(2) };
   await page.screenshot({ path: `${output}/menu-${width}.png`, animations: "disabled" });
   await page.keyboard.press("Escape");
-  await expect(page.locator(".nav-menu.is-open")).toHaveCount(0);
+  await expect(page.locator(".site-drawer-layer.is-visible")).toHaveCount(0);
   results.widths[width].menu.closedOnEscape = true;
   results.widths[width].menu.focusReturned = await trigger.evaluate((node) => node === document.activeElement);
 

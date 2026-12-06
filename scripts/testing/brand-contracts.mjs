@@ -27,7 +27,7 @@ export function assertMobileLayout(key,value,width,phase="after") {
     if (value.items.some((item) => item.h < 44)) throw new Error(`${key}: touch target below 44px`);
     if (value.account && value.account.h < 44) throw new Error(`${key}: avatar below 44px`);
     if (value.navRows > 2) throw new Error(`${key}: navigation uses ${value.navRows} rows`);
-    if (value.items.length !== 7) throw new Error(`${key}: navigation entries ${value.items.length}`);
+    if (value.items.length !== 4) throw new Error(`${key}: compact navigation entries ${value.items.length}`);
     if (value.headerPosition !== "relative") throw new Error(`${key}: header is not relative`);
     if (value.banner) {
       const expectedInset = width <= 430 ? "-7px -8px" : "-12px -16px";
@@ -44,7 +44,7 @@ export function assertMultipageLayout(label,data,width,route) {
  expect(data.brandAttr,`${label} missing brand scope`).toBe("v1");
  expect(data.scrollWidth,`${label} horizontal overflow`).toBeLessThanOrEqual(data.clientWidth);
  expect(data.header.height,`${label} header height`).toBeLessThanOrEqual(maxHeights[width]);
- expect(data.current[0]??null,`${label} current navigation`).toBe(route.current);
+ expect(data.current[0]??null,`${label} current navigation`).toBe(route.path === "/" ? route.current : null);
  if(BANNER_ROUTES.has(route.name)) {
   expect(data.banner,`${label} missing banner`).not.toBeNull();
   expect(data.bannerPseudo.content,`${label} banner pseudo`).toBe('""');

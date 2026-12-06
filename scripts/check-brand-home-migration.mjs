@@ -93,7 +93,7 @@ const readMetrics = (page) => page.evaluate(() => {
       outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
     };
   };
-  const navItems = Array.from(document.querySelectorAll(".main-nav > .nav-bubble, .main-nav .nav-menu-trigger")).map((node) => {
+  const navItems = Array.from(document.querySelectorAll(".main-nav > .nav-bubble, .main-nav .nav-menu-button")).map((node) => {
     const box = node.getBoundingClientRect();
     return {
       label: node.textContent.trim().replace(/\s+/g, " "), width: +box.width.toFixed(2), height: +box.height.toFixed(2),
@@ -181,12 +181,12 @@ for (const width of [1440, 1024, 768, 390, 320]) {
 
   if (phase === "after") {
     // 1) 焦点：键盘聚焦必须出现单层 3px 森林绿外圈，当前页不得有常驻金色圈。
-    const currentNav = await page.locator(".main-nav > .nav-bubble.is-current").evaluate((node) => getComputedStyle(node).outlineStyle);
+    const currentNav = await page.locator('.main-nav > [aria-current="page"]').first().evaluate((node) => getComputedStyle(node).outlineStyle);
     expect(currentNav).toBe("none");
-    await page.locator(".main-nav > .nav-menu > .nav-menu-trigger").first().focus();
+    await page.locator(".main-nav .nav-menu-button").first().focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
-    const focusRing = await page.locator(".main-nav > .nav-menu > .nav-menu-trigger").first().evaluate((node) => {
+    const focusRing = await page.locator(".main-nav .nav-menu-button").first().evaluate((node) => {
       const style = getComputedStyle(node);
       return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), color: style.outlineColor, focusVisible: node.matches(":focus-visible") };
     });
@@ -198,7 +198,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
 
     // 2) Hover / Pressed（仅精细指针）。
     if (width >= 768) {
-      const trigger = page.locator(".main-nav > .nav-menu > .nav-menu-trigger").first();
+      const trigger = page.locator(".main-nav .nav-menu-button").first();
       await trigger.hover();
       await expect.poll(() => trigger.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).m42)).toBeCloseTo(-1, 2);
       record.hoverLift = -1;
@@ -210,13 +210,13 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     }
 
     // 3) 导航菜单：真实按钮打开、面板可见、Escape 关闭（不改变原有交互逻辑）。
-    const menuTrigger = page.locator(".main-nav > .nav-menu > .nav-menu-trigger").first();
+    const menuTrigger = page.locator(".main-nav .nav-menu-button").first();
     await menuTrigger.click();
-    await expect(page.locator(".nav-menu.is-open")).toHaveCount(1);
-    await expect(page.locator(".nav-menu.is-open .nav-menu-panel")).toBeVisible();
+    await expect(page.locator(".site-drawer-layer.is-visible")).toHaveCount(1);
+    await expect(page.locator(".site-drawer-layer.is-visible .site-drawer")).toBeVisible();
     await page.screenshot({ path: `${output}/${width}-menu.png`, animations: "disabled" });
     await page.keyboard.press("Escape");
-    await expect(page.locator(".nav-menu.is-open")).toHaveCount(0);
+    await expect(page.locator(".site-drawer-layer.is-visible")).toHaveCount(0);
     record.menu = { opened: true, closedOnEscape: true };
 
     // 4) 签到：提交锁、加载态、已签到态与真实请求次数。
@@ -266,7 +266,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
 
     // 6) 字体实际字形来源：导航中文必须来自自定义 Noto，人数数字来自自定义 Nunito。
     record.platformFonts = {
-      nav: await platformFonts(context, page, ".main-nav > .nav-menu > .nav-menu-trigger"),
+      nav: await platformFonts(context, page, ".main-nav .nav-menu-button"),
       counter: await platformFonts(context, page, ".visitor-banner strong"),
       title: await platformFonts(context, page, ".moment-replay-current h2"),
     };
@@ -419,11 +419,11 @@ for (const [name, path] of [["account", "/account"], ["map", "/map"], ["ranking"
   await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 180_000 });
   await page.getByRole("button", { name: "今日打卡" }).waitFor({ timeout: 180_000 });
   await page.waitForTimeout(1500);
-  const trigger = page.locator(".main-nav > .nav-menu > .nav-menu-trigger").first();
+  const trigger = page.locator(".main-nav .nav-menu-button").first();
   await trigger.hover();
   await page.waitForTimeout(300);
   const reduced = await page.evaluate(() => {
-    const node = document.querySelector(".main-nav .nav-menu-trigger");
+    const node = document.querySelector(".main-nav .nav-menu-button");
     const image = document.querySelector(".moment-replay-image");
     return {
       navTransform: new DOMMatrix(getComputedStyle(node).transform).m42,

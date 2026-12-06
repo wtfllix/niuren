@@ -1,42 +1,48 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync("app/globals.css", "utf8");
+const css = readFileSync("app/brand-v1.css", "utf8");
 const navigation = readFileSync("components/site-navigation.tsx", "utf8");
+const drawer = readFileSync("components/site-drawer.tsx", "utf8");
 
-describe("desktop navigation", () => {
-  it("opens every secondary menu on hover only for desktop devices with a fine pointer", () => {
-    expect(navigation).toContain('(min-width: 761px) and (hover: hover) and (pointer: fine)');
-    expect(navigation).toContain("onMouseEnter={() => openMenuOnHover(menu.name)}");
-    expect(navigation).toContain("onMouseLeave={closeMenuOnHover}");
+describe("site drawer navigation", () => {
+  it("keeps the compact top navigation and preserves the account entry", () => {
+    expect(navigation).toContain("<AccountEntry variant=\"avatar\" />");
+    expect(navigation).toContain("aria-controls=\"site-drawer\"");
+    expect(navigation).toContain("useCommunityEnabled");
+    expect(navigation).not.toContain("onMouseEnter");
   });
 
-  it("hides the redundant close button only when hover navigation is available", () => {
-    expect(css).toMatch(/@media\s*\(min-width: 761px\) and \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.nav-menu-panel > header button\s*\{\s*display:\s*none;/);
-  });
-});
-
-describe("mobile navigation", () => {
-  it("keeps the mobile fixed menu relative to the viewport", () => {
-    expect(css).toMatch(/@media\s*\(max-width: 760px\)\s*\{\s*\/\*[^]*?\*\/\s*\.site-header\s*\{\s*backdrop-filter:\s*none;/);
-  });
-
-  it("groups interaction, danmu and secondary destinations", () => {
-    expect(navigation).toMatch(/interactionItems[^]*navigation\.say[^]*navigation\.ranking/);
-    expect(navigation).toMatch(/interactionItems[^]*label: "地图", href: "\/map", kind: "interactive"/);
-    expect(navigation).toMatch(/interactionItems[^]*label: "牛知了", href: "\/games\/swing", kind: "interactive"/);
-    expect(navigation).toMatch(/interactionItems[^]*label: "合成大牛崽", href: "\/games\/merge-calf", kind: "interactive"/);
-    expect(navigation).toMatch(/danmuItems[^]*navigation\.danmu[^]*navigation\.danmuHot/);
-    expect(navigation).toMatch(/moreItems[^]*navigation\.stats[^]*navigation\.calfNote[^]*navigation\.liveRoom[^]*navigation\.community/);
+  it("uses a body portal and a left overlay drawer", () => {
+    expect(drawer).toContain("createPortal");
+    expect(drawer).toContain("document.body");
+    expect(drawer).toContain('data-niu-brand="v1"');
+    expect(css).toMatch(/\.site-drawer-layer\s*\{[^}]*position:\s*fixed/);
+    expect(css).toMatch(/\.site-drawer\s*\{[^}]*transform:\s*translateX\(-100%\)/);
+    expect(css).toContain("z-index: 1200");
   });
 
-  it("links the calf note from the more menu instead of the home hero", () => {
-    expect(navigation).toMatch(/label: copy\.navigation\.calfNote, href: "\/calf-note"/);
-    expect(readFileSync("app/page.tsx", "utf8")).not.toContain('href="/calf-note"');
+  it("keeps every confirmed menu item and external-link attributes", () => {
+    for (const href of ["/say", "/map", "/ranking", "/games/swing", "/games/merge-calf", "/games/shanghai-2026-group", "/games/shanghai-2026-playoffs", "/danmu", "/danmu/hot", "/pubg", "/companion", "/stats", "/calf-note", "https://www.huya.com/116864", "https://kook.vip/2LFfNQ"]) expect(navigation).toContain(href);
+    expect(drawer).toContain('target="_blank"');
+    expect(drawer).toContain('rel="noopener noreferrer"');
+    expect(navigation).not.toContain("/cinema");
+    expect(navigation).not.toContain("/replay");
   });
 
-  it("keeps the account avatar as the sixth mobile navigation item", () => {
-    expect(navigation).toContain('<AccountEntry variant="avatar" />');
-    expect(css).toMatch(/grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/);
+  it("implements single-open accordion state and pathname matching", () => {
+    expect(drawer).toContain("setExpanded(isExpanded ? null : menu.name)");
+    expect(drawer).toContain("aria-expanded={isExpanded}");
+    expect(drawer).toContain("menuForPath(pathname)");
+    expect(navigation).toContain("pathname === href || pathname.startsWith(`${href}/`)");
+    expect(navigation).toContain("if (href === \"/\" || exact) return pathname === href");
+  });
+
+  it("supports focus trapping, Escape, scroll locking, and reduced motion", () => {
+    expect(drawer).toContain('event.key === "Escape"');
+    expect(drawer).toContain('event.key !== "Tab"');
+    expect(drawer).toContain('document.body.style.overflow = "hidden"');
+    expect(drawer).toContain('aria-modal="true"');
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });

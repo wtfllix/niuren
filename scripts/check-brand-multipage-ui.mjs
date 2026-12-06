@@ -104,7 +104,7 @@ const collect = (page) => page.evaluate(() => {
     return { backgroundImage: computed.backgroundImage, backgroundColor: computed.backgroundColor, borderColor: computed.borderColor, boxShadow: computed.boxShadow, fontFamily: computed.fontFamily, position: computed.position, borderRadius: computed.borderRadius };
   };
   const header = document.querySelector(".site-header");
-  const current = Array.from(document.querySelectorAll(".main-nav > .nav-bubble.is-current, .main-nav > .nav-menu > .nav-menu-trigger.is-current")).map((node) => node.textContent.trim().replace(/\s+/g, " "));
+  const current = Array.from(document.querySelectorAll(".main-nav > [aria-current=\"page\"]")).map((node) => node.textContent.trim().replace(/\s+/g, " "));
   const banner = document.querySelector(".brand-banner");
   const bannerStyle = banner ? getComputedStyle(banner, "::before") : null;
   return {
@@ -151,16 +151,16 @@ try {
   const page=await context.newPage();const clean=trackPage(page,results,`interaction-${width}`);const state=await prepare(page);
   try{await run.unit(`interaction-${width}`,page,async()=>{
    await navigate(page,run.base,"/danmu");
-   const trigger=await openMenu(page,width);const panel=page.locator(".nav-menu.is-open .nav-menu-panel");
-   const menu={visible:true,items:await panel.locator(".nav-bubble").count(),position:await panel.evaluate(n=>getComputedStyle(n).position),zIndex:await panel.evaluate(n=>getComputedStyle(n).zIndex),
+   const trigger=await openMenu(page,width);const panel=page.locator(".site-drawer-layer.is-visible .site-drawer");
+   const menu={visible:true,items:await panel.locator(".site-drawer-link").count(),position:await panel.evaluate(n=>getComputedStyle(n).position),zIndex:await panel.evaluate(n=>getComputedStyle(n).zIndex),
     inside:await panel.evaluate(n=>{const b=n.getBoundingClientRect();const hit=document.elementFromPoint(b.left+b.width/2,Math.max(1,b.top+12));return Boolean(hit&&n.contains(hit));})};
    expect(menu.inside,`${width} menu hit test`).toBe(true);
    expect(menu.items,`${width} menu entries`).toBeGreaterThan(3);
-   expect(menu.position).toBe(width===390?"fixed":"absolute");
+    expect(menu.position).toBe("absolute");
    if(width===390) {menu.bodyOverflow=await page.evaluate(()=>document.body.style.overflow);expect(menu.bodyOverflow).toBe("hidden");}
    clean();await run.shot(page,`${output}/after/menu-${width}.png`);
    if(width===390) {
-    await page.getByRole("button",{name:"关闭导航菜单"}).first().click();await expect(panel).toHaveCount(0);menu.closed=true;
+    await page.locator(".site-drawer-backdrop").dispatchEvent("click");await expect(panel).toHaveCount(0);menu.closed=true;
     await expect.poll(()=>page.evaluate(()=>document.body.style.overflow)).toBe("");
     await trigger.click();await expect(panel).toBeVisible();
    }
@@ -174,14 +174,15 @@ try {
    const visitorBefore=state.visitorResponses;
    await page.locator(".site-header").evaluate(n=>{n.dataset.qaPersistent="1";});
    await page.mouse.move(0,0);await openMenu(page,width);
+   await page.getByRole("button",{name:"互动"}).click();
    const destination=plan.quick?{name:"夯拉榜",path:"/ranking"}:{name:"想对牛人说",path:"/say"};
    const link=panel.locator(`a[href="${destination.path}"]`);await link.click();
    await page.waitForURL(url=>url.pathname===destination.path);await ready(page);
-   await expect(page.locator(".main-nav > .nav-menu > .nav-menu-trigger.is-current")).toContainText("互动");menu.sayCurrent=true;
+   await expect(page.locator(".site-drawer-category-trigger.is-current")).toContainText("互动");menu.sayCurrent=true;
    await expect(page.locator(".site-header")).toHaveAttribute("data-qa-persistent","1");
    menu.visitorStableAfterNavigation=state.visitorResponses===visitorBefore;expect(menu.visitorStableAfterNavigation).toBe(true);
-   await page.getByRole("link",{name:"主页",exact:true}).click();await page.waitForURL(url=>url.pathname==="/");await ready(page);
-   await expect(page.locator(".main-nav > .nav-bubble.is-current")).toHaveText("主页");menu.homeCurrent=true;
+   await page.locator(".main-nav").getByRole("link",{name:"主页",exact:true}).click();await page.waitForURL(url=>url.pathname==="/");await ready(page);
+   await expect(page.locator('.main-nav > [aria-current="page"]')).toHaveText("主页");menu.homeCurrent=true;
    await expect(page.locator(".site-header")).toHaveAttribute("data-qa-persistent","1");
    menu.visitorStableAfterReturn=state.visitorResponses===visitorBefore;expect(menu.visitorStableAfterReturn).toBe(true);
    clean();await run.shot(page,`${output}/after/cross-route-${width}.png`);results.interactions[width]=menu;

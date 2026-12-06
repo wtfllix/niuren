@@ -122,12 +122,12 @@ export async function navigate(page, base, path, options) {
   await ready(page, options);
 }
 
-export async function openMenu(page, width) {
-  const trigger = page.getByRole("button", { name: /^互动/ });
+export async function openMenu(page) {
+  const trigger = page.getByRole("button", { name: "打开牛棚导航" });
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
-  if (width >= 761) await trigger.hover();
-  else await trigger.click();
+  await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".nav-menu.is-open .nav-menu-panel")).toBeVisible();
+  await expect(page.locator(".site-drawer-layer.is-visible .site-drawer")).toBeVisible();
+  await expect.poll(() => page.locator(".site-drawer-layer.is-visible .site-drawer").evaluate((node) => node.getBoundingClientRect().left)).toBeGreaterThanOrEqual(-1);
   return trigger;
 }

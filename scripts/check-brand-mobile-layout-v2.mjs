@@ -29,7 +29,7 @@ const collect = (page) => page.evaluate(() => {
   const bannerNode = document.querySelector(".brand-banner");
   const inner = innerNode ? getComputedStyle(innerNode) : null;
   const pseudo = bannerNode ? getComputedStyle(bannerNode, "::before") : null;
-  const items = Array.from(document.querySelectorAll(".main-nav > .nav-bubble, .main-nav > .nav-menu > .nav-menu-trigger, .main-nav > .nav-account-entry, .main-nav > .nav-account-placeholder")).map((node) => {
+  const items = Array.from(document.querySelectorAll(".main-nav > .nav-bubble, .main-nav > .nav-account-entry, .main-nav > .nav-account-placeholder")).map((node) => {
     const rect = node.getBoundingClientRect();
     return { label: node.textContent.trim() || "avatar", x: +rect.x.toFixed(1), y: +rect.y.toFixed(1), w: +rect.width.toFixed(1), h: +rect.height.toFixed(1) };
   });
@@ -49,7 +49,7 @@ const collect = (page) => page.evaluate(() => {
     account: box(".nav-account-entry, .nav-account-placeholder"),
     banner: bannerNode ? { w: +bannerNode.getBoundingClientRect().width.toFixed(1), h: +bannerNode.getBoundingClientRect().height.toFixed(1), pseudoInset: pseudo.inset, pseudoShadow: pseudo.boxShadow } : null,
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    navCurrent: Array.from(document.querySelectorAll(".main-nav > .nav-bubble.is-current, .main-nav > .nav-menu > .nav-menu-trigger.is-current")).map((node) => node.textContent.trim()).join(","),
+    navCurrent: Array.from(document.querySelectorAll('.main-nav > [aria-current="page"], .site-drawer-category-trigger.is-current')).map((node) => node.textContent.trim()).join(","),
   };
 });
 
@@ -76,7 +76,7 @@ try {
   const page=await context.newPage();const clean=trackPage(page,results,`menu-${width}`);await prepare(page);
   try {await run.unit(`menu-${width}`,page,async()=>{
    await navigate(page,run.base,"/danmu");
-   const trigger=await openMenu(page,width);const panel=page.locator(".nav-menu.is-open .nav-menu-panel");
+   const trigger=await openMenu(page,width);const panel=page.locator(".site-drawer-layer.is-visible .site-drawer");
    const lock=await page.evaluate(()=>document.body.style.overflow);
    if(width<=760) assert.equal(lock,"hidden","mobile menu scroll lock missing");
    await page.keyboard.press("Escape");await panel.waitFor({state:"hidden"});
