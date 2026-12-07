@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: siteConfig.url, lastModified: latestDate, changeFrequency: "weekly", priority: 1 },
     { url: `${siteConfig.url}/people`, lastModified: latestDate, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${siteConfig.url}/cinema`, changeFrequency: "daily", priority: 0.8 },
     { url: `${siteConfig.url}/ranking`, lastModified: latestDate, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteConfig.url}/stats`, lastModified: latestDate, changeFrequency: "daily", priority: 0.7 },
     { url: `${siteConfig.url}/say`, changeFrequency: "daily", priority: 0.7 },

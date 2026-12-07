@@ -615,6 +615,21 @@ if [[ "$merge_calf_integrity_ready" != "true" && "$merge_calf_integrity_ready" !
   [[ "$merge_calf_integrity_ready" == "true" || "$merge_calf_integrity_ready" == "t" ]] || { echo "043 排行榜结构校验失败。" >&2; exit 1; }
 fi
 
+cinema_schema_query="SELECT (to_regclass('public.cinema_games') IS NOT NULL AND to_regclass('public.cinema_clips') IS NOT NULL)::text"
+cinema_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$cinema_schema_query" </dev/null)"
+if [[ "$cinema_schema_ready" != "true" && "$cinema_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-044-cinema-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "044 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/044-cinema.sql
+  cinema_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$cinema_schema_query" </dev/null)"
+  [[ "$cinema_schema_ready" == "true" || "$cinema_schema_ready" == "t" ]] || { echo "044 牛棚放映厅结构校验失败。" >&2; exit 1; }
+fi
+
 announcement_images_schema_query="SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.announcements'::regclass AND conname='announcements_image_url_check' AND pg_get_constraintdef(oid) LIKE '%/api/announcement-images/%')::text"
 announcement_images_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$announcement_images_schema_query" </dev/null)"
 if [[ "$announcement_images_schema_ready" != "true" && "$announcement_images_schema_ready" != "t" ]]; then
@@ -740,6 +755,7 @@ bash deploy/backfill-event-stickers.sh "$short_sha"
 # Preserve the deployed domain/certificate configuration; install only new rules.
 python3 deploy/nginx/install-companion-store-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-announcement-image-locations.py "$remote_dir" "$short_sha"
+python3 deploy/nginx/install-cinema-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-community-locations.py "$remote_dir" "$short_sha"
 python3 deploy/nginx/install-merge-calf-locations.py "$remote_dir" "$short_sha" "$site_url"
 

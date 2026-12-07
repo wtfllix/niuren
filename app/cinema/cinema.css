@@ -1,0 +1,723 @@
+/* Niu Cinema V1 · Honey Meadow 手账收藏馆样式（作用域严格限定在 .cinema-*） */
+
+.cinema-page {
+  display: grid;
+  gap: 28px;
+  padding-top: 12px;
+  padding-bottom: 48px;
+}
+
+.cinema-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 6px 0 18px;
+  border-bottom: 1px dashed rgba(83, 71, 54, 0.22);
+}
+
+.cinema-hero-main {
+  display: grid;
+  gap: 6px;
+}
+
+.cinema-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--home-honey-ink, #8a5a1f);
+}
+
+.cinema-hero-kicker svg {
+  color: var(--home-forest, #506844);
+  flex-shrink: 0;
+}
+
+.cinema-hero h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 2.6vw, 2.15rem);
+  line-height: 1.2;
+  color: var(--home-ink, #534736);
+  font-family: var(--home-font-ui, inherit);
+}
+
+.cinema-hero-sub {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--home-muted, #786753);
+  line-height: 1.55;
+}
+
+.cinema-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--home-cream-light, #fffdf7);
+  border: 1px solid var(--home-outline, #d9c7a6);
+  border-radius: 999px;
+  padding: 5px 6px 5px 14px;
+  box-shadow: var(--home-top-light, inset 1px 2px 0 rgba(255, 255, 255, 0.88));
+  width: min(100%, 420px);
+}
+
+.cinema-search-bar:focus-within {
+  border-color: var(--home-forest, #506844);
+  box-shadow: 0 0 0 3px rgba(80, 104, 68, 0.14);
+}
+
+.cinema-search-icon {
+  color: var(--home-muted, #786753);
+  flex-shrink: 0;
+}
+
+.cinema-search-bar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--home-ink, #534736);
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 5px 0;
+  outline: none;
+}
+
+.cinema-search-bar input::placeholder {
+  color: rgba(120, 103, 83, 0.72);
+}
+
+.cinema-search-clear,
+.cinema-search-submit {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cinema-search-clear {
+  background: transparent;
+  color: var(--home-muted, #786753);
+  padding: 6px 8px;
+}
+
+.cinema-search-clear:hover {
+  color: var(--home-ink, #534736);
+}
+
+.cinema-search-submit {
+  background: var(--home-forest, #506844);
+  color: var(--home-cream, #fff8eb);
+  padding: 7px 14px;
+}
+
+.cinema-search-submit:hover {
+  background: var(--home-forest-hover, #587750);
+}
+
+.cinema-section {
+  display: grid;
+  gap: 16px;
+}
+
+.cinema-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.cinema-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.cinema-section-title h2 {
+  margin: 0;
+  font-size: 1.18rem;
+  color: var(--home-ink, #534736);
+}
+
+.cinema-section-count {
+  font-size: 0.84rem;
+  color: var(--home-muted, #786753);
+}
+
+.cinema-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cinema-pill-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  border: 1px solid var(--home-outline, #d9c7a6);
+  background: var(--home-cream-light, #fffdf7);
+  color: var(--home-ink, #534736);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.cinema-pill-btn:hover {
+  background: var(--home-honey-light, #ffe9bd);
+  border-color: var(--home-honey-outline, #b98333);
+}
+
+.cinema-pill-btn.is-active {
+  background: var(--home-forest, #506844);
+  border-color: var(--home-forest-outline, #3e5134);
+  color: var(--home-cream, #fff8eb);
+}
+
+.cinema-select {
+  border: 1px solid var(--home-outline, #d9c7a6);
+  background: var(--home-cream-light, #fffdf7);
+  color: var(--home-ink, #534736);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 游戏收藏墙：桌面最多 6 列，不强行拉伸少量卡片 */
+.cinema-game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 186px));
+  gap: 18px 16px;
+  justify-content: start;
+}
+
+.cinema-game-card {
+  display: grid;
+  gap: 9px;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 14px;
+  padding: 8px;
+  background: var(--home-cream-light, #fffdf7);
+  border: 1px solid rgba(217, 199, 166, 0.82);
+  box-shadow: 0 3px 10px -6px rgba(84, 66, 44, 0.22);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.cinema-game-card:hover,
+.cinema-game-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--home-forest, #506844);
+  box-shadow: 0 8px 18px -10px rgba(80, 104, 68, 0.32);
+  outline: none;
+}
+
+.cinema-game-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--home-sage, #eaf1e0), var(--home-paper, #f2e3c9));
+  border: 1px solid rgba(83, 71, 54, 0.1);
+}
+
+.cinema-game-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  text-align: center;
+  color: var(--home-muted, #786753);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(247, 214, 142, 0.35), transparent 55%),
+    linear-gradient(150deg, #f5efe2, #eadec8);
+}
+
+.cinema-cover-fallback svg {
+  color: var(--home-forest, #506844);
+  opacity: 0.72;
+}
+
+.cinema-cover-fallback span {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cinema-game-meta {
+  display: grid;
+  gap: 3px;
+  padding: 0 2px 2px;
+}
+
+.cinema-game-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--home-ink, #534736);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cinema-game-count {
+  font-size: 0.79rem;
+  color: var(--home-muted, #786753);
+}
+
+/* 切片卡片网格 */
+.cinema-clip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cinema-detail-main .cinema-clip-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cinema-clip-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--home-cream-light, #fffdf7);
+  border: 1px solid rgba(217, 199, 166, 0.82);
+  box-shadow: 0 3px 10px -6px rgba(84, 66, 44, 0.2);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.cinema-clip-card:hover,
+.cinema-clip-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--home-forest, #506844);
+  box-shadow: 0 8px 18px -10px rgba(80, 104, 68, 0.3);
+  outline: none;
+}
+
+.cinema-clip-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--home-paper, #f2e3c9);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cinema-clip-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-clip-duration {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(42, 36, 28, 0.8);
+  color: #fff8eb;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.cinema-clip-part {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(80, 104, 68, 0.88);
+  color: #fff8eb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.cinema-clip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px 12px;
+  flex: 1 1 auto;
+}
+
+.cinema-clip-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--home-ink, #534736);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cinema-clip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+  color: var(--home-muted, #786753);
+}
+
+.cinema-clip-game-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--home-sage, #eaf1e0);
+  color: var(--home-forest-deep, #43573a);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.cinema-clip-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(83, 71, 54, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--home-muted, #786753);
+}
+
+.cinema-clip-platform {
+  font-weight: 600;
+  color: var(--home-honey-ink, #8a5a1f);
+}
+
+.cinema-clip-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--home-forest, #506844);
+}
+
+/* 游戏详情页双栏布局 */
+.cinema-detail-layout {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.cinema-sidebar {
+  position: sticky;
+  top: 88px;
+  background: var(--home-cream-light, #fffdf7);
+  border: 1px solid var(--home-outline, #d9c7a6);
+  border-radius: 16px;
+  padding: 14px 12px;
+  display: grid;
+  gap: 10px;
+  max-height: calc(100vh - 116px);
+  overflow-y: auto;
+}
+
+.cinema-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--home-forest, #506844);
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+
+.cinema-back-link:hover {
+  background: var(--home-sage, #eaf1e0);
+}
+
+.cinema-sidebar-heading {
+  margin: 0;
+  padding: 4px 8px 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--home-muted, #786753);
+}
+
+.cinema-sidebar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.cinema-sidebar-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--home-ink, #534736);
+}
+
+.cinema-sidebar-item:hover {
+  background: var(--home-cream, #fff8eb);
+}
+
+.cinema-sidebar-item.is-active {
+  background: var(--home-forest, #506844);
+  color: var(--home-cream, #fff8eb);
+}
+
+.cinema-sidebar-item span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cinema-sidebar-item small {
+  font-size: 0.76rem;
+  opacity: 0.82;
+  flex-shrink: 0;
+}
+
+.cinema-mobile-nav {
+  display: none;
+  gap: 10px;
+}
+
+.cinema-mobile-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cinema-mobile-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--home-outline, #d9c7a6);
+  background: var(--home-cream-light, #fffdf7);
+  color: var(--home-ink, #534736);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cinema-mobile-chip.is-active {
+  background: var(--home-forest, #506844);
+  border-color: var(--home-forest-outline, #3e5134);
+  color: var(--home-cream, #fff8eb);
+}
+
+.cinema-detail-main {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.cinema-game-header {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--home-cream-light, #fffdf7);
+  border: 1px solid var(--home-outline, #d9c7a6);
+}
+
+.cinema-game-header-cover {
+  width: 96px;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(83, 71, 54, 0.14);
+  background: var(--home-paper, #f2e3c9);
+}
+
+.cinema-game-header-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-game-header-info {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cinema-game-header-info h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  color: var(--home-ink, #534736);
+  line-height: 1.25;
+}
+
+.cinema-game-header-info p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--home-muted, #786753);
+  line-height: 1.55;
+}
+
+.cinema-game-header-stat {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--home-forest, #506844);
+}
+
+.cinema-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.cinema-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px dashed var(--home-outline, #d9c7a6);
+  background: rgba(255, 253, 247, 0.72);
+  color: var(--home-muted, #786753);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.cinema-empty strong {
+  color: var(--home-ink, #534736);
+  font-size: 1rem;
+}
+
+.cinema-empty p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.cinema-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(83, 71, 54, 0.16);
+  font-size: 0.86rem;
+  color: var(--home-muted, #786753);
+}
+
+/* 响应式断点 */
+@media (max-width: 1120px) {
+  .cinema-clip-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cinema-detail-main .cinema-clip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .cinema-detail-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .cinema-sidebar {
+    display: none;
+  }
+  .cinema-mobile-nav {
+    display: grid;
+  }
+}
+
+@media (max-width: 760px) {
+  .cinema-clip-grid,
+  .cinema-detail-main .cinema-clip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .cinema-game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .cinema-search-bar {
+    width: 100%;
+  }
+  .cinema-game-header {
+    grid-template-columns: 76px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .cinema-game-header-cover {
+    width: 76px;
+  }
+}
+
+@media (max-width: 480px) {
+  .cinema-clip-grid,
+  .cinema-detail-main .cinema-clip-grid {
+    grid-template-columns: 1fr;
+  }
+  .cinema-game-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

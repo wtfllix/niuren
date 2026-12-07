@@ -40,6 +40,7 @@
 | 社区移动端刷新悬浮控件 / 底部导航 | 社区 `FloatingBtn.vue` 与 `LayoutFooter.vue` | `deploy/community/brand/apply.mjs` 注入组件样式，`brand/mobile-layout.css` 统一导航高度和安全区；全局悬浮源码文字已移除，关于页以纯文本展示当前版本源码地址；回归 `scripts/check-community-mobile-layout.mjs`，范围与设备验证限制 `docs/COMMUNITY_MOBILE_LAYOUT.md` |
 | 牛棚语音、号码分享入口 | `app/kook/page.tsx`, `app/kook/[code]/page.tsx` | `components/voice-room.tsx`; `app/voice/voice.css`; `lib/voice/*` |
 | 牛棚语音管理 | `app/manage/voice/page.tsx` | `components/voice-manager.tsx`; `app/manage/voice/voice-manager.css`; `/api/manage/voice` |
+| 牛棚放映厅（直播切片收藏馆） | `app/cinema/page.tsx`, `app/cinema/game/[slug]/page.tsx` | `components/cinema/cinema-home.tsx`, `cinema-game-detail.tsx`, `cinema-clip-card.tsx`, `cinema-game-card.tsx`, `components/home-cinema-strip.tsx`; `app/cinema/cinema.css`; `lib/cinema/*`; 只读封面 `/api/cinema-covers/[file]`; 后台 `/manage/cinema` -> `components/cinema-manager.tsx` -> `/api/manage/cinema/*`; 迁移 `044-cinema.sql`; Nginx `deploy/nginx/cinema-locations.conf` |
 | 直播助手使用指南 | `app/account/live-checkin-guide/page.tsx` | 渲染 `docs/LIVE_CHECKIN_USER_GUIDE.md`；样式 `app/account/live-checkin-guide/guide.css`；`script.user.js/route.ts` 提供当前油猴脚本下载 |
 | 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
 | 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |

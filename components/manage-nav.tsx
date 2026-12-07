@@ -8,6 +8,7 @@ type ManageSection =
   | "users"
   | "shanghai-2026"
   | "announcements"
+  | "cinema"
   | "voice"
   | "people"
   | "events"
@@ -43,6 +44,7 @@ export function ManageNav({ active }: { active: ManageSection }) {
       <ManageLink active={active} section="danmu-hot" href="/manage/danmu-hot">弹幕热榜</ManageLink>
       <ManageLink active={active} section="users" href="/manage/users">用户管理</ManageLink>
       <ManageLink active={active} section="announcements" href="/manage/announcements">公告管理</ManageLink>
+      <ManageLink active={active} section="cinema" href="/manage/cinema">放映厅</ManageLink>
       <ManageLink active={active} section="voice" href="/manage/voice">牛棚语音</ManageLink>
       <ManageLink active={active} section="companions" href="/manage/companions">公仔商店</ManageLink>
       <ManageLink active={active} section="shanghai-2026" href="/manage/shanghai-2026">赛事预测</ManageLink>

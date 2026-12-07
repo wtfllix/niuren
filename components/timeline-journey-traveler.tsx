@@ -55,14 +55,20 @@ export function TimelineJourneyTraveler() {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const mobileQuery = window.matchMedia("(max-width: 820px)");
     let reduceMotion = motionQuery.matches;
-    const machineButton = journey.querySelector<HTMLButtonElement>(".time-machine-button");
-    let machineHidden = false;
+    const occludeTargets = Array.from(
+      journey.querySelectorAll<HTMLElement>(".time-machine-button, [data-traveler-occlude-target]"),
+    ).map((element) => ({
+      element,
+      hidden: false,
+      docBox: null as { left: number; top: number; width: number; height: number } | null,
+    }));
     let previousPosition: { x: number; y: number } | null = null;
-    const setMachineHidden = (hidden: boolean) => {
-      if (!machineButton || machineHidden === hidden) return;
-      machineHidden = hidden;
+    const setTargetHidden = (target: (typeof occludeTargets)[number], hidden: boolean) => {
+      if (target.hidden === hidden) return;
+      target.hidden = hidden;
+      const { element } = target;
       if (hidden) {
-        if (machineButton.contains(document.activeElement)) {
+        if (element.contains(document.activeElement)) {
           const heading = journey.querySelector<HTMLElement>("#home-title");
           if (heading) {
             const previousTabIndex = heading.getAttribute("tabindex");
@@ -70,16 +76,19 @@ export function TimelineJourneyTraveler() {
             heading.focus({ preventScroll: true });
             if (previousTabIndex === null) heading.removeAttribute("tabindex");
             else heading.setAttribute("tabindex", previousTabIndex);
-          } else machineButton.blur();
+          } else element.blur();
         }
-        machineButton.dataset.travelerOccluded = "true";
-        machineButton.inert = true;
-        machineButton.setAttribute("aria-hidden", "true");
+        element.dataset.travelerOccluded = "true";
+        element.inert = true;
+        element.setAttribute("aria-hidden", "true");
       } else {
-        delete machineButton.dataset.travelerOccluded;
-        machineButton.inert = false;
-        machineButton.removeAttribute("aria-hidden");
+        delete element.dataset.travelerOccluded;
+        element.inert = false;
+        element.removeAttribute("aria-hidden");
       }
+    };
+    const setAllTargetsVisible = () => {
+      for (const target of occludeTargets) setTargetHidden(target, false);
     };
     const geometryCache = new Map<SVGPathElement, PathGeometry>();
     const geometryFor = (path: SVGPathElement) => {
@@ -95,7 +104,6 @@ export function TimelineJourneyTraveler() {
     const travelerState = { x: Number.NaN, y: Number.NaN, opacity: "" };
     let disposed = false;
     let travelerBox = { width: 0, height: 0, offsetX: 0, offsetY: 0 };
-    let machineDocBox: { left: number; top: number; width: number; height: number } | null = null;
 
     // 只在挂载 / resize / 字体就绪时读取布局，避免每帧在写入样式后读 DOM 造成强制同步布局。
     const measureLayout = () => {
@@ -103,13 +111,13 @@ export function TimelineJourneyTraveler() {
       const rect = traveler.getBoundingClientRect();
       const matrix = new DOMMatrixReadOnly(getComputedStyle(traveler).transform);
       travelerBox = { width: rect.width, height: rect.height, offsetX: matrix.m41, offsetY: matrix.m42 };
-      if (machineButton) {
-        const buttonRect = machineButton.getBoundingClientRect();
-        machineDocBox = {
-          left: buttonRect.left + window.scrollX,
-          top: buttonRect.top + window.scrollY,
-          width: buttonRect.width,
-          height: buttonRect.height,
+      for (const target of occludeTargets) {
+        const targetRect = target.element.getBoundingClientRect();
+        target.docBox = {
+          left: targetRect.left + window.scrollX,
+          top: targetRect.top + window.scrollY,
+          width: targetRect.width,
+          height: targetRect.height,
         };
       }
     };
@@ -136,7 +144,7 @@ export function TimelineJourneyTraveler() {
       const introMatrix = introPath?.getScreenCTM();
       const timelineMatrix = timelinePath?.getScreenCTM();
       if (!introPath || !timelinePath || !introMatrix || !timelineMatrix) {
-        setMachineHidden(false);
+        setAllTargetsVisible();
         return;
       }
 
@@ -235,33 +243,34 @@ export function TimelineJourneyTraveler() {
       const moved = previousPosition !== null
         && Math.hypot(position.x - previousPosition.x, position.y - previousPosition.y) > .5;
       previousPosition = position;
-      // Intro motion and its parked endpoint never hide the entry. Detect
+      // Intro motion and its parked endpoint never hide the entries. Detect
       // actual passage only after the car leaves the Hero for the timeline.
-      if (reduceMotion || mobileQuery.matches || activePath === introPath || !machineButton || !machineDocBox) {
-        setMachineHidden(false);
-      } else if (moved || machineHidden) {
+      if (reduceMotion || mobileQuery.matches || activePath === introPath || !occludeTargets.length) {
+        setAllTargetsVisible();
+      } else {
         const carLeft = journeyRect.left + nextLeft + travelerBox.offsetX;
         const carTop = journeyRect.top + nextTop + travelerBox.offsetY;
-        const machineBounds = {
-          left: machineDocBox.left - window.scrollX,
-          top: machineDocBox.top - window.scrollY,
-          width: machineDocBox.width,
-          height: machineDocBox.height,
-          right: machineDocBox.left - window.scrollX + machineDocBox.width,
-          bottom: machineDocBox.top - window.scrollY + machineDocBox.height,
+        const carBounds = {
+          left: carLeft,
+          top: carTop,
+          width: travelerBox.width,
+          height: travelerBox.height,
+          right: carLeft + travelerBox.width,
+          bottom: carTop + travelerBox.height,
         };
-        setMachineHidden(shouldOccludeTimeMachine(
-          {
-            left: carLeft,
-            top: carTop,
-            width: travelerBox.width,
-            height: travelerBox.height,
-            right: carLeft + travelerBox.width,
-            bottom: carTop + travelerBox.height,
-          },
-          machineBounds,
-          machineHidden,
-        ));
+        for (const target of occludeTargets) {
+          if (!target.docBox) continue;
+          if (!moved && !target.hidden) continue;
+          const targetBounds = {
+            left: target.docBox.left - window.scrollX,
+            top: target.docBox.top - window.scrollY,
+            width: target.docBox.width,
+            height: target.docBox.height,
+            right: target.docBox.left - window.scrollX + target.docBox.width,
+            bottom: target.docBox.top - window.scrollY + target.docBox.height,
+          };
+          setTargetHidden(target, shouldOccludeTimeMachine(carBounds, targetBounds, target.hidden));
+        }
       }
     };
 
@@ -319,7 +328,7 @@ export function TimelineJourneyTraveler() {
     document.addEventListener("visibilitychange", handleVisibility);
     const handlePreferences = () => {
       reduceMotion = motionQuery.matches;
-      if (reduceMotion || mobileQuery.matches) setMachineHidden(false);
+      if (reduceMotion || mobileQuery.matches) setAllTargetsVisible();
       if (reduceMotion) {
         window.cancelAnimationFrame(introFrame);
         introReveal = 1;
@@ -338,7 +347,7 @@ export function TimelineJourneyTraveler() {
       document.removeEventListener("visibilitychange", handleVisibility);
       motionQuery.removeEventListener("change", handlePreferences);
       mobileQuery.removeEventListener("change", handlePreferences);
-      setMachineHidden(false);
+      setAllTargetsVisible();
     };
   }, []);
 

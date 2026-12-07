@@ -3,6 +3,7 @@ import { timelineVideoTargets } from "@/lib/timeline-time-machine";
 import "./home-brand.css";
 import { JsonLd } from "@/components/json-ld";
 import { MomentReplay } from "@/components/moment-replay";
+import { HomeCinemaStrip } from "@/components/home-cinema-strip";
 import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
 import { TimelineExplorer } from "@/components/timeline-explorer";
 import { timelineEvents } from "@/lib/timeline-events";
@@ -45,6 +46,7 @@ export default function HomePage() {
               <p className="moment-route-caption-mobile">坐好扶稳，下一站户外！</p>
             </div>
             <TimelineTimeMachine targets={timelineVideoTargets(timelineEvents)} />
+            <HomeCinemaStrip />
           </div>
           <MomentReplay {...homeMoments} />
         </section>
