@@ -12,6 +12,8 @@ type AccountHonorLibraryDialogProps = {
   availableHonors: AccountHonorCollectionItem[];
   selectedHonors: Honor[];
   maxSelections?: number;
+  saving?: boolean;
+  errorMessage?: string;
   onApply: (honors: Honor[]) => void;
   onClose: () => void;
 };
@@ -25,7 +27,7 @@ function formatHonorDate(unlockedAt: string) {
     .format(new Date(unlockedAt)).replaceAll("-", ".");
 }
 
-export function AccountHonorLibraryDialog({ availableHonors, selectedHonors, maxSelections = 8, onApply, onClose }: AccountHonorLibraryDialogProps) {
+export function AccountHonorLibraryDialog({ availableHonors, selectedHonors, maxSelections = 8, saving = false, errorMessage = "", onApply, onClose }: AccountHonorLibraryDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [filter, setFilter] = useState<HonorFilter>("all");
@@ -132,8 +134,9 @@ export function AccountHonorLibraryDialog({ availableHonors, selectedHonors, max
       </section>
 
       <footer className="account-honor-dialog-footer">
-        <button type="button" className="account-secondary" onClick={onClose}>取消</button>
-        <button type="button" disabled={sameHonors(workingSelection, selectedHonors)} onClick={() => onApply(workingSelection.filter((honor) => availableHonors.some((entry) => entry.id === honor.id && entry.owned)))}>应用到居住许可</button>
+        {errorMessage ? <p role="alert" className="account-error account-honor-dialog-error">{errorMessage}</p> : null}
+        <button type="button" className="account-secondary" disabled={saving} onClick={onClose}>取消</button>
+        <button type="button" disabled={saving || sameHonors(workingSelection, selectedHonors)} onClick={() => onApply(workingSelection.filter((honor) => availableHonors.some((entry) => entry.id === honor.id && entry.owned)))}>{saving ? "正在保存…" : "应用到居住许可"}</button>
       </footer>
     </dialog>,
     document.body,

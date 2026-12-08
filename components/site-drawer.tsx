@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronDown, Film, Home, MessageCircle, MoreHorizontal, Radio, Wrench, X } from "lucide-react";
+import { BookOpen, ChevronDown, Compass, Film, Home, MessageCircle, MoreHorizontal, Radio, Wrench, X } from "lucide-react";
 import { isCurrentPath, menuForPath, menus, type MenuName, type NavigationItem } from "@/components/site-navigation";
 
 const icons: Record<MenuName, typeof MessageCircle> = { interaction: MessageCircle, danmu: Radio, tools: Wrench, more: MoreHorizontal };
@@ -77,6 +77,7 @@ export function SiteDrawer({ open, pathname, communityEnabled, onClose }: { open
       <div className="site-drawer-scroll">
         <section className="site-drawer-group" aria-labelledby="site-drawer-common"><h2 id="site-drawer-common">常用入口</h2>
           <Link className={`site-drawer-link site-drawer-common-link${pathname === "/" ? " is-current" : ""}`} href="/" aria-current={pathname === "/" ? "page" : undefined} onClick={() => onClose(false)}><Home size={17} aria-hidden="true" />主页</Link>
+          <Link className={`site-drawer-link site-drawer-common-link${isCurrentPath(pathname, "/journey") ? " is-current" : ""}`} href="/journey" aria-current={isCurrentPath(pathname, "/journey") ? "page" : undefined} onClick={() => onClose(false)}><Compass size={17} aria-hidden="true" />户外回忆</Link>
           <Link className={`site-drawer-link site-drawer-common-link${isCurrentPath(pathname, "/cinema") ? " is-current" : ""}`} href="/cinema" aria-current={isCurrentPath(pathname, "/cinema") ? "page" : undefined} onClick={() => onClose(false)}><Film size={17} aria-hidden="true" />牛棚放映厅</Link>
           {communityEnabled && <Link className={`site-drawer-link site-drawer-common-link${pathname === "/community" ? " is-current" : ""}`} href="/community" aria-current={pathname === "/community" ? "page" : undefined} onClick={() => onClose(false)}><BookOpen size={17} aria-hidden="true" />小牛书入口</Link>}
         </section>

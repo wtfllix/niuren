@@ -104,6 +104,8 @@ export type ResolvedHomeMoment = HomeMoment & {
   personName: string;
   personSlug?: string;
   date: string;
+  videoTitle?: string;
+  description?: string;
   coverImage: string;
   bilibiliUrl: string;
 };
@@ -124,6 +126,8 @@ export function resolveHomeMoments(value: unknown) {
         personName: person?.name ?? "行程影像",
         personSlug: person?.slug,
         date: video.date,
+        videoTitle: video.title,
+        description: video.description,
         coverImage: video.coverImage,
         bilibiliUrl: video.bilibiliUrl,
       };

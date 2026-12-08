@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import { shouldOccludeTimeMachine } from "@/lib/timeline-traveler-overlap";
+import { ROUTE_TRANSITION_PROGRESS_EVENT } from "@/components/route-transition/route-transition-host";
 
 const INTRO_REVEAL_DURATION = 1800;
 const PATH_SAMPLES = 240;
@@ -133,8 +134,10 @@ export function TimelineJourneyTraveler() {
     let pageHidden = document.visibilityState !== "visible";
     let scrollFrame = 0;
     let introFrame = 0;
+    const rtHost = journey.closest<HTMLElement>("[data-rt-host]");
+    let transitionDriven = rtHost?.dataset.rtMode === "active";
     let introStartedAt: number | null = null;
-    let introReveal = reduceMotion ? 1 : 0;
+    let introReveal = reduceMotion ? 1 : transitionDriven ? 0 : 0;
 
     const draw = () => {
       if (pageHidden) return;
@@ -314,9 +317,30 @@ export function TimelineJourneyTraveler() {
       if (elapsed < 1) introFrame = window.requestAnimationFrame(revealIntro);
     };
 
+    const handleRouteTransition = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ active: boolean; reveal: number; phase: string }>
+      ).detail;
+      if (!detail) return;
+      if (detail.active) {
+        transitionDriven = true;
+        if (introFrame) {
+          window.cancelAnimationFrame(introFrame);
+          introFrame = 0;
+        }
+        introReveal = Math.min(1, Math.max(0, detail.reveal));
+        requestDraw();
+      } else if (transitionDriven) {
+        transitionDriven = false;
+        introReveal = 1;
+        invalidateGeometry();
+        requestDraw();
+      }
+    };
+
     measureLayout();
     draw();
-    if (!reduceMotion) introFrame = window.requestAnimationFrame(revealIntro);
+    if (!reduceMotion && !transitionDriven) introFrame = window.requestAnimationFrame(revealIntro);
     // 字体加载会改变按钮位置：就绪后重新测量一次。
     void document.fonts?.ready.then(() => { if (disposed) return; measureLayout(); requestDraw(); }).catch(() => {});
     const handleResize = () => {
@@ -325,6 +349,7 @@ export function TimelineJourneyTraveler() {
     };
     window.addEventListener("scroll", requestDraw, { passive: true });
     window.addEventListener("resize", handleResize);
+    window.addEventListener(ROUTE_TRANSITION_PROGRESS_EVENT, handleRouteTransition);
     document.addEventListener("visibilitychange", handleVisibility);
     const handlePreferences = () => {
       reduceMotion = motionQuery.matches;
@@ -344,6 +369,7 @@ export function TimelineJourneyTraveler() {
       if (introFrame) window.cancelAnimationFrame(introFrame);
       window.removeEventListener("scroll", requestDraw);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener(ROUTE_TRANSITION_PROGRESS_EVENT, handleRouteTransition);
       document.removeEventListener("visibilitychange", handleVisibility);
       motionQuery.removeEventListener("change", handlePreferences);
       mobileQuery.removeEventListener("change", handlePreferences);

@@ -79,7 +79,7 @@
   --home-top-light: inset 1px 2px 0 rgba(255, 255, 255, 0.88);
   --home-contact: 0 6px 5px -4px rgba(84, 66, 44, 0.22);
   --home-ambient: 4px 16px 26px -17px rgba(84, 66, 44, 0.24);
-  --home-font-ui: "Niu Island Nunito", "Niu Island Noto", var(--font-sans-cn);
+  --home-font-ui: var(--font-sans);
 
   --home-radius-pill: 999px;
   --home-duration: 200ms;
@@ -482,7 +482,8 @@
   box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 5px 12px -8px rgba(77, 59, 35, 0.28);
   font-family: var(--home-font-ui);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
   transform: none;
@@ -496,7 +497,7 @@
   color: var(--home-honey-number);
   font-family: var(--home-font-ui);
   font-size: 15px;
-  font-weight: 900;
+  font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -633,7 +634,8 @@
   box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 5px 12px -8px rgba(77, 59, 35, 0.28);
   font-family: var(--home-font-ui);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;

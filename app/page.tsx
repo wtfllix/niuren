@@ -1,18 +1,40 @@
-import { TimelineTimeMachine } from "@/components/timeline-time-machine";
-import { timelineVideoTargets } from "@/lib/timeline-time-machine";
 import "./home-brand.css";
+import { HomeLoginPrompt } from "@/components/account-controls";
+import { HomeAccountProvider } from "@/components/home/home-account-context";
+import { HomeDynamicsCard, type HomeDynamicItem } from "@/components/home/home-dynamics-card";
+import { HomeHonorsCard } from "@/components/home/home-honors-card";
+import { HomeJourneyEntry } from "@/components/home/home-journey-entry";
+import { HomeQuickLinks } from "@/components/home/home-quick-links";
+import { HomeWeeklyPickCard } from "@/components/home/home-weekly-pick-card";
+import { HomeWelcomeCard } from "@/components/home/home-welcome-card";
+import { HomeCinemaStrip } from "@/components/home-cinema-strip";
 import { JsonLd } from "@/components/json-ld";
 import { MomentReplay } from "@/components/moment-replay";
-import { HomeCinemaStrip } from "@/components/home-cinema-strip";
-import { TimelineJourneyTraveler } from "@/components/timeline-journey-traveler";
-import { TimelineExplorer } from "@/components/timeline-explorer";
-import { timelineEvents } from "@/lib/timeline-events";
-import { copy } from "@/lib/copy";
-import { siteConfig } from "@/lib/site";
+import { TimelineTimeMachine } from "@/components/timeline-time-machine";
 import { homeMoments } from "@/lib/home-moments";
-import { HomeLoginPrompt } from "@/components/account-controls";
+import { siteConfig } from "@/lib/site";
+import { timelineEvents } from "@/lib/timeline-events";
+import { timelineVideoTargets } from "@/lib/timeline-time-machine";
+import { videos } from "@/lib/videos";
+import { pickWeeklyVideo } from "@/lib/weekly-pick";
+
+export const revalidate = 3600;
 
 export default function HomePage() {
+  const recentDynamicEvents: HomeDynamicItem[] = [...timelineEvents]
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3)
+    .map((event) => ({
+      id: event.id,
+      title: event.title,
+      date: event.date,
+      summary: event.summary,
+      location: event.location,
+    }));
+
+  const weeklyPick = pickWeeklyVideo(videos, new Date());
+
   return (
     <>
       <HomeLoginPrompt />
@@ -25,33 +47,29 @@ export default function HomePage() {
           description: siteConfig.description,
         }}
       />
-      <div className="home-journey" data-timeline-journey>
-        <section className="moment-hero shell" aria-labelledby="home-title">
-          <div className="moment-hero-intro">
-            <div className="moment-hero-heading">
-              <h1 id="home-title">{copy.home.title}</h1>
-              <p className="moment-hero-subtitle">{copy.home.subtitle}</p>
+      <div className="home-journey">
+        <HomeAccountProvider>
+          <section className="home-dashboard-shell" aria-label="三千牛棚首页看板">
+            {/* 扁平 8 模块 DOM 顺序与移动端 V1.0 阅读/Tab 顺序一致，桌面端由 CSS Grid 定位，不使用 CSS order */}
+            <div className="home-dashboard-grid">
+              <HomeWelcomeCard />
+              <div className="home-dash-carousel">
+                <MomentReplay {...homeMoments} />
+              </div>
+              <HomeQuickLinks />
+              <div className="home-dash-time-machine">
+                <TimelineTimeMachine targets={timelineVideoTargets(timelineEvents)} />
+              </div>
+              <div className="home-dash-cinema">
+                <HomeCinemaStrip />
+              </div>
+              <HomeDynamicsCard events={recentDynamicEvents} />
+              <HomeHonorsCard />
+              <HomeWeeklyPickCard initialPick={weeklyPick} />
             </div>
-            <div className="moment-intro-route">
-              <svg role="img" aria-label="坐好扶稳，下一站户外！" viewBox="0 0 420 210" preserveAspectRatio="none">
-                <defs>
-                  <path id="home-intro-caption-path" d="M115 111 C 58 147, 154 196, 286 151 C 342 132, 370 158, 392 190" />
-                </defs>
-                <path data-journey-segment data-journey-order="0" className="moment-intro-line-progress" pathLength="1" d="M18 30 C 118 8, 174 74, 115 111 C 58 147, 154 196, 286 151 C 342 132, 370 158, 392 190" />
-                <circle cx="18" cy="30" r="7" />
-                <text className="moment-route-caption" dy="-11">
-                  <textPath href="#home-intro-caption-path" startOffset="25%">坐好扶稳，下一站户外！</textPath>
-                </text>
-              </svg>
-              <p className="moment-route-caption-mobile">坐好扶稳，下一站户外！</p>
-            </div>
-            <TimelineTimeMachine targets={timelineVideoTargets(timelineEvents)} />
-            <HomeCinemaStrip />
-          </div>
-          <MomentReplay {...homeMoments} />
-        </section>
-        <div className="shell"><TimelineExplorer events={timelineEvents} /></div>
-        <TimelineJourneyTraveler />
+          </section>
+          <HomeJourneyEntry />
+        </HomeAccountProvider>
       </div>
     </>
   );

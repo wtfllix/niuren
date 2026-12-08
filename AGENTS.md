@@ -146,6 +146,12 @@ During normal development, update `docs/code-map.md` only when a stable navigati
 - 同一工作树的开发服务和构建按 TESTING.md 协调，不并发争用 .next/生成类型。最终 E2E 可评估 build + start，但生产模式不能替代 HMR 针对性验证。
 - 测试预算不是跳过关键风险验证的理由；超过 QUICK 15–20 秒目标时报告瓶颈，不删除必要断言来凑时间。
 
+### 7. 每轮开发结束后保留本地开发服务
+
+- 每轮开发完成后，先等同一工作树的构建、类型生成和隔离测试结束，再检查当前工作树是否已有可用的 Next.js 开发服务。核对监听进程所属的工作树，并用本地 HTTP 请求确认服务可访问。已有可用服务就复用。
+- 如果当前工作树没有开发服务，按 `TESTING.md` 的日常启动与配置约定，在仓库根目录运行 `npm run dev -- --hostname 127.0.0.1`。优先使用日常开发端口 3000。若端口被其他进程占用，保留该进程并明确指定可用端口。
+- 等待服务就绪并确认实际 URL 可访问，交付后保持服务运行。在最终回复中给出预览地址并注明复用或新启动。如果启动失败，按 `docs/testing/KNOWN_ISSUES.md` 排查，并报告仍未解决的阻塞。此项使用 HTTP 检查即可。
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

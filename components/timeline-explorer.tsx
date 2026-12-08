@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowUpRightIcon } from "@/components/icons";
 import { TimelineEventModal } from "@/components/timeline-event-modal";
 import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
@@ -42,6 +43,8 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
   const [selectedEvent, setSelectedEvent] = useState<ResolvedTimelineEvent | null>(null);
   const closeEventModal = useCallback(() => setSelectedEvent(null), []);
   const stageRef = useRef<HTMLDivElement>(null);
+  const searchParams = useSearchParams();
+  const targetEventId = searchParams.get("event");
 
   const points = useMemo(() => buildPoints(events.length), [events.length]);
   const path = useMemo(() => buildPath(points), [points]);
@@ -68,6 +71,38 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
     cards.forEach((card) => observer.observe(card));
     return () => observer.disconnect();
   }, [events]);
+
+  useEffect(() => {
+    if (!targetEventId || !stageRef.current) return;
+    if (!events.some((event) => event.id === targetEventId)) return;
+    const target = stageRef.current.querySelector<HTMLElement>(
+      `[data-timeline-card="${CSS.escape(targetEventId)}"]`,
+    );
+    if (!target) return;
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.classList.add("is-visible", "is-highlighted");
+    target.dataset.timelineHighlighted = "true";
+
+    const scrollFrame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+
+    const clearTimer = window.setTimeout(() => {
+      target.classList.remove("is-highlighted");
+      delete target.dataset.timelineHighlighted;
+    }, 2400);
+
+    return () => {
+      window.cancelAnimationFrame(scrollFrame);
+      window.clearTimeout(clearTimer);
+      target.classList.remove("is-highlighted");
+      delete target.dataset.timelineHighlighted;
+    };
+  }, [events, targetEventId]);
 
   return (
     <section id="timeline-title" className="timeline-section" aria-label={copy.timeline.title}>

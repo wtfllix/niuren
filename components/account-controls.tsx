@@ -9,6 +9,12 @@ import { MODAL_PRIORITY, useModalPriority } from "@/lib/modal-priority";
 import { ArrowLeft, ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, Cloud, Coins, KeyRound, Library, LockKeyhole, LogIn, LogOut, Mail, MessageSquareText, Share2, ShieldCheck, Shuffle, Trash2, UserRound, X } from "lucide-react";
 import { AccountAvatarEditor } from "@/components/account-avatar-editor";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
+import {
+  ACCOUNT_STATE_CHANGED_EVENT,
+  fetchAccountState,
+  invalidateAccountCache,
+  notifyAccountStateChanged,
+} from "@/lib/account-client";
 import { AccountLiveCheckin } from "@/components/account-live-checkin";
 import { AccountPassport } from "@/components/account-passport";
 import { AccountPointsGuide } from "@/components/account-points-guide";
@@ -221,8 +227,8 @@ export function HomeLoginPrompt() {
       // The prompt still works when browser storage is unavailable.
     }
     let active = true;
-    void requestJson("/api/account")
-      .then((state: AccountState) => { if (active && state.enabled && !state.user) setOpen(true); })
+    void fetchAccountState<AccountState>()
+      .then((state) => { if (active && state.enabled && !state.user) setOpen(true); })
       .catch(() => {});
     return () => { active = false; };
   }, []);
@@ -238,11 +244,21 @@ export function AccountEntry({ variant = "menu" }: { variant?: "menu" | "avatar"
   const returnTo = pathname === "/map" ? "/map" : "/account";
   const [state, setState] = useState<AccountState | null>(null);
   const [open, setOpen] = useState(false);
-  useEffect(() => { let active = true; void requestJson("/api/account").then((data) => { if (active) setState(data); }).catch(() => {}); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void fetchAccountState<AccountState>().then((data) => { if (active) setState(data); }).catch(() => {}); return () => { active = false; }; }, []);
   useEffect(() => {
-    const changed = (event: Event) => setState((current) => updateAvatar(current, (event as CustomEvent<{ avatarUrl: string }>).detail.avatarUrl));
+    const changed = (event: Event) => {
+      invalidateAccountCache();
+      setState((current) => updateAvatar(current, (event as CustomEvent<{ avatarUrl: string }>).detail.avatarUrl));
+    };
+    const accountChanged = () => {
+      void fetchAccountState<AccountState>({ force: true }).then((data) => setState(data)).catch(() => {});
+    };
     window.addEventListener(ACCOUNT_AVATAR_EVENT, changed);
-    return () => window.removeEventListener(ACCOUNT_AVATAR_EVENT, changed);
+    window.addEventListener(ACCOUNT_STATE_CHANGED_EVENT, accountChanged);
+    return () => {
+      window.removeEventListener(ACCOUNT_AVATAR_EVENT, changed);
+      window.removeEventListener(ACCOUNT_STATE_CHANGED_EVENT, accountChanged);
+    };
   }, []);
   if (variant === "avatar") {
     if (!state) return <span className="nav-account-placeholder" aria-hidden="true" />;
@@ -442,6 +458,7 @@ export function AccountPanel() {
     setBusy(true); setError("");
     try {
       await requestJson("/api/account", action);
+      notifyAccountStateChanged();
       // A full navigation clears the previous account's component state.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       if (leave) window.location.assign("/");

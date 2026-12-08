@@ -1,0 +1,105 @@
+/*
+ * Dashboard V1.5 V2.0 共享跨路由转场与外壳连续性样式
+ * - 不修改全局 .site-header 定位契约，不对包含 MusicPlayer 的祖先施加 transform/filter。
+ * - 桌面沉浸模式下：/journey 隐藏 Header 与 Footer（零占位、不可聚焦），/ 隐藏传统 Footer。
+ * - 手机/平板（< 1024px 或粗指针）与其他主站页面保持原有 Header 与 Footer 不变。
+ */
+
+[data-rt-host] {
+  position: relative;
+  min-height: 100%;
+}
+
+[data-rt-host][data-rt-mode="active"] {
+  isolation: isolate;
+}
+
+[data-rt-backdrop] {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(90% 42% at 50% 100%, rgba(203, 222, 182, 0.55), rgba(203, 222, 182, 0) 70%),
+    radial-gradient(65% 45% at 50% 0%, rgba(255, 248, 235, 0.94), rgba(242, 227, 201, 0.96) 76%),
+    #f5ead6;
+  backdrop-filter: blur(8px);
+}
+
+[data-rt-stage] {
+  position: relative;
+  z-index: 20;
+  transform-origin: center top;
+}
+
+[data-rt-host][data-rt-mode="active"] [data-rt-stage] {
+  will-change: transform, filter, clip-path, opacity;
+}
+
+/* 桌面端沉浸模式外壳规则（仅 >= 1024px 且精确指针） */
+@media (min-width: 1024px) and (pointer: fine) {
+  /* 首页与 Journey 桌面沉浸模式不插入传统页脚，避免打断草地 -> 小车连续性 */
+  [data-rt-footer-slot][data-niu-home],
+  [data-rt-footer-slot][data-niu-journey] {
+    display: none;
+  }
+
+  /* 桌面 /journey 不显示页眉导航、不占空间，同时保持 DOM 挂载不断开 */
+  [data-rt-header-slot][data-niu-journey] {
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  /* 0%–35% 首页退场时导航平滑淡出上收，不在 35% 处硬切 */
+  [data-rt-header-slot][data-niu-home] {
+    opacity: calc(1 - var(--rt-exit, 0));
+    transform: translate3d(0, calc(var(--rt-exit, 0) * -14px), 0);
+    transform-origin: center top;
+  }
+
+  [data-rt-header-slot][data-niu-home][data-rt-header-exiting="true"] {
+    pointer-events: none;
+  }
+}
+
+/* 仅调试模式 (?rtDebug=1) 才显示的进度胶囊；正式视觉不展示 */
+[data-rt-hud] {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 950;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  color: var(--home-forest, #506844);
+  background: rgba(255, 253, 247, 0.94);
+  border: 1px solid var(--home-sage-outline, #c3cfb4);
+  box-shadow: 0 6px 20px -10px rgba(60, 44, 24, 0.35);
+  font-family: var(--home-font-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+[data-rt-hud-bar] {
+  position: relative;
+  width: 68px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(80, 104, 68, 0.18);
+  overflow: hidden;
+}
+
+[data-rt-hud-fill] {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--home-forest, #506844);
+}

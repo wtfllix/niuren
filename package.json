@@ -41,6 +41,8 @@
     "media:sync": "node scripts/manage-media.mjs sync",
     "media:release": "node scripts/manage-media.mjs release",
     "test:brand-mobile-layout": "node scripts/check-brand-mobile-layout-v2.mjs",
+    "test:home-dashboard-ui": "node scripts/check-home-dashboard-ui.mjs",
+    "test:v15-transition-ui": "node scripts/check-v15-route-transition-ui.mjs",
     "test:brand-multipage-ui": "node scripts/check-brand-multipage-ui.mjs",
     "test:account-ui": "node scripts/check-account-ui.mjs",
     "test:checkin-ui": "node scripts/check-home-checkin-ui.mjs",
