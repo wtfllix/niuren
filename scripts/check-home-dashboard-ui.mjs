@@ -500,7 +500,7 @@ try {
     });
 
     await guestPage.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
-    await guestPage.locator(".home-welcome-inline-login").waitFor({ state: "visible", timeout: 10000 });
+    await guestPage.locator(".home-welcome-login-btn").waitFor({ state: "visible", timeout: 10000 });
     assert.equal(await guestPage.locator(".home-welcome-niuid").count(), 0, "Guest must not show fake NIUID");
     assert.equal(
       await guestPage.locator(".home-honor-item:not(.is-sample)").count(),
@@ -594,7 +594,7 @@ try {
     await authPage.evaluate(() => {
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
     });
-    await authPage.locator(".home-welcome-inline-login").waitFor({ state: "visible", timeout: 5000 });
+    await authPage.locator(".home-welcome-login-btn").waitFor({ state: "visible", timeout: 5000 });
     assert.equal(await authPage.locator(".home-honors-guest").count(), 1, "bfcache restore must clear signed-out honors");
 
     // Dynamics cross-route jump & highlight on /journey

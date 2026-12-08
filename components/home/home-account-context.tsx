@@ -30,11 +30,16 @@ export type HomeAccountState = {
   enabled: boolean;
   user: HomeAccountUser | null;
   honors?: HomeAccountHonors;
-  residentStatus?: { totalDays: number };
+  residentStatus?: {
+    totalCheckinDays?: number;
+    totalDays?: number;
+  };
 };
 
 type HomeAccountContextValue = {
   loading: boolean;
+  refreshing: boolean;
+  error: string | null;
   state: HomeAccountState | null;
   openLogin: () => void;
   refreshAccount: () => Promise<void>;
@@ -47,17 +52,30 @@ const HomeAccountContext = createContext<HomeAccountContextValue | null>(null);
 
 export function HomeAccountProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<HomeAccountState | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
 
   const refreshAccount = useCallback(async () => {
+    setRefreshing(true);
     try {
       const data = await fetchAccountState<HomeAccountState>({ force: true });
+      if (typeof data?.enabled !== "boolean") {
+        throw new Error("暂时无法确认账户状态，请稍后重试。");
+      }
       setState(data);
-    } catch {
-      setState({ enabled: false, user: null });
+      setError(null);
+    } catch (err) {
+      setState(null);
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "暂时无法连接账户服务，请稍后重试。",
+      );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -65,10 +83,23 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
     let active = true;
     void fetchAccountState<HomeAccountState>()
       .then((data) => {
-        if (active) setState(data);
+        if (!active) return;
+        if (typeof data?.enabled !== "boolean") {
+          setState(null);
+          setError("暂时无法确认账户状态，请稍后重试。");
+          return;
+        }
+        setState(data);
+        setError(null);
       })
-      .catch(() => {
-        if (active) setState({ enabled: false, user: null });
+      .catch((err) => {
+        if (!active) return;
+        setState(null);
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : "暂时无法连接账户服务，请稍后重试。",
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -136,7 +167,7 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
 
   return (
     <HomeAccountContext.Provider
-      value={{ loading, state, openLogin, refreshAccount, updateHonorDisplay }}
+      value={{ loading, refreshing, error, state, openLogin, refreshAccount, updateHonorDisplay }}
     >
       {children}
       {loginOpen ? (
