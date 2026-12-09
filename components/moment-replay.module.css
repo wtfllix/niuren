@@ -1,0 +1,654 @@
+/*
+ * HomeCarousel — Community Exhibition Board (社区主题展览窗)
+ *
+ * 三层材质结构：
+ * 1. 浅木色外框 (.exhibitionFrame)：轻微实体厚度，低对比度浅木色
+ * 2. 奶油色展览背板 (.exhibitionBoard)：干净暖奶油背板，承载左侧铭牌、右侧海报与底部一体化控制条
+ * 3. 独立海报装裱层 (.posterShowcase + .posterFrame)：6~10px 装裱留白、微圆角与极轻接触阴影
+ *
+ * 仅作用于 MomentReplay 组件内部，不修改全局样式或其他首页模块。
+ */
+
+@keyframes exhibitionReveal {
+  from {
+    opacity: 0.72;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes posterReveal {
+  from {
+    opacity: 0.82;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Layer 1: 浅木色外框 */
+:global([data-niu-home]) section.exhibitionFrame.exhibitionFrame {
+  --exhibit-wood: #dfcbaa;
+  --exhibit-wood-light: #e6d5b8;
+  --exhibit-wood-deep: #d4be98;
+  --exhibit-wood-stroke: #c9b99a;
+  --exhibit-wood-lip: #c4b08e;
+  --exhibit-cream: #fcf8eb;
+  --exhibit-cream-soft: #f8f2e1;
+  --exhibit-forest: #3e5539;
+  --exhibit-forest-hover: #496343;
+  --exhibit-forest-active: #344830;
+  --exhibit-forest-stroke: #31452d;
+  --exhibit-forest-lip: #2b3c27;
+  --exhibit-muted: #827b69;
+  --exhibit-divider: rgba(201, 185, 154, 0.85);
+  --exhibit-sage-hover: #eaf1e0;
+  --exhibit-sage-active: #dfead1;
+  --exhibit-sage-stroke: #b9c7a8;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px;
+  gap: 0;
+  color: var(--home-ink, #534736);
+  background: linear-gradient(
+    165deg,
+    var(--exhibit-wood-light) 0%,
+    var(--exhibit-wood) 56%,
+    var(--exhibit-wood-deep) 100%
+  );
+  border: 1px solid var(--exhibit-wood-stroke);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 244, 0.72),
+    inset 0 -1px 0 rgba(160, 138, 102, 0.28),
+    0 3px 0 var(--exhibit-wood-lip),
+    0 12px 26px -18px rgba(60, 44, 24, 0.3);
+  overflow: hidden;
+  transition: none;
+}
+
+/* 展板 Hover 保持稳定，不产生明显悬浮 */
+:global([data-niu-home]) section.exhibitionFrame.exhibitionFrame:hover {
+  transform: none;
+}
+
+/* Layer 2: 奶油色展览背板 */
+.exhibitionBoard {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  background: linear-gradient(180deg, #fdfaf0 0%, var(--exhibit-cream) 55%, var(--exhibit-cream-soft) 100%);
+  border: 1px solid rgba(201, 185, 154, 0.68);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 3px rgba(124, 102, 68, 0.08),
+    0 1px 0 rgba(255, 253, 247, 0.62);
+  overflow: hidden;
+}
+
+/* 主体布局：移动端海报在上、介绍牌在下；桌面端 35:65 左右构图 */
+:global([data-niu-home]) .exhibitionFrame .exhibitionBody.exhibitionBody {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+/* 左侧：展览介绍牌 */
+:global([data-niu-home]) .exhibitionFrame .exhibitionPlaque.exhibitionPlaque {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 14px 16px 12px;
+  background: transparent;
+  border-right: 0;
+  gap: 0;
+}
+
+.plaqueContent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  width: 100%;
+  gap: 9px;
+  animation: exhibitionReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:global([data-niu-home]) .exhibitionFrame .plaqueMeta.plaqueMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+
+/* 小型展览铭牌 / 带森林绿标记的轻量标签 */
+:global([data-niu-home]) .exhibitionFrame .plaqueTag.plaqueTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 9px 3px 8px;
+  border-radius: 6px;
+  background: rgba(234, 241, 224, 0.72);
+  border: 1px solid rgba(195, 207, 180, 0.85);
+  color: var(--exhibit-forest);
+  font-family: var(--home-font-ui, var(--font-sans));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global([data-niu-home]) .exhibitionFrame .plaqueTag.plaqueTag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--exhibit-forest);
+  flex-shrink: 0;
+}
+
+:global([data-niu-home]) .exhibitionFrame .plaqueTagPromo.plaqueTagPromo {
+  background: rgba(246, 240, 224, 0.9);
+  border-color: rgba(201, 185, 154, 0.88);
+  color: var(--exhibit-forest);
+}
+
+:global([data-niu-home]) .exhibitionFrame .plaqueDate.plaqueDate {
+  color: var(--exhibit-muted);
+  font-size: 11.5px;
+  font-weight: var(--fw-semibold, 600);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:global([data-niu-home]) .exhibitionFrame .plaqueCopy.plaqueCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* 活动标题：深森林绿、更强视觉权重，允许自然换行 */
+:global([data-niu-home]) .exhibitionFrame .plaqueTitle.plaqueTitle {
+  margin: 0;
+  color: var(--exhibit-forest);
+  font-family: var(--font-sans);
+  font-size: clamp(17px, 4.4vw, 20px);
+  font-weight: var(--fw-bold, 700);
+  line-height: 1.32;
+  letter-spacing: 0.005em;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:global([data-niu-home]) .exhibitionFrame .plaqueTitlePromo.plaqueTitlePromo {
+  font-family: var(--font-display, var(--font-sans));
+  font-size: clamp(20px, 5.2vw, 24px);
+  font-weight: var(--fw-regular, 400);
+  font-synthesis: none;
+  line-height: 1.24;
+  letter-spacing: 0.02em;
+}
+
+/* 短而细的暖灰色分隔线 */
+.plaqueDivider {
+  display: block;
+  width: 30px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--exhibit-divider);
+  flex-shrink: 0;
+}
+
+/* 说明文字：易读且适当降低视觉权重 */
+:global([data-niu-home]) .exhibitionFrame .plaqueDesc.plaqueDesc {
+  margin: 0;
+  color: var(--exhibit-muted);
+  font-size: clamp(12.5px, 3.2vw, 13.5px);
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* CTA 操作区：与文字块保持紧凑节奏，不再被推至最底部 */
+:global([data-niu-home]) .exhibitionFrame .plaqueActions.plaqueActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 0;
+}
+
+:global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #496343 0%, var(--exhibit-forest) 78%);
+  border: 1px solid var(--exhibit-forest-stroke);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 0 var(--exhibit-forest-lip),
+    0 5px 10px -7px rgba(43, 60, 39, 0.45);
+  color: #fcf8eb;
+  font-family: var(--home-font-ui, var(--font-sans));
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 200ms var(--home-ease, ease),
+    transform 180ms var(--home-ease, ease),
+    box-shadow 180ms var(--home-ease, ease);
+}
+
+:global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  transition: transform 200ms var(--home-ease, ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary:hover {
+    background: linear-gradient(160deg, #53704c 0%, var(--exhibit-forest-hover) 78%);
+    filter: none;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 3px 0 var(--exhibit-forest-lip),
+      0 7px 14px -8px rgba(43, 60, 39, 0.48);
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+:global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary:active {
+  background: var(--exhibit-forest-active);
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 2px rgba(20, 32, 18, 0.24),
+    0 1px 0 var(--exhibit-forest-lip);
+}
+
+:global([data-niu-home]) .exhibitionFrame .ctaSecondary.ctaSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: #fdfaf1;
+  border: 1px solid var(--exhibit-wood-stroke);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 0 #d5c5a7;
+  color: var(--exhibit-forest);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--home-ease, ease),
+    border-color 180ms var(--home-ease, ease),
+    transform 180ms var(--home-ease, ease),
+    box-shadow 180ms var(--home-ease, ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-niu-home]) .exhibitionFrame .ctaSecondary.ctaSecondary:hover {
+    background: var(--exhibit-sage-hover);
+    border-color: var(--exhibit-sage-stroke);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 2px 0 #b7c5a6;
+  }
+}
+
+:global([data-niu-home]) .exhibitionFrame .ctaSecondary.ctaSecondary:active {
+  background: var(--exhibit-sage-active);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(62, 85, 57, 0.16);
+}
+
+:global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary:focus-visible,
+:global([data-niu-home]) .exhibitionFrame .ctaSecondary.ctaSecondary:focus-visible {
+  outline: 2.5px solid var(--exhibit-forest);
+  outline-offset: 2.5px;
+}
+
+/* Layer 3: 右侧 / 顶部独立海报装裱区 */
+.posterShowcase {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 8px 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+:global([data-niu-home]) .exhibitionFrame .posterFrame.posterFrame {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  border: 1px solid rgba(201, 185, 154, 0.52);
+  background: #ede2ce;
+  box-shadow:
+    0 2px 6px -2px rgba(60, 44, 24, 0.16),
+    0 8px 18px -12px rgba(60, 44, 24, 0.22);
+  overflow: hidden;
+}
+
+/* 海报与视频柔和切换过渡，不在 Hover 时放大 */
+:global([data-niu-home]) .exhibitionFrame .posterMedia.posterMedia {
+  animation: posterReveal 300ms ease-out both;
+  filter: none;
+  transform: none;
+  transition: none;
+}
+
+:global([data-niu-home]) .exhibitionFrame .posterLink.posterLink:hover .posterMedia.posterMedia,
+:global([data-niu-home]) .exhibitionFrame:hover .posterMedia.posterMedia {
+  transform: none;
+}
+
+:global([data-niu-home]) .exhibitionFrame .posterLink.posterLink:focus-visible {
+  outline: 2.5px solid var(--exhibit-forest);
+  outline-offset: -4px;
+  border-radius: 6px;
+}
+
+/* 移动端已展示左侧介绍牌中的完整操作按钮，隐藏舞台浮层按钮避免遮挡画面 */
+:global([data-niu-home]) .exhibitionFrame :global(.moment-stage-actions) {
+  display: none;
+}
+
+/* 底部一体化控制栏（融入奶油色背板，不形成独立卡片） */
+:global([data-niu-home]) .exhibitionFrame .exhibitionFooter.exhibitionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 14px 8px;
+  gap: 12px;
+  background: transparent;
+  border-top: 1px solid rgba(201, 185, 154, 0.36);
+  box-shadow: none;
+}
+
+:global([data-niu-home]) .exhibitionFrame .controls.controls {
+  display: grid;
+  grid-template-columns: 38px minmax(96px, 210px) 38px;
+  align-items: center;
+  justify-self: center;
+  gap: 10px;
+  width: auto;
+}
+
+:global([data-niu-home]) .exhibitionFrame .navButton.navButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: var(--exhibit-forest);
+  background: linear-gradient(155deg, #fffdf7 0%, #f7f1e1 100%);
+  border: 1px solid var(--exhibit-wood-stroke);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 0 #d5c5a7;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--home-ease, ease),
+    border-color 180ms var(--home-ease, ease),
+    transform 160ms var(--home-ease, ease),
+    box-shadow 160ms var(--home-ease, ease);
+}
+
+:global([data-niu-home]) .exhibitionFrame .navButton.navButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-niu-home]) .exhibitionFrame .navButton.navButton:hover {
+    color: var(--exhibit-forest);
+    background: var(--exhibit-sage-hover);
+    border-color: var(--exhibit-sage-stroke);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.88),
+      0 2px 0 #b7c5a6;
+    transform: translateY(-1px);
+  }
+}
+
+:global([data-niu-home]) .exhibitionFrame .navButton.navButton:active {
+  color: var(--exhibit-forest);
+  background: var(--exhibit-sage-active);
+  border-color: var(--exhibit-sage-stroke);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 3px rgba(62, 85, 57, 0.2);
+}
+
+:global([data-niu-home]) .exhibitionFrame .navButton.navButton:focus-visible {
+  outline: 2.5px solid var(--exhibit-forest);
+  outline-offset: 2px;
+}
+
+:global([data-niu-home]) .exhibitionFrame .dots.dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+:global([data-niu-home]) .exhibitionFrame .dot.dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(62, 85, 57, 0.24);
+  cursor: pointer;
+  transition:
+    width 240ms var(--home-ease, ease),
+    background-color 200ms var(--home-ease, ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-niu-home]) .exhibitionFrame .dot.dot:hover {
+    background: rgba(62, 85, 57, 0.46);
+  }
+}
+
+:global([data-niu-home]) .exhibitionFrame .dotActive.dotActive {
+  width: 26px;
+  background: var(--exhibit-forest);
+}
+
+:global([data-niu-home]) .exhibitionFrame .dot.dot:focus-visible {
+  outline: 2.5px solid var(--exhibit-forest);
+  outline-offset: 3px;
+}
+
+/* 桌面端：维持现有模块尺寸与网格位置，35:65 左右展览窗构图 */
+@media (min-width: 1024px) {
+  :global([data-niu-home]) section.exhibitionFrame.exhibitionFrame {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    border-radius: 22px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .exhibitionBody.exhibitionBody {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    height: clamp(238px, calc(33svh - 14px), 372px);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .exhibitionPlaque.exhibitionPlaque {
+    flex: 0 1 35%;
+    min-width: 215px;
+    height: 100%;
+    padding: clamp(14px, 1.8svh, 24px) clamp(14px, 1.4vw, 22px) clamp(12px, 1.6svh, 22px) clamp(16px, 1.7vw, 26px);
+    justify-content: center;
+  }
+
+  .plaqueContent {
+    gap: clamp(8px, 1.1svh, 13px);
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .plaqueTitle.plaqueTitle {
+    font-size: clamp(16.5px, 1.32vw, 21px);
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .plaqueTitlePromo.plaqueTitlePromo {
+    font-size: clamp(20px, 1.68vw, 26px);
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .plaqueDesc.plaqueDesc {
+    font-size: clamp(12px, 0.88vw, 13.5px);
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .plaqueActions.plaqueActions {
+    margin-top: clamp(4px, 0.7svh, 10px);
+  }
+
+  .posterShowcase {
+    flex: 1 1 65%;
+    min-width: 0;
+    height: 100%;
+    padding: 8px 8px 6px 4px;
+    container-type: size;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .posterFrame.posterFrame {
+    flex: 0 0 auto;
+    width: min(100cqw, calc(100cqh * 16 / 9));
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 6px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .exhibitionFooter.exhibitionFooter {
+    min-height: clamp(40px, 4.4svh, 48px);
+    padding: 4px 16px 6px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .controls.controls {
+    grid-template-columns: 32px auto 32px;
+    gap: 16px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .navButton.navButton {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .navButton.navButton svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+@media (max-width: 1279px) and (min-width: 1024px) {
+  :global([data-niu-home]) .exhibitionFrame .exhibitionBody.exhibitionBody {
+    height: clamp(234px, calc(32svh - 14px), 316px);
+  }
+}
+
+@media (max-width: 430px) {
+  :global([data-niu-home]) section.exhibitionFrame.exhibitionFrame {
+    padding: 5px;
+    border-radius: 18px;
+  }
+
+  .exhibitionBoard {
+    border-radius: 13px;
+  }
+
+  .posterShowcase {
+    padding: 6px 6px 0;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .exhibitionPlaque.exhibitionPlaque {
+    padding: 12px 12px 10px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .exhibitionFooter.exhibitionFooter {
+    padding: 6px 10px 8px;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .controls.controls {
+    width: 100%;
+    grid-template-columns: 38px 1fr 38px;
+    gap: 8px;
+  }
+}
+
+/* 兼容 prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .plaqueContent,
+  :global([data-niu-home]) .exhibitionFrame .posterMedia.posterMedia {
+    animation: none;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary,
+  :global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary svg,
+  :global([data-niu-home]) .exhibitionFrame .ctaSecondary.ctaSecondary,
+  :global([data-niu-home]) .exhibitionFrame .navButton.navButton,
+  :global([data-niu-home]) .exhibitionFrame .dot.dot {
+    transition: none;
+  }
+
+  :global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary:hover,
+  :global([data-niu-home]) .exhibitionFrame .ctaPrimary.ctaPrimary:hover svg,
+  :global([data-niu-home]) .exhibitionFrame .ctaSecondary.ctaSecondary:hover,
+  :global([data-niu-home]) .exhibitionFrame .navButton.navButton:hover {
+    transform: none;
+  }
+}
