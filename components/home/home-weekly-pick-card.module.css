@@ -1,0 +1,49 @@
+/*
+ * 本周推荐模块：复古电影票券插画边框（9-slice 响应式渲染）
+ * 素材：public/images/home-decorations/weekly-pick-frame.webp (1402 x 1122, RGBA)
+ *
+ * 像素实测：
+ * - 外围透明留白：top 88px (胶片顶 85px), right 34px, bottom 87px, left 33px
+ * - 票券边框实体厚度：top 64px, right 62px, bottom 60px, left 62px (均值 62px)
+ * - 左上角胶片边界：x=[35..304], y=[85..241]
+ * - 右下角星标与弧角边界：x=[1231..1368], y=[905..1035]
+ * - 左右齿孔压纹中心 Y 完全对齐，平均节距 29.45px；
+ *   上切片 y=275 落在第 1/2 齿孔 (260/290) 中点，下切片 y=892 (bottom=230) 落在倒数第 2/1 齿孔 (878/907) 中点。
+ *
+ * 缩放比例 s = 0.11：
+ * - 可见边框厚度 ≈ 6.8 CSS px（目标 5–7 CSS px）
+ * - 左上胶片对角长度 ≈ 34 CSS px（目标 30–40 CSS px）
+ * - 纵边采用 border-image-repeat: stretch round，整周期圆整平铺齿孔且接缝节距与原图一致。
+ */
+
+:global([data-niu-home]) section.weeklyFrame {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  border-color: transparent;
+  border-radius: 13px;
+  box-shadow:
+    0 12px 24px -18px rgba(60, 44, 24, 0.3),
+    0 3px 10px -6px rgba(72, 56, 36, 0.16);
+}
+
+:global([data-niu-home]) section.weeklyFrame::before {
+  content: "";
+  position: absolute;
+  inset: -9.7px -3.7px -9.6px -3.6px;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 30.25px 19.58px 25.3px 34.65px;
+  border-image-source: url("/images/home-decorations/weekly-pick-frame.webp");
+  border-image-slice: 275 178 230 315;
+  border-image-width: 30.25px 19.58px 25.3px 34.65px;
+  border-image-repeat: stretch round;
+}
+
+:global([data-niu-home]) section.weeklyFrame > * {
+  position: relative;
+  z-index: 2;
+}

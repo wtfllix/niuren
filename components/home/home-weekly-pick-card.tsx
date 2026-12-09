@@ -8,6 +8,7 @@ import {
   getNextBeijingMondayMs,
   type WeeklyPickResult,
 } from "@/lib/weekly-pick";
+import styles from "./home-weekly-pick-card.module.css";
 
 const MIN_RETRY_DELAY_MS = 5_000;
 const MAX_RETRY_DELAY_MS = 60_000;
@@ -172,7 +173,10 @@ export function HomeWeeklyPickCard({
   }, []);
 
   return (
-    <section className="home-dash-card home-dash-weekly" aria-labelledby="home-weekly-title">
+    <section
+      className={`home-dash-card home-dash-weekly ${styles.weeklyFrame}`}
+      aria-labelledby="home-weekly-title"
+    >
       <header className="home-dash-section-head">
         <div>
           <h2 id="home-weekly-title">本周推荐</h2>
