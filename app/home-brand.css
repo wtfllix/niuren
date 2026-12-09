@@ -1296,8 +1296,8 @@
   }
 
   [data-niu-home] .home-dash-cinema a {
-    width: 168px;
-    max-width: 168px;
+    width: 100%;
+    max-width: 482px;
   }
 
   [data-niu-home] .home-quick-tile {

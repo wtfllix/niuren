@@ -1,0 +1,220 @@
+/* Tactile physical button polish scoped strictly to TimelineTimeMachine.
+ * Geometry matches the opaque capsule contour of /images/home-time-machine-dream.png
+ * (2172x724: x 1.29%..98.30%, y 12.02%..88.40%) while leaving the protruding
+ * top-left lamp and sparkle unobstructed.
+ */
+
+.root {
+  --tm-base-depth: 5px;
+  --tm-hover-lift: -2px;
+  --tm-press-drop: 3.5px;
+  --tm-motion-duration: 175ms;
+  --tm-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tm-capsule-top: 12.1%;
+  --tm-capsule-right: 1.7%;
+  --tm-capsule-bottom: 11.6%;
+  --tm-capsule-left: 1.3%;
+}
+
+/* Higher specificity (.root .button) overrides legacy hover/active/focus rules
+ * in app/globals.css without modifying global stylesheets. */
+.root .button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transform: none;
+  filter: none;
+  transition: opacity 250ms ease;
+}
+
+/* Physical deep forest-green capsule base + ambient grounding shadow.
+ * Follows the exact capsule silhouette so no rectangular backdrop ever appears. */
+.root .button::before {
+  content: "";
+  position: absolute;
+  inset: var(--tm-capsule-top) var(--tm-capsule-right) var(--tm-capsule-bottom) var(--tm-capsule-left);
+  z-index: 1;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1b5336 0%, #14432a 56%, #0f3621 100%);
+  box-shadow:
+    inset 0 -1.5px 0 rgba(7, 29, 17, 0.55),
+    0 2px 3px rgba(21, 56, 37, 0.24),
+    0 8px 16px -6px rgba(34, 68, 48, 0.24);
+  transform: translate3d(0, var(--tm-base-depth), 0);
+  pointer-events: none;
+  transition:
+    transform var(--tm-motion-duration) var(--tm-motion-ease),
+    box-shadow var(--tm-motion-duration) var(--tm-motion-ease);
+}
+
+/* Capsule-hugging brand-green focus-visible ring (avoids rectangular outline). */
+.root .button::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--tm-capsule-top) - 4px) calc(var(--tm-capsule-right) - 4px)
+    calc(var(--tm-capsule-bottom) - var(--tm-base-depth) - 4px) calc(var(--tm-capsule-left) - 4px);
+  z-index: 0;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2.5px var(--home-forest, #506844),
+    0 0 0 6px rgba(121, 149, 104, 0.3);
+  transition: opacity var(--tm-motion-duration) var(--tm-motion-ease);
+}
+
+.root .button:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+}
+
+.root .button:focus-visible::after {
+  opacity: 1;
+}
+
+/* Moving top cap wrapping the illustration so surface and highlight travel together. */
+.surface {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--tm-motion-duration) var(--tm-motion-ease);
+}
+
+/* Delicate top-edge rim highlight following the capsule top curve while
+ * dipping softly around the protruding lamp arm and sparkle (18%..36%). */
+.surface::after {
+  content: "";
+  position: absolute;
+  inset: 12.4% 1.9% 12.1% 1.5%;
+  z-index: 2;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 253, 244, 0.68),
+    inset 0 4px 6px -3px rgba(255, 248, 228, 0.34);
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.45) 14%, transparent 32%),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.82) 0%,
+      rgba(0, 0, 0, 0.85) 14%,
+      rgba(0, 0, 0, 0.08) 19%,
+      rgba(0, 0, 0, 0.08) 35%,
+      rgba(0, 0, 0, 0.95) 41%,
+      rgba(0, 0, 0, 0.95) 92%,
+      rgba(0, 0, 0, 0.8) 100%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.45) 14%, transparent 32%),
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.82) 0%,
+      rgba(0, 0, 0, 0.85) 14%,
+      rgba(0, 0, 0, 0.08) 19%,
+      rgba(0, 0, 0, 0.08) 35%,
+      rgba(0, 0, 0, 0.95) 41%,
+      rgba(0, 0, 0, 0.95) 92%,
+      rgba(0, 0, 0, 0.8) 100%
+    );
+  mask-composite: intersect;
+  transition: opacity var(--tm-motion-duration) var(--tm-motion-ease);
+}
+
+.image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Hover: whole physical piece lifts ~2px with slightly deeper ambient shadow. */
+@media (hover: hover) {
+  .root .button:not(:disabled):hover {
+    transform: none;
+    filter: none;
+  }
+
+  .root .button:not(:disabled):hover::before {
+    transform: translate3d(0, calc(var(--tm-base-depth) + var(--tm-hover-lift)), 0);
+    box-shadow:
+      inset 0 -1.5px 0 rgba(7, 29, 17, 0.55),
+      0 4px 6px rgba(21, 56, 37, 0.2),
+      0 13px 22px -6px rgba(34, 68, 48, 0.3);
+  }
+
+  .root .button:not(:disabled):hover .surface {
+    transform: translate3d(0, var(--tm-hover-lift), 0);
+  }
+}
+
+/* Pressed: surface travels down 3.5px toward the anchored base, reducing visible
+ * base thickness (~5px -> ~1.5px) and tightening the shadow synchronously. */
+.root .button:not(:disabled):active {
+  transform: none;
+  filter: none;
+}
+
+.root .button:not(:disabled):active::before {
+  transform: translate3d(0, var(--tm-base-depth), 0);
+  box-shadow:
+    inset 0 -1px 0 rgba(7, 29, 17, 0.45),
+    0 1px 2px rgba(21, 56, 37, 0.22),
+    0 3px 6px -3px rgba(34, 68, 48, 0.16);
+}
+
+.root .button:not(:disabled):active .surface {
+  transform: translate3d(0, var(--tm-press-drop), 0);
+}
+
+.root .button:not(:disabled):active .surface::after {
+  opacity: 0.55;
+}
+
+/* Preserve launching visual cue when overlay opens. */
+.root .button:global(.is-launching),
+.root .button:global(.is-launching):hover,
+.root .button:global(.is-launching):active {
+  transform: none;
+  filter: drop-shadow(0 0 18px rgba(244, 199, 109, 0.56));
+}
+
+@media (max-width: 520px) {
+  .root {
+    --tm-base-depth: 4.5px;
+    --tm-press-drop: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root .button,
+  .root .button::before,
+  .root .button::after,
+  .surface,
+  .surface::after {
+    transition: none;
+  }
+
+  .root .button:not(:disabled):hover::before,
+  .root .button:not(:disabled):active::before {
+    transform: translate3d(0, var(--tm-base-depth), 0);
+  }
+
+  .root .button:not(:disabled):hover .surface,
+  .root .button:not(:disabled):active .surface {
+    transform: none;
+  }
+}

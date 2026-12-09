@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TimeMachineOverlay } from "@/components/time-machine-overlay";
+import styles from "@/components/timeline-time-machine.module.css";
 import {
   pickNextTimelineVideo,
   type TimeMachineSession,
@@ -110,24 +111,26 @@ export function TimelineTimeMachine({ targets }: { targets: TimelineVideoTarget[
   }, [drawNext, target]);
 
   return (
-    <div className="home-time-machine">
+    <div className={`home-time-machine ${styles.root}`}>
       <button
         ref={buttonRef}
-        className={`time-machine-button${launching ? " is-launching" : ""}`}
+        className={`time-machine-button ${styles.button}${launching ? " is-launching" : ""}`}
         type="button"
         onClick={travel}
         aria-haspopup="dialog"
         aria-expanded={target !== null}
         aria-label="时光机：随机穿越，发现一段牛棚回忆"
       >
-        <Image
-          className="time-machine-image"
-          src="/images/home-time-machine-dream.png"
-          alt=""
-          width={2172}
-          height={724}
-          sizes="(max-width: 514px) calc(100vw - 32px), (max-width: 820px) 482px, 426px"
-        />
+        <span className={styles.surface}>
+          <Image
+            className={`time-machine-image ${styles.image}`}
+            src="/images/home-time-machine-dream.png"
+            alt=""
+            width={2172}
+            height={724}
+            sizes="(max-width: 514px) calc(100vw - 32px), (max-width: 820px) 482px, 426px"
+          />
+        </span>
       </button>
       <div className={message ? "time-machine-toast" : "time-machine-status"} role="status" aria-live="polite">{message}</div>
       {target ? (
