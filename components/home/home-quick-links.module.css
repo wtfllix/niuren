@@ -1,0 +1,679 @@
+/* 三千牛棚首页：快捷入口 — 奶油色功能收纳架（纯视觉精修） */
+
+/* 外层容器：整体奶油色收纳架，轻盈、温暖、低存在感边框 */
+:global([data-niu-home]) .shelf.shelf {
+  background: linear-gradient(176deg, #fdfbf5 0%, #faf7ed 62%, #f6f0e2 100%);
+  border: 1px solid rgba(226, 220, 203, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 254, 250, 0.9),
+    0 2px 0 rgba(227, 213, 188, 0.48),
+    0 8px 18px -16px rgba(84, 68, 46, 0.16);
+}
+
+/* 模块标题与辅助文字层级 */
+:global([data-niu-home]) .head.head {
+  margin-bottom: clamp(10px, 1.2svh, 14px);
+}
+
+:global([data-niu-home]) .title.title {
+  color: #3f382d;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+:global([data-niu-home]) .subtitle.subtitle {
+  margin-top: 2px;
+  color: #8c8779;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 2x2 收纳槽位网格 */
+:global([data-niu-home]) .grid.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: clamp(9px, 1.05svh, 12px);
+  flex: 1;
+}
+
+/* 统一的轻盈暖奶油槽位：微弱色差 + 低对比细边框 + 极轻内凹 */
+:global([data-niu-home]) .slot.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  min-height: clamp(106px, 13.5svh, 148px);
+  padding: clamp(16px, 1.8svh, 20px) 10px clamp(10px, 1.1svh, 12px);
+  border-radius: 13px;
+  background: #f5f1e5;
+  border: 1px solid #e2dccb;
+  box-shadow: inset 0 1px 2px rgba(138, 122, 95, 0.045);
+  color: #4a4337;
+  text-decoration: none;
+  opacity: 1;
+  transition: none;
+}
+
+/* 已开放状态：保持轻盈温暖奶油底色，仅以柔和边缘区分 */
+:global([data-niu-home]) .slotActive.slotActive {
+  background: #f5f1e5;
+  border: 1px solid #d9d8c6;
+  box-shadow: inset 0 1px 2px rgba(124, 114, 92, 0.04);
+}
+
+:global([data-niu-home]) .slotActive.slotActive:hover {
+  transform: none;
+  box-shadow: inset 0 1px 2px rgba(124, 114, 92, 0.04);
+}
+
+:global([data-niu-home]) .slotActive.slotActive:focus-visible {
+  outline: 2.5px solid #4d6646;
+  outline-offset: 2px;
+}
+
+/* 暂未开放状态：与槽位保持统一的暖奶油底色 */
+:global([data-niu-home]) .slotDisabled.slotDisabled {
+  background: #f5f1e5;
+  border: 1px solid #e2dccb;
+  box-shadow: inset 0 1px 2px rgba(138, 122, 95, 0.045);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* 预留空槽位：更轻、更安静的暖奶油留白感 */
+:global([data-niu-home]) .slotPlaceholder.slotPlaceholder {
+  background: #f6f2e7;
+  border: 1px solid rgba(226, 220, 203, 0.85);
+  box-shadow: inset 0 1px 2px rgba(138, 122, 95, 0.032);
+}
+
+/* 顶部辅助区域：图标居中，角标/箭头轻置右上角不打乱四格统一对齐 */
+:global([data-niu-home]) .slotTop.slotTop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 7px;
+}
+
+/* 图标托底：极弱化边框、背景和投影，避免槽内嵌套凸起卡片 */
+:global([data-niu-home]) .art.art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.42);
+  border: 1px solid rgba(226, 220, 203, 0.42);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+:global([data-niu-home]) .art.art img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+:global([data-niu-home]) .slotActive .art.art {
+  border-color: rgba(168, 182, 154, 0.34);
+}
+
+:global([data-niu-home]) .slotDisabled .art.art {
+  background: rgba(255, 253, 248, 0.36);
+  border-color: rgba(226, 220, 203, 0.38);
+}
+
+:global([data-niu-home]) .slotDisabled .art.art img {
+  filter: saturate(0.76);
+  opacity: 0.88;
+}
+
+/* 已开放外链箭头 */
+:global([data-niu-home]) .arrow.arrow {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: #4d6646;
+  opacity: 0.72;
+}
+
+/* 暂未开放标签：低饱和暖灰/浅卡其，弱于入口名称 */
+:global([data-niu-home]) .status.status {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(227, 213, 188, 0.44);
+  border: 1px solid rgba(214, 202, 180, 0.56);
+  color: #8c8779;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* 预留槽位加号：轻盈平面的暖色圆环，无阴影与虚线 */
+:global([data-niu-home]) .plus.plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 2px;
+  margin-bottom: 9px;
+  border-radius: 50%;
+  color: #95a487;
+  background: rgba(255, 253, 248, 0.44);
+  border: 1px solid rgba(222, 215, 198, 0.65);
+  box-shadow: none;
+}
+
+/* 槽位内文字层级 */
+:global([data-niu-home]) .name.name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.28;
+  color: #453f33;
+}
+
+:global([data-niu-home]) .slotDisabled .name.name {
+  color: #544d40;
+}
+
+:global([data-niu-home]) .slotPlaceholder .name.name {
+  color: #7c7567;
+  font-weight: 600;
+}
+
+:global([data-niu-home]) .desc.desc {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #8c8779;
+}
+
+:global([data-niu-home]) .slotPlaceholder .desc.desc {
+  color: #9d9789;
+}
+
+/* 响应式：保持桌面与移动端原有断点与尺寸约束 */
+@media (max-width: 1279px) and (min-width: 1024px) {
+  :global([data-niu-home]) .slot.slot {
+    min-height: clamp(104px, 13svh, 134px);
+    padding: 16px 10px 10px;
+  }
+}
+
+@media (max-width: 820px) {
+  :global([data-niu-home]) .slot.slot {
+    min-height: 112px;
+    padding: 20px 10px 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  :global([data-niu-home]) .grid.grid {
+    gap: 9px;
+  }
+
+  :global([data-niu-home]) .slot.slot {
+    min-height: 108px;
+    padding: 20px 8px 10px;
+  }
+
+  :global([data-niu-home]) .art.art {
+    width: 36px;
+    height: 36px;
+  }
+
+  :global([data-niu-home]) .art.art img {
+    width: 30px;
+    height: 30px;
+  }
+
+  :global([data-niu-home]) .plus.plus {
+    width: 32px;
+    height: 32px;
+    margin-top: 2px;
+    margin-bottom: 9px;
+  }
+}
+
+/* 可点击的预留槽位按钮重置 */
+:global([data-niu-home]) .slotButton.slotButton {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+}
+
+:global([data-niu-home]) .slotButton.slotButton:focus-visible {
+  outline: 2.5px solid #4d6646;
+  outline-offset: 2px;
+}
+
+/* 预设图标托底配色：极轻鼠尾草水彩底，无凸起卡片感 */
+:global([data-niu-home]) .presetArt.presetArt {
+  color: #4d6646;
+  background: rgba(232, 239, 224, 0.52);
+  border-color: rgba(168, 182, 154, 0.28);
+  box-shadow: none;
+}
+
+/* ================================================================
+ * 快捷入口自定义配置弹窗（延续奶油收纳架品牌语言）
+ * ================================================================ */
+.dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(86svh, 760px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e4ddcd;
+  border-radius: 24px;
+  background: linear-gradient(176deg, #fcfaf2 0%, #faf7ed 62%, #f4edde 100%);
+  color: #3f382d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.96),
+    0 24px 60px -24px rgba(62, 50, 32, 0.36);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: var(--font-sans, inherit);
+}
+
+.dialog::backdrop {
+  background: rgba(54, 45, 32, 0.38);
+  backdrop-filter: blur(4px);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(228, 221, 205, 0.85);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #3f382d;
+}
+
+.dialogSub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #8c8779;
+}
+
+.dialogHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dialogCounter {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(168, 182, 154, 0.24);
+  border: 1px solid rgba(168, 182, 154, 0.55);
+  color: #4d6646;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dialogClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid #e4ddcd;
+  background: #faf7ed;
+  color: #6f685a;
+  cursor: pointer;
+}
+
+.dialogClose:hover {
+  background: #f0ebdd;
+  color: #3f382d;
+}
+
+.dialogPreview {
+  padding: 12px 20px 14px;
+  background: rgba(240, 235, 221, 0.58);
+  border-bottom: 1px solid rgba(228, 221, 205, 0.78);
+}
+
+.dialogPreviewHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.dialogPreviewLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b6456;
+}
+
+.dialogClearBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid #dfd7c4;
+  border-radius: 999px;
+  background: #faf7ed;
+  color: #8c8779;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dialogClearBtn:hover {
+  color: #4d6646;
+  border-color: rgba(168, 182, 154, 0.72);
+}
+
+.dialogPreviewGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dialogPreviewEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 62px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #efeadd;
+  border: 1px solid rgba(228, 221, 205, 0.85);
+  box-shadow: inset 0 2px 4px rgba(138, 122, 95, 0.1);
+  color: #8c8779;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dialogPreviewEmpty small {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a09a8b;
+}
+
+.dialogPreviewFilled {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 62px;
+  padding: 8px 9px;
+  border-radius: 14px;
+  background: #faf7ed;
+  border: 1px solid rgba(168, 182, 154, 0.72);
+  box-shadow: 0 1px 0 rgba(227, 213, 188, 0.65);
+}
+
+.dialogPreviewMain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dialogPreviewIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: #eff3e8;
+  color: #4d6646;
+  flex-shrink: 0;
+}
+
+.dialogPreviewName {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3f382d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dialogPreviewActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.dialogPreviewActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid #e4ddcd;
+  background: #f5f0e4;
+  color: #6b6456;
+  cursor: pointer;
+}
+
+.dialogPreviewActions button:hover:not(:disabled) {
+  background: #eae4d4;
+  color: #3f382d;
+}
+
+.dialogPreviewActions button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.dialogBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialogGroupTitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8c8779;
+  letter-spacing: 0.02em;
+}
+
+.dialogOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dialogOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(228, 221, 205, 0.92);
+  background: #f4efe3;
+  box-shadow: inset 0 1px 2px rgba(138, 122, 95, 0.08);
+  color: #3f382d;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.dialogOption:hover:not(:disabled) {
+  background: #faf7ed;
+  border-color: rgba(168, 182, 154, 0.72);
+}
+
+.dialogOptionSelected {
+  background: linear-gradient(160deg, #fcfaf2 0%, #eff4e8 100%);
+  border-color: #8fa680;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 6px -4px rgba(77, 102, 70, 0.35);
+}
+
+.dialogOptionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #faf7ed;
+  border: 1px solid #e4ddcd;
+  color: #4d6646;
+  flex-shrink: 0;
+}
+
+.dialogOptionText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.dialogOptionName {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #3f382d;
+}
+
+.dialogOptionExternal {
+  color: #8c8779;
+  flex-shrink: 0;
+}
+
+.dialogOptionDesc {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #8c8779;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dialogOptionCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid #d5cebd;
+  background: #faf7ed;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.dialogOptionSelected .dialogOptionCheck {
+  background: #4d6646;
+  border-color: #4d6646;
+}
+
+.dialogFeedback {
+  margin: 0;
+  padding: 8px 20px;
+  background: rgba(217, 145, 92, 0.14);
+  color: #8d4b1d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dialogFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid rgba(228, 221, 205, 0.85);
+  background: rgba(250, 247, 237, 0.92);
+}
+
+.dialogCancelBtn,
+.dialogSaveBtn {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dialogCancelBtn {
+  border: 1px solid #dfd7c4;
+  background: #faf7ed;
+  color: #6b6456;
+}
+
+.dialogCancelBtn:hover:not(:disabled) {
+  background: #f0ebdd;
+}
+
+.dialogSaveBtn {
+  border: 1px solid #4d6646;
+  background: #4d6646;
+  color: #faf7ed;
+}
+
+.dialogSaveBtn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .dialogHeader,
+  .dialogPreview,
+  .dialogBody,
+  .dialogFooter {
+    padding-inline: 14px;
+  }
+
+  .dialogPreviewGrid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .dialogPreviewFilled,
+  .dialogPreviewEmpty {
+    flex-direction: row;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .dialogOptions {
+    grid-template-columns: 1fr;
+  }
+}

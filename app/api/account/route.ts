@@ -12,6 +12,8 @@ import { saveSelectedResidentStatus } from "@/lib/account-resident-status-server
 import { newRatingDevice, attachRatingCookie } from "@/lib/rating-device";
 import { allowRatingWrite, ratingRequestIp, validRatingOrigin } from "@/lib/rating-security";
 import { getEventStickerProgress } from "@/lib/event-sticker-server";
+import { MAX_CUSTOM_QUICK_LINKS } from "@/lib/home-quick-links";
+import { getUserHomeQuickLinks, saveUserHomeQuickLinks } from "@/lib/home-quick-links-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +21,9 @@ const reply = (data: unknown, status = 200) => NextResponse.json(data, { status,
 const sectionSchema = z.enum(Object.keys(accountSections) as [AccountSection, ...AccountSection[]]);
 const honorDisplaySchema = z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, "荣誉 ID 格式无效。")).max(8, "最多展示 8 个牛棚荣誉。").superRefine((ids, context) => {
   if (new Set(ids).size !== ids.length) context.addIssue({ code: "custom", message: "展示荣誉不能重复。" });
+});
+const quickLinksSchema = z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, "快捷入口 ID 格式无效。")).max(MAX_CUSTOM_QUICK_LINKS, `最多配置 ${MAX_CUSTOM_QUICK_LINKS} 个快捷入口。`).superRefine((ids, context) => {
+  if (new Set(ids).size !== ids.length) context.addIssue({ code: "custom", message: "快捷入口不能重复。" });
 });
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("merge"), source: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
@@ -29,6 +34,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("update-name"), name: accountDisplayNameSchema }).strict(),
   z.object({ action: z.literal("update-niu-address"), niuAddress: z.string().trim().min(1).max(40) }).strict(),
   z.object({ action: z.literal("update-honor-display"), honorIds: honorDisplaySchema }).strict(),
+  z.object({ action: z.literal("update-quick-links"), quickLinkIds: quickLinksSchema }).strict(),
   z.object({ action: z.literal("update-resident-status"), selectedResidentStatusId: z.string().max(64).nullable() }).strict(),
 ]);
 
@@ -50,13 +56,14 @@ export async function GET(request: NextRequest) {
       const page = z.coerce.number().int().min(0).max(10000).parse(request.nextUrl.searchParams.get("page") || 0);
       return reply(await accountItems(session.user.id, sectionSchema.parse(section), page));
     }
-    const [profile, pending, ownedHonors, displayedHonors, checkin, eventProgress] = await Promise.all([
+    const [profile, pending, ownedHonors, displayedHonors, checkin, eventProgress, quickLinks] = await Promise.all([
       accountProfile(session.user.id),
       pendingImports(session.user.id),
       getUserHonors(session.user.id),
       getUserHonorDisplay(session.user.id),
       getUserCheckinStats(session.user.id),
       getEventStickerProgress(accountInteractionHash(session.user.id)),
+      getUserHomeQuickLinks(session.user.id),
     ]);
     return reply({
       enabled: true,
@@ -65,6 +72,7 @@ export async function GET(request: NextRequest) {
       pending,
       honors: { owned: ownedHonors, display: displayedHonors, collection: buildUserHonorCollection(ownedHonors, checkin.totalDays, undefined, eventProgress) },
       residentStatus: buildResidentStatusState(checkin.totalDays, profile.selectedResidentStatusId),
+      quickLinks,
     });
   } catch (error) { return failure(error); }
 }
@@ -94,6 +102,10 @@ export async function POST(request: NextRequest) {
     if (body.action === "update-honor-display") {
       if (!allowRatingWrite(`account-honor-display:${session.user.id}`, 30, 60 * 60_000)) return reply({ error: "荣誉展示修改过于频繁，请稍后再试。" }, 429);
       return reply({ ok: true, honorIds: await saveUserHonorDisplay(session, body.honorIds) });
+    }
+    if (body.action === "update-quick-links") {
+      if (!allowRatingWrite(`account-quick-links:${session.user.id}`, 30, 60 * 60_000)) return reply({ error: "快捷入口修改过于频繁，请稍后再试。" }, 429);
+      return reply({ ok: true, quickLinks: await saveUserHomeQuickLinks(session, body.quickLinkIds) });
     }
     if (body.action === "update-resident-status") {
       if (!allowRatingWrite(`account-resident-status:${session.user.id}`, 30, 60 * 60_000)) return reply({ error: "居民身份修改过于频繁，请稍后再试。" }, 429);
