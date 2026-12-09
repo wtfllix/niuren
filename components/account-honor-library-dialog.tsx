@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, LockKeyhole, X } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
-import type { AccountHonorCollectionItem, Honor, HonorType } from "@/lib/account-honors";
+import { formatHonorDate, type AccountHonorCollectionItem, type Honor, type HonorType } from "@/lib/account-honors";
 
 type HonorFilter = "all" | HonorType;
 
@@ -20,11 +20,6 @@ type AccountHonorLibraryDialogProps = {
 
 function sameHonors(left: Honor[], right: Honor[]) {
   return left.length === right.length && left.every((honor, index) => honor.id === right[index]?.id);
-}
-
-function formatHonorDate(unlockedAt: string) {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" })
-    .format(new Date(unlockedAt)).replaceAll("-", ".");
 }
 
 export function AccountHonorLibraryDialog({ availableHonors, selectedHonors, maxSelections = 8, saving = false, errorMessage = "", onApply, onClose }: AccountHonorLibraryDialogProps) {
@@ -102,7 +97,7 @@ export function AccountHonorLibraryDialog({ availableHonors, selectedHonors, max
                 <strong>{honor.label}</strong><small>{honor.english}</small>
                 {honor.owned ? <span className="account-honor-owned-status"><Check aria-hidden="true" />已获得</span> : <span className="account-honor-unlock-description">{honor.unlockDescription}</span>}
                 {!honor.owned && honor.requirements?.length ? <span className="account-honor-requirements">{honor.requirements.map((requirement) => <span key={requirement.label} className={requirement.done ? "is-done" : ""} aria-label={`${requirement.label}：${requirement.done ? "已完成" : "未完成"}`}>{requirement.done ? <Check aria-hidden="true" /> : <span className="account-honor-requirement-dot" aria-hidden="true" />}{requirement.label}</span>)}</span> : null}
-                {honor.owned && honor.unlockedAt && <span className="account-honor-unlocked-at">{formatHonorDate(honor.unlockedAt)} 获得</span>}
+                {honor.owned && formatHonorDate(honor.unlockedAt) && <span className="account-honor-unlocked-at">{formatHonorDate(honor.unlockedAt)} 获得</span>}
                 {!honor.owned && honor.progress && <span className="account-honor-progress"><span>{honor.progress.current} / {honor.progress.target} {honor.progress.unit}</span><span className="account-honor-progress-track"><span style={{ width: `${Math.min(100, honor.progress.current / honor.progress.target * 100)}%` }} /></span></span>}
                 {honor.owned && honor.limited && <em>限定</em>}
               </button>

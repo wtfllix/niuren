@@ -7,6 +7,7 @@ const SHORT_DEDUPE_WINDOW_MS = 1_500;
 let inFlight: Promise<unknown> | null = null;
 let cachedValue: unknown = null;
 let cachedAt = 0;
+let cacheGeneration = 0;
 
 /**
  * Client-only request deduplication for GET /api/account.
@@ -27,6 +28,7 @@ export async function fetchAccountState<T = unknown>({
     }
   }
 
+  const requestGeneration = cacheGeneration;
   const request = fetch("/api/account", { cache: "no-store" })
     .then(async (response) => {
       const data = await response.json();
@@ -37,8 +39,10 @@ export async function fetchAccountState<T = unknown>({
         Object.assign(error, { retryAfter: Number(response.headers.get("retry-after") || 0) });
         throw error;
       }
-      cachedValue = data;
-      cachedAt = Date.now();
+      if (requestGeneration === cacheGeneration) {
+        cachedValue = data;
+        cachedAt = Date.now();
+      }
       return data as T;
     })
     .finally(() => {
@@ -52,6 +56,7 @@ export async function fetchAccountState<T = unknown>({
 }
 
 export function invalidateAccountCache() {
+  cacheGeneration += 1;
   inFlight = null;
   cachedValue = null;
   cachedAt = 0;

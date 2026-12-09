@@ -405,10 +405,13 @@ export function AccountPanel() {
     if (!permitName || !isPermitDirty || permitSaveStatus === "saving") return;
     setPermitSaveStatus("saving");
     setPermitSaveError("");
+    let savedAnyField = false;
     try {
       let savedName = permitName.savedName;
       if (isNameDirty) {
         const result = await requestJson("/api/account", { action: "update-name", name: permitName.draftName }) as { name: string };
+        savedAnyField = true;
+        invalidateAccountCache();
         savedName = result.name;
         setState((current) => current?.user ? { ...current, user: { ...current.user, name: result.name } } : current);
         setPermitNameState((current) => current?.userId === permitName.userId ? { ...current, savedName: result.name, draftName: result.name } : current);
@@ -416,6 +419,8 @@ export function AccountPanel() {
       let savedHonors = permitName.savedHonors;
       if (isHonorDirty) {
         const result = await requestJson("/api/account", { action: "update-honor-display", honorIds: permitName.draftHonors.map((honor) => honor.id) }) as { honorIds: string[] };
+        savedAnyField = true;
+        invalidateAccountCache();
         savedHonors = result.honorIds
           .map((id) => state?.honors?.collection.find((honor) => honor.id === id && honor.owned))
           .filter((honor): honor is AccountHonorCollectionItem => Boolean(honor));
@@ -425,6 +430,8 @@ export function AccountPanel() {
       let savedResidentStatusId = permitName.savedResidentStatusId;
       if (isResidentStatusDirty) {
         const result = await requestJson("/api/account", { action: "update-resident-status", selectedResidentStatusId: permitName.draftResidentStatusId }) as { residentStatus: ResidentStatusState };
+        savedAnyField = true;
+        invalidateAccountCache();
         savedResidentStatusId = result.residentStatus.selectedId;
         setState((current) => current ? { ...current, residentStatus: result.residentStatus } : current);
         setPermitNameState((current) => current?.userId === permitName.userId ? { ...current, savedResidentStatusId, draftResidentStatusId: savedResidentStatusId } : current);
@@ -432,6 +439,8 @@ export function AccountPanel() {
       let savedNiuAddress = permitName.savedNiuAddress;
       if (isAddressDirty) {
         const result = await requestJson("/api/account", { action: "update-niu-address", niuAddress: permitName.draftNiuAddress }) as { niuAddress: string };
+        savedAnyField = true;
+        invalidateAccountCache();
         savedNiuAddress = result.niuAddress;
         setState((current) => current?.user ? { ...current, user: { ...current.user, niuAddress: result.niuAddress } } : current);
         setPermitNameState((current) => current?.userId === permitName.userId ? { ...current, savedNiuAddress: result.niuAddress, draftNiuAddress: result.niuAddress } : current);
@@ -441,6 +450,10 @@ export function AccountPanel() {
     } catch (error) {
       setPermitSaveError(errorMessage(error));
       setPermitSaveStatus("error");
+    } finally {
+      if (savedAnyField) {
+        notifyAccountStateChanged();
+      }
     }
   }
   useEffect(() => { let active = true; void requestJson("/api/account").then((data: AccountState) => { if (active) { setState(data); if (data.user) setPermitNameState((current) => current?.userId === data.user!.id ? current : initialPermitState(data.user!, data.honors, data.residentStatus)); setLoading(false); } }).catch((error) => { if (active) { setError(errorMessage(error)); setLoading(false); } }); return () => { active = false; }; }, []);

@@ -1,15 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
-import { LogIn, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState, type CSSProperties } from "react";
+import { LogIn, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { AccountHonorIcon } from "@/components/account-honor-art";
 import { AccountHonorLibraryDialog } from "@/components/account-honor-library-dialog";
 import { useHomeAccount } from "@/components/home/home-account-context";
-import type { AccountHonorCollectionItem, Honor } from "@/lib/account-honors";
+import {
+  formatHonorDate,
+  type AccountHonorCollectionItem,
+  type Honor,
+} from "@/lib/account-honors";
 
 const MAX_PASSPORT_HONORS = 8;
-const MAX_HOME_VISIBLE_HONORS = 3;
+
+const SLOT_TILTS = [-2.1, 1.5, -1.4, 2.0, 1.7, -1.9, 1.4, -1.6] as const;
 
 const GUEST_SAMPLE_HONORS = [
   {
@@ -29,8 +34,21 @@ const GUEST_SAMPLE_HONORS = [
   },
 ] as const;
 
+function slotStyle(index: number): CSSProperties {
+  return {
+    "--slot-tilt": `${SLOT_TILTS[index]}deg`,
+  } as CSSProperties;
+}
+
 export function HomeHonorsCard() {
-  const { loading, state, openLogin, updateHonorDisplay } = useHomeAccount();
+  const {
+    loading,
+    error: accountError,
+    state,
+    openLogin,
+    refreshAccount,
+    updateHonorDisplay,
+  } = useHomeAccount();
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -38,22 +56,25 @@ export function HomeHonorsCard() {
   const user = state?.user ?? null;
   const authAvailable = state?.enabled ?? false;
   const honors = state?.honors;
+  const isConfirmedGuest = !loading && !accountError && !user;
+  const isAccountError = !loading && Boolean(accountError) && !user;
 
-  // 完整通行证展示列表（最多 8 枚，编辑弹窗保持与个人护照一致）
+  // 完整通行证展示列表（最多 8 枚，按居住许可保存顺序，去重且仅保留有效已获得荣誉）
   const passportDisplayedHonors = useMemo<AccountHonorCollectionItem[]>(() => {
     if (!honors) return [];
     const collectionById = new Map(honors.collection.map((item) => [item.id, item]));
-    return honors.display
-      .map((id) => collectionById.get(id))
-      .filter((item): item is AccountHonorCollectionItem => Boolean(item && item.owned))
-      .slice(0, MAX_PASSPORT_HONORS);
+    const seen = new Set<string>();
+    const result: AccountHonorCollectionItem[] = [];
+    for (const id of honors.display) {
+      if (seen.has(id)) continue;
+      const item = collectionById.get(id);
+      if (!item || !item.owned) continue;
+      seen.add(id);
+      result.push(item);
+      if (result.length >= MAX_PASSPORT_HONORS) break;
+    }
+    return result;
   }, [honors]);
-
-  // 首页展示横向最多 3 枚，不改变个人护照原有数量限制或保存逻辑
-  const homeVisibleHonors = useMemo(
-    () => passportDisplayedHonors.slice(0, MAX_HOME_VISIBLE_HONORS),
-    [passportDisplayedHonors],
-  );
 
   const ownedCount = honors?.owned.length ?? 0;
 
@@ -71,123 +92,228 @@ export function HomeHonorsCard() {
     }
   }
 
-  return (
-    <section className="home-dash-card home-dash-honors" aria-labelledby="home-honors-title">
-      <header className="home-dash-section-head">
-        <div>
-          <h2 id="home-honors-title">牛棚荣誉</h2>
-          <p className="home-dash-section-sub">
-            {user ? (
-              <>
-                <span>与通行证同步</span>
-                <span aria-hidden="true"> · </span>
-                <span className="home-honors-count">已获 {ownedCount} 枚</span>
-              </>
-            ) : (
-              "专属勋章与纪念贴纸"
-            )}
-          </p>
-        </div>
-        {user && honors ? (
-          <button
-            type="button"
-            className="home-dash-ghost-btn"
-            onClick={() => {
-              setError("");
-              setLibraryOpen(true);
-            }}
-            disabled={saving}
-            aria-label="编辑展示荣誉"
-          >
-            <SlidersHorizontal size={13} aria-hidden="true" />
-            <span>{saving ? "保存中…" : "编辑"}</span>
-          </button>
-        ) : !user ? (
-          <span className="home-honors-sample-tag">荣誉示意</span>
-        ) : null}
-      </header>
+  const boardMode = loading
+    ? "loading"
+    : user
+      ? "logged-in"
+      : isAccountError
+        ? "error"
+        : "guest";
 
-      {loading ? (
-        <div className="home-honors-skeleton" aria-busy="true" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-      ) : !user ? (
-        <div className="home-honors-guest" data-honors-sample="true">
-          <ul className="home-honors-grid is-sample" aria-label="牛棚荣誉示意（登录后可解锁个人勋章）">
-            {GUEST_SAMPLE_HONORS.map((sample) => (
-              <li key={sample.id} className="home-honor-item is-sample">
-                <span className="home-honor-badge is-circle is-artwork" aria-hidden="true">
-                  <Image
-                    className="account-honor-image"
-                    src={sample.imageUrl}
-                    alt=""
-                    width={96}
-                    height={96}
-                    sizes="52px"
-                  />
-                </span>
-                <strong className="home-honor-label">{sample.label}</strong>
-              </li>
-            ))}
-          </ul>
-          <div className="home-honors-guest-foot">
-            <p>以上为荣誉示意，登录后展示你的真实勋章。</p>
-            {authAvailable ? (
-              <button
-                type="button"
-                className="home-dash-ghost-btn"
-                onClick={openLogin}
-              >
-                <LogIn size={13} aria-hidden="true" />
-                <span>登录解锁</span>
-              </button>
-            ) : null}
+  return (
+    <section className="home-dash-honors" aria-labelledby="home-honors-title">
+      <div
+        className={`home-honors-board${loading ? " is-loading" : ""}${isConfirmedGuest ? " is-guest" : ""}`}
+        data-honors-mode={boardMode}
+        data-honors-sample={isConfirmedGuest ? "true" : undefined}
+        aria-busy={loading || undefined}
+      >
+        <div className="home-honors-board-frame" aria-hidden="true" />
+
+        <header className="home-honors-head">
+          <div className="home-honors-head-text">
+            <h2 id="home-honors-title">牛棚荣誉</h2>
+            <p className="home-honors-sub">
+              {user ? (
+                <>
+                  <span>与通行证同步</span>
+                  <span aria-hidden="true"> · </span>
+                  <span className="home-honors-count">已获 {ownedCount} 枚</span>
+                </>
+              ) : (
+                "专属勋章与纪念贴纸"
+              )}
+            </p>
           </div>
-        </div>
-      ) : homeVisibleHonors.length > 0 ? (
-        <ul className="home-honors-grid" aria-label="已展示的牛棚荣誉">
-          {homeVisibleHonors.map((honor) => (
-            <li key={honor.id} className="home-honor-item">
-              <span
-                className={`home-honor-badge is-${honor.type} is-${honor.shape}${honor.imageUrl ? " is-artwork" : ""}`}
-                aria-hidden="true"
-              >
-                <AccountHonorIcon honor={honor} />
-              </span>
-              <strong className="home-honor-label">{honor.label}</strong>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="home-honors-empty">
-          <p>
-            {ownedCount > 0
-              ? "你已获得牛棚荣誉，点击右上角「编辑」挑选最多 3 枚展示在首页。"
-              : "参与每日打卡或户外行程互动，即可解锁你的第一枚牛棚荣誉。"}
-          </p>
-          {ownedCount > 0 && honors ? (
+          {user && honors ? (
             <button
               type="button"
-              className="home-dash-secondary-btn"
+              className="home-dash-ghost-btn home-honors-edit-btn"
               onClick={() => {
                 setError("");
                 setLibraryOpen(true);
               }}
+              disabled={saving}
+              aria-label="编辑展示荣誉"
             >
-              <SlidersHorizontal size={14} aria-hidden="true" />
-              <span>挑选展示荣誉</span>
+              <SlidersHorizontal size={12} aria-hidden="true" />
+              <span>{saving ? "保存中…" : "编辑"}</span>
             </button>
+          ) : isConfirmedGuest ? (
+            <span className="home-honors-sample-tag">荣誉示意</span>
           ) : null}
-        </div>
-      )}
+        </header>
 
-      {error && !libraryOpen ? (
-        <p role="alert" className="home-honors-error">
-          {error}
-        </p>
-      ) : null}
+        {loading ? (
+          <ul className="home-honors-slots is-skeleton" aria-hidden="true">
+            {SLOT_TILTS.map((_, index) => (
+              <li
+                key={`skeleton-${index}`}
+                className="home-honor-slot is-skeleton"
+                data-slot-index={index}
+                style={slotStyle(index)}
+              >
+                <span className="home-honor-slot-skeleton" />
+              </li>
+            ))}
+          </ul>
+        ) : isConfirmedGuest ? (
+          <ul
+            className="home-honors-slots is-sample"
+            aria-label="牛棚荣誉示意（登录后可解锁个人勋章）"
+          >
+            {SLOT_TILTS.map((_, index) => {
+              const sample = GUEST_SAMPLE_HONORS[index];
+              if (!sample) {
+                return (
+                  <li
+                    key={`guest-empty-${index}`}
+                    className="home-honor-slot is-empty"
+                    data-slot-index={index}
+                    style={slotStyle(index)}
+                    aria-hidden="true"
+                  >
+                    <span className="home-honor-slot-placeholder" />
+                  </li>
+                );
+              }
+              return (
+                <li
+                  key={sample.id}
+                  className="home-honor-slot is-filled is-sample"
+                  data-slot-index={index}
+                  data-honor-id={sample.id}
+                  style={slotStyle(index)}
+                  title={`${sample.label}（荣誉示意）`}
+                  aria-label={`${sample.label}（荣誉示意）`}
+                >
+                  <span className="home-honor-sticker is-artwork" aria-hidden="true">
+                    <Image
+                      className="account-honor-image"
+                      src={sample.imageUrl}
+                      alt=""
+                      width={160}
+                      height={160}
+                      sizes="72px"
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : isAccountError ? (
+          <ul className="home-honors-slots is-error" aria-label="暂时无法读取牛棚荣誉">
+            {SLOT_TILTS.map((_, index) => (
+              <li
+                key={`error-empty-${index}`}
+                className="home-honor-slot is-empty"
+                data-slot-index={index}
+                style={slotStyle(index)}
+                aria-hidden="true"
+              >
+                <span className="home-honor-slot-placeholder" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul
+            className="home-honors-slots"
+            aria-label={
+              passportDisplayedHonors.length > 0
+                ? `已展示的牛棚荣誉（${passportDisplayedHonors.length} / ${MAX_PASSPORT_HONORS}）`
+                : "空白牛棚荣誉贴纸板（未选择展示荣誉）"
+            }
+          >
+            {SLOT_TILTS.map((_, index) => {
+              const honor = passportDisplayedHonors[index];
+              if (!honor) {
+                return (
+                  <li
+                    key={`empty-${index}`}
+                    className="home-honor-slot is-empty"
+                    data-slot-index={index}
+                    style={slotStyle(index)}
+                    aria-hidden="true"
+                  >
+                    <span className="home-honor-slot-placeholder" />
+                  </li>
+                );
+              }
+              const dateLabel = formatHonorDate(honor.unlockedAt);
+              const accessibleName = dateLabel
+                ? `${honor.label}，获得于 ${dateLabel}`
+                : honor.label;
+              const tooltipText = dateLabel
+                ? `${honor.label} · ${dateLabel}`
+                : honor.label;
+              return (
+                <li
+                  key={honor.id}
+                  className="home-honor-slot is-filled"
+                  data-slot-index={index}
+                  data-honor-id={honor.id}
+                  style={slotStyle(index)}
+                  title={tooltipText}
+                  aria-label={accessibleName}
+                >
+                  <span
+                    className={`home-honor-sticker is-${honor.type} is-${honor.shape}${honor.imageUrl ? " is-artwork" : " is-fallback"}`}
+                    aria-hidden="true"
+                  >
+                    <AccountHonorIcon honor={honor} />
+                  </span>
+                  {dateLabel ? (
+                    <time
+                      className="home-honor-slot-date"
+                      dateTime={honor.unlockedAt ?? undefined}
+                    >
+                      {dateLabel}
+                    </time>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {isConfirmedGuest ? (
+          <div className="home-honors-guest-foot">
+            <p>登录后展示真实勋章</p>
+            {authAvailable ? (
+              <button
+                type="button"
+                className="home-dash-ghost-btn home-honors-action-btn"
+                onClick={openLogin}
+              >
+                <LogIn size={12} aria-hidden="true" />
+                <span>登录解锁</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {isAccountError ? (
+          <div className="home-honors-guest-foot is-error">
+            <p role="status">荣誉状态读取失败</p>
+            <button
+              type="button"
+              className="home-dash-ghost-btn home-honors-action-btn"
+              onClick={() => {
+                void refreshAccount();
+              }}
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              <span>重试</span>
+            </button>
+          </div>
+        ) : null}
+
+        {error && !libraryOpen ? (
+          <p role="alert" className="home-honors-error">
+            {error}
+          </p>
+        ) : null}
+      </div>
 
       {libraryOpen && honors ? (
         <AccountHonorLibraryDialog
