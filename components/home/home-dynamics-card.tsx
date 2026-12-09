@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { ChevronRight, MapPin } from "lucide-react";
 import { TimelineEventModal } from "@/components/timeline-event-modal";
 import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
+import styles from "./home-dynamics-card.module.css";
 
 function parseDynamicDate(date: string): { day: string; yearMonth: string } {
   const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date.trim());
@@ -23,7 +24,10 @@ export function HomeDynamicsCard({ events }: { events: ResolvedTimelineEvent[] }
   const closeEventModal = useCallback(() => setSelectedEvent(null), []);
 
   return (
-    <section className="home-dash-card home-dash-dynamics" aria-labelledby="home-dynamics-title">
+    <section
+      className={`home-dash-card home-dash-dynamics ${styles.frame}`}
+      aria-labelledby="home-dynamics-title"
+    >
       <header className="home-dash-section-head">
         <div>
           <h2 id="home-dynamics-title">牛棚动态</h2>

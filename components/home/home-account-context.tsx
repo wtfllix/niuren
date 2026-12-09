@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AccountLoginDialog } from "@/components/account-controls";
 import {
   ACCOUNT_STATE_CHANGED_EVENT,
@@ -58,17 +58,22 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<HomeAccountState | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const requestSeqRef = useRef(0);
+  const ignoreSelfAccountEventRef = useRef(false);
 
   const refreshAccount = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setRefreshing(true);
     try {
       const data = await fetchAccountState<HomeAccountState>({ force: true });
+      if (seq !== requestSeqRef.current) return;
       if (typeof data?.enabled !== "boolean") {
         throw new Error("暂时无法确认账户状态，请稍后重试。");
       }
       setState(data);
       setError(null);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setState(null);
       setError(
         err instanceof Error && err.message
@@ -76,16 +81,19 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
           : "暂时无法连接账户服务，请稍后重试。",
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     let active = true;
+    const seq = ++requestSeqRef.current;
     void fetchAccountState<HomeAccountState>()
       .then((data) => {
-        if (!active) return;
+        if (!active || seq !== requestSeqRef.current) return;
         if (typeof data?.enabled !== "boolean") {
           setState(null);
           setError("暂时无法确认账户状态，请稍后重试。");
@@ -95,7 +103,7 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
         setError(null);
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || seq !== requestSeqRef.current) return;
         setState(null);
         setError(
           err instanceof Error && err.message
@@ -104,7 +112,7 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
         );
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && seq === requestSeqRef.current) setLoading(false);
       });
     return () => {
       active = false;
@@ -121,6 +129,7 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
       );
     };
     const onAccountChanged = () => {
+      if (ignoreSelfAccountEventRef.current) return;
       void refreshAccount();
     };
     const onPageShow = (event: PageTransitionEvent) => {
@@ -153,12 +162,18 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
       throw new Error(data.error || "保存荣誉展示失败，请稍后重试。");
     }
     const saved = Array.isArray(data.honorIds) ? data.honorIds : honorIds;
-    invalidateAccountCache();
+    requestSeqRef.current += 1;
     setState((current) =>
       current?.honors
         ? { ...current, honors: { ...current.honors, display: saved } }
         : current,
     );
+    ignoreSelfAccountEventRef.current = true;
+    try {
+      notifyAccountStateChanged();
+    } finally {
+      ignoreSelfAccountEventRef.current = false;
+    }
     return saved;
   }, []);
 

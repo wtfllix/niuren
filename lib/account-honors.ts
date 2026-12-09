@@ -98,3 +98,23 @@ export function isKnownHonorId(id: string): id is AccountHonorId {
 export function isEventStickerId(id: string) {
   return eventStickerIds.has(id);
 }
+
+const honorDateFormatter = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * Formats an honor's real `unlockedAt` timestamp as `YYYY.MM.DD` in `Asia/Shanghai`.
+ * Returns `null` when missing or invalid so callers never fabricate placeholder dates.
+ */
+export function formatHonorDate(unlockedAt: string | null | undefined): string | null {
+  if (!unlockedAt || typeof unlockedAt !== "string") return null;
+  const trimmed = unlockedAt.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return honorDateFormatter.format(parsed).replaceAll("-", ".");
+}

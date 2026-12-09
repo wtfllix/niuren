@@ -824,117 +824,361 @@
   }
 }
 
-/* ---------------------------------------------------------------- H. 牛棚荣誉 */
-[data-niu-home] .home-honors-grid {
+/* ---------------------------------------------------------------- H. 牛棚荣誉（V2 九宫格木质插画主容器 + 原生紧凑模式回退） */
+[data-niu-home] .home-dash-honors {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  color: var(--home-ink);
+  container-type: inline-size;
+  container-name: honors-card;
+}
+
+[data-niu-home] .home-honors-board {
+  --slice-scale: clamp(0.24px, 0.088cqw, 0.42px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  padding:
+    calc(52 * var(--slice-scale))
+    calc(56 * var(--slice-scale))
+    calc(54 * var(--slice-scale));
+  container-type: inline-size;
+  user-select: none;
+}
+
+/* 九宫格缩放木框层：四角保持 1:1 原始比例，四边木框与中央亚麻按容器尺寸无缝延展；
+ * outset 精确抵消原图木框外透明安全边距（top 33 / right 19 / bottom 34 / left 14），
+ * 使可见木框上下外沿与同行卡片严格齐平。
+ */
+[data-niu-home] .home-honors-board-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border: 0 solid transparent;
+  border-image-source: url("/images/home/honor-sticker-board.webp");
+  border-image-slice: 158 205 240 235 fill;
+  border-image-width:
+    calc(158 * var(--slice-scale))
+    calc(205 * var(--slice-scale))
+    calc(240 * var(--slice-scale))
+    calc(235 * var(--slice-scale));
+  border-image-outset:
+    calc(33 * var(--slice-scale))
+    calc(19 * var(--slice-scale))
+    calc(34 * var(--slice-scale))
+    calc(14 * var(--slice-scale));
+  border-image-repeat: stretch;
+}
+
+[data-niu-home] .home-honors-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 calc(84 * var(--slice-scale)) clamp(6px, 1.8cqw, 10px) calc(100 * var(--slice-scale));
+  margin-bottom: clamp(6px, 1.8cqw, 12px);
+  border-bottom: 1px dashed rgba(154, 124, 86, 0.24);
+}
+
+[data-niu-home] .home-honors-head-text {
+  min-width: 0;
+  flex: 1;
+}
+
+[data-niu-home] .home-honors-head h2 {
+  margin: 0;
+  color: #4a3520;
+  font-family: var(--font-sans);
+  font-size: clamp(13.5px, 4.4cqw, 16.5px);
+  font-weight: var(--fw-bold);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+[data-niu-home] .home-honors-sub {
+  margin: 2px 0 0;
+  color: #7a644b;
+  font-size: clamp(10px, 2.9cqw, 12px);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-niu-home] .home-honors-edit-btn,
+[data-niu-home] .home-honors-action-btn {
+  position: relative;
+  flex-shrink: 0;
+  padding: clamp(3px, 1cqw, 5px) clamp(8px, 2.4cqw, 11px);
+  min-height: 0;
+  min-width: 0;
+  font-size: clamp(10.5px, 3.05cqw, 12px);
+  background: rgba(255, 252, 244, 0.84);
+  border-color: rgba(164, 134, 96, 0.42);
+  color: #4b6135;
+}
+
+[data-niu-home] .home-honors-sample-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(253, 241, 211, 0.88);
+  border: 1px solid rgba(185, 131, 51, 0.36);
+  color: var(--home-honey-ink);
+  font-size: clamp(9.5px, 2.8cqw, 10.5px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-niu-home] .home-honors-slots {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 8px;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  flex: 1;
+  min-height: 0;
+  column-gap: clamp(2px, 1.2cqw, 8px);
+  row-gap: clamp(8px, 2.6cqw, 16px);
   margin: 0;
-  padding: 0;
+  padding: 0 calc(38 * var(--slice-scale)) calc(52 * var(--slice-scale));
   list-style: none;
 }
 
-[data-niu-home] .home-honor-item {
+[data-niu-home] .home-honor-slot {
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
+  justify-content: center;
+  width: 100%;
   min-width: 0;
-  padding: 8px 4px;
-  border-radius: 14px;
-  background: rgba(255, 253, 247, 0.72);
-  border: 1px solid rgba(217, 199, 166, 0.65);
+  pointer-events: none;
 }
 
-[data-niu-home] .home-honor-badge {
+[data-niu-home] .home-honor-slot.is-filled {
+  pointer-events: auto;
+}
+
+[data-niu-home] .home-honor-sticker {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 6px;
-  border-radius: 14px;
-  color: var(--home-forest);
-  background: var(--home-sage-light);
-  border: 1px solid var(--home-sage-outline);
-  overflow: hidden;
+  width: clamp(44px, 16.5cqw, 68px);
+  height: clamp(44px, 16.5cqw, 68px);
+  transform: rotate(var(--slot-tilt, 0deg));
+  transition: transform 180ms ease, filter 180ms ease;
+  will-change: transform;
 }
 
-[data-niu-home] .home-honor-badge.is-circle {
+[data-niu-home] .home-honor-sticker.is-artwork {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  filter: drop-shadow(0 1.5px 2px rgba(74, 52, 28, 0.22));
+}
+
+[data-niu-home] .home-honor-sticker.is-fallback {
+  border-radius: 12px;
+  color: var(--home-forest);
+  background: rgba(235, 243, 224, 0.92);
+  border: 1px solid rgba(122, 148, 92, 0.45);
+  box-shadow: 0 1.5px 2.5px rgba(74, 52, 28, 0.16);
+}
+
+[data-niu-home] .home-honor-sticker.is-fallback.is-circle {
   border-radius: 50%;
 }
 
-[data-niu-home] .home-honor-badge.is-artwork {
-  background: transparent;
-  border-color: transparent;
-  overflow: visible;
+[data-niu-home] .home-honor-sticker.is-fallback svg {
+  width: 56%;
+  height: 56%;
 }
 
-[data-niu-home] .home-honor-badge .account-honor-image {
+[data-niu-home] .home-honor-sticker .account-honor-image {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
 }
 
-[data-niu-home] .home-honor-label {
-  max-width: 100%;
-  color: var(--home-ink);
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
+[data-niu-home] .home-honor-slot.is-filled:hover .home-honor-sticker {
+  transform: rotate(var(--slot-tilt, 0deg)) scale(1.045);
+  filter: drop-shadow(0 3px 5px rgba(74, 52, 28, 0.28));
+}
+
+[data-niu-home] .home-honor-slot.is-filled:hover .home-honor-sticker.is-fallback {
+  filter: none;
+  box-shadow: 0 3px 6px rgba(74, 52, 28, 0.22);
+}
+
+[data-niu-home] .home-honor-slot-date {
+  margin-top: clamp(3px, 0.9cqw, 5px);
+  color: #7d6750;
+  font-size: clamp(8.5px, 2.7cqw, 10.5px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+}
+
+[data-niu-home] .home-honor-slot-placeholder {
+  display: block;
+  width: clamp(40px, 14.8cqw, 62px);
+  height: clamp(40px, 14.8cqw, 62px);
+  border-radius: 50%;
+  border: 1.5px dashed rgba(154, 124, 86, 0.36);
+  background: transparent;
+}
+
+[data-niu-home] .home-honor-slot-skeleton {
+  display: block;
+  width: clamp(40px, 15cqw, 62px);
+  height: clamp(40px, 15cqw, 62px);
+  border-radius: 50%;
+  background: rgba(186, 160, 122, 0.22);
+}
+
+[data-niu-home] .home-honors-board.is-guest .home-honors-slots {
+  padding-bottom: clamp(6px, 1.8cqw, 12px);
+}
+
+[data-niu-home] .home-honors-guest-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 calc(116 * var(--slice-scale)) calc(6 * var(--slice-scale));
+}
+
+[data-niu-home] .home-honors-guest-foot p {
+  margin: 0;
+  font-size: clamp(9.5px, 2.75cqw, 11px);
+  line-height: 1.2;
+  color: #7a644b;
   white-space: nowrap;
 }
 
-[data-niu-home] .home-honor-date {
-  margin-top: 2px;
-  color: var(--home-muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-[data-niu-home] .home-honors-guest,
-[data-niu-home] .home-honors-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 12px;
-  flex: 1;
-  padding: 14px;
-  border-radius: 16px;
-  background: rgba(255, 253, 247, 0.72);
-  border: 1px dashed rgba(185, 160, 122, 0.72);
-}
-
-[data-niu-home] .home-honors-guest p,
-[data-niu-home] .home-honors-empty p {
-  margin: 0;
-  color: var(--home-muted);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-[data-niu-home] .home-honors-skeleton {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  padding-top: 4px;
-}
-
-[data-niu-home] .home-honors-skeleton span {
-  aspect-ratio: 1 / 1.15;
-  border-radius: 14px;
-  background: rgba(217, 199, 166, 0.36);
-}
-
 [data-niu-home] .home-honors-error {
-  margin: 10px 0 0;
+  position: relative;
+  z-index: 2;
+  margin: 4px 0 0;
+  padding: 0 calc(100 * var(--slice-scale));
   color: #a63d34;
-  font-size: 12px;
+  font-size: clamp(9.5px, 2.8cqw, 11.5px);
   font-weight: 600;
+  text-align: center;
+}
+
+/* 移动端独立纵向排列：按原始素材比例自然决定高度，不强行拉伸 */
+@media (max-width: 820px) {
+  [data-niu-home] .home-honors-board {
+    aspect-ratio: 960 / 750;
+    height: auto;
+  }
+
+  [data-niu-home] .home-honors-board .home-honors-edit-btn,
+  [data-niu-home] .home-honors-board .home-honors-action-btn {
+    min-height: 28px;
+    min-width: 0;
+    padding: 3px 10px;
+  }
+
+  [data-niu-home] .home-honors-board .home-honors-edit-btn::after,
+  [data-niu-home] .home-honors-board .home-honors-action-btn::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
+}
+
+/* 原生紧凑模式回退：当容器宽度不足以同时容纳木框、标题栏、8 枚贴纸与日期时，切换为无插画原生奶油卡片 */
+@container honors-card (max-width: 268px) {
+  [data-niu-home] .home-honors-board {
+    aspect-ratio: auto;
+    height: 100%;
+    padding: 14px 13px;
+    border-radius: 22px;
+    background: linear-gradient(164deg, var(--home-cream-light) 0%, var(--home-cream) 64%, #f5e8d1 100%);
+    border: 1px solid rgba(217, 199, 166, 0.72);
+    box-shadow:
+      var(--home-top-light),
+      0 2px 0 rgba(231, 214, 184, 0.85),
+      0 12px 26px -20px rgba(60, 44, 24, 0.26);
+  }
+
+  [data-niu-home] .home-honors-board-frame {
+    display: none;
+  }
+
+  [data-niu-home] .home-honors-head {
+    padding: 0 0 8px;
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+
+  [data-niu-home] .home-honors-head h2 {
+    font-size: 14.5px;
+  }
+
+  [data-niu-home] .home-honors-sub {
+    font-size: 10.5px;
+  }
+
+  [data-niu-home] .home-honors-slots,
+  [data-niu-home] .home-honors-board.is-guest .home-honors-slots {
+    gap: 10px 4px;
+    padding: 0;
+    align-content: center;
+  }
+
+  [data-niu-home] .home-honor-sticker {
+    width: 38px;
+    height: 38px;
+  }
+
+  [data-niu-home] .home-honor-slot-placeholder,
+  [data-niu-home] .home-honor-slot-skeleton {
+    width: 36px;
+    height: 36px;
+  }
+
+  [data-niu-home] .home-honor-slot-date {
+    margin-top: 3px;
+    font-size: 8.5px;
+    letter-spacing: -0.04em;
+  }
+
+  [data-niu-home] .home-honors-guest-foot,
+  [data-niu-home] .home-honors-error {
+    padding: 0;
+    margin-top: 10px;
+    justify-content: space-between;
+  }
 }
 
 /* ---------------------------------------------------------------- I. 本周推荐 */
@@ -1100,10 +1344,6 @@
   [data-niu-home] .home-dash-card {
     padding: 15px 16px;
   }
-
-  [data-niu-home] .home-honors-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1023px) and (min-width: 821px) {
@@ -1163,10 +1403,6 @@
 
   [data-niu-home] .home-dash-card {
     padding: 15px;
-  }
-
-  [data-niu-home] .home-honors-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1235,11 +1471,6 @@
     padding: 12px;
   }
 
-  [data-niu-home] .home-honors-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
-  }
-
   [data-niu-home] .home-meadow-transition {
     width: min(100% - 28px, 560px);
     margin: 12px auto 6px;
@@ -1292,10 +1523,6 @@
     padding: 14px 13px;
   }
 
-  [data-niu-home] .home-honors-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   [data-niu-home] .home-quick-grid {
     gap: 9px;
   }
@@ -1316,6 +1543,7 @@
   [data-niu-home] .home-welcome-user,
   [data-niu-home] .home-quick-tile,
   [data-niu-home] .home-dynamics-item,
+  [data-niu-home] .home-honor-sticker,
   [data-niu-home] .home-weekly-card,
   [data-niu-home] .home-weekly-cover img {
     transition: none;
@@ -1332,6 +1560,10 @@
   [data-niu-home] .home-weekly-card:hover,
   [data-niu-home] .home-weekly-card:hover .home-weekly-cover img {
     transform: none;
+  }
+
+  [data-niu-home] .home-honor-slot.is-filled:hover .home-honor-sticker {
+    transform: rotate(var(--slot-tilt, 0deg));
   }
 
   [data-niu-home] .home-welcome-login-btn svg {
@@ -2530,76 +2762,6 @@
   [data-niu-home] .home-dynamics-arrow {
     transition: none;
   }
-}
-
-/* 牛棚荣誉：横向最多 3 枚，不显示获得时间；游客清晰标注“荣誉示意” */
-[data-niu-home] .home-honors-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(8px, 0.9vw, 10px);
-  margin-top: auto;
-  margin-bottom: auto;
-}
-
-[data-niu-home] .home-honor-item {
-  padding: clamp(10px, 1.2svh, 14px) 8px;
-  border-radius: 15px;
-}
-
-[data-niu-home] .home-honor-badge {
-  width: clamp(50px, 6.2svh, 72px);
-  height: clamp(50px, 6.2svh, 72px);
-  margin-bottom: clamp(5px, 0.7svh, 8px);
-}
-
-[data-niu-home] .home-honor-label {
-  font-size: 12px;
-}
-
-[data-niu-home] .home-honors-sample-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--home-honey-light);
-  border: 1px solid rgba(185, 131, 51, 0.35);
-  color: var(--home-honey-ink);
-  font-size: 10.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-[data-niu-home] .home-honors-guest {
-  padding: 0;
-  gap: 10px;
-  background: transparent;
-  border: 0;
-  justify-content: space-between;
-}
-
-[data-niu-home] .home-honors-grid.is-sample {
-  width: 100%;
-  margin: 0;
-}
-
-[data-niu-home] .home-honor-item.is-sample {
-  background: rgba(255, 253, 247, 0.56);
-  border-style: dashed;
-  opacity: 0.88;
-}
-
-[data-niu-home] .home-honors-guest-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-}
-
-[data-niu-home] .home-honors-guest-foot p {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--home-muted);
 }
 
 /* 本周推荐：16:9 封面 + 最多两行标题，与同行卡片统一外框高度 */
