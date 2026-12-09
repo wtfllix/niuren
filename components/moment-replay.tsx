@@ -403,15 +403,7 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
               sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1200px) 45vw, 640px"
               preload
             />
-          </Link> : <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={`${current.videoId}-backdrop`}
-              className="moment-replay-backdrop"
-              src={current.posterSrc}
-              alt=""
-              aria-hidden="true"
-            />
+          </Link> : (
             <video
               ref={videoRef}
               key={current.videoId}
@@ -446,7 +438,7 @@ export function MomentReplay({ intervalMs, moments, promotion }: MomentReplayPro
               onError={switchToNextVideoRoute}
               onEnded={showNextPoster}
             />
-          </>}
+          )}
           {current.kind === "moment" && <>
             <div className="moment-replay-shade" aria-hidden="true" />
             <div className="moment-stage-actions">

@@ -361,18 +361,32 @@ try {
         `Unexpected desktop Tab order: ${desktopTabOrder.join(" -> ")}`,
       );
 
-      // Verify carousel next slide & video blurred backdrop
+      // Verify carousel next slide & edge-to-edge 16:9 adaptive video stage
       await page.locator('.moment-replay-controls button[aria-label="查看下一项"]').click();
       await page.waitForTimeout(400);
-      const videoSlide = await page.evaluate(() => ({
-        hasBackdrop: Boolean(document.querySelector(".moment-replay-backdrop")),
-        videoFit: document.querySelector(".moment-replay-image.is-video")
-          ? getComputedStyle(document.querySelector(".moment-replay-image.is-video")).objectFit
-          : null,
-        hasWatchLink: Boolean(document.querySelector(".moment-watch-button")),
-      }));
-      assert.equal(videoSlide.hasBackdrop, true, "Video slide missing blurred same-source backdrop");
-      assert.equal(videoSlide.videoFit, "contain", "Video slide must preserve aspect ratio with object-fit: contain");
+      const videoSlide = await page.evaluate(() => {
+        const stage = document.querySelector(".moment-replay-stage")?.getBoundingClientRect();
+        const story = document.querySelector(".moment-replay-story")?.getBoundingClientRect();
+        return {
+          hasBackdrop: Boolean(document.querySelector(".moment-replay-backdrop")),
+          videoFit: document.querySelector(".moment-replay-image.is-video")
+            ? getComputedStyle(document.querySelector(".moment-replay-image.is-video")).objectFit
+            : null,
+          stageRatio: stage && stage.height > 0 ? Number((stage.width / stage.height).toFixed(3)) : null,
+          storyWidth: story ? Math.round(story.width) : null,
+          hasWatchLink: Boolean(document.querySelector(".moment-watch-button")),
+        };
+      });
+      assert.equal(videoSlide.hasBackdrop, false, "Video slide should not render blurred backdrop");
+      assert.equal(videoSlide.videoFit, "cover", "Video slide should fill stage with object-fit: cover");
+      assert(
+        videoSlide.stageRatio !== null && videoSlide.stageRatio <= 1.80,
+        `Video stage should not exceed 16:9 width (got ratio ${videoSlide.stageRatio})`,
+      );
+      assert(
+        videoSlide.storyWidth !== null && videoSlide.storyWidth >= 210,
+        `Story panel should remain >= 210px wide (got ${videoSlide.storyWidth}px)`,
+      );
       assert.equal(videoSlide.hasWatchLink, true, "Video slide missing watch link");
       report.interactions.carouselVideoSlide = videoSlide;
     }
