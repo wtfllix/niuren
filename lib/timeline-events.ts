@@ -68,6 +68,18 @@ export const timelineEvents: ResolvedTimelineEvent[] = parseTimelineEvents(rawTi
   .sort((a, b) => a.date.localeCompare(b.date))
   .map((event) => ({ ...event, videos: event.videoIds.map((id) => videoById.get(id)!).filter(Boolean) }));
 
+export function deriveHomeRecentEvents(
+  events: readonly ResolvedTimelineEvent[],
+  limit = 3,
+): ResolvedTimelineEvent[] {
+  return [...events]
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, limit);
+}
+
+export const homeRecentEvents: ResolvedTimelineEvent[] = deriveHomeRecentEvents(timelineEvents);
+
 export const availableTimelineVideos = videos.map((video) => ({
   ...video,
   personName: people.filter((person) => person.videoIds.includes(video.id)).map((person) => person.name).join("、") || "未关联嘉宾",
