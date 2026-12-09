@@ -20,18 +20,19 @@ describe("brand validation budgets and retained coverage", () => {
     expect(()=>selection([390],mobileRoutes,{WIDTHS:"390,390"})).toThrow(/Duplicate/);
     expect(()=>selection([390],mobileRoutes,{CHECKS:"skip-everything"})).toThrow(/CHECKS/);
   });
-  const mobile=()=>({header:{h:165.7},overflow:false,items:Array.from({length:7},()=>({h:44})),account:{h:44},navRows:2,headerPosition:"relative",banner:{pseudoInset:"-7px -8px",pseudoShadow:"none"}});
+  const mobile=()=>({header:{h:165.7},overflow:false,items:Array.from({length:4},()=>({h:44})),account:{h:44},navRows:2,headerPosition:"relative",banner:{pseudoInset:"-7px -8px",pseudoShadow:"none"}});
   it("QUICK keeps mobile height, touch targets, entry count, overflow and banner constraints",()=>{
     expect(()=>assertMobileLayout("home-390",mobile(),390)).not.toThrow();
     for(const mutate of [d=>{d.header.h=177;},d=>{d.items[0].h=43;},d=>{d.items.pop();},d=>{d.overflow=true;},d=>{d.navRows=3;},d=>{d.banner.pseudoInset="-13px -12px";}]) {
       const data=mobile();mutate(data);expect(()=>assertMobileLayout("home-390",data,390)).toThrow(/home-390/);
     }
   });
-  const multi=()=>({header:{height:165.7},brandAttr:"v1",scrollWidth:390,clientWidth:390,current:["弹幕"],banner:{x:0,right:390},bannerPseudo:{content:'""'}});
+  const multi=()=>({header:{height:165.7},brandAttr:"v1",scrollWidth:390,clientWidth:390,current:[],banner:{x:0,right:390},bannerPseudo:{content:'""'}});
   it("retains multipage geometry/current-page assertions and rejects invalid pages",()=>{
-    expect(()=>assertMultipageLayout("danmu-390",multi(),390,multipageRoutes.find(r=>r.name==="danmu"))).not.toThrow();
+    const danmuRoute=multipageRoutes.find(r=>r.name==="danmu");
+    expect(()=>assertMultipageLayout("danmu-390",multi(),390,danmuRoute)).not.toThrow();
     for(const mutate of [d=>{d.header=null;},d=>{d.header.height=171;},d=>{d.scrollWidth=391;},d=>{d.brandAttr=null;},d=>{d.current=["工具"];},d=>{d.banner.right=391;}]) {
-      const data=multi();mutate(data);expect(()=>assertMultipageLayout("danmu-390",data,390,{name:"danmu",current:"弹幕"})).toThrow();
+      const data=multi();mutate(data);expect(()=>assertMultipageLayout("danmu-390",data,390,danmuRoute)).toThrow();
     }
   });
   it("rejects an HTTP error page before waiting for hydration or screenshots",async()=>{

@@ -13,7 +13,7 @@ describe("studio mobile UI contract", () => {
     expect(shell).toContain("const toolMode = studioMode || companionMode");
     expect(shell).toMatch(/toolMode \? null : <div[^>]*data-niu-home=\{homeBrandScope\}[^>]*>\{header\}<\/div>/);
     expect(shell).toMatch(/toolMode \? null : <div[^>]*data-niu-home=\{homeBrandScope\}[^>]*>\{music\}<\/div>/);
-    expect(shell).toContain("toolMode ? null : footer");
+    expect(shell).toMatch(/toolMode \? null : <div[^>]*data-niu-home=\{homeBrandScope\}[^>]*>\{footer\}<\/div>/);
   });
 
   it("submits the Studio login form with same-origin fetch without putting the password in a URL", () => {

@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
 const route = vi.hoisted(() => ({ pathname: "/" }));
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn() }),
+}));
 import { SiteShell } from "@/components/site-shell";
 
 const props = Object.fromEntries(["children", "header", "decorations", "music", "footer"].map((name) => [name, createElement("div", { "data-part": name }, name)])) as Parameters<typeof SiteShell>[0];
