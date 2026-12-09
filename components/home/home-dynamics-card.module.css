@@ -1,0 +1,64 @@
+/* 三千牛棚首页：牛棚动态 — 透明旅行记录簿纸质插画边框（九宫格切片接入） */
+
+/* 外层容器：保留现有奶油纸质底板，移除原有外层描边并弱化阴影，避免与插画边框双重叠加 */
+:global([data-niu-home]) .frame.frame {
+  position: relative;
+  padding: clamp(14px, 1.6svh, 19px) clamp(17px, 1.45vw, 21px) clamp(16px, 1.8svh, 21px);
+  border: 1px solid transparent;
+  border-radius: 13px;
+  box-shadow: 0 4px 12px -10px rgba(73, 70, 56, 0.14);
+}
+
+/* 移除原有纯 CSS 底部叠纸伪元素，避免与新素材底部叠纸重复叠加 */
+:global([data-niu-home]) .frame.frame::before {
+  content: none;
+  display: none;
+}
+
+/* 独立九宫格纸质插画边框装饰层
+ * 素材尺寸：1448 × 1086（RGBA 透明通道）
+ * 切片：top=260, right=240, bottom=200, left=128（完整包含右上角四叶草与右下角折页）
+ * 统一缩放约 0.16：border-image-width: 42px 38px 32px 20px
+ * 可见参数：纸边约 5–6.5px，底部叠纸约 8px，四叶草约 34px，折页约 26–29px
+ */
+:global([data-niu-home]) .frame.frame::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  right: -6px;
+  bottom: -14px;
+  left: -6px;
+  width: auto;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 42px 38px 32px 20px;
+  border-image-source: url("/images/home-decorations/dynamics-frame.webp");
+  border-image-slice: 260 240 200 128;
+  border-image-width: 42px 38px 32px 20px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 3px 6px rgba(73, 70, 56, 0.09));
+}
+
+/* 头部右侧预留四叶草安全区，确保窄屏下副标题不被标本遮挡 */
+:global([data-niu-home]) .frame.frame > :global(.home-dash-section-head) {
+  padding-right: 36px;
+}
+
+@media (max-width: 820px) {
+  :global([data-niu-home]) .frame.frame {
+    padding: 17px 19px 19px;
+    border-radius: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  :global([data-niu-home]) .frame.frame {
+    padding: 16px 17px 18px;
+  }
+}
