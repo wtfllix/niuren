@@ -34,6 +34,7 @@ export type HomeAccountState = {
     totalCheckinDays?: number;
     totalDays?: number;
   };
+  quickLinks?: string[];
 };
 
 type HomeAccountContextValue = {
@@ -44,6 +45,7 @@ type HomeAccountContextValue = {
   openLogin: () => void;
   refreshAccount: () => Promise<void>;
   updateHonorDisplay: (honorIds: string[]) => Promise<string[]>;
+  updateQuickLinks: (quickLinkIds: string[]) => Promise<string[]>;
 };
 
 const ACCOUNT_AVATAR_EVENT = "niuren:account-avatar-changed";
@@ -160,6 +162,22 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
     return saved;
   }, []);
 
+  const updateQuickLinks = useCallback(async (quickLinkIds: string[]) => {
+    const response = await fetch("/api/account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "update-quick-links", quickLinkIds }),
+    });
+    const data = (await response.json()) as { quickLinks?: string[]; error?: string };
+    if (!response.ok) {
+      throw new Error(data.error || "保存快捷入口失败，请稍后重试。");
+    }
+    const saved = Array.isArray(data.quickLinks) ? data.quickLinks : quickLinkIds;
+    invalidateAccountCache();
+    setState((current) => (current ? { ...current, quickLinks: saved } : current));
+    return saved;
+  }, []);
+
   const handleSignedIn = useCallback(() => {
     setLoginOpen(false);
     notifyAccountStateChanged();
@@ -167,7 +185,16 @@ export function HomeAccountProvider({ children }: { children: ReactNode }) {
 
   return (
     <HomeAccountContext.Provider
-      value={{ loading, refreshing, error, state, openLogin, refreshAccount, updateHonorDisplay }}
+      value={{
+        loading,
+        refreshing,
+        error,
+        state,
+        openLogin,
+        refreshAccount,
+        updateHonorDisplay,
+        updateQuickLinks,
+      }}
     >
       {children}
       {loginOpen ? (
