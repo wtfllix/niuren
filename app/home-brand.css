@@ -843,6 +843,7 @@
 
 [data-niu-home] .home-honors-board {
   --slice-scale: clamp(0.24px, 0.088cqw, 0.42px);
+  --honor-sticker-size: clamp(44px, 21.3cqw, 120px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -851,8 +852,8 @@
   height: 100%;
   padding:
     calc(52 * var(--slice-scale))
-    calc(56 * var(--slice-scale))
-    calc(54 * var(--slice-scale));
+    calc(24 * var(--slice-scale))
+    calc(44 * var(--slice-scale));
   container-type: inline-size;
   user-select: none;
 }
@@ -956,10 +957,10 @@
   justify-items: center;
   flex: 1;
   min-height: 0;
-  column-gap: clamp(2px, 1.2cqw, 8px);
-  row-gap: clamp(8px, 2.6cqw, 16px);
+  column-gap: 2px;
+  row-gap: clamp(4px, 1.8cqw, 8px);
   margin: 0;
-  padding: 0 calc(38 * var(--slice-scale)) calc(52 * var(--slice-scale));
+  padding: 0 0 calc(28 * var(--slice-scale));
   list-style: none;
 }
 
@@ -982,8 +983,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(44px, 16.5cqw, 68px);
-  height: clamp(44px, 16.5cqw, 68px);
+  width: var(--honor-sticker-size);
+  aspect-ratio: 1;
   transform: rotate(var(--slot-tilt, 0deg));
   transition: transform 180ms ease, filter 180ms ease;
   will-change: transform;
@@ -1032,7 +1033,7 @@
 }
 
 [data-niu-home] .home-honor-slot-date {
-  margin-top: clamp(3px, 0.9cqw, 5px);
+  margin-top: clamp(4px, 1cqw, 5.5px);
   color: #7d6750;
   font-size: clamp(8.5px, 2.7cqw, 10.5px);
   font-weight: 600;
@@ -1046,8 +1047,8 @@
 
 [data-niu-home] .home-honor-slot-placeholder {
   display: block;
-  width: clamp(40px, 14.8cqw, 62px);
-  height: clamp(40px, 14.8cqw, 62px);
+  width: calc(var(--honor-sticker-size) * 0.88);
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 1.5px dashed rgba(154, 124, 86, 0.36);
   background: transparent;
@@ -1055,8 +1056,8 @@
 
 [data-niu-home] .home-honor-slot-skeleton {
   display: block;
-  width: clamp(40px, 15cqw, 62px);
-  height: clamp(40px, 15cqw, 62px);
+  width: calc(var(--honor-sticker-size) * 0.88);
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(186, 160, 122, 0.22);
 }
@@ -1119,6 +1120,7 @@
 /* 原生紧凑模式回退：当容器宽度不足以同时容纳木框、标题栏、8 枚贴纸与日期时，切换为无插画原生奶油卡片 */
 @container honors-card (max-width: 268px) {
   [data-niu-home] .home-honors-board {
+    --honor-sticker-size: clamp(42px, 19cqw, 48px);
     aspect-ratio: auto;
     height: 100%;
     padding: 14px 13px;
@@ -1156,19 +1158,8 @@
     align-content: center;
   }
 
-  [data-niu-home] .home-honor-sticker {
-    width: 38px;
-    height: 38px;
-  }
-
-  [data-niu-home] .home-honor-slot-placeholder,
-  [data-niu-home] .home-honor-slot-skeleton {
-    width: 36px;
-    height: 36px;
-  }
-
   [data-niu-home] .home-honor-slot-date {
-    margin-top: 3px;
+    margin-top: 4px;
     font-size: 8.5px;
     letter-spacing: -0.04em;
   }

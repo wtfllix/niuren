@@ -22,8 +22,8 @@ const honorIcons: Record<string, LucideIcon> = {
   "shanghai-champion": Award,
 };
 
-export function AccountHonorIcon({ honor }: { honor: Pick<HonorDefinition, "id" | "imageUrl"> }) {
-  if (honor.imageUrl) return <Image className="account-honor-image" src={honor.imageUrl} alt="" width={256} height={256} sizes="72px" />;
+export function AccountHonorIcon({ honor, sizes = "72px" }: { honor: Pick<HonorDefinition, "id" | "imageUrl">; sizes?: string }) {
+  if (honor.imageUrl) return <Image className="account-honor-image" src={honor.imageUrl} alt="" width={256} height={256} sizes={sizes} />;
   const Icon = honorIcons[honor.id];
   return Icon ? <Icon aria-hidden="true" /> : null;
 }

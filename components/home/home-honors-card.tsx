@@ -194,7 +194,7 @@ export function HomeHonorsCard() {
                       alt=""
                       width={160}
                       height={160}
-                      sizes="72px"
+                      sizes="(max-width: 820px) 120px, 96px"
                     />
                   </span>
                 </li>
@@ -260,7 +260,7 @@ export function HomeHonorsCard() {
                     className={`home-honor-sticker is-${honor.type} is-${honor.shape}${honor.imageUrl ? " is-artwork" : " is-fallback"}`}
                     aria-hidden="true"
                   >
-                    <AccountHonorIcon honor={honor} />
+                    <AccountHonorIcon honor={honor} sizes="(max-width: 820px) 120px, 96px" />
                   </span>
                   {dateLabel ? (
                     <time
