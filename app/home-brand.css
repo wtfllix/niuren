@@ -2371,8 +2371,7 @@
     outline-offset: 2px;
   }
 
-  [data-niu-home] .moment-replay .moment-replay-stage,
-  [data-niu-home] .moment-replay.is-promotion .moment-replay-stage {
+  [data-niu-home] .moment-replay .moment-replay-stage {
     flex: 0 0 auto;
     height: 100%;
     width: auto;
