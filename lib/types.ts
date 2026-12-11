@@ -21,6 +21,7 @@ export type Video = {
 };
 
 export type Person = {
+  videoOrder?: "manual";
   id: string;
   slug: string;
   name: string;
@@ -44,6 +45,7 @@ export type PersonSummary = Pick<
 
 export type TimelineEvent = {
   id: string;
+  videoOrder?: "manual";
   title: string;
   date: string;
   endDate?: string;
@@ -54,4 +56,20 @@ export type TimelineEvent = {
   timelinePhoto: string;
   videoIds: string[];
   sources: Source[];
+  ambientPreset?: string;
+  ambientIntensity?: number;
+  journeyArtwork?: string;
+  journeyThumbnail?: string;
+  journeyFocus?: {
+    desktop: string;
+    mobile: string;
+    thumbnail: string;
+  };
+  archived?: boolean;
+};
+
+export type VideoReference = {
+  videoId: string;
+  owner: string;
+  href?: string;
 };

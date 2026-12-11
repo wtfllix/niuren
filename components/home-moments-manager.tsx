@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useId, useMemo, useState } from "react";
+import { ContentHistoryPanel } from "@/components/manage/content-history-panel";
+import { useLocalEditor } from "@/components/manage/use-local-editor";
 import type { HomeMoment, HomeMomentsConfig, HomePromotion } from "@/lib/home-moments";
 import type { Person, Video } from "@/lib/types";
 
@@ -25,17 +27,19 @@ export function HomeMomentsManager({
   initialConfig,
   people,
   videos,
+  initialVersion,
 }: {
   initialConfig: HomeMomentsConfig;
   people: Person[];
   videos: Video[];
+  initialVersion: string;
 }) {
+  const editor = useLocalEditor(initialVersion);
   const inputPrefix = useId();
   const [config, setConfig] = useState<HomeMomentsConfig>(() => ({
     ...structuredClone(initialConfig),
     moments: [...structuredClone(initialConfig.moments)].sort((a, b) => a.order - b.order),
   }));
-  const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
@@ -47,7 +51,7 @@ export function HomeMomentsManager({
   })), [people, videos]);
 
   const markChanged = () => {
-    setDirty(true);
+    editor.markChanged();
     setSaveState("idle");
     setMessage("");
   };
@@ -137,6 +141,8 @@ export function HomeMomentsManager({
 
   const uploadVideo = async (index: number, file?: File) => {
     if (!file) return;
+    const targetVideoId = config.moments[index]?.videoId;
+    if (!targetVideoId) return;
     setUploadingIndex(index);
     setSaveState("saving");
     setMessage(`正在转换“${file.name}”并生成首帧封面……`);
@@ -150,14 +156,14 @@ export function HomeMomentsManager({
       }
       setConfig((current) => ({
         ...current,
-        moments: current.moments.map((moment, momentIndex) => momentIndex === index ? {
+        moments: current.moments.map((moment) => moment.videoId === targetVideoId ? {
           ...moment,
           videoSrc: result.videoSrc!,
           posterSrc: result.posterSrc!,
           shortTitle: moment.shortTitle || (result.title ?? "新片段").slice(0, 24),
         } : moment),
       }));
-      setDirty(true);
+      editor.markChanged();
       setSaveState("warning");
       setMessage("视频和首帧已生成，请确认预览并保存首页轮播设置。");
     } catch (error) {
@@ -169,6 +175,7 @@ export function HomeMomentsManager({
   };
 
   const save = async () => {
+    const savedRevision = editor.beginSave();
     setSaveState("saving");
     setMessage("正在校验并保存首页轮播……");
     try {
@@ -201,15 +208,15 @@ export function HomeMomentsManager({
       };
       const response = await fetch("/api/manage/home-moments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "If-Match": `"${editor.version}"` },
         body: JSON.stringify(normalized),
       });
-      const result = await response.json() as { ok?: boolean; config?: HomeMomentsConfig; error?: string };
-      if (!response.ok || !result.ok || !result.config) throw new Error(result.error ?? "保存失败。");
-      setConfig(result.config);
-      setDirty(false);
-      setSaveState("saved");
-      setMessage("首页轮播已保存。刷新首页即可看到更新。");
+      const result = await response.json() as { ok?: boolean; config?: HomeMomentsConfig; error?: string; version?: string };
+      if (!response.ok || !result.ok || !result.config || !result.version) throw new Error(result.error ?? "保存失败。");
+      const stillClean = editor.completeSave(savedRevision, result.version);
+      if (stillClean) setConfig(result.config);
+      setSaveState(stillClean ? "saved" : "warning");
+      setMessage(stillClean ? "首页轮播已保存到本地文件。素材已上传，但线上仍需部署后才更新。" : "文件已保存，但保存期间继续编辑的内容仍未保存。请再次保存。");
     } catch (error) {
       setSaveState("error");
       setMessage(error instanceof Error ? error.message : "保存失败。");
@@ -221,7 +228,7 @@ export function HomeMomentsManager({
       <div className="manager-toolbar">
         <div>
           <strong>首页视频轮播</strong>
-          <span>{dirty ? "有尚未保存的修改" : `${config.moments.length} 段素材，内容已同步`}</span>
+          <span>{editor.dirty ? "有尚未保存的修改" : `${config.moments.length} 段素材，内容已同步`}</span>
         </div>
         <div className="manager-toolbar-actions">
           <button type="button" onClick={addMoment} disabled={uploadingIndex !== null || promotionUploading}>＋ 新增片段</button>
@@ -232,6 +239,7 @@ export function HomeMomentsManager({
       </div>
 
       {message ? <p className={`manager-message is-${saveState}`} role="status">{message}</p> : null}
+      <ContentHistoryPanel file="home-moments.json" version={editor.version} disabled={saveState === "saving" || uploadingIndex !== null || promotionUploading} onRestored={(version) => { editor.completeSave(editor.beginSave(), version); window.location.reload(); }} />
 
       <section className="manager-form-section">
         <header><span>01</span><div><h2>轮播设置</h2><p>首页会按下方顺序自动切换已启用的片段。</p></div></header>

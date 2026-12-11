@@ -9,12 +9,20 @@
     "tags": [
       "2024"
     ],
-    "timelinePhoto": "/images/events/event-mtenmsde/timeline-1788024614206.png",
+    "timelinePhoto": "/images/events/event-mtenmsde/timeline-1788024614206-web-v1.webp",
     "videoIds": [
       "video_mtenoxcg_4af985e5",
       "video_mtenp24x_d3d3b72a"
     ],
-    "sources": []
+    "sources": [],
+    "ambientPreset": "city-night",
+    "ambientIntensity": 0.82,
+    "journeyArtwork": "/images/events/event-mtenmsde/journey-artwork-1796917902657-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "50% 50%",
+      "mobile": "70% 50%",
+      "thumbnail": "50% 50%"
+    }
   },
   {
     "id": "event_mtengzhh",
@@ -30,7 +38,7 @@
       "2024",
       "三小只"
     ],
-    "timelinePhoto": "/images/events/event-mtengzhh/timeline-1788024361933.png",
+    "timelinePhoto": "/images/events/event-mtengzhh/timeline-1788024361933-web-v1.webp",
     "videoIds": [
       "video_mtenjvpg_00c88f6a",
       "video_mtenk11w_e6a23810",
@@ -39,7 +47,13 @@
       "video_mtenkb4t_83415620",
       "video_mtenkdgz_ad26c122"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/journey/events/event_mtengzhh/scene.webp",
+    "journeyFocus": {
+      "desktop": "100% 50%",
+      "mobile": "74% 24%",
+      "thumbnail": "72% 50%"
+    }
   },
   {
     "id": "event_demo_001",
@@ -53,7 +67,7 @@
     "tags": [
       "2024"
     ],
-    "timelinePhoto": "/images/people/guest1/timeline-1787391789183.png",
+    "timelinePhoto": "/images/people/guest1/timeline-1787391789183-web-v1.webp",
     "videoIds": [
       "video_mt480yoz_53f6301f",
       "video_mt4831oo_168324a9",
@@ -61,7 +75,13 @@
       "video_mt5e93jg_b02d8286",
       "video_mt5e9pyo_4984be69"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-demo-001/journey-artwork-1796918320018-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "50% 50%",
+      "mobile": "75% 53%",
+      "thumbnail": "50% 50%"
+    }
   },
   {
     "id": "event_demo_002",
@@ -75,7 +95,7 @@
       "2024",
       "甜妹"
     ],
-    "timelinePhoto": "/images/people/guest-b/timeline-1787466647437.png",
+    "timelinePhoto": "/images/events/event-demo-002/timeline-1796918858784-web-v1.webp",
     "videoIds": [
       "video_mt4lfz50_8b29121d",
       "video_mt4lgl2l_37c16fe8",
@@ -83,7 +103,13 @@
       "video_mt5e8d39_c5667d0c",
       "video_mt5e8oow_adcb68a1"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-demo-002/journey-artwork-1796922295885-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "66% 51%",
+      "mobile": "86% 49%",
+      "thumbnail": "50% 50%"
+    }
   },
   {
     "id": "event_demo_004",
@@ -97,14 +123,20 @@
       "2026",
       "CS"
     ],
-    "timelinePhoto": "/images/people/guest-d/timeline-1787465341493.png",
+    "timelinePhoto": "/images/people/guest-d/timeline-1787465341493-web-v1.webp",
     "videoIds": [
       "video_mt5etxvt_03e968ca",
       "video_mt5eu78k_b6954c8a",
       "video_mt5eub9t_46a73da5",
       "video_mt5eufro_b5c4732e"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-demo-004/journey-artwork-1796920893281-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "63% 53%",
+      "mobile": "80% 51%",
+      "thumbnail": "81% 55%"
+    }
   },
   {
     "id": "event_demo_003",
@@ -118,13 +150,19 @@
       "2026",
       "户外"
     ],
-    "timelinePhoto": "/images/people/guest-c/timeline-1787464866450.png",
+    "timelinePhoto": "/images/people/guest-c/timeline-1787464866450-web-v1.webp",
     "videoIds": [
       "video_mt5eblb7_1993d51c",
       "video_mt5ebx0t_92a78d1a",
       "video_mt5ecegp_ed4b7453"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-demo-003/journey-artwork-1796919143276-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "92% 59%",
+      "mobile": "80% 55%",
+      "thumbnail": "87% 52%"
+    }
   },
   {
     "id": "event_mteo65jr",
@@ -139,7 +177,7 @@
     "tags": [
       "2026"
     ],
-    "timelinePhoto": "/images/events/event-mteo65jr/timeline-1788025893189.png",
+    "timelinePhoto": "/images/events/event-mteo65jr/timeline-1788025893189-web-v1.webp",
     "videoIds": [
       "video_mteochk3_5e15129d",
       "video_mteocvoi_9c8cb013",
@@ -147,7 +185,13 @@
       "video_mteodan9_276c4a10",
       "video_mteodh6e_fa70c9f9"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mteo65jr/journey-artwork-1796919254931-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "82% 51%",
+      "mobile": "59% 51%",
+      "thumbnail": "50% 50%"
+    }
   },
   {
     "id": "event_demo_006",
@@ -161,14 +205,20 @@
     "tags": [
       "2026"
     ],
-    "timelinePhoto": "/images/people/guest-f/timeline-1787466063050.png",
+    "timelinePhoto": "/images/people/guest-f/timeline-1787466063050-web-v1.webp",
     "videoIds": [
       "video_mt5fa1j1_a513ed7e",
       "video_mt5fa7kp_06df1d95",
       "video_mt5fachv_30fe807d",
       "video_mt5fagtb_887efc42"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-demo-006/journey-artwork-1796921063696-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "98% 55%",
+      "mobile": "92% 49%",
+      "thumbnail": "93% 53%"
+    }
   },
   {
     "id": "event_mtenvyxk",
@@ -184,7 +234,7 @@
     "tags": [
       "2026"
     ],
-    "timelinePhoto": "/images/events/event-mtenvyxk/timeline-1788025041309.png",
+    "timelinePhoto": "/images/events/event-mtenvyxk/timeline-1788025041309-web-v1.webp",
     "videoIds": [
       "video_mtawicdb_d3fe1f40",
       "video_mt5faqlz_ccf1b9a0",
@@ -195,7 +245,13 @@
       "video_mtenzg4l_a8d6ccd1",
       "video_mtenzor6_6c979091"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mtenvyxk/journey-artwork-1796921127217-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "57% 53%",
+      "mobile": "77% 47%",
+      "thumbnail": "65% 49%"
+    }
   },
   {
     "id": "event_mu9mfysp",
@@ -205,16 +261,22 @@
     "participants": [
       "小妍"
     ],
-    "summary": "苏州",
+    "summary": "  ",
     "tags": [],
-    "timelinePhoto": "/images/events/event-mu9mfysp/timeline-1789897125510.png",
+    "timelinePhoto": "/images/events/event-mu9mfysp/timeline-1796921323920-web-v1.webp",
     "videoIds": [
       "video_mu9mjqtu_b0e878bb",
       "video_mu9mk5sz_7d0f3177",
       "video_mu9mkw2s_a7df7db5",
       "video_muk7olcs_f39c5491"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mu9mfysp/journey-artwork-1796922423691-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "60% 51%",
+      "mobile": "71% 53%",
+      "thumbnail": "83% 50%"
+    }
   },
   {
     "id": "event_mu9zait8",
@@ -227,7 +289,7 @@
     ],
     "summary": "果盘王，欢乐大篷车",
     "tags": [],
-    "timelinePhoto": "/images/events/event-mu9zait8/timeline-1789920594066.png",
+    "timelinePhoto": "/images/events/event-mu9zait8/timeline-1796922468482-web-v1.webp",
     "videoIds": [
       "video_mu9zhsp5_5189b1ee",
       "video_mu9zhwo4_d013e005",
@@ -236,7 +298,13 @@
       "video_mu9zitia_ba5031c2",
       "video_mu9ziz1h_debf999f"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mu9zait8/journey-artwork-1796922487026-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "98% 48%",
+      "mobile": "91% 52%",
+      "thumbnail": "91% 48%"
+    }
   },
   {
     "id": "event_muep09ry",
@@ -252,7 +320,7 @@
     "tags": [
       "花少"
     ],
-    "timelinePhoto": "/images/events/event-muep09ry/timeline-1790203926824.png",
+    "timelinePhoto": "/images/events/event-muep09ry/timeline-1796921517552-web-v1.webp",
     "videoIds": [
       "video_muep77xs_1fcd480f",
       "video_muep7g4k_839a9fd9",
@@ -260,7 +328,13 @@
       "video_mvmto0v2_1d9d06a8",
       "video_mvmtonok_8b2d7c0f"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-muep09ry/journey-artwork-1796922649463-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "57% 52%",
+      "mobile": "83% 51%",
+      "thumbnail": "80% 53%"
+    }
   },
   {
     "id": "event_mv6zhzlt",
@@ -275,7 +349,7 @@
       "2026",
       "唯嘉"
     ],
-    "timelinePhoto": "/images/events/event-mv6zhzlt/timeline-1791914443438.png",
+    "timelinePhoto": "/images/events/event-mv6zhzlt/timeline-1791914443438-web-v1.webp",
     "videoIds": [
       "video_mv6zlob8_ff9be481",
       "video_mv6zls3m_39654393",
@@ -284,7 +358,13 @@
       "video_mv6zm4vi_58352fa1",
       "video_mv6zm9qp_6116af35"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mv6zhzlt/journey-artwork-1796921876035-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "96% 58%",
+      "mobile": "85% 56%",
+      "thumbnail": "88% 54%"
+    }
   },
   {
     "id": "event_mviv1syp",
@@ -296,14 +376,20 @@
     ],
     "summary": "大大方方是友情",
     "tags": [],
-    "timelinePhoto": "/images/events/event-mviv1syp/timeline-1792633105161.png",
+    "timelinePhoto": "/images/events/event-mviv1syp/timeline-1792633105161-web-v1.webp",
     "videoIds": [
       "video_mvivh0za_475c49e6",
       "video_mvivhdsc_44fa96da",
       "video_mvivhl5i_b6e85274",
       "video_mvivhx18_34b2d94b"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mviv1syp/journey-artwork-1796922109509-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "66% 56%",
+      "mobile": "73% 49%",
+      "thumbnail": "73% 53%"
+    }
   },
   {
     "id": "event_mvfeyu5b",
@@ -313,7 +399,7 @@
     "participants": [],
     "summary": "看户外我只看798",
     "tags": [],
-    "timelinePhoto": "/images/events/event-mvfeyu5b/timeline-1792424538787.png",
+    "timelinePhoto": "/images/events/event-mvfeyu5b/timeline-1796921683063-web-v1.webp",
     "videoIds": [
       "video_mvffatnm_636a76f6",
       "video_mvffaz87_17ac21c3",
@@ -321,7 +407,13 @@
       "video_mvffblkc_d11a2121",
       "video_mviam7ob_65e52f05"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mvfeyu5b/journey-artwork-1796922565984-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "75% 56%",
+      "mobile": "83% 46%",
+      "thumbnail": "85% 54%"
+    }
   },
   {
     "id": "event_mviacu7v",
@@ -337,7 +429,7 @@
     "tags": [
       "2026"
     ],
-    "timelinePhoto": "/images/events/event-mviacu7v/timeline-1792598015180.png",
+    "timelinePhoto": "/images/events/event-mviacu7v/timeline-1796921850207-web-v1.webp",
     "videoIds": [
       "video_mviakt32_5ffa31ec",
       "video_mvial6ui_b1acf9ba",
@@ -348,7 +440,13 @@
       "video_mvmtqdxn_ec30ff59",
       "video_mvmtqre4_5814b6d9"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mviacu7v/journey-artwork-1796922760924-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "66% 51%",
+      "mobile": "72% 51%",
+      "thumbnail": "80% 57%"
+    }
   },
   {
     "id": "event_mwbiex45",
@@ -360,7 +458,7 @@
     ],
     "summary": "牛牛传媒面试直击！",
     "tags": [],
-    "timelinePhoto": "/images/events/event-mwbiex45/timeline-1794364740372.png",
+    "timelinePhoto": "/images/events/event-mwbiex45/timeline-1794364740372-web-v1.webp",
     "videoIds": [
       "video_mwbifw02_3a7e56da",
       "video_mwbig0pq_50593ae7",
@@ -368,7 +466,13 @@
       "video_mwbig96o_abba5dbc",
       "video_mwbigj1q_c9d010bf"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mwbiex45/journey-artwork-1796922133716-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "60% 54%",
+      "mobile": "74% 50%",
+      "thumbnail": "97% 51%"
+    }
   },
   {
     "id": "event_mwfa4i7k",
@@ -384,7 +488,7 @@
     "tags": [
       "2026 旅游"
     ],
-    "timelinePhoto": "/images/events/event-mwfa4i7k/timeline-1794593971152.png",
+    "timelinePhoto": "/images/events/event-mwfa4i7k/timeline-1794593971152-web-v1.webp",
     "videoIds": [
       "video_mwfaxpnc_963d8fdd",
       "video_mwfayxwb_7e73e814",
@@ -392,7 +496,13 @@
       "video_mwfazb6s_72358b9d",
       "video_mwfazgya_ea6282de"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mwfa4i7k/journey-artwork-1796922172082-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "92% 57%",
+      "mobile": "85% 55%",
+      "thumbnail": "86% 62%"
+    }
   },
   {
     "id": "event_mwfazm03",
@@ -408,13 +518,19 @@
     "tags": [
       "2026"
     ],
-    "timelinePhoto": "/images/events/event-mwfazm03/timeline-1794594523251.png",
+    "timelinePhoto": "/images/events/event-mwfazm03/timeline-1794594523251-web-v1.webp",
     "videoIds": [
       "video_mwfb9562_56e37b39",
       "video_mwfb9c3n_e13cde58",
       "video_mwfb9x33_5a67086b"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mwfazm03/journey-artwork-1796922185741-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "95% 48%",
+      "mobile": "76% 53%",
+      "thumbnail": "79% 51%"
+    }
   },
   {
     "id": "event_mwfbao6c",
@@ -430,7 +546,7 @@
     "tags": [
       "2026"
     ],
-    "timelinePhoto": "/images/events/event-mwfbao6c/timeline-1794594875111.png",
+    "timelinePhoto": "/images/events/event-mwfbao6c/timeline-1794594875111-web-v1.webp",
     "videoIds": [
       "video_mwfbgwnz_c6ee7310",
       "video_mwfbh3kb_f3751c03",
@@ -440,7 +556,13 @@
       "video_mwfbhvfh_9cfbabdd",
       "video_mwfbi047_41c71829"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mwfbao6c/journey-artwork-1796922211294-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "81% 53%",
+      "mobile": "74% 53%",
+      "thumbnail": "70% 57%"
+    }
   },
   {
     "id": "event_mwund6pf",
@@ -468,6 +590,126 @@
       "video_mwuphl8b_9b39389e",
       "video_mwuphtkh_286a2fac"
     ],
-    "sources": []
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mwund6pf/journey-artwork-1796922241059-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "97% 54%",
+      "mobile": "78% 49%",
+      "thumbnail": "80% 57%"
+    }
+  },
+  {
+    "id": "event_mxhtgb92",
+    "videoOrder": "manual",
+    "title": "牛牛传媒 · 做饭日",
+    "date": "2026-12-02",
+    "location": "杭州",
+    "participants": [
+      "鲤鱼炫",
+      "凯文",
+      "大权",
+      "fk小凯"
+    ],
+    "summary": "烤肉2.0来了！",
+    "tags": [
+      "2026",
+      "烤肉"
+    ],
+    "timelinePhoto": "/images/events/event-mxhtgb92/timeline-1796923316672-web-v1.webp",
+    "videoIds": [
+      "video_mxhthwes_b4bc3918",
+      "video_mxhtjzpy_899ab468",
+      "video_mxhtkeim_0c2bbd7f",
+      "video_mxhtkhop_e64be35f"
+    ],
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mxhtgb92/journey-artwork-1796923312383-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "50% 50%",
+      "mobile": "71% 50%",
+      "thumbnail": "50% 50%"
+    }
+  },
+  {
+    "id": "event_mxhtrcl7",
+    "videoOrder": "manual",
+    "title": "牛牛传媒 · 夜走西湖",
+    "date": "2026-12-03",
+    "location": "西湖",
+    "participants": [
+      "鲤鱼炫",
+      "凯文"
+    ],
+    "summary": "蛋神的任务：牛人暴走西湖！",
+    "tags": [],
+    "timelinePhoto": "/images/events/event-mxhtrcl7/timeline-1796923429335-web-v1.webp",
+    "videoIds": [
+      "video_mxhtvqyw_d4f31df5",
+      "video_mxhtw9mr_13d26ea0",
+      "video_mxhtwj8z_75cdbd45"
+    ],
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mxhtrcl7/journey-artwork-1796923431030-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%",
+      "thumbnail": "50% 50%"
+    }
+  },
+  {
+    "id": "event_mxhtwm1l",
+    "videoOrder": "manual",
+    "title": "乔乔乔大王 · 厦门夜市",
+    "date": "2026-12-11",
+    "location": "厦门",
+    "participants": [
+      "乔乔乔大王"
+    ],
+    "summary": "蘑菇力版金冬天偶遇牛顺产，大战厦门特色夜市。",
+    "tags": [],
+    "timelinePhoto": "/images/events/event-mxhtwm1l/timeline-1796923979429-web-v1.webp",
+    "videoIds": [
+      "video_mxhu2uid_3b163db5",
+      "video_mxhu2xjo_6788719a",
+      "video_mxhu31ry_3b684333",
+      "video_mxhu3640_0bc4dea1",
+      "video_mxhu3dlz_c1f1ed1e"
+    ],
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mxhtwm1l/journey-artwork-1796923981751-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "84% 52%",
+      "mobile": "85% 49%",
+      "thumbnail": "89% 48%"
+    }
+  },
+  {
+    "id": "event_mxhu5sca",
+    "videoOrder": "manual",
+    "title": "罗非鱼 · 米其林大餐",
+    "date": "2026-12-11",
+    "location": "厦门",
+    "participants": [
+      "乔乔乔大王"
+    ],
+    "summary": "猛虎王就是土笋冻，罗非鱼直接来米其林了！",
+    "tags": [
+      "2026"
+    ],
+    "timelinePhoto": "/images/events/event-mxhu5sca/timeline-1796924338718-web-v1.webp",
+    "videoIds": [
+      "video_mxhudreh_7bf66cc3",
+      "video_mxhudy3y_c806cbfe",
+      "video_mxhued9f_a3f0ec4d",
+      "video_mxhuevv4_6d786cd8",
+      "video_mxhus9ky_db496423"
+    ],
+    "sources": [],
+    "journeyArtwork": "/images/events/event-mxhu5sca/journey-artwork-1796924340440-web-v1.webp",
+    "journeyFocus": {
+      "desktop": "76% 51%",
+      "mobile": "80% 43%",
+      "thumbnail": "70% 50%"
+    }
   }
 ]

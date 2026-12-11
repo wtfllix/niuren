@@ -303,6 +303,21 @@
   color: #635c54;
 }
 
+.cinema-admin-badge.is-pending {
+  background: #fff1d6;
+  color: #8a5a1f;
+}
+
+.cinema-admin-badge.is-reviewed {
+  background: #eaf1e0;
+  color: #3a5230;
+}
+
+.cinema-admin-badge.is-rejected {
+  background: #fdf2f0;
+  color: #8f2d1f;
+}
+
 .cinema-admin-pagination {
   display: flex;
   align-items: center;

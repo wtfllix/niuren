@@ -16,6 +16,8 @@ import {
   type CinemaPlatform,
   type CinemaPublicClip,
   type CinemaPublicGame,
+  type CinemaSubmission,
+  type CinemaSubmissionStatus,
 } from "./types";
 import { normalizeSavedCinemaVideo } from "./video-link";
 
@@ -136,6 +138,22 @@ function mapPublicClipRow(row: QueryResultRow): CinemaPublicClip {
     sourcePublishedAt: toNullableIso(row.source_published_at),
     publishedAt: toIso(row.published_at),
     description: row.description ? String(row.description) : null,
+  };
+}
+
+function mapSubmissionRow(row: QueryResultRow): CinemaSubmission {
+  return {
+    id: String(row.id),
+    gameName: String(row.game_name),
+    platform: String(row.platform) as CinemaPlatform,
+    externalId: String(row.external_id),
+    part: Number(row.part),
+    sourceUrl: String(row.source_url),
+    status: String(row.status) as CinemaSubmissionStatus,
+    reviewedBy: row.reviewed_by ? String(row.reviewed_by) : null,
+    reviewedAt: toNullableIso(row.reviewed_at),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at),
   };
 }
 
@@ -310,6 +328,104 @@ export async function listPublicCinemaClips(
     pageSize,
     totalPages,
   };
+}
+
+export type CreateCinemaSubmissionInput = {
+  gameName: string;
+  sourceUrl: string;
+  submitterHash: string;
+};
+
+export async function createCinemaSubmission(
+  input: CreateCinemaSubmissionInput,
+  db?: QueryExecutor,
+): Promise<CinemaSubmission> {
+  const executor = resolveDb(db);
+  const gameName = input.gameName.trim();
+  if (!gameName || gameName.length > 80) {
+    throw new CinemaError("游戏名称长度需在 1 到 80 字符之间。", 400);
+  }
+  if (!/^[a-f0-9]{64}$/.test(input.submitterHash)) {
+    throw new CinemaError("投稿身份无效。", 400);
+  }
+  const video = normalizeSavedCinemaVideo(input.sourceUrl);
+  const recent = await executor.query(
+    `SELECT COUNT(*)::int AS count
+     FROM cinema_submissions
+     WHERE submitter_hash = $1
+       AND created_at >= NOW() - INTERVAL '24 hours'`,
+    [input.submitterHash],
+  );
+  if (Number(recent.rows[0]?.count ?? 0) >= 5) {
+    throw new CinemaError("今天提交的切片投稿已达上限，请明天再来。", 429);
+  }
+
+  const id = randomUUID();
+  try {
+    const result = await executor.query(
+      `INSERT INTO cinema_submissions (
+         id, game_name, platform, external_id, part, source_url, submitter_hash
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, game_name, platform, external_id, part, source_url,
+                 status, reviewed_by, reviewed_at, created_at, updated_at`,
+      [id, gameName, video.platform, video.externalId, video.part, video.sourceUrl, input.submitterHash],
+    );
+    return mapSubmissionRow(result.rows[0]);
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      throw new CinemaError("这个视频已经提交过，管理员处理前无需重复投稿。", 409);
+    }
+    throw error;
+  }
+}
+
+export async function listManageCinemaSubmissions(
+  options: { status?: CinemaSubmissionStatus | "all"; limit?: number } = {},
+  db?: QueryExecutor,
+): Promise<CinemaSubmission[]> {
+  const executor = resolveDb(db);
+  const status = options.status ?? "pending";
+  const limit = Math.min(Math.max(1, Math.floor(options.limit ?? 100)), 200);
+  const params: unknown[] = [];
+  let statusFilter = "";
+  if (status !== "all") {
+    params.push(status);
+    statusFilter = `WHERE status = $${params.length}`;
+  }
+  params.push(limit);
+  const result = await executor.query(
+    `SELECT id, game_name, platform, external_id, part, source_url,
+            status, reviewed_by, reviewed_at, created_at, updated_at
+     FROM cinema_submissions
+     ${statusFilter}
+     ORDER BY created_at DESC, id DESC
+     LIMIT $${params.length}`,
+    params,
+  );
+  return result.rows.map(mapSubmissionRow);
+}
+
+export async function reviewCinemaSubmission(
+  id: string,
+  status: Exclude<CinemaSubmissionStatus, "pending">,
+  reviewedBy: string,
+  db?: QueryExecutor,
+): Promise<CinemaSubmission> {
+  const executor = resolveDb(db);
+  if (!["reviewed", "rejected"].includes(status)) {
+    throw new CinemaError("投稿审核状态无效。", 400);
+  }
+  const result = await executor.query(
+    `UPDATE cinema_submissions
+     SET status = $2, reviewed_by = $3, reviewed_at = NOW(), updated_at = NOW()
+     WHERE id = $1
+     RETURNING id, game_name, platform, external_id, part, source_url,
+               status, reviewed_by, reviewed_at, created_at, updated_at`,
+    [id, status, reviewedBy.slice(0, 320)],
+  );
+  if (!result.rows[0]) throw new CinemaError("投稿不存在。", 404);
+  return mapSubmissionRow(result.rows[0]);
 }
 
 // ============================================================================

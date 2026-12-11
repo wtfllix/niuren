@@ -15,7 +15,7 @@ type SubmissionResponse = {
 const INITIAL_VISIBLE_COMMENTS = 3;
 const COMMENTS_PER_PAGE = 6;
 
-function formatCommentDate(value: string) {
+export function formatCommentDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.valueOf())) return "";
   return new Intl.DateTimeFormat("zh-CN", {
@@ -26,16 +26,13 @@ function formatCommentDate(value: string) {
   }).format(date);
 }
 
-type CommentsBoardProps = {
-  entityId: string;
+export function useCommentsBoard({
+  endpoint,
+  sortable = false,
+}: {
   endpoint: string;
-  heading: string;
-  formLabel: string;
-  ariaLabel: string;
   sortable?: boolean;
-};
-
-function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sortable = false }: CommentsBoardProps) {
+}) {
   const [order, setOrder] = useState<CommentTimeOrder>("desc");
   const [comments, setComments] = useState<PublicCommentsResponse["comments"]>([]);
   const [count, setCount] = useState(0);
@@ -84,11 +81,24 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
     return () => controller.abort();
   }, [loadPage]);
 
-  const showMore = () => {
-    setVisibleCount((current) => Math.min(current + 5, COMMENTS_PER_PAGE, comments.length));
-  };
+  const changeOrder = useCallback((nextOrder: CommentTimeOrder) => {
+    setOrder((prev) => {
+      if (prev === nextOrder) return prev;
+      setLoading(true);
+      setMessage("");
+      return nextOrder;
+    });
+  }, []);
 
-  const goToNextPage = async () => {
+  const showMore = useCallback(() => {
+    setVisibleCount((current) => Math.min(current + 5, COMMENTS_PER_PAGE, comments.length));
+  }, [comments.length]);
+
+  const goToPrevPage = useCallback(() => {
+    setCurrentPage((page) => Math.max(0, page - 1));
+  }, []);
+
+  const goToNextPage = useCallback(async () => {
     if (loadingMore || currentPage + 1 >= Math.ceil(count / COMMENTS_PER_PAGE)) return;
     const nextPage = currentPage + 1;
     const requiredCommentCount = Math.min((nextPage + 1) * COMMENTS_PER_PAGE, count);
@@ -116,7 +126,7 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
     } finally {
       setLoadingMore(false);
     }
-  };
+  }, [comments, count, currentPage, hasMore, loadPage, loadingMore, nextCursor]);
 
   const pageCount = Math.max(1, Math.ceil(count / COMMENTS_PER_PAGE));
   const pageStart = currentPage * COMMENTS_PER_PAGE;
@@ -127,7 +137,7 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
   const canRevealMore = currentPage === 0 && visibleCount < currentComments.length;
   const showPagination = pageCount > 1 && (currentPage > 0 || !canRevealMore);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting || content.trim().length < 2) return;
     setSubmitting(true);
@@ -148,21 +158,88 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
     } finally {
       setSubmitting(false);
     }
-  };
+  }, [content, endpoint, submitting]);
 
-  if (!loading && enabled === false) return null;
+  return {
+    order,
+    changeOrder,
+    comments,
+    displayedComments,
+    count,
+    enabled,
+    loading,
+    loadingMore,
+    unavailable: !loading && enabled === false,
+    currentPage,
+    pageCount,
+    canRevealMore,
+    showPagination,
+    showMore,
+    goToPrevPage,
+    goToNextPage,
+    content,
+    setContent,
+    submitting,
+    message,
+    submit,
+  };
+}
+
+export function useEventComments(eventId: string) {
+  return useCommentsBoard({
+    endpoint: `/api/v1/events/${encodeURIComponent(eventId)}/comments`,
+    sortable: true,
+  });
+}
+
+type CommentsBoardProps = {
+  entityId: string;
+  endpoint: string;
+  heading: string;
+  formLabel: string;
+  ariaLabel: string;
+  sortable?: boolean;
+  showUnavailableState?: boolean;
+};
+
+function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sortable = false, showUnavailableState = false }: CommentsBoardProps) {
+  const {
+    order,
+    changeOrder,
+    comments,
+    displayedComments,
+    count,
+    enabled,
+    loading,
+    loadingMore,
+    unavailable,
+    currentPage,
+    pageCount,
+    canRevealMore,
+    showPagination,
+    showMore,
+    goToPrevPage,
+    goToNextPage,
+    content,
+    setContent,
+    submitting,
+    message,
+    submit,
+  } = useCommentsBoard({ endpoint, sortable });
+
+  if (!loading && enabled === false && !showUnavailableState) return null;
 
   return (
     <section className="person-comments" aria-label={ariaLabel} aria-busy={loading || submitting}>
       <header>
         <div>
           <strong>{heading}</strong>
-          {enabled ? <span>{count} 条已上墙</span> : null}
+          {enabled ? <span>{count} 条已上墙</span> : unavailable ? <span>暂不可用</span> : null}
         </div>
         <small>审核后展示</small>
       </header>
 
-      {sortable ? (
+      {sortable && !unavailable ? (
         <div className="person-comments-sort" role="group" aria-label="留言时间排序">
           {(["desc", "asc"] as const).map((value) => (
             <button
@@ -170,12 +247,7 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
               type="button"
               aria-pressed={order === value}
               disabled={loading || loadingMore}
-              onClick={() => {
-                if (order === value) return;
-                setLoading(true);
-                setMessage("");
-                setOrder(value);
-              }}
+              onClick={() => changeOrder(value)}
             >
               {value === "desc" ? "最新在前" : "最早在前"}
             </button>
@@ -183,7 +255,29 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
         </div>
       ) : null}
 
-      {loading ? <p className="person-comments-loading">正在翻留言簿…</p> : (
+      {loading ? <p className="person-comments-loading">正在翻留言簿…</p> : unavailable ? (
+        <>
+          <p className="person-comments-empty">留言服务暂时不可用，待服务恢复后即可查看与发表留言。</p>
+          <form className="person-comment-form" onSubmit={(event) => event.preventDefault()}>
+            <label htmlFor={`comment-${entityId}`}>{formLabel}</label>
+            <textarea
+              id={`comment-${entityId}`}
+              rows={2}
+              maxLength={COMMENT_MAX_LENGTH}
+              value=""
+              placeholder="留言服务恢复后可在此写下你的回忆"
+              readOnly
+              disabled
+            />
+            <div>
+              <span>0/{COMMENT_MAX_LENGTH}</span>
+              <button type="submit" disabled>
+                提交留言
+              </button>
+            </div>
+          </form>
+        </>
+      ) : (
         <>
           {comments.length ? (
             <ol className="person-comment-list">
@@ -211,7 +305,7 @@ function CommentsBoard({ entityId, endpoint, heading, formLabel, ariaLabel, sort
               <button
                 type="button"
                 disabled={currentPage === 0 || loadingMore}
-                onClick={() => setCurrentPage((page) => Math.max(0, page - 1))}
+                onClick={goToPrevPage}
               >
                 上一页
               </button>
@@ -261,12 +355,21 @@ export function PersonComments({ personId, personName }: { personId: string; per
   />;
 }
 
-export function EventComments({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+export function EventComments({
+  eventId,
+  eventTitle,
+  showUnavailableState = false,
+}: {
+  eventId: string;
+  eventTitle: string;
+  showUnavailableState?: boolean;
+}) {
   return <CommentsBoard
     entityId={eventId}
     endpoint={`/api/v1/events/${encodeURIComponent(eventId)}/comments`}
     heading="行程留言板"
     sortable
+    showUnavailableState={showUnavailableState}
     formLabel="聊聊这个行程节点"
     ariaLabel={`${eventTitle}的行程留言`}
   />;

@@ -8,8 +8,17 @@ import { EventRatingWidget } from "@/components/rating-widget";
 import { ArrowUpRightIcon, PlayIcon } from "@/components/icons";
 import { formatDate } from "@/lib/format";
 import type { ResolvedTimelineEvent } from "@/lib/timeline-events";
+import { JourneyAmbientScene } from "@/components/journey/journey-ambient-scene";
 
-export function TimelineEventModal({ event, onClose }: { event: ResolvedTimelineEvent; onClose: () => void }) {
+export function TimelineEventModal({
+  event,
+  onClose,
+  journeyArtwork = false,
+}: {
+  event: ResolvedTimelineEvent;
+  onClose: () => void;
+  journeyArtwork?: boolean;
+}) {
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sortedVideos = useMemo(() => [...event.videos].sort((a, b) => a.date.localeCompare(b.date)), [event.videos]);
@@ -21,6 +30,8 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
     () => event.summary.split(/\r?\n/).map((paragraph) => paragraph.trim()).filter(Boolean),
     [event.summary],
   );
+  const journeyFocus = event.journeyFocus ?? { desktop: "50% 50%", mobile: "50% 50%", thumbnail: "50% 50%" };
+  const journeyImage = event.journeyArtwork || event.timelinePhoto;
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -62,7 +73,11 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
   return createPortal(
     // portal 挂在 body 上，不在 SiteShell 的 [data-niu-brand] 作用域内；
     // 这里显式补上品牌作用域，弹窗才能复用共享材质与 --home-* tokens。
-    <div className="person-modal-backdrop" data-niu-brand="v1" onMouseDown={(mouseEvent) => {
+    <div
+      className={`person-modal-backdrop${journeyArtwork ? " event-modal-journey" : ""}`}
+      data-niu-brand="v1"
+      data-niu-journey={journeyArtwork ? "v1" : undefined}
+      onMouseDown={(mouseEvent) => {
       if (mouseEvent.target === mouseEvent.currentTarget) onClose();
     }}>
       <div ref={modalRef} className="person-modal event-modal" role="dialog" aria-modal="true" aria-labelledby={`event-title-${event.id}`}>
@@ -72,9 +87,22 @@ export function TimelineEventModal({ event, onClose }: { event: ResolvedTimeline
           </button>
           <div className="person-modal-grid">
             <section className="person-modal-profile">
-              <div className="person-modal-photo">
-                <Image src={event.timelinePhoto} alt={`${event.title}现场照片`} fill sizes="(max-width: 760px) 88vw, 430px" />
-              </div>
+              <JourneyAmbientScene preset={event.ambientPreset} intensity={event.ambientIntensity}>
+                <div
+                  className="person-modal-photo"
+                  style={{
+                    "--journey-focus-desktop": journeyFocus.desktop,
+                    "--journey-focus-mobile": journeyFocus.mobile,
+                  } as React.CSSProperties}
+                >
+                  <Image
+                    src={journeyArtwork ? journeyImage : event.timelinePhoto}
+                    alt={`${event.title}${journeyArtwork && event.journeyArtwork ? "Journey 插画" : "现场照片"}`}
+                    fill
+                    sizes="(max-width: 760px) 88vw, 430px"
+                  />
+                </div>
+              </JourneyAmbientScene>
               <p className="person-modal-kicker">行程记录 · {dateLabel}</p>
               <h2 id={`event-title-${event.id}`}>{event.title}</h2>
               {event.location ? <p className="event-modal-location">地点 · {event.location}</p> : null}

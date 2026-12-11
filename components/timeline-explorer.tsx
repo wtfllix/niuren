@@ -39,7 +39,7 @@ function buildPath(points: TimelinePoint[]) {
   }, "");
 }
 
-export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }) {
+export function TimelineExplorer({ events, journeyArtwork = false }: { events: ResolvedTimelineEvent[]; journeyArtwork?: boolean }) {
   const [selectedEvent, setSelectedEvent] = useState<ResolvedTimelineEvent | null>(null);
   const closeEventModal = useCallback(() => setSelectedEvent(null), []);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -123,6 +123,10 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
             const point = points[index];
             const year = event.date.slice(0, 4);
             const showYear = index === 0 || events[index - 1].date.slice(0, 4) !== year;
+            const image = journeyArtwork
+              ? event.journeyThumbnail || event.journeyArtwork || event.timelinePhoto
+              : event.timelinePhoto;
+            const focus = event.journeyFocus?.thumbnail || "50% 50%";
             return (
               <div key={event.id}>
                 {showYear ? (
@@ -148,11 +152,12 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
                     <span className="pin" aria-hidden="true" />
                     <span className="polaroid-photo">
                       <Image
-                        src={event.timelinePhoto}
-                        alt={`${event.title}${copy.accessibility.photoAltSuffix}`}
+                        src={image}
+                        alt={`${event.title}${journeyArtwork && event.journeyArtwork ? "Journey 插画" : copy.accessibility.photoAltSuffix}`}
                         fill
                         priority={index < 2}
                         sizes="(max-width: 760px) 78vw, 310px"
+                        style={journeyArtwork ? { objectPosition: focus } : undefined}
                       />
                     </span>
                     <span className="polaroid-caption">
@@ -174,7 +179,7 @@ export function TimelineExplorer({ events }: { events: ResolvedTimelineEvent[] }
           <p>{copy.timeline.emptyDescription}</p>
         </div>
       )}
-      {selectedEvent ? <TimelineEventModal event={selectedEvent} onClose={closeEventModal} /> : null}
+      {selectedEvent ? <TimelineEventModal event={selectedEvent} onClose={closeEventModal} journeyArtwork={journeyArtwork} /> : null}
     </section>
   );
 }

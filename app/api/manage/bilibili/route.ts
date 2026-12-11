@@ -1,11 +1,10 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isSupportedImageType, MAX_IMAGE_SIZE, storeVideoImage } from "@/lib/local-image-storage";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
-import { parseVideos, videoByBvid, videos } from "@/lib/videos";
+import { parseVideos, videoByBvid, videoById, videos } from "@/lib/videos";
 import type { Video } from "@/lib/types";
+import { ContentVersionConflictError, expectedContentVersion, readLocalContentVersion, saveLocalContent } from "@/lib/local-content-store";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +123,10 @@ export async function POST(request: Request) {
     const body = requestSchema.parse(await request.json());
     const bvid = await resolveBvid(body.input);
     const existingVideo = videoByBvid.get(bvid);
-    if (existingVideo) return NextResponse.json({ ok: true, reused: true, bvid, video: existingVideo });
+    if (existingVideo) {
+      const version = await readLocalContentVersion("videos.json");
+      return NextResponse.json({ ok: true, reused: true, bvid, video: existingVideo, version }, { headers: { ETag: `"${version}"` } });
+    }
 
     const metadataResponse = await fetch(
       `https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`,
@@ -168,17 +170,16 @@ export async function POST(request: Request) {
     };
 
     const nextVideos = parseVideos([...videos, video]);
-    const contentDirectory = path.resolve(process.cwd(), "content");
-    const targetPath = path.resolve(contentDirectory, "videos.json");
-    const temporaryPath = path.resolve(contentDirectory, ".videos.json.tmp");
-    if (path.dirname(targetPath) !== contentDirectory || path.dirname(temporaryPath) !== contentDirectory) throw new Error("视频库路径校验失败。操作已停止。");
-    await fs.writeFile(temporaryPath, `${JSON.stringify(nextVideos, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await fs.rename(temporaryPath, targetPath);
+    const saved = await saveLocalContent({ file: "videos.json", value: nextVideos, expectedVersion: expectedContentVersion(request) });
     videos.push(video);
+    videoById.set(video.id, video);
     videoByBvid.set(video.bvid, video);
 
-    return NextResponse.json({ ok: true, reused: false, bvid: metadata.data.bvid, video });
+    return NextResponse.json({ ok: true, reused: false, bvid: metadata.data.bvid, video, version: saved.version }, { headers: { ETag: `"${saved.version}"` } });
   } catch (error) {
+    if (error instanceof ContentVersionConflictError) {
+      return NextResponse.json({ error: error.message, currentVersion: error.currentVersion }, { status: 409 });
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues[0]?.message ?? "输入格式不正确。" }, { status: 400 });
     }

@@ -1,9 +1,8 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { parseRankingCatalog } from "@/lib/ranking-items";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
+import { ContentVersionConflictError, expectedContentVersion, saveLocalContent } from "@/lib/local-content-store";
 
 export const dynamic = "force-dynamic";
 
@@ -26,17 +25,12 @@ export async function POST(request: Request) {
     }
 
     const catalog = parseRankingCatalog(JSON.parse(bodyText));
-    const contentDirectory = path.resolve(process.cwd(), "content");
-    const targetPath = path.resolve(contentDirectory, "ranking-items.json");
-    const temporaryPath = path.resolve(contentDirectory, ".ranking-items.json.tmp");
-    if (path.dirname(targetPath) !== contentDirectory || path.dirname(temporaryPath) !== contentDirectory) {
-      throw new Error("内容文件路径校验失败。操作已停止。");
-    }
-
-    await fs.writeFile(temporaryPath, `${JSON.stringify(catalog, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await fs.rename(temporaryPath, targetPath);
-    return NextResponse.json({ ok: true, catalog });
+    const saved = await saveLocalContent({ file: "ranking-items.json", value: catalog, expectedVersion: expectedContentVersion(request) });
+    return NextResponse.json({ ok: true, catalog, version: saved.version }, { headers: { ETag: `"${saved.version}"` } });
   } catch (error) {
+    if (error instanceof ContentVersionConflictError) {
+      return NextResponse.json({ error: error.message, currentVersion: error.currentVersion }, { status: 409 });
+    }
     if (error instanceof ZodError) {
       const issue = error.issues[0];
       const location = issue.path.length ? `（${issue.path.join(" → ")}）` : "";

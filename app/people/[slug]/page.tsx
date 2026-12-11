@@ -39,7 +39,7 @@ export default async function PersonPage({ params }: PageProps) {
   const { slug } = await params;
   const person = getPerson(slug);
   if (!person) notFound();
-  const sortedVideos = [...person.videos].sort((a, b) => a.date.localeCompare(b.date));
+  const sortedVideos = person.videoOrder === "manual" ? person.videos : [...person.videos].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <article className="shell">

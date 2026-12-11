@@ -21,6 +21,7 @@
 | 主站 Brand V1 共享主题 | `app/layout.tsx` + `components/site-shell.tsx` | `app/brand-v1.css`：Cream/Sage/Forest/Honey tokens（2026-11 起为 Honey Meadow 暖色，见 `docs/BRAND_V1_HONEY_MEADOW_V1.md`）、共享 Header 底板、导航、签到、头像、Dropdown（Cream Floating 子菜单见 `docs/BRAND_V1_HONEY_MEADOW_NAV_MENU_V1.md`）、音乐材质与页面 Banner/内容容器；`SiteShell` 对除管理后台和独立工作台外的页面写入 `data-niu-brand="v1"`；字体 `app/home-brand-fonts.css` 全局加载；验收 `scripts/check-brand-multipage-ui.mjs` / `docs/BRAND_V1_MULTIPAGE_V1.md` |
 | 移动端 Header / Section Banner 收敛 V2 | `app/brand-v1.css` 移动端媒体查询、`components/site-navigation.tsx` | ≤430px 两行导航、Logo/人数/签到合并行，320 首页右侧纵向两枚；761–1239px 收紧 padding/行距与 Logo；Section Banner 降为轻接触；移动菜单滚动锁与焦点恢复；验收 `scripts/check-brand-mobile-layout-v2.mjs` / `docs/BRAND_V1_MOBILE_V2.md` |
 | 首页、时间线、首页精选 | `app/page.tsx` | Dashboard 模块 `components/home/{home-account-context,home-welcome-card,home-quick-links,home-dynamics-card,home-honors-card,home-weekly-pick-card,home-meadow-transition}.tsx` + `components/moment-replay.tsx`, `components/timeline-time-machine.tsx`, `components/home-cinema-strip.tsx`, `components/timeline-explorer.tsx`, `components/timeline-event-modal.tsx`, `components/timeline-journey-traveler.tsx`; `lib/home-moments.ts`, `lib/timeline-events.ts`, `lib/weekly-pick.ts` + `/api/v1/weekly-pick`; 首页专属内容样式 `app/home-brand.css`（`SiteShell` 仅在首页额外写入 `data-niu-home`），字体子集 `app/home-brand-fonts.css` + `public/fonts/island-home/`（`npm run fonts:home` → `scripts/build-home-fonts.mjs`），验收 `scripts/check-home-dashboard-ui.mjs`、`scripts/check-brand-home-migration.mjs` / `docs/BRAND_V1_HOME_MIGRATION_V1.md`；Header 底板与音乐按钮专项 `scripts/check-brand-header-music-ui.mjs` / `docs/BRAND_V1_HEADER_MUSIC_V1.md` |
+| Journey 户外章节 | `app/journey/page.tsx` | Journey V2 frontend: `components/journey/journey-stage.tsx`、`journey-scene.tsx`、`journey-event-archive.tsx`、`journey-filmstrip.tsx`、`journey-chapter-directory.tsx`、`journey-travel-track.tsx`、`journey-video-list.tsx`、`journey-thumbnail.tsx`; styling `app/journey/journey.css`; `lib/journey-helpers.ts`; main admin fields are adapted by `lib/journey-artworks.ts` into the Journey V2 artwork map; shared corner assets `public/images/journey/shared/` |
 | 融合风视觉实验 / 轻 3D 与手绘 | `app/design-lab/page.tsx` | `components/design-lab/design-lab.tsx`、局部 `design-lab.module.css`；复用 `PersonCard`、品牌变量与官方牛崽，Rough.js 客户端绘制；全部模拟交互，`SiteShell` 和 `AnnouncementPrompt` 排除此路径；验收 `scripts/check-design-lab-ui.mjs`，说明 `docs/DESIGN_LAB_V1.md` |
 | 品牌视觉组件样板间 V1 | `app/design-lab/brand-v1/page.tsx` | `components/design-lab/brand-v1/showroom.tsx`；框架无关 `tokens.css`、`primitives.tsx` / `primitives.module.css` 与局部页面样式；复用 `AccountDialog`、`CompanionToastQueue`；Current/Brand、深度与减少动画，仅本地模拟；验收 `scripts/check-brand-showroom-ui.mjs`，说明 `docs/BRAND_SHOWROOM_V1.md`；局部字体对照 `typography-study.tsx` / `typography.module.css`，按需本地字体 `island-fonts.ts` → `public/design-lab/fonts/island-v1/`，专项 `scripts/check-design-lab-typography-ui.mjs` / `docs/DESIGN_LAB_TYPOGRAPHY_V1.md`；07 真实流程 `day-experience.tsx`、`day-dropdown.tsx`、`use-day-toast.ts`，默认 Island（`?typography=current` 保留基线），最终验收 `scripts/check-design-lab-day-ui.mjs` / `docs/DESIGN_LAB_FINAL_ACCEPTANCE_V1.md` |
 | 我的账号 | `app/account/page.tsx` | `components/account-controls.tsx`; `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `components/account-honor-library-dialog.tsx`; `app/account.css`；Brand V1 控件材质在 `app/brand-v1.css`（`[data-niu-brand]`，弹窗由 `<dialog>` 自带作用域，见 `docs/BRAND_V1_ACCOUNT_CONTROLS_V1.md`） |
@@ -40,7 +41,7 @@
 | 社区移动端刷新悬浮控件 / 底部导航 | 社区 `FloatingBtn.vue` 与 `LayoutFooter.vue` | `deploy/community/brand/apply.mjs` 注入组件样式，`brand/mobile-layout.css` 统一导航高度和安全区；全局悬浮源码文字已移除，关于页以纯文本展示当前版本源码地址；回归 `scripts/check-community-mobile-layout.mjs`，范围与设备验证限制 `docs/COMMUNITY_MOBILE_LAYOUT.md` |
 | 牛棚语音、号码分享入口 | `app/kook/page.tsx`, `app/kook/[code]/page.tsx` | `components/voice-room.tsx`; `app/voice/voice.css`; `lib/voice/*` |
 | 牛棚语音管理 | `app/manage/voice/page.tsx` | `components/voice-manager.tsx`; `app/manage/voice/voice-manager.css`; `/api/manage/voice` |
-| 牛棚放映厅（直播切片收藏馆） | `app/cinema/page.tsx`, `app/cinema/game/[slug]/page.tsx` | `components/cinema/cinema-home.tsx`, `cinema-game-detail.tsx`, `cinema-clip-card.tsx`, `cinema-game-card.tsx`, `components/home-cinema-strip.tsx`; `app/cinema/cinema.css`; `lib/cinema/*`; 只读封面 `/api/cinema-covers/[file]`; 后台 `/manage/cinema` -> `components/cinema-manager.tsx` -> `/api/manage/cinema/*`; 迁移 `044-cinema.sql`; Nginx `deploy/nginx/cinema-locations.conf` |
+| 牛棚放映厅（直播切片收藏馆） | `app/cinema/page.tsx`, `app/cinema/game/[slug]/page.tsx` | `components/cinema/cinema-home.tsx`, `cinema-game-detail.tsx`, `cinema-clip-card.tsx`, `cinema-game-card.tsx`, `cinema-submission-composer.tsx`, `components/home-cinema-strip.tsx`; `app/cinema/cinema.css`; `lib/cinema/*`; 只读封面 `/api/cinema-covers/[file]`; 用户投稿 `POST /api/v1/cinema/submissions`; 后台 `/manage/cinema` -> `components/cinema-manager.tsx` -> `/api/manage/cinema/*` + `/api/manage/cinema/submissions/*`; 迁移 `044-cinema.sql`, `046-cinema-submissions.sql`; Nginx `deploy/nginx/cinema-locations.conf`; 说明 `docs/CINEMA_SUBMISSIONS.md` |
 | 直播助手使用指南 | `app/account/live-checkin-guide/page.tsx` | 渲染 `docs/LIVE_CHECKIN_USER_GUIDE.md`；样式 `app/account/live-checkin-guide/guide.css`；`script.user.js/route.ts` 提供当前油猴脚本下载 |
 | 嘉宾目录 | `app/people/page.tsx` | `components/people-directory.tsx`, `components/person-card.tsx`; `lib/content.ts` |
 | 嘉宾详情 / 人物页 | `app/people/[slug]/page.tsx` | 页面自身 + `components/person-comments.tsx`, `components/rating-widget.tsx`, `components/social-links.tsx`; `lib/content.ts`, `lib/videos.ts` |
@@ -338,7 +339,9 @@ Admin pages:
 - `/manage/users` -> `components/user-manager.tsx` -> `/api/manage/users`。
 - `/manage/analytics` -> `components/analytics/analytics-dashboard.tsx` -> `/api/manage/analytics`；只读聚合在 `lib/analytics/queries.ts`，口径与卡片在 `lib/analytics/cards.ts`、`lib/analytics/time.ts`，样式 `app/manage/analytics/analytics.css`。
 
-Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security.ts`（本地同源限制）、`lib/comment-admin.ts`（站内会话 + 数据库实时管理员角色）、`app/api/manage/images/route.ts`（people/events/videos/ranking/home-promotions 图片上传）。
+Shared management pieces: `app/manage/layout.tsx` -> `components/manage-shell.tsx`（桌面侧栏与手机抽屉）、`components/manage-nav.tsx`（完整入口、分组、开发环境门禁与 `aria-current`）、`components/manage/`（历史快照、素材信息、视频关联、焦点预览）、`lib/local-content-store.ts`（内容版本、串行写入、临时文件与有限历史）、`lib/maintenance-security.ts`（本地同源/同站读取限制）、`lib/comment-admin.ts`（站内会话 + 数据库实时管理员角色）、`app/api/manage/images/route.ts`（people/events/videos/ranking/home-promotions 图片上传）。
+
+Journey illustration maintenance: `/manage/events` -> `components/timeline-events-manager.tsx` -> `/api/manage/timeline-events`; optional fields `journeyArtwork`, `journeyThumbnail`, `journeyFocus.{desktop,mobile,thumbnail}` are adapted by `lib/journey-artworks.ts` into the Journey V2 presentation model used by `components/journey/*`, with `timelinePhoto` as the fallback.
 
 ### Runtime, styles, and configuration
 
@@ -363,8 +366,8 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 | 账号侧栏、用户信息和账号内容列表 | `components/account-controls.tsx` | `app/account.css`, `app/brand-v1.css`（Brand V1 账号控件）, `/api/account` |
 | 通行证/居住许可封面 | `components/account-passport.tsx` | `app/account.css` 中 `.account-passport-*`；`public/images/account/passport-cover*.png` |
 | 通行证头像 | `components/account-passport.tsx`, `components/account-avatar-editor.tsx` | `.account-passport-*`, `.account-avatar-*`; `/api/account/avatar` |
-| 通行证二维码 | `components/account-passport.tsx` | `.account-passport-qr*`; `public/images/account/qrcode.png` |
-| 通行证印章和 footer slogan | `components/account-passport.tsx` | `.account-passport-seal`, `.account-passport-footer*`; `public/images/account/stamp.png` |
+| 通行证二维码 | `components/account-passport.tsx` | `.account-passport-qr*`; `public/images/account/qrcode-web-v1.webp` |
+| 通行证印章和 footer slogan | `components/account-passport.tsx` | `.account-passport-seal`, `.account-passport-footer*`; `public/images/account/stamp-web-v1.webp` |
 | 居民身份、牛棚住址 | `components/account-controls.tsx`, `account-passport.tsx` | `.account-permit-*`; `lib/account-resident-status*.ts`, `lib/account-residences.ts` |
 | 荣誉栏 / 荣誉徽章 / 荣誉库 | `components/account-passport.tsx`, `account-honor-art.tsx`, `account-honor-library-dialog.tsx` | `.account-passport-honor-*`, `.account-honor-*`; `public/images/account/honors/` |
 | 登录/邮箱 OTP | `components/account-controls.tsx` | `app/account.css`; `/api/auth/[...all]`, `lib/auth*.ts` |
@@ -378,7 +381,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 | 上海竞猜分组、分数、钻石币 | `components/shanghai-prediction.tsx`, `shanghai-prediction-summary.tsx` | `app/globals.css`; `lib/shanghai-prediction-server.ts`, `lib/prediction-scoring.ts` |
 | 盲排/淘汰赛按钮和结果海报 | `components/blind-ranking-game.tsx`, `bracket-game.tsx`, `game-share-dialog.tsx` | `app/globals.css`; `lib/games.ts`, `lib/game-posters.ts` |
 | 全局音乐播放器 | `components/music-player.tsx` | `app/globals.css`, `lib/music.ts`, `public/audio/` |
-| 管理台导航、内容表单、审核列表 | `components/manage-nav.tsx` 及各 `*-manager.tsx` | `app/globals.css`; 对应 `/api/manage/*` |
+| 管理台导航、内容表单、审核列表 | `app/manage/layout.tsx`, `components/manage-shell.tsx`, `components/manage-nav.tsx` 及各 `*-manager.tsx` | `app/manage/manage.css`; `app/globals.css`; 对应 `/api/manage/*` |
 
 ## API Map
 
@@ -405,15 +408,18 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 ### Management
 
 - Content JSON writes: `/api/manage/people` -> `lib/content.ts`; `/api/manage/videos` and `/api/manage/bilibili` -> `lib/videos.ts`; `/api/manage/timeline-events` -> `lib/timeline-events.ts`; `/api/manage/home-moments` -> `lib/home-moments.ts`; `/api/manage/music` -> `lib/music.ts`; `/api/manage/ranking` -> `lib/ranking-items.ts`。
+- Local save safety: JSON routes require `If-Match` content versions and write through `saveLocalContent()`; snapshots live under ignored `.local/content-history/<content-name>/` and are listed/restored through `/api/manage/content-history`。
+- Local media read helpers: `/api/manage/media-info` returns image dimensions/format/size for editor previews; `/api/manage/timeline-events/impact` checks event comments, ratings and unlocked honors before deletion。
 - Media uploads/transcoding: `/api/manage/images` -> `lib/local-image-storage.ts`; `/api/manage/audio` and `/api/manage/home-video` use `ffmpeg-static` and write under `public/`。
 - Moderation: `/api/manage/comments` -> comment/note moderation libs; `/api/manage/danmu-hot` -> `lib/danmu-hot-server.ts`; `/api/manage/tournaments/shanghai-2026` -> `lib/shanghai-prediction-server.ts`; `/api/manage/users` -> `lib/account-server.ts`。
 - Operations analytics: `/api/manage/analytics` -> `lib/analytics/queries.ts` (read-only aggregate snapshot), `lib/analytics/cards.ts`, with `scope=live` for the 30-second companion block。
+- Cinema submissions: `POST /api/v1/cinema/submissions` -> `resolveCinemaVideoInput()` -> `createCinemaSubmission()`；管理员 `GET /api/manage/cinema/submissions`、`PATCH /api/manage/cinema/submissions/[id]` 审核待处理投稿；后台“带入录入”复用现有切片解析和草稿/发布流程。
 
 ## Data Flow Shortcuts
 
 - 账号：`AccountPanel` -> `/api/account` -> `account-server` / account feature servers -> `auth_users` and account-related tables。
 - 邮箱登录：`AccountLoginDialog` in `account-controls` -> `/api/auth/[...all]` -> better-auth + Tencent SES -> auth tables/session。
-- 通行证二维码/头像：`AccountPassport` -> static `public/images/account/qrcode.png` or `/api/account/avatar/[version]`; editor writes through `/api/account/avatar` -> `auth_user_avatars`。
+- 通行证二维码/头像：`AccountPassport` -> static `public/images/account/qrcode-web-v1.webp` or `/api/account/avatar/[version]`; editor writes through `/api/account/avatar` -> `auth_user_avatars`。
 - 签到：`HomeCheckinPill` or account panel -> `/api/account/check-in` -> `account-checkin-server` -> `user_checkins` -> honor evaluation。
 - 便利贴：`NiurenNoteWall` -> `/api/v1/notes` -> `niuren-note-server` -> `niuren_notes`; likes use `/api/v1/notes/[id]/like` -> `niuren_note_likes`。
 - 人物留言/评分：UI modal/widget -> person API route -> `comment-server` / `rating-server` -> PostgreSQL aggregate tables。
@@ -427,7 +433,7 @@ Shared management pieces: `components/manage-nav.tsx`, `lib/maintenance-security
 | User wording | Start here |
 | --- | --- |
 | “通行证”“居住许可”“居民身份” | `components/account-passport.tsx`, `components/account-controls.tsx`, `app/account.css` |
-| “二维码” | `components/account-passport.tsx`, `app/account.css` `.account-passport-qr*`, `public/images/account/qrcode.png` |
+| “二维码” | `components/account-passport.tsx`, `app/account.css` `.account-passport-qr*`, `public/images/account/qrcode-web-v1.webp` |
 | “头像” | `components/account-passport.tsx`, `components/account-avatar-editor.tsx`, `app/account.css`, `app/api/account/avatar/route.ts` |
 | “荣誉栏”“勋章” | `components/account-passport.tsx`, `components/account-honor-art.tsx`, `components/account-honor-library-dialog.tsx`, `lib/account-honor-server.ts` |
 | “签到”“成长体系”“累计天数” | `components/home-checkin-pill.tsx`, `components/account-controls.tsx`, `lib/account-checkin-server.ts` |

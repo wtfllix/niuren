@@ -8,9 +8,11 @@ import {
   type CinemaClipSort,
   type CinemaClipStatus,
   type CinemaGame,
+  type CinemaSubmission,
+  type CinemaSubmissionStatus,
 } from "@/lib/cinema/types";
 
-type ActiveTab = "clips" | "games";
+type ActiveTab = "clips" | "games" | "submissions";
 
 type GameFormState = {
   id: string;
@@ -122,10 +124,21 @@ function statusText(status: CinemaClipStatus): string {
   }
 }
 
+function submissionStatusText(status: CinemaSubmissionStatus): string {
+  switch (status) {
+    case "pending": return "待审核";
+    case "reviewed": return "已处理";
+    case "rejected": return "已忽略";
+  }
+}
+
 export function CinemaManager() {
   const [tab, setTab] = useState<ActiveTab>("clips");
   const [games, setGames] = useState<CinemaGame[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);
+  const [submissions, setSubmissions] = useState<CinemaSubmission[]>([]);
+  const [submissionsLoading, setSubmissionsLoading] = useState(true);
+  const [submissionStatus, setSubmissionStatus] = useState<CinemaSubmissionStatus | "all">("pending");
 
   const [clips, setClips] = useState<CinemaClip[]>([]);
   const [clipsLoading, setClipsLoading] = useState(true);
@@ -196,6 +209,21 @@ export function CinemaManager() {
     }
   }, [filterGameId, filterStatus, filterSort, appliedQuery, clipsPage]);
 
+  const loadSubmissions = useCallback(async () => {
+    setSubmissionsLoading(true);
+    try {
+      const params = new URLSearchParams({ status: submissionStatus });
+      const response = await fetch(`/api/manage/cinema/submissions?${params}`, { cache: "no-store" });
+      const payload = await response.json() as { items?: CinemaSubmission[]; error?: string };
+      if (!response.ok || !payload.items) throw new Error(payload.error || "投稿列表读取失败。");
+      setSubmissions(payload.items);
+    } catch (error) {
+      setNotice({ type: "error", text: error instanceof Error ? error.message : "投稿列表读取失败。" });
+    } finally {
+      setSubmissionsLoading(false);
+    }
+  }, [submissionStatus]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => void loadGames(), 0);
     return () => window.clearTimeout(timer);
@@ -205,6 +233,12 @@ export function CinemaManager() {
     const timer = window.setTimeout(() => void loadClips(), 0);
     return () => window.clearTimeout(timer);
   }, [loadClips]);
+
+  useEffect(() => {
+    if (tab !== "submissions") return;
+    const timer = window.setTimeout(() => void loadSubmissions(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadSubmissions, tab]);
 
   async function uploadCover(file: File, target: "game" | "clip") {
     if (busy || uploadingCover) return;
@@ -484,6 +518,46 @@ export function CinemaManager() {
     }
   }
 
+  async function reviewSubmission(submission: CinemaSubmission, status: "reviewed" | "rejected") {
+    if (busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/manage/cinema/submissions/${submission.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const payload = await response.json() as { submission?: CinemaSubmission; error?: string };
+      if (!response.ok || !payload.submission) throw new Error(payload.error || "投稿状态更新失败。");
+      await loadSubmissions();
+      setNotice({ type: "info", text: `投稿「${submission.gameName}」已标记为${submissionStatusText(status)}。` });
+    } catch (error) {
+      setNotice({ type: "error", text: error instanceof Error ? error.message : "投稿状态更新失败。" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function adoptSubmission(submission: CinemaSubmission) {
+    const matchedGame = games.find((game) => game.name.trim().toLowerCase() === submission.gameName.trim().toLowerCase());
+    setClipForm({ ...emptyClipForm(matchedGame?.id ?? ""), sourceUrl: submission.sourceUrl, status: "draft" });
+    setManualEdited({ title: false, author: false, duration: false, coverUrl: false });
+    if (matchedGame) {
+      setTab("clips");
+      setNotice({ type: "info", text: `已带入「${submission.gameName}」投稿链接，请解析并确认后保存为草稿。` });
+    } else {
+      setGameForm({
+        ...emptyGameForm(),
+        name: submission.gameName,
+        slug: suggestSlug(submission.gameName),
+      });
+      setTab("games");
+      setNotice({ type: "warning", text: `还没有「${submission.gameName}」游戏分类。请先创建分类，投稿链接已保留在切片录入表单中。` });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function handleDeleteClip(clip: CinemaClip) {
     if (busy) return;
     if (!window.confirm(`确定永久删除切片「${clip.title}」吗？此操作不可撤销。`)) return;
@@ -524,6 +598,15 @@ export function CinemaManager() {
             onClick={() => setTab("games")}
           >
             游戏管理（{games.length}）
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "submissions"}
+            className={`cinema-admin-tab${tab === "submissions" ? " is-active" : ""}`}
+            onClick={() => setTab("submissions")}
+          >
+            用户投稿（{submissions.length}）
           </button>
         </div>
         <a className="cinema-admin-btn" href="/cinema" target="_blank" rel="noopener noreferrer">
@@ -915,6 +998,94 @@ export function CinemaManager() {
             </div>
           </section>
         </>
+      ) : tab === "submissions" ? (
+        <section className="cinema-admin-panel" aria-label="用户投稿审核">
+          <div className="cinema-admin-panel-head">
+            <div>
+              <h2>用户切片投稿</h2>
+              <p style={{ margin: "4px 0 0", color: "#786753", fontSize: "0.84rem" }}>
+                用户只提交游戏名和视频链接。带入切片录入后可解析标题、作者和封面，最终是否发布仍由管理员确认。
+              </p>
+            </div>
+            <div className="cinema-admin-filters">
+              <label className="sr-only" htmlFor="cinema-submission-status">投稿状态</label>
+              <select
+                id="cinema-submission-status"
+                value={submissionStatus}
+                onChange={(event) => setSubmissionStatus(event.target.value as CinemaSubmissionStatus | "all")}
+              >
+                <option value="pending">待审核</option>
+                <option value="reviewed">已处理</option>
+                <option value="rejected">已忽略</option>
+                <option value="all">全部</option>
+              </select>
+              <button type="button" className="cinema-admin-btn" disabled={submissionsLoading} onClick={() => void loadSubmissions()}>
+                刷新
+              </button>
+            </div>
+          </div>
+          {submissionsLoading ? (
+            <p>正在读取投稿…</p>
+          ) : submissions.length === 0 ? (
+            <p>当前筛选下没有用户投稿。</p>
+          ) : (
+            <div className="cinema-admin-table-wrap">
+              <table className="cinema-admin-table">
+                <thead>
+                  <tr>
+                    <th>游戏名</th>
+                    <th>视频链接</th>
+                    <th>状态</th>
+                    <th>提交时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {submissions.map((submission) => (
+                    <tr key={submission.id}>
+                      <td><strong>{submission.gameName}</strong></td>
+                      <td>
+                        <a href={submission.sourceUrl} target="_blank" rel="noopener noreferrer">
+                          {submission.externalId}{submission.part > 1 ? ` · P${submission.part}` : ""} ↗
+                        </a>
+                      </td>
+                      <td>
+                        <span className={`cinema-admin-badge is-${submission.status}`}>
+                          {submissionStatusText(submission.status)}
+                        </span>
+                        {submission.reviewedAt ? (
+                          <div style={{ marginTop: 2, color: "#786753", fontSize: "0.75rem" }}>
+                            {submission.reviewedBy}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td style={{ whiteSpace: "nowrap", fontSize: "0.8rem" }}>
+                        {new Date(submission.createdAt).toLocaleString("zh-CN")}
+                      </td>
+                      <td>
+                        <div className="cinema-admin-actions">
+                          <button type="button" className="cinema-admin-btn is-primary" disabled={busy} onClick={() => adoptSubmission(submission)}>
+                            带入录入
+                          </button>
+                          {submission.status === "pending" ? (
+                            <>
+                              <button type="button" className="cinema-admin-btn" disabled={busy} onClick={() => void reviewSubmission(submission, "reviewed")}>
+                                已处理
+                              </button>
+                              <button type="button" className="cinema-admin-btn is-danger" disabled={busy} onClick={() => void reviewSubmission(submission, "rejected")}>
+                                忽略
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       ) : (
         <>
           <section className="cinema-admin-panel" aria-label="新增或编辑游戏分类">

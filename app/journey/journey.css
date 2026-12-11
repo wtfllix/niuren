@@ -1,181 +1,2042 @@
 /*
- * 户外回忆世界 (/journey) 专属样式作用域
- * V2.0：删除重复草地、大标题与页眉占位；直接由首页草地连续承接至小车入场与首个路线节点。
+ * 三千牛棚 · 户外 (/journey) 第三轮视觉精修 · 概念图还原
+ * 直接对照最终高保真概念图与已冻结主页美术资产：
+ * 1. /images/home-meadow-footer.webp             — 底层田园草地、远山、野花与小径
+ * 2. /images/home-decorations/dynamics-frame.webp — 右侧旅行记录纸九宫格边框
+ * 3. /images/say-note-cow.png                    — 顶部品牌牛牛 IP
+ * 4. /images/timeline-traveler-car.png           — 底部旅行轨道原版小车
+ * 5. --font-display ("Niu Barn Display")         — 品牌与手绘感章节标题
  */
 
 [data-niu-journey] .journey-page {
+  --j-cream: #fbf6ec;
+  --j-cream-paper: #fffaf0;
+  --j-cream-deep: #f2e7d3;
+  --j-forest: #40583d;
+  --j-forest-deep: #2f422c;
+  --j-sage: #a5b78a;
+  --j-sage-pill: #dce8c4;
+  --j-wood: #d6b98b;
+  --j-ink: #5b4936;
+  --j-ink-strong: #3c2c1c;
+  --j-ink-muted: #84725d;
+  --j-gold: #e6a83c;
+  --j-gold-ribbon: #eba846;
+  --j-star: #f0a92d;
+  --j-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
   position: relative;
   min-height: 100svh;
-  background:
-    radial-gradient(85% 320px at 50% 0%, rgba(210, 227, 189, 0.42), rgba(210, 227, 189, 0) 76%),
-    linear-gradient(180deg, #f5ecd9 0%, #f4e8d2 100%);
-}
-
-[data-niu-journey] .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-[data-niu-journey] .journey-entrance {
-  position: relative;
-  width: min(1180px, calc(100% - 48px));
-  margin: 0 auto;
-  padding-top: 14px;
+  color: var(--j-ink);
   font-family: var(--font-sans);
+  /* 明亮暖奶油天空底，承接概念图的阳光田园氛围 */
+  background:
+    radial-gradient(62% 38% at 72% 4%, rgba(214, 236, 245, 0.38), rgba(214, 236, 245, 0) 68%),
+    radial-gradient(58% 38% at 18% 6%, rgba(255, 253, 246, 0.94), rgba(255, 253, 246, 0) 72%),
+    linear-gradient(180deg, #fcf7ea 0%, #f9f0dc 56%, #f1e6c9 100%);
+  overflow-x: clip;
+  isolation: isolate;
 }
 
-[data-niu-journey] .journey-entrance-bar {
+/* =====================================================================
+ * 底层：复用主页正式手绘田园世界背景 (/images/home-meadow-footer.webp)
+ * ===================================================================== */
+[data-niu-journey] .journey-shared-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+/* 左右上角手绘花枝装饰层：紧贴页面左右上角，不阻挡任何点击与文字阅读 */
+[data-niu-journey] .journey-corner-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 6;
+}
+
+[data-niu-journey] .journey-corner-decor {
+  position: absolute;
+  top: 0;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(61, 52, 40, 0.08));
+}
+
+[data-niu-journey] .journey-corner-decor.is-left {
+  top: -2px;
+  left: -2px;
+  width: clamp(180px, 16.5vw, 310px);
+}
+
+[data-niu-journey] .journey-corner-decor.is-right {
+  top: -2px;
+  right: -4px;
+  width: clamp(135px, 13vw, 244px);
+}
+
+[data-niu-journey] .journey-world-sky {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(240px, 34svh, 380px);
+  background:
+    radial-gradient(48% 82% at 86% 6%, rgba(196, 226, 238, 0.44), rgba(196, 226, 238, 0) 74%),
+    radial-gradient(42% 76% at 54% 0%, rgba(208, 232, 240, 0.32), rgba(208, 232, 240, 0) 72%),
+    radial-gradient(38% 72% at 8% 4%, rgba(186, 208, 152, 0.24), rgba(186, 208, 152, 0) 70%),
+    linear-gradient(180deg, rgba(252, 248, 238, 0.72) 0%, rgba(252, 248, 238, 0) 100%);
+}
+
+[data-niu-journey] .journey-world-meadow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(340px, 48svh, 540px);
+  background: url("/images/home-meadow-footer.webp") center bottom / cover no-repeat;
+  opacity: 0.92;
+  mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.94) 46%,
+    rgba(0, 0, 0, 0.45) 76%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.94) 46%,
+    rgba(0, 0, 0, 0.45) 76%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* =====================================================================
+ * 五区总体布局外壳（还原概念图留白与视觉比例）
+ * ===================================================================== */
+[data-niu-journey] .journey-shell {
   position: relative;
-  z-index: 5;
+  width: min(1760px, 100%);
+  max-width: 100%;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 12px clamp(20px, 3vw, 52px) 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+[data-niu-journey] .journey-shell > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* =====================================================================
+ * A: 顶部品牌标题区（还原概念图：牛牛图标 + 竖排 三千牛棚·户外 / NIU JOURNEY）
+ * ===================================================================== */
+[data-niu-journey] .journey-brand-header {
+  position: relative;
+  z-index: 7;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  min-height: 36px;
+  min-height: 44px;
+  padding: 2px 6px;
 }
 
-[data-niu-journey] .journey-back-link {
+[data-niu-journey] .journey-brand-mark {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 13px;
-  border-radius: 999px;
-  color: var(--home-forest);
-  background: rgba(255, 253, 247, 0.92);
-  border: 1px solid var(--home-outline);
-  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side);
-  font-size: 12.5px;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+}
+
+/* 极轻奶油水彩柔光底衬（非卡片、无边框），确保品牌标题在任意章节插画与深色建筑旁清晰可读 */
+[data-niu-journey] .journey-brand-mark::before {
+  content: "";
+  position: absolute;
+  inset: -6px -12px;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 45% 50%,
+    rgba(252, 247, 236, 0.88) 0%,
+    rgba(252, 247, 236, 0.56) 52%,
+    rgba(252, 247, 236, 0) 80%
+  );
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-brand-mascot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 5px rgba(60, 44, 28, 0.16));
+}
+
+[data-niu-journey] .journey-brand-mascot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+[data-niu-journey] .journey-brand-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+[data-niu-journey] .journey-brand-name {
+  margin: 0;
+  font-family: var(--font-display), "Niu Barn Display", var(--font-sans);
+  font-size: clamp(22px, 1.75vw, 27px);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--j-ink-strong);
+  line-height: 1.08;
+  text-shadow: 0 1px 10px rgba(251, 246, 236, 0.92);
+}
+
+[data-niu-journey] .journey-brand-en {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
   font-weight: 700;
-  text-decoration: none;
-  transition: transform var(--home-duration) var(--home-ease), border-color var(--home-duration);
+  letter-spacing: 0.24em;
+  color: var(--j-ink-muted);
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(251, 246, 236, 0.9);
 }
 
-[data-niu-journey] .journey-back-link:hover {
-  transform: translateY(-1px);
-  border-color: var(--home-sage-outline);
+/* =====================================================================
+ * B + C: 主事件展台 + 屏幕左右边缘切换箭头
+ * ===================================================================== */
+[data-niu-journey] .journey-main-stage {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
 }
 
-[data-niu-journey] .journey-back-link:focus-visible {
-  outline: 3px solid var(--home-forest);
+[data-niu-journey] .journey-stage-grid {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(420px, 1fr);
+  gap: clamp(16px, 2vw, 32px);
+  align-items: stretch;
+}
+
+[data-niu-journey] .journey-edge-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 12;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(214, 185, 139, 0.85);
+  background: rgba(255, 250, 240, 0.92);
+  color: var(--j-ink-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -8px rgba(60, 44, 28, 0.32);
+  transition:
+    transform 180ms var(--j-ease),
+    background-color 180ms var(--j-ease),
+    border-color 180ms var(--j-ease),
+    opacity 180ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-edge-arrow.is-prev {
+  left: -20px;
+}
+
+[data-niu-journey] .journey-edge-arrow.is-next {
+  right: -20px;
+}
+
+[data-niu-journey] .journey-edge-arrow:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: var(--j-gold);
+  transform: translateY(-50%) scale(1.06);
+}
+
+[data-niu-journey] .journey-edge-arrow:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+[data-niu-journey] .journey-edge-arrow:focus-visible {
+  outline: 3px solid var(--j-forest);
   outline-offset: 2px;
 }
 
-[data-niu-journey] .journey-parallax-layer {
-  --rt-inv: calc(1 - var(--rt-reveal, 1));
-}
-
-[data-niu-journey] .journey-entrance-road {
+/* =====================================================================
+ * B: 左侧沉浸式事件场景（针对插画构图定向自然过渡，不四边重度羽化）
+ * ===================================================================== */
+[data-niu-journey] .journey-scene {
   position: relative;
-  width: min(100%, 420px);
-  height: 98px;
-  margin: -14px auto 0;
-  transform: translate3d(0, calc(var(--rt-inv) * 44px), 0);
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 
-[data-niu-journey] .journey-entrance-road > svg {
+[data-niu-journey] .journey-scene-canvas {
+  position: absolute;
+  inset: 0 -10px -6px -22px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-scene-canvas.is-loading {
+  opacity: 0;
+}
+
+[data-niu-journey] .journey-scene-canvas.is-entering {
+  z-index: 1;
+  animation: journey-scene-enter 380ms ease-in-out both;
+}
+
+[data-niu-journey] .journey-scene-canvas.is-exiting {
+  animation: journey-scene-exit 380ms ease-in-out both;
+}
+
+[data-niu-journey] .journey-scene-artwork-wrap {
+  position: absolute;
+  inset: 0;
+  /* 减少右侧与底部羽化范围，最大程度保留原始水彩饱和度与笔触质感 */
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.82) 4%, black 9%, black 95%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.88) 5%, black 10%, black 94%, transparent 100%);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.82) 4%, black 9%, black 95%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.88) 5%, black 10%, black 94%, transparent 100%);
+  -webkit-mask-composite: source-in;
+}
+
+[data-niu-journey] .journey-scene-artwork-img {
+  object-fit: cover;
+  object-position: var(--scene-position, center center);
+}
+
+[data-niu-journey] .journey-scene-canvas.is-theme-dark.is-scrim-subtle .journey-scene-readability-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    rgba(251, 246, 236, 0.45) 0%,
+    rgba(251, 246, 236, 0.16) 24%,
+    rgba(251, 246, 236, 0) 40%
+  );
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-scene-canvas.is-theme-light .journey-scene-readability-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    rgba(38, 31, 22, 0.5) 0%,
+    rgba(38, 31, 22, 0.18) 32%,
+    rgba(38, 31, 22, 0) 52%
+  );
+  pointer-events: none;
+}
+
+/* 无专属插画时的无外框降级展示 */
+[data-niu-journey] .journey-scene-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: clamp(18px, 2.4vw, 34px) clamp(20px, 3vw, 44px);
+}
+
+[data-niu-journey] .journey-scene-fallback-frame {
+  position: relative;
+  width: min(56%, 510px);
+  aspect-ratio: 4 / 3;
+  background: #fffdf7;
+  padding: 12px 12px 34px;
+  border-radius: 6px;
+  border: 1px solid rgba(214, 185, 139, 0.55);
+  box-shadow:
+    0 22px 44px -26px rgba(61, 52, 40, 0.36),
+    0 3px 8px -3px rgba(61, 52, 40, 0.14);
+  transform: rotate(1.4deg);
+  display: flex;
+  flex-direction: column;
+}
+
+[data-niu-journey] .journey-scene-fallback-photo {
+  position: relative;
+  flex: 1;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--j-cream-deep);
+}
+
+[data-niu-journey] .journey-scene-fallback-img {
+  object-fit: cover;
+  object-position: var(--scene-position, center center);
+}
+
+[data-niu-journey] .journey-scene-fallback-caption {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 9px;
+  font-size: 11.5px;
+  color: var(--j-ink-muted);
+  text-align: right;
+  letter-spacing: 0.04em;
+}
+
+/* 左侧艺术化章节排版（还原概念图暖金笔刷 CHAPTER + 大标题 + 草绿笔触下划线） */
+[data-niu-journey] .journey-event-heading {
+  position: relative;
+  z-index: 3;
+  width: min(42%, 410px);
+  padding: clamp(18px, 2.2vw, 32px) clamp(16px, 2.2vw, 32px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+}
+
+[data-niu-journey] .journey-chapter-ribbon {
+  position: relative;
+  margin: 0;
+  align-self: flex-start;
+  padding: 7px 22px 8px 20px;
+  color: #fffdf8;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  transform: rotate(-2.4deg);
+  animation: journey-text-rise 300ms var(--j-ease) 20ms both;
+}
+
+[data-niu-journey] .journey-chapter-brush-bg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
+  z-index: 0;
+  filter: drop-shadow(0 4px 8px rgba(173, 108, 22, 0.28));
+  pointer-events: none;
 }
 
-[data-niu-journey] .journey-entrance-path {
-  vector-effect: non-scaling-stroke;
-  fill: none;
-  stroke: #506844;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
+[data-niu-journey] .journey-chapter-ribbon-text {
+  position: relative;
+  z-index: 1;
 }
 
-[data-niu-journey] .journey-entrance + .shell > .timeline-section {
-  padding-top: 0;
+[data-niu-journey] .journey-event-title {
+  margin: 2px 0 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-family: var(--font-display), "Niu Barn Display", var(--font-sans);
+  font-size: clamp(38px, 3.6vw, 58px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  color: var(--j-ink-strong);
+  text-shadow: 0 2px 14px rgba(251, 246, 236, 0.92);
+  animation: journey-text-rise 340ms var(--j-ease) 35ms both;
 }
 
-/* 保留原 Brand V1 时间轴纸面、拍立得、图钉、路线与节点高亮样式 */
-[data-niu-journey] .timeline-stage {
+/* 概念图同款草绿色水彩手绘笔触下划线 */
+[data-niu-journey] .journey-title-brush {
+  display: block;
+  width: clamp(128px, 78%, 230px);
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(162, 192, 114, 0.85) 0%,
+    rgba(181, 206, 132, 0.68) 65%,
+    rgba(181, 206, 132, 0.14) 100%
+  );
+  transform: rotate(-1.4deg);
+}
+
+[data-niu-journey] .journey-event-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--j-ink-strong);
+  text-shadow: 0 1px 10px rgba(251, 246, 236, 0.9);
+  animation: journey-text-rise 360ms var(--j-ease) 50ms both;
+}
+
+[data-niu-journey] .journey-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-niu-journey] .journey-meta-item svg {
+  color: var(--j-ink-strong);
+  flex-shrink: 0;
+}
+
+[data-niu-journey] .journey-meta-item.is-participants {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--j-ink);
+}
+
+[data-niu-journey] .journey-meta-dot {
+  opacity: 0.6;
+}
+
+[data-niu-journey] .journey-event-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--j-ink);
+  max-width: 30ch;
+  text-shadow: 0 1px 10px rgba(251, 246, 236, 0.92);
+  animation: journey-text-rise 380ms var(--j-ease) 55ms both;
+}
+
+[data-niu-journey] .journey-event-lead p {
+  margin: 0;
+}
+
+[data-niu-journey] .journey-event-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  animation: journey-text-rise 380ms var(--j-ease) 65ms both;
+}
+
+[data-niu-journey] .journey-event-tag {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--j-forest);
+  opacity: 0.85;
+}
+
+/* =====================================================================
+ * C: 右侧事件详情档案（唯一大型旅行记录纸 · 复用主页 dynamics-frame.webp）
+ * ===================================================================== */
+[data-niu-journey] .journey-archive {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  padding: 10px 8px 14px 6px;
+}
+
+[data-niu-journey] .journey-archive-paper {
+  position: relative;
+  z-index: 7;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
   background:
-    radial-gradient(64% 34% at 8% 0%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 60%),
-    radial-gradient(58% 30% at 96% 100%, rgba(186, 138, 82, 0.18), rgba(186, 138, 82, 0) 70%),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0) 80%, rgba(186, 138, 82, 0.06)),
-    repeating-linear-gradient(0deg, rgba(119, 94, 55, 0.024) 0, rgba(119, 94, 55, 0.024) 1px, transparent 1px, transparent 4px),
-    linear-gradient(168deg, #fff8eb 0%, #fcf2df 48%, #f2e4cb 100%);
-  border-color: rgba(203, 187, 158, 0.9);
+    radial-gradient(60% 34% at 88% 6%, rgba(165, 183, 138, 0.1), rgba(165, 183, 138, 0) 68%),
+    linear-gradient(174deg, #fffdf8 0%, #fbf5e7 58%, #f5ebd7 100%);
+  box-shadow: 0 20px 38px -28px rgba(61, 52, 40, 0.28);
+}
+
+/* 主页同款旅行记录簿透明九宫格边框 */
+[data-niu-journey] .journey-archive-paper::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  right: -7px;
+  bottom: -15px;
+  left: -7px;
+  z-index: 3;
+  pointer-events: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 44px 40px 34px 22px;
+  border-image-source: url("/images/home-decorations/dynamics-frame.webp");
+  border-image-slice: 260 240 200 128;
+  border-image-width: 44px 40px 34px 22px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 8px 18px rgba(61, 52, 40, 0.13));
+}
+
+/* J04 四区事件档案主体：上 50:50 双栏独立滚动 + 下方评分与留言输入固定常驻 */
+[data-niu-journey] .journey-archive-dossier {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(18px, 1.6vw, 24px) clamp(18px, 1.8vw, 24px) clamp(16px, 1.5vw, 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: journey-archive-fade 240ms var(--j-ease) both;
+}
+
+[data-niu-journey] .journey-archive-columns {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  gap: clamp(12px, 1.3vw, 20px);
+  align-items: stretch;
+}
+
+[data-niu-journey] .journey-archive-col-divider {
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    rgba(214, 185, 139, 0.14) 0%,
+    rgba(214, 185, 139, 0.65) 14%,
+    rgba(214, 185, 139, 0.65) 86%,
+    rgba(214, 185, 139, 0.14) 100%
+  );
+}
+
+[data-niu-journey] .journey-archive-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-niu-journey] .journey-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+[data-niu-journey] .journey-col-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--j-ink-muted);
+  white-space: nowrap;
+}
+
+[data-niu-journey] .journey-col-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(180, 152, 110, 0.45) transparent;
+}
+
+[data-niu-journey] .journey-col-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+[data-niu-journey] .journey-col-scroll::-webkit-scrollbar-thumb {
+  background: rgba(180, 152, 110, 0.48);
+  border-radius: 999px;
+}
+
+[data-niu-journey] .journey-col-status {
+  margin: 14px 0;
+  font-size: 12.5px;
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-col-empty {
+  padding: 20px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-col-empty p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--j-ink);
+}
+
+[data-niu-journey] .journey-col-empty small {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--j-ink-muted);
+}
+
+/* 统一左右栏标题：森林绿文字 + 草木绿手绘笔刷下划线 */
+[data-niu-journey] .journey-archive-title-brush {
+  margin: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 10px 4px 2px;
+  font-family: var(--font-display), "Niu Barn Display", var(--font-sans);
+  font-size: 18.5px;
+  font-weight: 400;
+  color: var(--j-forest);
+  letter-spacing: 0.03em;
+  background: linear-gradient(
+    to top,
+    rgba(165, 192, 118, 0.38) 0%,
+    rgba(165, 192, 118, 0.38) 38%,
+    transparent 38%
+  );
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+[data-niu-journey] .journey-archive-title-brush svg {
+  color: var(--j-forest);
+  flex-shrink: 0;
+}
+
+/* 右栏：行程留言簿工具条与轻量排序下拉菜单 */
+[data-niu-journey] .journey-guestbook-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+[data-niu-journey] .journey-sort-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+[data-niu-journey] .journey-sort-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 3px 22px 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 173, 134, 0.72);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--j-forest) 50%) calc(100% - 11px) 50% / 4px 4px no-repeat,
+    linear-gradient(135deg, var(--j-forest) 50%, transparent 50%) calc(100% - 7px) 50% / 4px 4px no-repeat,
+    rgba(255, 253, 247, 0.85);
+  color: var(--j-ink-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+[data-niu-journey] .journey-sort-select:focus-visible {
+  outline: 2.5px solid var(--j-forest);
+  outline-offset: 2px;
+}
+
+[data-niu-journey] .journey-guestbook-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-niu-journey] .journey-guestbook-item {
+  padding: 9px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+[data-niu-journey] .journey-guestbook-item + .journey-guestbook-item {
+  border-top: 1px solid rgba(196, 173, 134, 0.34);
+}
+
+[data-niu-journey] .journey-guestbook-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--j-ink-strong);
+  overflow-wrap: anywhere;
+}
+
+[data-niu-journey] .journey-guestbook-time {
+  font-size: 11px;
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-guestbook-more {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(165, 183, 138, 0.65);
+  background: rgba(234, 241, 224, 0.45);
+  color: var(--j-forest);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+[data-niu-journey] .journey-guestbook-pagination {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-guestbook-pagination button {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 173, 134, 0.65);
+  background: rgba(255, 253, 247, 0.82);
+  color: var(--j-ink-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[data-niu-journey] .journey-guestbook-pagination button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+[data-niu-journey] .journey-video-archive {
+  min-width: 0;
+}
+
+[data-niu-journey] .journey-video-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-niu-journey] .journey-video-item + .journey-video-item {
+  border-top: 1px solid rgba(196, 173, 134, 0.34);
+}
+
+[data-niu-journey] .journey-video-link {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 4px;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 160ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-video-link:hover {
+  background: rgba(165, 183, 138, 0.14);
+}
+
+[data-niu-journey] .journey-video-link:focus-visible {
+  outline: 2.5px solid var(--j-forest);
+  outline-offset: 2px;
+}
+
+[data-niu-journey] .journey-video-cover {
+  position: relative;
+  width: 122px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--j-cream-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 5px 14px -8px rgba(61, 52, 40, 0.42);
+}
+
+[data-niu-journey] .journey-video-cover img {
+  object-fit: cover;
+  transition: transform 220ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-video-link:hover .journey-video-cover img {
+  transform: scale(1.04);
+}
+
+[data-niu-journey] .journey-video-cover-fallback {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--j-ink-muted);
+}
+
+/* 概念图同款：视频封面中央半透明播放圆钮 */
+[data-niu-journey] .journey-video-play-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(34, 28, 22, 0.48);
+  border: 1.5px solid rgba(255, 253, 247, 0.88);
+  color: #fffdf7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 180ms var(--j-ease), background-color 180ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-video-link:hover .journey-video-play-center {
+  transform: translate(-50%, -50%) scale(1.08);
+  background: rgba(64, 88, 61, 0.84);
+}
+
+[data-niu-journey] .journey-video-play-center svg {
+  width: 11px;
+  height: 11px;
+  margin-left: 1px;
+}
+
+[data-niu-journey] .journey-video-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+[data-niu-journey] .journey-video-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--j-ink-strong);
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+[data-niu-journey] .journey-video-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-video-link:hover .journey-video-cta {
+  color: var(--j-forest);
+}
+
+[data-niu-journey] .journey-video-cta svg {
+  width: 12px;
+  height: 12px;
+}
+
+[data-niu-journey] .journey-video-empty {
+  padding: 14px 4px;
+  color: var(--j-ink-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* 右侧真实照片拍立得（对照概念图：向右微倾 3.5deg，右上角回形针，无额外小标题） */
+[data-niu-journey] .journey-archive-polaroid-col {
+  padding-top: 12px;
+}
+
+[data-niu-journey] .journey-polaroid-wrap {
+  padding: 4px 4px 0 0;
+}
+
+[data-niu-journey] .journey-polaroid-card {
+  position: relative;
+  width: 100%;
+  padding: 10px 10px 14px;
+  border-radius: 4px;
+  background: linear-gradient(174deg, #ffffff 0%, #fcf7ec 100%);
+  border: 1px solid rgba(180, 152, 110, 0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(147, 112, 66, 0.1),
-    0 3px 0 var(--home-side),
-    0 26px 54px -36px rgba(60, 44, 24, 0.38);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 14px 26px -16px rgba(61, 52, 40, 0.44),
+    0 2px 6px -2px rgba(61, 52, 40, 0.14);
+  transform: rotate(3.4deg);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  text-align: center;
+  transition:
+    transform 220ms var(--j-ease),
+    box-shadow 220ms var(--j-ease);
 }
 
-[data-niu-journey] .timeline-stage .timeline-node .polaroid {
-  background: linear-gradient(172deg, #fffdf8 0%, #fdf4e3 60%, #f4e4cc 100%);
-  border-color: rgba(150, 116, 72, 0.26);
+[data-niu-journey] .journey-polaroid-card:hover {
+  transform: rotate(0.6deg) translateY(-2px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -2px 0 rgba(203, 175, 128, 0.32),
-    0 2px 0 rgba(216, 198, 164, 0.78),
-    0 3px 4px -2px rgba(70, 52, 30, 0.24),
-    0 20px 34px -22px rgba(70, 52, 30, 0.44);
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 18px 28px -16px rgba(61, 52, 40, 0.5);
 }
 
-[data-niu-journey] .timeline-stage .pin {
-  width: 16px;
-  height: 16px;
-  border: 1px solid rgba(110, 40, 33, 0.5);
-  background: radial-gradient(circle at 34% 26%, #ffd8c8 0%, #f18d78 26%, #cf6353 58%, #a24437 100%);
-  box-shadow:
-    inset 0 -1px 1px rgba(120, 45, 35, 0.35),
-    0 1px 1px rgba(90, 40, 30, 0.25),
-    0 3px 5px -1px rgba(90, 40, 30, 0.35);
+[data-niu-journey] .journey-polaroid-card:focus-visible {
+  outline: 3px solid var(--j-forest);
+  outline-offset: 3px;
 }
 
-[data-niu-journey] .timeline-line-progress {
-  stroke: #506844;
+[data-niu-journey] .journey-polaroid-clip {
+  position: absolute;
+  top: -13px;
+  right: 22px;
+  transform: rotate(10deg);
+  width: 15px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2px solid #9b886b;
+  background: transparent;
+  box-shadow: 0 2px 4px rgba(61, 52, 40, 0.18);
+  pointer-events: none;
 }
 
-[data-niu-journey] .timeline-line-future {
-  stroke: rgba(121, 149, 104, 0.55);
-  stroke-dasharray: 7 9;
+[data-niu-journey] .journey-polaroid-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3.4;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--j-cream-deep);
 }
 
-[data-niu-journey] .timeline-year {
-  color: rgba(192, 116, 92, 0.22);
-  font-family: var(--font-sans);
-  font-weight: var(--fw-bold);
-  letter-spacing: -0.045em;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+[data-niu-journey] .journey-polaroid-img {
+  object-fit: cover;
 }
 
-[data-niu-journey] .timeline-continues {
-  color: var(--home-ink);
-  background: linear-gradient(145deg, var(--home-cream-light), var(--home-cream) 70%);
-  border-color: var(--home-outline);
-  box-shadow: var(--home-top-light), 0 2px 0 var(--home-side), 0 6px 12px -9px rgba(60, 44, 24, 0.35);
+[data-niu-journey] .journey-polaroid-zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(61, 52, 40, 0.72);
+  color: #fffdf7;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 160ms var(--j-ease);
 }
 
-[data-niu-journey] .timeline-stage .timeline-node.is-highlighted {
+[data-niu-journey] .journey-polaroid-card:hover .journey-polaroid-zoom,
+[data-niu-journey] .journey-polaroid-card:focus-visible .journey-polaroid-zoom {
   opacity: 1;
-  z-index: 6;
 }
 
-[data-niu-journey] .timeline-stage .timeline-node.is-highlighted .polaroid {
-  outline: 3px solid var(--home-honey-deep);
-  outline-offset: 4px;
+[data-niu-journey] .journey-polaroid-caption {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--j-ink);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-niu-journey] .journey-polaroid-empty {
+  padding: 14px 8px;
+  color: var(--j-ink-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* 资料来源 */
+[data-niu-journey] .journey-archive-sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(180, 152, 110, 0.28);
+  font-size: 12px;
+}
+
+[data-niu-journey] .journey-archive-sources strong {
+  color: var(--j-forest);
+}
+
+[data-niu-journey] .journey-archive-sources-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-niu-journey] .journey-archive-sources-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--j-forest);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 行程评分：横跨整个档案纸面，暖金色描边 / 填充星星 */
+[data-niu-journey] .journey-archive-rating {
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(196, 173, 134, 0.44);
+}
+
+[data-niu-journey] .journey-archive-rating .rating-widget {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-widget-label {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--j-forest);
+}
+
+[data-niu-journey] .journey-archive-rating .rating-stars-row {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-stars button.is-outline-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: #dfa02c;
+  cursor: pointer;
+  transition: transform 140ms var(--j-ease), color 140ms var(--j-ease), opacity 140ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-archive-rating .rating-stars button.is-outline-star:hover:not(:disabled) {
+  transform: scale(1.14);
+  color: #e69d18;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-stars button.is-outline-star.is-active {
+  color: #f0a92d;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-stars button.is-outline-star:disabled {
+  color: #bfb39c;
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-widget-summary {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--j-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+[data-niu-journey] .journey-archive-rating .rating-widget-summary strong {
+  color: var(--j-ink-strong);
+}
+
+/* 底部通栏留言输入区：始终固定于档案底部，不被上方双栏挤出 */
+[data-niu-journey] .journey-archive-composer {
+  flex-shrink: 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(196, 173, 134, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-niu-journey] .journey-composer-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-niu-journey] .journey-composer-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+[data-niu-journey] .journey-composer-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 54px 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(196, 173, 134, 0.72);
+  background: rgba(255, 253, 247, 0.94);
+  color: var(--j-ink-strong);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 160ms var(--j-ease), box-shadow 160ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-composer-input::placeholder {
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-composer-input:focus {
+  border-color: var(--j-forest);
+  box-shadow: 0 0 0 3px rgba(165, 183, 138, 0.25);
+}
+
+[data-niu-journey] .journey-composer-input:disabled {
+  background: rgba(242, 231, 211, 0.55);
+  color: var(--j-ink-muted);
+  cursor: not-allowed;
+}
+
+[data-niu-journey] .journey-composer-count {
+  position: absolute;
+  right: 13px;
+  font-size: 11px;
+  color: var(--j-ink-muted);
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-composer-submit {
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid #597637;
+  background: linear-gradient(180deg, #7ea050 0%, #65863d 100%);
+  color: #fffdf8;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 150ms var(--j-ease), filter 150ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-composer-submit:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+[data-niu-journey] .journey-composer-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+[data-niu-journey] .journey-composer-submit:focus-visible {
+  outline: 3px solid var(--j-forest);
+  outline-offset: 2px;
+}
+
+[data-niu-journey] .journey-composer-feedback {
+  margin: 0;
+  padding-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--j-forest);
+}
+
+/* =====================================================================
+ * D: 底部胶片轮播导航（还原概念图：轻盈奶油色容器 + 5大帧 + 虚线更多回忆）
+ * ===================================================================== */
+[data-niu-journey] .journey-filmstrip {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 10px 14px;
+  background: rgba(255, 250, 238, 0.9);
+  border: 1px solid rgba(214, 185, 139, 0.68);
   box-shadow:
-    0 0 0 10px rgba(247, 214, 142, 0.48),
-    0 24px 44px -18px rgba(84, 66, 44, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 12px 26px -18px rgba(61, 52, 40, 0.28);
+  backdrop-filter: blur(6px);
 }
 
+[data-niu-journey] .journey-filmstrip-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 3px 2px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+[data-niu-journey] .journey-filmstrip-rail::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+[data-niu-journey] .journey-film-cell {
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+}
+
+/* 1920px 下展示约 5 帧大图 + 更多回忆，无额外白色卡片框 */
+[data-niu-journey] .journey-film-card {
+  width: clamp(232px, 16.4vw, 294px);
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #e6dac3;
+  cursor: pointer;
+  overflow: hidden;
+  display: block;
+  opacity: 0.94;
+  transition:
+    opacity 180ms var(--j-ease),
+    transform 180ms var(--j-ease),
+    border-color 180ms var(--j-ease),
+    box-shadow 180ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-film-card:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+  border-color: rgba(230, 168, 60, 0.65);
+}
+
+/* 当前章节：概念图同款暖金色发光高亮边框 */
+[data-niu-journey] .journey-film-card.is-active {
+  opacity: 1;
+  border-color: var(--j-gold);
+  box-shadow:
+    0 0 0 3px rgba(230, 168, 60, 0.34),
+    0 10px 20px -12px rgba(173, 108, 22, 0.45);
+}
+
+[data-niu-journey] .journey-film-card:focus-visible,
+[data-niu-journey] .journey-film-more:focus-visible {
+  outline: 3px solid var(--j-forest);
+  outline-offset: 2px;
+}
+
+[data-niu-journey] .journey-film-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #ded2bb;
+}
+
+[data-niu-journey] .journey-film-thumb img {
+  object-fit: cover;
+  transition: transform 240ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-film-card:hover .journey-film-thumb img {
+  transform: scale(1.04);
+}
+
+[data-niu-journey] .journey-film-thumb-fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--j-ink-muted);
+}
+
+[data-niu-journey] .journey-film-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(36, 28, 19, 0.62) 0%,
+    rgba(36, 28, 19, 0.14) 36%,
+    rgba(36, 28, 19, 0) 62%
+  );
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-film-caption {
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: #fffdf8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+[data-niu-journey] .journey-film-index {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffe09a;
+  flex-shrink: 0;
+}
+
+[data-niu-journey] .journey-film-title {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 概念图同款：右侧虚线奶油「··· 更多回忆」入口 */
+[data-niu-journey] .journey-film-more {
+  width: clamp(148px, 10.5vw, 184px);
+  height: 100%;
+  min-height: 126px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(180, 152, 110, 0.72);
+  background: rgba(251, 245, 232, 0.72);
+  color: var(--j-ink-strong);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    background-color 180ms var(--j-ease),
+    transform 180ms var(--j-ease),
+    border-color 180ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-film-more:hover {
+  background: #fffdf7;
+  border-color: var(--j-forest);
+  color: var(--j-forest);
+  transform: translateY(-2px);
+}
+
+/* =====================================================================
+ * E: 底部旅行时间轨道及操作区（还原概念图双行节奏）
+ * Row 1: [2024] — 小车 + 节点小径 — [2026]   [ 全部章节 ]
+ * Row 2:               [ < 上一幕   01 / 21   下一幕 > ]
+ * ===================================================================== */
+[data-niu-journey] .journey-track-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 4px 0;
+}
+
+[data-niu-journey] .journey-track-top-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+[data-niu-journey] .journey-track-rail-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* 概念图同款：奶油圆角起止年份胶囊 */
+[data-niu-journey] .journey-track-year {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--j-ink-strong);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.92);
+  border: 1px solid rgba(214, 185, 139, 0.72);
+  box-shadow: 0 3px 10px -6px rgba(61, 52, 40, 0.22);
+}
+
+[data-niu-journey] .journey-track-rail {
+  position: relative;
+  flex: 1;
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+[data-niu-journey] .journey-track-trail-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  width: 100%;
+  height: 22px;
+  transform: translateY(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-track-trail-shadow {
+  fill: none;
+  stroke: rgba(255, 250, 238, 0.78);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-niu-journey] .journey-track-trail-base {
+  fill: none;
+  stroke: rgba(154, 124, 82, 0.68);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 8 5 3 5;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-niu-journey] .journey-track-line-progress {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 2.5px;
+  width: 100%;
+  transform-origin: left center;
+  transform: translateY(-50%) scaleX(var(--car-ratio));
+  border-radius: 999px;
+  background: linear-gradient(90deg, #92ad64 0%, var(--j-forest) 100%);
+  transition: transform var(--car-dur, 360ms) var(--j-ease);
+}
+
+[data-niu-journey] .journey-track-car-position {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  transform: translateX(var(--car-position));
+  transition: transform var(--car-dur, 360ms) var(--j-ease);
+}
+
+[data-niu-journey] .journey-track-car-position.is-dragging,
+[data-niu-journey] .journey-track-line-progress.is-dragging {
+  transition: none;
+}
+
+[data-niu-journey] .journey-track-car {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -72%);
+  width: 54px;
+  height: 54px;
+  z-index: 6;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  left: 0;
+  transition: transform 180ms var(--j-ease);
+  filter: drop-shadow(0 5px 6px rgba(45, 38, 28, 0.25));
+}
+
+[data-niu-journey] .journey-track-car:hover {
+  transform: translate(-50%, -76%) scale(1.06);
+}
+
+[data-niu-journey] .journey-track-car.is-dragging {
+  cursor: grabbing;
+  transition: none;
+  transform: translate(-50%, -78%) scale(1.1);
+  filter: drop-shadow(0 8px 10px rgba(45, 38, 28, 0.34));
+}
+
+[data-niu-journey] .journey-track-car:focus-visible {
+  outline: 2.5px solid var(--j-forest);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+[data-niu-journey] .journey-track-car img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+[data-niu-journey] .journey-track-nodes {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+[data-niu-journey] .journey-track-node {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+[data-niu-journey] .journey-track-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fffdf7;
+  border: 2px solid #b59462;
+  transition:
+    transform 180ms var(--j-ease),
+    background-color 180ms var(--j-ease),
+    border-color 180ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-track-node.is-visited .journey-track-dot {
+  background: var(--j-sage);
+  border-color: var(--j-forest);
+}
+
+[data-niu-journey] .journey-track-node.is-active .journey-track-dot {
+  transform: scale(1.4);
+  background: var(--j-gold);
+  border-color: var(--j-ink-strong);
+}
+
+[data-niu-journey] .journey-track-node:hover .journey-track-dot {
+  transform: scale(1.35);
+}
+
+[data-niu-journey] .journey-track-node:focus-visible {
+  outline: 2.5px solid var(--j-forest);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+/* 概念图同款：浅草绿色「全部章节」圆角按钮 */
+[data-niu-journey] .journey-directory-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(139, 166, 102, 0.78);
+  background: linear-gradient(180deg, #e7f0d2 0%, #d8e6bc 100%);
+  color: var(--j-forest-deep);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px -8px rgba(64, 88, 61, 0.35);
+  transition:
+    background-color 160ms var(--j-ease),
+    transform 160ms var(--j-ease),
+    border-color 160ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-directory-pill:hover {
+  background: linear-gradient(180deg, #eff6df 0%, #dfecc7 100%);
+  border-color: var(--j-forest);
+  transform: translateY(-1px);
+}
+
+[data-niu-journey] .journey-directory-pill:focus-visible {
+  outline: 3px solid var(--j-forest);
+  outline-offset: 2px;
+}
+
+/* 第二行：居中奶油浮胶囊（上一幕 | 01 / 21 | 下一幕） */
+[data-niu-journey] .journey-chapter-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+[data-niu-journey] .journey-chapter-pill-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.94);
+  border: 1px solid rgba(214, 185, 139, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 8px 20px -12px rgba(61, 52, 40, 0.3);
+}
+
+[data-niu-journey] .journey-pill-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--j-ink-strong);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms var(--j-ease), color 150ms var(--j-ease);
+}
+
+[data-niu-journey] .journey-pill-step:hover:not(:disabled) {
+  background: rgba(165, 183, 138, 0.24);
+  color: var(--j-forest-deep);
+}
+
+[data-niu-journey] .journey-pill-step:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+[data-niu-journey] .journey-pill-step:focus-visible {
+  outline: 2.5px solid var(--j-forest);
+  outline-offset: 1px;
+}
+
+[data-niu-journey] .journey-chapter-counter {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--j-ink-strong);
+  min-width: 68px;
+  text-align: center;
+  letter-spacing: 0.06em;
+  padding: 0 8px;
+  border-left: 1px solid rgba(214, 185, 139, 0.55);
+  border-right: 1px solid rgba(214, 185, 139, 0.55);
+}
+
+/* =====================================================================
+ * 全部章节目录弹层 (Portal)
+ * ===================================================================== */
+.journey-directory-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(45, 38, 28, 0.48);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+  animation: journey-archive-fade 180ms ease-out both;
+}
+
+.journey-directory-drawer {
+  width: min(460px, 100vw);
+  height: 100%;
+  background: linear-gradient(180deg, #fffdf8 0%, #fbf6ec 100%);
+  border-left: 1px solid rgba(214, 185, 139, 0.8);
+  box-shadow: -16px 0 40px -20px rgba(45, 38, 28, 0.45);
+  display: flex;
+  flex-direction: column;
+  color: #605443;
+}
+
+.journey-directory-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid rgba(214, 185, 139, 0.55);
+}
+
+.journey-directory-kicker {
+  margin: 0 0 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #847560;
+}
+
+.journey-directory-head h2 {
+  margin: 0;
+  font-family: var(--font-display), "Niu Barn Display", var(--font-sans);
+  font-size: 20px;
+  font-weight: 400;
+  color: #40583d;
+}
+
+.journey-directory-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 185, 139, 0.72);
+  background: #fffdf7;
+  color: #40583d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.journey-directory-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.journey-directory-year {
+  margin: 0 0 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 800;
+  color: #40583d;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(165, 183, 138, 0.65);
+}
+
+.journey-directory-year small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #847560;
+}
+
+.journey-directory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journey-directory-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(214, 185, 139, 0.45);
+  background: rgba(255, 253, 247, 0.85);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.journey-directory-item:hover {
+  border-color: #a5b78a;
+  background: #ffffff;
+  transform: translateX(-2px);
+}
+
+.journey-directory-item.is-active {
+  border-color: #e6a83c;
+  background: #fff9eb;
+  box-shadow: 0 0 0 2px rgba(230, 168, 60, 0.24);
+}
+
+.journey-directory-thumb {
+  position: relative;
+  width: 74px;
+  aspect-ratio: 16 / 10;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #f2e7d3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.journey-directory-thumb img {
+  object-fit: cover;
+}
+
+.journey-directory-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.journey-directory-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #847560;
+}
+
+.journey-directory-no {
+  font-weight: 700;
+  color: #40583d;
+}
+
+.journey-directory-info strong {
+  font-size: 13.5px;
+  color: #3d3428;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.journey-directory-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  color: #847560;
+}
+
+.journey-directory-current {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fffdf7;
+  background: #40583d;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+/* =====================================================================
+ * 真实照片拍立得大图 Lightbox
+ * ===================================================================== */
+.journey-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: rgba(34, 28, 21, 0.72);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: journey-archive-fade 180ms ease-out both;
+}
+
+.journey-lightbox-shell {
+  position: relative;
+  width: min(880px, 92vw);
+  background: #fffdf7;
+  padding: 16px 16px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(214, 185, 139, 0.75);
+  box-shadow: 0 28px 60px -20px rgba(0, 0, 0, 0.55);
+}
+
+.journey-lightbox-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 185, 139, 0.85);
+  background: #fffdf7;
+  color: #40583d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.journey-lightbox-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 74vh;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f2e7d3;
+}
+
+.journey-lightbox-img {
+  object-fit: contain;
+}
+
+.journey-lightbox-meta {
+  margin: 12px 2px 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #605443;
+  font-size: 13px;
+}
+
+.journey-lightbox-meta strong {
+  color: #3d3428;
+  font-size: 15px;
+}
+
+/* =====================================================================
+ * 空状态与错误回退样式
+ * ===================================================================== */
+[data-niu-journey] .journey-empty-state,
 [data-niu-journey] .journey-error-box {
   max-width: 520px;
   margin: 48px auto;
@@ -195,24 +2056,325 @@
   margin-top: 18px;
 }
 
-@media (max-width: 820px) {
-  [data-niu-journey] .journey-entrance {
-    width: calc(100% - 28px);
-    padding-top: 10px;
-  }
+[data-niu-journey] .journey-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--home-forest);
+  background: rgba(255, 253, 247, 0.92);
+  border: 1px solid var(--home-outline);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
 
-  [data-niu-journey] .journey-back-link {
-    min-height: 44px;
-    padding: 0 16px;
-  }
+/* =====================================================================
+ * 章节与档案转场
+ * ===================================================================== */
+@keyframes journey-scene-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
-  [data-niu-journey] .journey-entrance-road {
-    display: none;
+@keyframes journey-scene-exit {
+  0%, 35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes journey-text-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
+@keyframes journey-archive-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* =====================================================================
+ * 桌面端沉浸融合规则 (>= 1024px 且高 >= 700px)：置于基础规则之后确保优先级
+ * ===================================================================== */
+@media (min-width: 1024px) and (min-height: 700px) {
+  [data-niu-journey] .journey-shell {
+    height: 100svh;
+    max-height: 100svh;
+    overflow: hidden;
+    padding-top: 0;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+
+  /* P0: 桌面端 Header 落在左上奶油留白区，远离插画中深色建筑，且在花枝内侧清晰可读 */
+  [data-niu-journey] .journey-brand-header {
+    position: absolute;
+    top: 18px;
+    left: clamp(68px, 5.2vw, 108px);
+    z-index: 15;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* 桌面端右侧档案顶部预留自然天空呼吸空间 */
+  [data-niu-journey] .journey-archive {
+    padding-top: 28px;
+  }
+
+  /* 桌面端左侧标题向下微移，与顶部悬浮品牌标题保持舒适距离 */
+  [data-niu-journey] .journey-event-heading {
+    padding-top: 72px;
+  }
+}
+
+/* =====================================================================
+ * 笔记本高度 / 中等桌面自适应 (1024px – 1440px)
+ * ===================================================================== */
+@media (max-width: 1580px) and (min-width: 1024px) {
+  /* 确保笔记本/中屏桌面下「全部章节」按钮与右下角悬浮音乐播放器之间保留充足安全距离 */
+  [data-niu-journey] .journey-track-top-row {
+    padding-right: 128px;
+  }
+}
+
+@media (max-width: 1440px) and (min-width: 1024px) {
+  [data-niu-journey] .journey-shell {
+    padding: 8px 24px 10px;
+    gap: 7px;
+  }
+
+  [data-niu-journey] .journey-stage-grid {
+    grid-template-columns: minmax(0, 1.12fr) minmax(400px, 1fr);
+    gap: 16px;
+  }
+
+  [data-niu-journey] .journey-archive-dossier {
+    padding: 14px 16px 14px;
+    gap: 9px;
+  }
+
+  [data-niu-journey] .journey-archive-columns {
+    gap: 10px;
+  }
+
+  [data-niu-journey] .journey-video-link {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 8px;
+    padding: 6px 2px;
+  }
+
+  [data-niu-journey] .journey-video-cover {
+    width: 104px;
+  }
+
+  [data-niu-journey] .journey-film-card {
+    width: clamp(194px, 15.8vw, 236px);
+  }
+
+  [data-niu-journey] .journey-film-more {
+    min-height: 108px;
+    width: 136px;
+  }
+
+  [data-niu-journey] .journey-track-footer {
+    gap: 5px;
+  }
+
+  [data-niu-journey] .journey-edge-arrow.is-prev {
+    left: -12px;
+  }
+
+  [data-niu-journey] .journey-edge-arrow.is-next {
+    right: -12px;
+  }
+}
+
+/* =====================================================================
+ * 平板与移动端纵向布局 (< 1024px)
+ * ===================================================================== */
+@media (max-width: 1023px) {
+  [data-niu-journey] .journey-shell {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    grid-template-rows: auto auto auto auto;
+    padding: 12px 14px 24px;
+    gap: 14px;
+  }
+
+  [data-niu-journey] .journey-edge-arrow {
+    display: none;
+  }
+
+  [data-niu-journey] .journey-stage-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  [data-niu-journey] .journey-scene {
+    min-height: 360px;
+    aspect-ratio: 4 / 3;
+    align-items: flex-end;
+    overflow: hidden;
+    border-radius: 16px;
+  }
+
+  [data-niu-journey] .journey-scene-canvas {
+    inset: 0;
+  }
+
+  [data-niu-journey] .journey-scene-artwork-wrap {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  [data-niu-journey] .journey-scene-artwork-img {
+    object-position: var(--scene-mobile-position, var(--scene-position, center center));
+  }
+
+  [data-niu-journey] .journey-scene-fallback-img {
+    object-position: var(--scene-mobile-position, var(--scene-position, center center));
+  }
+
+  [data-niu-journey] .journey-scene-canvas:not(.is-scrim-none) .journey-scene-readability-scrim {
+    background: linear-gradient(
+      0deg,
+      rgba(250, 243, 228, 0.94) 0%,
+      rgba(250, 243, 228, 0.64) 38%,
+      rgba(250, 243, 228, 0) 68%
+    );
+  }
+
+  [data-niu-journey] .journey-event-heading {
+    width: 100%;
+    align-self: flex-end;
+    justify-content: flex-end;
+    padding: 18px;
+    gap: 8px;
+  }
+
+  [data-niu-journey] .journey-scene-fallback {
+    align-items: flex-start;
+    justify-content: center;
+    padding: 18px 18px 136px;
+  }
+
+  [data-niu-journey] .journey-scene-fallback-frame {
+    width: min(86%, 380px);
+    transform: rotate(0.8deg);
+  }
+
+  [data-niu-journey] .journey-archive-columns {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  [data-niu-journey] .journey-archive-col-divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(
+      to right,
+      rgba(214, 185, 139, 0.14) 0%,
+      rgba(214, 185, 139, 0.65) 14%,
+      rgba(214, 185, 139, 0.65) 86%,
+      rgba(214, 185, 139, 0.14) 100%
+    );
+  }
+
+  [data-niu-journey] .journey-col-scroll {
+    max-height: 260px;
+  }
+
+  [data-niu-journey] .journey-track-top-row {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  [data-niu-journey] .journey-track-rail-wrap {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-niu-journey] .journey-corner-decor.is-left {
+    width: 150px;
+    opacity: 0.82;
+  }
+
+  [data-niu-journey] .journey-corner-decor.is-right {
+    width: 132px;
+    opacity: 0.82;
+  }
+
+  [data-niu-journey] .journey-scene {
+    aspect-ratio: auto;
+    min-height: 360px;
+  }
+
+  [data-niu-journey] .journey-composer-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  [data-niu-journey] .journey-composer-submit {
+    width: 100%;
+  }
+
+  [data-niu-journey] .journey-film-card {
+    width: 196px;
+  }
+
+  [data-niu-journey] .journey-track-node {
+    width: 16px;
+  }
+}
+
+/* =====================================================================
+ * 减少动态效果偏好 (prefers-reduced-motion)
+ * ===================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  [data-niu-journey] .journey-parallax-layer {
-    transform: none !important;
+  [data-niu-journey] .journey-chapter-ribbon,
+  [data-niu-journey] .journey-event-title,
+  [data-niu-journey] .journey-event-meta,
+  [data-niu-journey] .journey-event-lead,
+  [data-niu-journey] .journey-event-tags,
+  [data-niu-journey] .journey-archive-dossier,
+  .journey-directory-backdrop,
+  .journey-lightbox-backdrop {
+    animation: none !important;
+  }
+
+  [data-niu-journey] .journey-scene-canvas[data-scene-previous] {
+    display: none !important;
+  }
+
+  [data-niu-journey] .journey-scene-canvas.is-loading {
+    opacity: 1;
+  }
+
+  [data-niu-journey] .journey-scene-canvas.is-entering {
+    animation-duration: 1ms;
+  }
+
+  [data-niu-journey] .journey-track-car-position,
+  [data-niu-journey] .journey-track-car,
+  [data-niu-journey] .journey-track-line-progress,
+  [data-niu-journey] .journey-film-card,
+  [data-niu-journey] .journey-edge-arrow {
+    transition: none !important;
   }
 }

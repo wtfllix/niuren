@@ -8,7 +8,7 @@ const browser = await chromium.launch({ headless: true });
 const errors = [];
 const original = "  导师开灯尼龙马！这是完整的超长弹幕，复制时不能截断或去掉前后空格。 " + "长长的弹幕内容".repeat(12) + "  ";
 const user = { id: "companion-ui-user", publicNumber: 2600100, name: "牛棚里昵称非常非常非常长的一只小牛崽", avatarUrl: null,
-  honor: { id: "checkin_7", label: "常来坐坐", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/checkin_7.png" } };
+  honor: { id: "checkin_7", label: "常来坐坐", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/checkin_7-web-v1.webp" } };
 const initialStats = { todayCompanionSeconds: 5194, totalCompanionSeconds: 138 * 3600 + 42 * 60, todayEarnedPoints: 86, lifetimeEarnedPoints: 8280, availablePoints: 8280 };
 const broadcast = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", companionSeconds: 5194 };
 const roomWindows = () => ["1m", "5m", "10m"].map((window) => ({ window, from: "2026-10-10T03:50:00Z", to: "2026-10-10T04:00:00Z", totalMessages: 99999, dataComplete: true,

@@ -1,9 +1,8 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { parseMusic } from "@/lib/music";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
+import { ContentVersionConflictError, expectedContentVersion, saveLocalContent } from "@/lib/local-content-store";
 
 export const dynamic = "force-dynamic";
 
@@ -25,18 +24,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "音乐设置数据过大。" }, { status: 413 });
     }
     const parsed = parseMusic(JSON.parse(bodyText));
-    const contentDirectory = path.resolve(process.cwd(), "content");
-    const targetPath = path.resolve(contentDirectory, "music.json");
-    const temporaryPath = path.resolve(contentDirectory, ".music.json.tmp");
-
-    if (path.dirname(targetPath) !== contentDirectory || path.dirname(temporaryPath) !== contentDirectory) {
-      throw new Error("内容文件路径校验失败。操作已停止。");
-    }
-
-    await fs.writeFile(temporaryPath, `${JSON.stringify(parsed, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await fs.rename(temporaryPath, targetPath);
-    return NextResponse.json({ ok: true, music: parsed });
+    const saved = await saveLocalContent({ file: "music.json", value: parsed, expectedVersion: expectedContentVersion(request) });
+    return NextResponse.json({ ok: true, music: parsed, version: saved.version }, { headers: { ETag: `"${saved.version}"` } });
   } catch (error) {
+    if (error instanceof ContentVersionConflictError) {
+      return NextResponse.json({ error: error.message, currentVersion: error.currentVersion }, { status: 409 });
+    }
     if (error instanceof ZodError) {
       const firstIssue = error.issues[0];
       const location = firstIssue.path.length ? `（${firstIssue.path.join(" → ")}）` : "";

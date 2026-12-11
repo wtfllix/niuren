@@ -174,8 +174,8 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
       </section>
 
       <footer className="account-passport-footer">
-        <div className="account-passport-seal"><Image src="/images/account/stamp.png" alt="三千牛棚社区正式居住徽章" fill sizes="(max-width: 760px) 42px, 56px" /></div>
-        <div className="account-passport-qr"><div className="account-passport-qr-frame"><Image src="/images/account/qrcode.png" alt="加入三千牛棚的二维码" width={400} height={400} unoptimized /></div><span>扫码加入牛棚</span><small>SCAN TO JOIN NIU123</small></div>
+        <div className="account-passport-seal"><Image src="/images/account/stamp-web-v1.webp" alt="三千牛棚社区正式居住徽章" fill sizes="(max-width: 760px) 42px, 56px" /></div>
+        <div className="account-passport-qr"><div className="account-passport-qr-frame"><Image src="/images/account/qrcode-web-v1.webp" alt="加入三千牛棚的二维码" width={400} height={400} unoptimized /></div><span>扫码加入牛棚</span><small>SCAN TO JOIN NIU123</small></div>
         <p>牛棚有你，更加美好！<small>NiuPeng Is Better with You.</small></p>
       </footer>
         </section>
@@ -186,7 +186,7 @@ export function AccountPassport({ memberName, niuAddress, honors, publicNumber, 
           </span>
           <Image
             className="account-passport-cover-template"
-            src="/images/account/passport-cover-4.png"
+            src="/images/account/passport-cover-4-web-v1.webp"
             alt=""
             width={1056}
             height={1490}

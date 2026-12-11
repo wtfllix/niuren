@@ -34,6 +34,7 @@ const socialLinkSchema = z.object({
 
 export const personSchema = z.object({
   id: z.string().min(6),
+  videoOrder: z.literal("manual").optional(),
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   name: z.string().min(1),
   aliases: z.array(z.string().min(1)).default([]),

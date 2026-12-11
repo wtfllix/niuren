@@ -13,9 +13,15 @@ const dateSchema = z.string().refine(
 );
 const imageSchema = z.string().refine((value) => value.startsWith("/images/"), "图片必须位于 public/images 目录");
 const sourceSchema = z.object({ label: z.string().min(1), url: z.url().optional() });
+const ambientPresetSchema = z.enum(["default", "city-night", "outdoor", "underwater", "mountain", "water-town", "none"]);
+const focusValueSchema = z.string().regex(
+  /^(?:0|[1-9]\d?|100)% (?:0|[1-9]\d?|100)%$/,
+  "画面焦点必须是两个 0% 到 100% 的百分比值",
+);
 
 export const timelineEventSchema = z.object({
   id: z.string().regex(/^event_[a-z0-9_]+$/),
+  videoOrder: z.literal("manual").optional(),
   title: z.string().min(1).max(80),
   date: dateSchema,
   endDate: dateSchema.optional(),
@@ -26,6 +32,16 @@ export const timelineEventSchema = z.object({
   timelinePhoto: imageSchema,
   videoIds: z.array(z.string().min(6)).default([]),
   sources: z.array(sourceSchema).default([]),
+  ambientPreset: ambientPresetSchema.optional(),
+  ambientIntensity: z.number().min(0).max(1).optional(),
+  journeyArtwork: imageSchema.optional(),
+  journeyThumbnail: imageSchema.optional(),
+  journeyFocus: z.object({
+    desktop: focusValueSchema,
+    mobile: focusValueSchema,
+    thumbnail: focusValueSchema,
+  }).optional(),
+  archived: z.boolean().optional(),
 }).superRefine((event, ctx) => {
   if (event.endDate && event.endDate < event.date) {
     ctx.addIssue({ code: "custom", message: "结束日期不能早于开始日期", path: ["endDate"] });
@@ -57,6 +73,11 @@ export function parseTimelineEvents(value: unknown) {
     for (const videoId of event.videoIds) {
       if (!videoById.has(videoId)) throw new Error(`事件“${event.title}”引用了不存在的视频：${videoId}`);
     }
+    for (const image of [event.journeyArtwork, event.journeyThumbnail]) {
+      if (!image) continue;
+      const absolutePath = path.join(process.cwd(), "public", image.slice(1));
+      if (!fs.existsSync(absolutePath)) throw new Error(`事件“${event.title}”缺少 Journey 图片：${image}`);
+    }
   }
   verifyEventFiles(parsed);
   return parsed;
@@ -64,9 +85,11 @@ export function parseTimelineEvents(value: unknown) {
 
 export type ResolvedTimelineEvent = TimelineEvent & { videos: Video[] };
 
-export const timelineEvents: ResolvedTimelineEvent[] = parseTimelineEvents(rawTimelineEvents)
+export const allTimelineEvents: ResolvedTimelineEvent[] = parseTimelineEvents(rawTimelineEvents)
   .sort((a, b) => a.date.localeCompare(b.date))
   .map((event) => ({ ...event, videos: event.videoIds.map((id) => videoById.get(id)!).filter(Boolean) }));
+
+export const timelineEvents = allTimelineEvents.filter((event) => !event.archived);
 
 export function deriveHomeRecentEvents(
   events: readonly ResolvedTimelineEvent[],

@@ -20,17 +20,17 @@ const GUEST_SAMPLE_HONORS = [
   {
     id: "sample_resident",
     label: "正式入住",
-    imageUrl: "/images/account/honors/first_resident.png",
+    imageUrl: "/images/account/honors/first_resident-web-v1.webp",
   },
   {
     id: "sample_checkin_100",
     label: "百日相伴",
-    imageUrl: "/images/account/honors/checkin_100.png",
+    imageUrl: "/images/account/honors/checkin_100-web-v1.webp",
   },
   {
     id: "sample_checkin_365",
     label: "一年同行",
-    imageUrl: "/images/account/honors/checkin_365.png",
+    imageUrl: "/images/account/honors/checkin_365-web-v1.webp",
   },
 ] as const;
 

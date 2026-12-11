@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useId, useState } from "react";
+import { ContentHistoryPanel } from "@/components/manage/content-history-panel";
+import { useLocalEditor } from "@/components/manage/use-local-editor";
 import type { RankingBoardDefinition, RankingCatalog, RankingItem } from "@/lib/ranking-items";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -25,6 +27,8 @@ function RankingItemEditor({
   onChange,
   onMove,
   onRemove,
+  permanent,
+  onBusyChange,
 }: {
   board: RankingBoardDefinition;
   item: RankingItem;
@@ -32,6 +36,8 @@ function RankingItemEditor({
   onChange: (update: Partial<RankingItem>) => void;
   onMove: (offset: number) => void;
   onRemove: () => void;
+  permanent?: boolean;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const inputId = useId();
   const [uploading, setUploading] = useState(false);
@@ -40,6 +46,7 @@ function RankingItemEditor({
   const upload = async (file?: File) => {
     if (!file) return;
     setUploading(true);
+    onBusyChange(true);
     setUploadError("");
     try {
       const formData = new FormData();
@@ -55,6 +62,7 @@ function RankingItemEditor({
       setUploadError(error instanceof Error ? error.message : "上传失败。");
     } finally {
       setUploading(false);
+      onBusyChange(false);
     }
   };
 
@@ -70,7 +78,7 @@ function RankingItemEditor({
       </header>
       <div className="manager-form-grid ranking-manager-item-body">
         <label><span>显示名称</span><input value={item.name} maxLength={40} onChange={(event) => onChange({ name: event.target.value })} /></label>
-        <label><span>候选项 ID</span><input value={item.id} maxLength={80} onChange={(event) => onChange({ id: event.target.value.toLowerCase() })} /><small>同一榜单内唯一；发布后不要修改。</small></label>
+        <label><span>候选项 ID</span><input value={item.id} maxLength={80} readOnly={permanent} onChange={(event) => onChange({ id: event.target.value.toLowerCase() })} /><small>{permanent ? "已保存的永久 ID 不允许修改。" : "同一榜单内唯一。"}</small></label>
         <div className="manager-image-field manager-field-wide">
           <div className="manager-image-preview">
             {item.image ? <Image src={item.image} alt="" fill sizes="150px" unoptimized /> : <span>暂无图片</span>}
@@ -91,17 +99,21 @@ function RankingItemEditor({
   );
 }
 
-export function RankingManager({ initialCatalog }: { initialCatalog: RankingCatalog }) {
+export function RankingManager({ initialCatalog, initialVersion }: { initialCatalog: RankingCatalog; initialVersion: string }) {
+  const editor = useLocalEditor(initialVersion);
   const [catalog, setCatalog] = useState<RankingCatalog>(() => structuredClone(initialCatalog));
   const [selectedBoardId, setSelectedBoardId] = useState(initialCatalog.boards[0]?.id ?? "");
-  const [dirty, setDirty] = useState(false);
+  const [busyAssets, setBusyAssets] = useState<Set<string>>(() => new Set());
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
   const selectedIndex = catalog.boards.findIndex((board) => board.id === selectedBoardId);
   const selected = selectedIndex >= 0 ? catalog.boards[selectedIndex] : catalog.boards[0];
+  const permanentBoards = new Set(initialCatalog.boards.map((board) => board.id));
+  const permanentItems = new Set(initialCatalog.boards.flatMap((board) => board.items.map((item) => `${board.id}:${item.id}`)));
+  const hasBusyAsset = busyAssets.size > 0;
 
   const changed = () => {
-    setDirty(true);
+    editor.markChanged();
     setSaveState("idle");
     setMessage("");
   };
@@ -140,9 +152,9 @@ export function RankingManager({ initialCatalog }: { initialCatalog: RankingCata
     updateBoard({ items: [...selected.items, createItem()] });
   };
 
-  const updateItem = (index: number, update: Partial<RankingItem>) => {
+  const updateItem = (itemId: string, update: Partial<RankingItem>) => {
     if (!selected) return;
-    updateBoard({ items: selected.items.map((item, itemIndex) => itemIndex === index ? { ...item, ...update } : item) });
+    updateBoard({ items: selected.items.map((item) => item.id === itemId ? { ...item, ...update } : item) });
   };
 
   const moveItem = (index: number, offset: number) => {
@@ -155,6 +167,8 @@ export function RankingManager({ initialCatalog }: { initialCatalog: RankingCata
   };
 
   const save = async () => {
+    if (hasBusyAsset) return;
+    const savedRevision = editor.beginSave();
     setSaveState("saving");
     setMessage("正在校验并保存全部榜单……");
     try {
@@ -169,16 +183,18 @@ export function RankingManager({ initialCatalog }: { initialCatalog: RankingCata
       };
       const response = await fetch("/api/manage/ranking", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "If-Match": `"${editor.version}"` },
         body: JSON.stringify(normalized),
       });
-      const result = await response.json() as { ok?: boolean; catalog?: RankingCatalog; error?: string };
-      if (!response.ok || !result.ok || !result.catalog) throw new Error(result.error ?? "保存失败。");
-      setCatalog(result.catalog);
-      setSelectedBoardId(result.catalog.boards.find((board) => board.id === selectedBoardId)?.id ?? result.catalog.boards[0].id);
-      setDirty(false);
-      setSaveState("saved");
-      setMessage("已保存到 content/ranking-items.json，刷新夯拉榜页面即可看到更新。");
+      const result = await response.json() as { ok?: boolean; catalog?: RankingCatalog; error?: string; version?: string };
+      if (!response.ok || !result.ok || !result.catalog || !result.version) throw new Error(result.error ?? "保存失败。");
+      const stillClean = editor.completeSave(savedRevision, result.version);
+      if (stillClean) {
+        setCatalog(result.catalog);
+        setSelectedBoardId(result.catalog.boards.find((board) => board.id === selectedBoardId)?.id ?? result.catalog.boards[0].id);
+      }
+      setSaveState(stillClean ? "saved" : "error");
+      setMessage(stillClean ? "已保存到 content/ranking-items.json。线上仍需部署后更新。" : "文件已保存，但保存期间继续编辑的内容仍未保存。请再次保存。");
     } catch (error) {
       setSaveState("error");
       setMessage(error instanceof Error ? error.message : "保存失败。");
@@ -202,18 +218,19 @@ export function RankingManager({ initialCatalog }: { initialCatalog: RankingCata
         {selected ? (
           <>
             <div className="manager-toolbar">
-              <div><strong>{selected.title}</strong><span>{dirty ? "有尚未保存的修改" : "内容已同步"}</span></div>
+              <div><strong>{selected.title}</strong><span>{editor.dirty ? "有尚未保存的修改" : "内容已同步"}</span></div>
               <div className="manager-toolbar-actions">
                 <button className="manager-delete" type="button" onClick={removeBoard}>删除榜单</button>
-                <button className="manager-save" type="button" onClick={() => void save()} disabled={saveState === "saving"}>{saveState === "saving" ? "保存中…" : "保存全部修改"}</button>
+                <button className="manager-save" type="button" onClick={() => void save()} disabled={saveState === "saving" || hasBusyAsset}>{saveState === "saving" ? "保存中…" : "保存全部修改"}</button>
               </div>
             </div>
             {message ? <p className={`manager-message is-${saveState}`} role="status">{message}</p> : null}
+            <ContentHistoryPanel file="ranking-items.json" version={editor.version} disabled={saveState === "saving"} onRestored={(version) => { editor.completeSave(editor.beginSave(), version); window.location.reload(); }} />
             <section className="manager-form-section">
               <header><span>01</span><div><h2>榜单信息</h2><p>标题和说明会显示在前台，榜单 ID 用于保存该榜单自己的排序。</p></div></header>
               <div className="manager-form-grid">
                 <label><span>榜单标题</span><input value={selected.title} maxLength={50} onChange={(event) => updateBoard({ title: event.target.value })} /></label>
-                <label><span>榜单 ID</span><input value={selected.id} maxLength={80} onChange={(event) => updateBoard({ id: event.target.value.toLowerCase() })} /><small>全局唯一；发布后不要修改。</small></label>
+                <label><span>榜单 ID</span><input value={selected.id} maxLength={80} readOnly={permanentBoards.has(selected.id)} onChange={(event) => updateBoard({ id: event.target.value.toLowerCase() })} /><small>{permanentBoards.has(selected.id) ? "已保存的永久 ID 不允许修改。" : "全局唯一。"}</small></label>
                 <label className="manager-field-wide"><span>榜单说明（可选）</span><textarea rows={3} maxLength={160} value={selected.description} onChange={(event) => updateBoard({ description: event.target.value })} /></label>
               </div>
             </section>
@@ -222,12 +239,20 @@ export function RankingManager({ initialCatalog }: { initialCatalog: RankingCata
               <div className="ranking-manager-items">
                 {selected.items.map((item, index) => (
                   <RankingItemEditor
-                    key={index}
+                    key={item.id}
                     board={selected}
                     item={item}
                     index={index}
-                    onChange={(update) => updateItem(index, update)}
+                    onChange={(update) => updateItem(item.id, update)}
                     onMove={(offset) => moveItem(index, offset)}
+                    permanent={permanentItems.has(`${selected.id}:${item.id}`)}
+                    onBusyChange={(busy) => setBusyAssets((current) => {
+                      const next = new Set(current);
+                      const key = `${item.id}:image`;
+                      if (busy) next.add(key);
+                      else next.delete(key);
+                      return next;
+                    })}
                     onRemove={() => {
                       if (!window.confirm(`删除候选项“${item.name}”吗？`)) return;
                       updateBoard({ items: selected.items.filter((_, itemIndex) => itemIndex !== index) });

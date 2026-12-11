@@ -52,6 +52,7 @@ services:
       - ./deploy/postgres/042-merge-calf-scores.sql:/docker-entrypoint-initdb.d/042-merge-calf-scores.sql:ro
       - ./deploy/postgres/043-merge-calf-score-integrity.sql:/docker-entrypoint-initdb.d/043-merge-calf-score-integrity.sql:ro
       - ./deploy/postgres/044-cinema.sql:/docker-entrypoint-initdb.d/044-cinema.sql:ro
+      - ./deploy/postgres/046-cinema-submissions.sql:/docker-entrypoint-initdb.d/046-cinema-submissions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U niuren -d niuren"]
       interval: 10s

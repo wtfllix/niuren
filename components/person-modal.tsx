@@ -20,8 +20,8 @@ export function PersonModal({ person, onClose }: PersonModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sortedVideos = useMemo(
-    () => [...person.videos].sort((a, b) => a.date.localeCompare(b.date)),
-    [person.videos],
+    () => person.videoOrder === "manual" ? person.videos : [...person.videos].sort((a, b) => a.date.localeCompare(b.date)),
+    [person.videoOrder, person.videos],
   );
 
   useEffect(() => {

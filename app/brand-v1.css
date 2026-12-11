@@ -2256,6 +2256,9 @@
   border-color: var(--home-sage-outline);
   box-shadow: inset 3px 0 var(--home-forest), var(--home-top-light), 0 2px 0 var(--home-sage-side);
 }
+[data-niu-brand="v1"] .main-nav .nav-home-link[aria-current="page"] {
+  box-shadow: var(--home-top-light), 0 2px 0 var(--home-sage-side), var(--home-contact);
+}
 [data-niu-brand="v1"] .main-nav .nav-menu-button[aria-expanded="true"] {
   color: var(--home-forest);
   background: var(--home-sage);

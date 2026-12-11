@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { isLocalSameOriginRequest } from "@/lib/maintenance-security";
 import { parseVideos, videoByBvid, videoById, videos } from "@/lib/videos";
+import { ContentVersionConflictError, expectedContentVersion, saveLocalContent } from "@/lib/local-content-store";
 
 export const dynamic = "force-dynamic";
 const MAX_BODY_SIZE = 2_000_000;
@@ -32,17 +33,16 @@ export async function POST(request: Request) {
     const missing = references.find((reference) => !nextIds.has(reference.videoId));
     if (missing) return NextResponse.json({ error: `${missing.owner}仍在引用该视频，请先解除关联。` }, { status: 409 });
 
-    const targetPath = path.resolve(contentDirectory, "videos.json");
-    const temporaryPath = path.resolve(contentDirectory, ".videos.json.tmp");
-    if (path.dirname(targetPath) !== contentDirectory || path.dirname(temporaryPath) !== contentDirectory) throw new Error("视频库路径校验失败。操作已停止。");
-    await fs.writeFile(temporaryPath, `${JSON.stringify(parsed, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await fs.rename(temporaryPath, targetPath);
+    const saved = await saveLocalContent({ file: "videos.json", value: parsed, expectedVersion: expectedContentVersion(request) });
     videos.splice(0, videos.length, ...parsed);
     videoById.clear();
     videoByBvid.clear();
     parsed.forEach((video) => { videoById.set(video.id, video); videoByBvid.set(video.bvid, video); });
-    return NextResponse.json({ ok: true, videos: parsed });
+    return NextResponse.json({ ok: true, videos: parsed, version: saved.version }, { headers: { ETag: `"${saved.version}"` } });
   } catch (error) {
+    if (error instanceof ContentVersionConflictError) {
+      return NextResponse.json({ error: error.message, currentVersion: error.currentVersion }, { status: 409 });
+    }
     if (error instanceof ZodError) {
       const issue = error.issues[0];
       return NextResponse.json({ error: `${issue.message}${issue.path.length ? `（${issue.path.join(" → ")}）` : ""}` }, { status: 400 });

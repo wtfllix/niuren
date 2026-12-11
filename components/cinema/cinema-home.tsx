@@ -13,6 +13,7 @@ import type {
 } from "@/lib/cinema/types";
 import { CinemaClipCard } from "./cinema-clip-card";
 import { CinemaGameCard } from "./cinema-game-card";
+import { CinemaSubmissionComposer } from "./cinema-submission-composer";
 
 type CinemaHomeProps = {
   query: string;
@@ -87,23 +88,26 @@ export function CinemaHome({
           <p className="cinema-hero-sub">那些一起看过的游戏直播，都值得被好好收藏。</p>
         </div>
 
-        <form className="cinema-search-bar" role="search" onSubmit={handleSearchSubmit}>
-          <Search className="cinema-search-icon" size={17} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="寻找游戏或直播切片"
-            placeholder="寻找游戏或直播切片……"
-            value={searchInput}
-            maxLength={100}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-          {searchInput || isSearching ? (
-            <button type="button" className="cinema-search-clear" aria-label="清除搜索" onClick={handleClearSearch}>
-              <X size={15} aria-hidden="true" />
-            </button>
-          ) : null}
-          <button type="submit" className="cinema-search-submit">搜索</button>
-        </form>
+        <div className="cinema-hero-tools">
+          <form className="cinema-search-bar" role="search" onSubmit={handleSearchSubmit}>
+            <Search className="cinema-search-icon" size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="寻找游戏或直播切片"
+              placeholder="寻找游戏或直播切片……"
+              value={searchInput}
+              maxLength={100}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+            {searchInput || isSearching ? (
+              <button type="button" className="cinema-search-clear" aria-label="清除搜索" onClick={handleClearSearch}>
+                <X size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+            <button type="submit" className="cinema-search-submit">搜索</button>
+          </form>
+          <CinemaSubmissionComposer />
+        </div>
       </header>
 
       {dbUnavailable ? (

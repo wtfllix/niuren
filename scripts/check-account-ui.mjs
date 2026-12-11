@@ -51,8 +51,8 @@ try {
         const imageUrl = ["first_resident", "left_a_mark", "shanghai_pickem_bronze"].includes(id) ? `/images/account/honors/${id}.png` : undefined;
         return { id, label, english, type, shape, imageUrl, owned: true, unlockedAt: "2026-09-10T06:00:00.000Z", unlockDescription: "已获得", secret: false, progress: null };
       }),
-      { id: "checkin_30", label: "牛棚熟客", english: "FAMILIAR FACE", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/checkin_30.png", owned: false, unlockedAt: null, unlockDescription: "累计打卡 30 天", secret: false, progress: { current: 18, target: 30, unit: "天" } },
-      { id: "shanghai_pickem_gold", label: "上海冠军赛金币", english: "PICK'EMS GOLD", type: "medal", shape: "circle", imageUrl: "/images/account/honors/shanghai_pickem_gold.png", owned: false, unlockedAt: null, unlockDescription: "上海冠军赛竞猜最终得分达到 18 分", secret: false, progress: null },
+      { id: "checkin_30", label: "牛棚熟客", english: "FAMILIAR FACE", type: "sticker", shape: "circle", imageUrl: "/images/account/honors/checkin_30-web-v1.webp", owned: false, unlockedAt: null, unlockDescription: "累计打卡 30 天", secret: false, progress: { current: 18, target: 30, unit: "天" } },
+      { id: "shanghai_pickem_gold", label: "上海冠军赛金币", english: "PICK'EMS GOLD", type: "medal", shape: "circle", imageUrl: "/images/account/honors/shanghai_pickem_gold-web-v1.webp", owned: false, unlockedAt: null, unlockDescription: "上海冠军赛竞猜最终得分达到 18 分", secret: false, progress: null },
       { id: "hidden-honor-16", label: "隐藏荣誉", english: "HIDDEN HONOR", type: "sticker", shape: "circle", owned: false, unlockedAt: null, unlockDescription: "解锁后揭晓", secret: true, progress: null },
     ];
     let displayedHonorIds = ["chat", "predict", "watch", "star"];

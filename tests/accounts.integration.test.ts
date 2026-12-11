@@ -342,7 +342,7 @@ describe("daily account check-ins", () => {
       [365, "一年同行", "ONE YEAR TOGETHER"],
     ] as const) {
       expect(getHonorById(`checkin_${days}`)).toMatchObject({
-        label, english, type: "sticker", shape: "circle", imageUrl: `/images/account/honors/checkin_${days}.png`,
+        label, english, type: "sticker", shape: "circle", imageUrl: `/images/account/honors/checkin_${days}-web-v1.webp`,
       });
     }
   });

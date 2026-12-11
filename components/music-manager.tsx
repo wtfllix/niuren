@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { ContentHistoryPanel } from "@/components/manage/content-history-panel";
+import { useLocalEditor } from "@/components/manage/use-local-editor";
 import type { MusicConfig, MusicTrack } from "@/lib/music";
 
 type SaveState = "idle" | "saving" | "saved" | "warning" | "error";
@@ -15,17 +17,17 @@ type AudioUploadResult = {
 const MAX_TRACKS = 100;
 const DEFAULT_ARTIST = "苏的CD机";
 
-export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
+export function MusicManager({ initialMusic, initialVersion }: { initialMusic: MusicConfig; initialVersion: string }) {
+  const editor = useLocalEditor(initialVersion);
   const uploadInputId = useId();
   const [config, setConfig] = useState<MusicConfig>(() => structuredClone(initialMusic));
-  const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState({ current: 0, total: 0 });
 
   const markChanged = () => {
-    setDirty(true);
+    editor.markChanged();
     setSaveState("idle");
     setMessage("");
   };
@@ -84,7 +86,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
 
       if (uploadedTracks.length) {
         setConfig((current) => ({ ...current, tracks: [...current.tracks, ...uploadedTracks] }));
-        setDirty(true);
+        editor.markChanged();
       }
 
       const summary = [`成功 ${uploadedTracks.length} 首`];
@@ -100,6 +102,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
   };
 
   const save = async () => {
+    const savedRevision = editor.beginSave();
     setSaveState("saving");
     setMessage("正在校验并保存……");
     try {
@@ -116,15 +119,15 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
       };
       const response = await fetch("/api/manage/music", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "If-Match": `"${editor.version}"` },
         body: JSON.stringify(normalized),
       });
-      const result = await response.json() as { ok?: boolean; music?: MusicConfig; error?: string };
-      if (!response.ok || !result.ok || !result.music) throw new Error(result.error ?? "保存失败。");
-      setConfig(result.music);
-      setDirty(false);
-      setSaveState("saved");
-      setMessage("已保存。刷新正式页面即可看到新的播放列表。");
+      const result = await response.json() as { ok?: boolean; music?: MusicConfig; error?: string; version?: string };
+      if (!response.ok || !result.ok || !result.music || !result.version) throw new Error(result.error ?? "保存失败。");
+      const stillClean = editor.completeSave(savedRevision, result.version);
+      if (stillClean) setConfig(result.music);
+      setSaveState(stillClean ? "saved" : "warning");
+      setMessage(stillClean ? "音乐设置已保存到本地文件。素材已上传，线上仍需部署后才更新。" : "文件已保存，但保存期间继续编辑的内容仍未保存。请再次保存。");
     } catch (error) {
       setSaveState("error");
       setMessage(error instanceof Error ? error.message : "保存失败。");
@@ -136,7 +139,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
       <div className="manager-toolbar">
         <div>
           <strong>右下角音乐播放器</strong>
-          <span>{dirty ? "有尚未保存的修改" : `${config.tracks.length} 首歌曲，内容已同步`}</span>
+          <span>{editor.dirty ? "有尚未保存的修改" : `${config.tracks.length} 首歌曲，内容已同步`}</span>
         </div>
         <div className="manager-toolbar-actions">
           <label className={`manager-audio-upload ${uploading ? "is-disabled" : ""}`} htmlFor={uploadInputId}>
@@ -160,6 +163,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicConfig }) {
       </div>
 
       {message ? <p className={`manager-message is-${saveState}`} role="status">{message}</p> : null}
+      <ContentHistoryPanel file="music.json" version={editor.version} disabled={saveState === "saving" || uploading} onRestored={(version) => { editor.completeSave(editor.beginSave(), version); window.location.reload(); }} />
 
       <section className="manager-form-section">
         <header><span>01</span><div><h2>播放器设置</h2><p>可随时关闭播放器，播放列表不会丢失。</p></div></header>

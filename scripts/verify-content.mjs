@@ -139,6 +139,13 @@ for (const event of timelineEvents) {
     imageReferences.add(imagePath);
     if (!fs.existsSync(imagePath)) errors.push(`行程图片不存在：${event.timelinePhoto}`);
   }
+  for (const image of [event.journeyArtwork, event.journeyThumbnail]) {
+    if (!image) continue;
+    const artworkPath = publicFile(image, "/images/");
+    if (!artworkPath) continue;
+    imageReferences.add(artworkPath);
+    if (!fs.existsSync(artworkPath)) errors.push(`行程 Journey 图片不存在：${image}`);
+  }
   for (const videoId of event.videoIds) {
     if (!knownVideoIds.has(videoId)) errors.push(`行程“${event.title}”引用了不存在的视频：${videoId}`);
   }
@@ -155,6 +162,24 @@ const eventImageDirectory = path.join(root, "public/images/events");
 for (const filePath of filesUnder(eventImageDirectory)) {
   if (!imageReferences.has(filePath)) errors.push(`行程图片未被引用：/${path.relative(path.join(root, "public"), filePath)}`);
 }
+
+const eventStickerDirectory = path.join(root, "public/images/account/honors/events");
+const eventStickerIds = new Set(timelineEvents.map((event) => event.id));
+for (const event of timelineEvents) {
+  const stickerPath = path.join(eventStickerDirectory, `${event.id}.webp`);
+  if (!fs.existsSync(stickerPath)) {
+    errors.push(`行程活动贴纸不存在：/images/account/honors/events/${event.id}.webp`);
+    continue;
+  }
+  imageReferences.add(stickerPath);
+}
+for (const filePath of filesUnder(eventStickerDirectory)) {
+  const stickerId = path.basename(filePath, path.extname(filePath));
+  if (!eventStickerIds.has(stickerId)) {
+    errors.push(`活动贴纸没有对应行程：/${path.relative(path.join(root, "public"), filePath)}`);
+  }
+}
+
 const videoImageDirectory = path.join(root, "public/images/videos");
 for (const filePath of filesUnder(videoImageDirectory)) {
   if (!imageReferences.has(filePath)) errors.push(`视频封面未被引用：/${path.relative(path.join(root, "public"), filePath)}`);

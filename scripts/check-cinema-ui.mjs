@@ -181,6 +181,7 @@ async function main() {
     });
     await client.connect();
     await client.query(await readFile(join(ROOT, "deploy/postgres/044-cinema.sql"), "utf8"));
+    await client.query(await readFile(join(ROOT, "deploy/postgres/046-cinema-submissions.sql"), "utf8"));
     await seedIsolatedData(client, coverDir);
 
     webProc = spawn(
@@ -243,6 +244,14 @@ async function main() {
     await checkNoHorizontalOverflow(page, "PC Cinema Home 1440");
     await page.screenshot({ path: join(ARTIFACT_DIR, "02-pc-cinema-home.png"), fullPage: true });
 
+    // Public user submission: only game name and video link.
+    await page.getByRole("button", { name: "投稿切片" }).click();
+    await page.getByLabel("游戏名").fill("PUBG");
+    await page.getByLabel("视频链接").fill("BV1cc411c7mE");
+    await page.getByRole("button", { name: "投到放映厅" }).click();
+    await page.getByText("投稿已提交，管理员核对并收录后会出现在放映厅。").waitFor();
+    await page.keyboard.press("Escape");
+
     // Verify 404 on empty game & hidden game detail routes
     const emptyRes = await page.request.get(`${baseUrl}/cinema/game/empty-game`);
     assert(emptyRes.status() === 404, `Empty game detail should be 404, got ${emptyRes.status()}`);
@@ -266,6 +275,13 @@ async function main() {
     await page.getByRole("heading", { name: "牛棚放映厅管理" }).waitFor({ state: "visible" });
     await page.locator(".cinema-admin-table tbody tr").first().waitFor({ state: "visible" });
     await page.screenshot({ path: join(ARTIFACT_DIR, "05-pc-manage-cinema-form.png"), fullPage: false });
+
+    await page.getByRole("tab", { name: /用户投稿/ }).click();
+    const submissionRow = page.locator(".cinema-admin-table tbody tr").filter({ hasText: "PUBG" });
+    await submissionRow.getByRole("button", { name: "带入录入" }).waitFor();
+    await page.screenshot({ path: join(ARTIFACT_DIR, "09-pc-manage-cinema-submissions.png"), fullPage: false });
+    await page.getByRole("tab", { name: /切片管理/ }).click();
+    await page.locator(".cinema-admin-panel").first().waitFor({ state: "visible" });
 
     // Scroll to table for list screenshot
     await page.locator(".cinema-admin-table").scrollIntoViewIfNeeded();
@@ -310,7 +326,7 @@ async function main() {
     assert(isHighlighted, "SiteDrawer Niu Cinema link should be highlighted on /cinema/game/[slug]");
     await page.screenshot({ path: join(ARTIFACT_DIR, "08-mobile-site-drawer-cinema.png"), fullPage: false });
 
-    console.log("ALL NIU CINEMA UI ACCEPTANCE CHECKS & 8 SCREENSHOTS PASSED.");
+    console.log("ALL NIU CINEMA UI ACCEPTANCE CHECKS & 9 SCREENSHOTS PASSED.");
   } finally {
     await browser?.close().catch(() => {});
     if (webProc && !webProc.killed) {

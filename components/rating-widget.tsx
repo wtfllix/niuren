@@ -21,9 +21,18 @@ type RatingControlProps = {
   ariaLabel: string;
   showAverage?: boolean;
   communityCta?: boolean;
+  starVariant?: "solid" | "outline";
 };
 
-function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = false, communityCta = false }: RatingControlProps) {
+function RatingControl({
+  targetId,
+  endpoint,
+  label,
+  ariaLabel,
+  showAverage = false,
+  communityCta = false,
+  starVariant = "solid",
+}: RatingControlProps) {
   const [rating, setRating] = useState(() => emptyRatingSummary(targetId));
   const [hoveredScore, setHoveredScore] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -91,22 +100,43 @@ function RatingControl({ targetId, endpoint, label, ariaLabel, showAverage = fal
       <p className="rating-widget-label">{label}</p>
       <div className="rating-stars-row">
         <div className="rating-stars" onMouseLeave={() => setHoveredScore(0)}>
-          {[1, 2, 3, 4, 5].map((score) => (
-            <button
-              type="button"
-              key={score}
-              disabled={loading || saving || !enabled}
-              className={score <= highlightedScore ? "is-active" : ""}
-              aria-label={`${score} 星`}
-              aria-pressed={rating.viewerScore === score}
-              onMouseEnter={() => setHoveredScore(score)}
-              onFocus={() => setHoveredScore(score)}
-              onBlur={() => setHoveredScore(0)}
-              onClick={() => void submitRating(score)}
-            >
-              ★
-            </button>
-          ))}
+          {[1, 2, 3, 4, 5].map((score) => {
+            const isActive = score <= highlightedScore;
+            return (
+              <button
+                type="button"
+                key={score}
+                disabled={loading || saving || !enabled}
+                className={`${isActive ? "is-active" : ""}${starVariant === "outline" ? " is-outline-star" : ""}`.trim()}
+                aria-label={`${score} 星`}
+                aria-pressed={rating.viewerScore === score}
+                onMouseEnter={() => setHoveredScore(score)}
+                onFocus={() => setHoveredScore(score)}
+                onBlur={() => setHoveredScore(0)}
+                onClick={() => void submitRating(score)}
+              >
+                {starVariant === "outline" ? (
+                  <svg
+                    className="rating-star-svg"
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M12 2.4l2.92 5.92 6.53.95-4.73 4.61 1.12 6.51L12 17.32 6.16 20.39l1.12-6.51-4.73-4.61 6.53-.95L12 2.4z"
+                      fill={isActive ? "currentColor" : "none"}
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  "★"
+                )}
+              </button>
+            );
+          })}
         </div>
         {communityCta && communityEnabled ? (
           <a className="rating-community-cta" href="/community">来小牛书投稿你的回忆吧！</a>
@@ -135,7 +165,15 @@ export function RatingWidget({ personId, personName }: { personId: string; perso
   />;
 }
 
-export function EventRatingWidget({ eventId, eventTitle }: { eventId: string; eventTitle: string }) {
+export function EventRatingWidget({
+  eventId,
+  eventTitle,
+  starVariant = "solid",
+}: {
+  eventId: string;
+  eventTitle: string;
+  starVariant?: "solid" | "outline";
+}) {
   return <RatingControl
     targetId={eventId}
     endpoint={`/api/v1/events/${encodeURIComponent(eventId)}/rating`}
@@ -143,5 +181,6 @@ export function EventRatingWidget({ eventId, eventTitle }: { eventId: string; ev
     ariaLabel={`为行程“${eventTitle}”评分`}
     showAverage
     communityCta
+    starVariant={starVariant}
   />;
 }

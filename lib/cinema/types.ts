@@ -1,5 +1,6 @@
 export type CinemaPlatform = "bilibili";
 export type CinemaClipStatus = "draft" | "published" | "hidden";
+export type CinemaSubmissionStatus = "pending" | "reviewed" | "rejected";
 export type CinemaGameSort = "default" | "latest" | "count";
 export type CinemaClipSort = "latest" | "oldest" | "live_date" | "source_published";
 
@@ -36,6 +37,20 @@ export type CinemaClip = {
   publishedAt: string | null;
   description: string | null;
   status: CinemaClipStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CinemaSubmission = {
+  id: string;
+  gameName: string;
+  platform: CinemaPlatform;
+  externalId: string;
+  part: number;
+  sourceUrl: string;
+  status: CinemaSubmissionStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };

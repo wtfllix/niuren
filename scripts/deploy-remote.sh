@@ -630,6 +630,21 @@ if [[ "$cinema_schema_ready" != "true" && "$cinema_schema_ready" != "t" ]]; then
   [[ "$cinema_schema_ready" == "true" || "$cinema_schema_ready" == "t" ]] || { echo "044 牛棚放映厅结构校验失败。" >&2; exit 1; }
 fi
 
+cinema_submissions_schema_query="SELECT (to_regclass('public.cinema_submissions') IS NOT NULL)::text"
+cinema_submissions_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$cinema_submissions_schema_query" </dev/null)"
+if [[ "$cinema_submissions_schema_ready" != "true" && "$cinema_submissions_schema_ready" != "t" ]]; then
+  backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  migration_backup="backups/pre-046-cinema-submissions-${short_sha}-${backup_stamp}.dump"
+  umask 077
+  mkdir -p backups
+  docker compose exec -T db pg_dump -U niuren -d niuren --format=custom </dev/null > "$migration_backup"
+  [[ -s "$migration_backup" ]] || { echo "046 迁移备份为空。" >&2; exit 1; }
+  docker compose exec -T db pg_restore --list < "$migration_backup" >/dev/null
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U niuren -d niuren < deploy/postgres/046-cinema-submissions.sql
+  cinema_submissions_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$cinema_submissions_schema_query" </dev/null)"
+  [[ "$cinema_submissions_schema_ready" == "true" || "$cinema_submissions_schema_ready" == "t" ]] || { echo "046 放映厅投稿结构校验失败。" >&2; exit 1; }
+fi
+
 announcement_images_schema_query="SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.announcements'::regclass AND conname='announcements_image_url_check' AND pg_get_constraintdef(oid) LIKE '%/api/announcement-images/%')::text"
 announcement_images_schema_ready="$(docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U niuren -d niuren -c "$announcement_images_schema_query" </dev/null)"
 if [[ "$announcement_images_schema_ready" != "true" && "$announcement_images_schema_ready" != "t" ]]; then

@@ -42,7 +42,7 @@ describe("account workspace", () => {
     expect(passport).toContain('"查看我的三千牛棚通行证详情"');
     expect(passport).toContain('"返回三千牛棚通行证封面"');
     expect(passport).toContain('aria-label="通行证背面内容页"');
-    expect(passport).toContain('/images/account/passport-cover-4.png');
+    expect(passport).toContain('/images/account/passport-cover-4-web-v1.webp');
     expect(passport).toContain('className="account-passport-cover-avatar"');
     expect(passport).toContain('aria-label="用户头像占位"');
     expect(passport).toContain('avatarUrl?: string');
@@ -105,7 +105,7 @@ describe("account workspace", () => {
     expect(honorDialog).toContain("account-honor-requirements");
     expect(honorDialog).toContain('onCancel={(event) =>');
     expect(honorData.match(/type: "medal"/g)).toHaveLength(10);
-    expect(honorData.match(/type: "sticker"/g)).toHaveLength(32);
+    expect(honorData.match(/type: "sticker"/g)).toHaveLength(36);
     expect(honorData).toContain("Honor IDs are persistent database identifiers");
     expect(honorData).not.toContain("lucide-react");
     expect(honorArt).toContain("lucide-react");

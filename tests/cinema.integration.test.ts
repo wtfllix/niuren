@@ -10,15 +10,18 @@ import {
   CinemaError,
   createCinemaClip,
   createCinemaGame,
+  createCinemaSubmission,
   deleteCinemaClip,
   deleteCinemaGame,
   getPublicCinemaGameBySlug,
   listManageCinemaGames,
+  listManageCinemaSubmissions,
   listPublicCinemaClips,
   listPublicCinemaGames,
   listPublicRecentClips,
   updateCinemaClip,
   updateCinemaGame,
+  reviewCinemaSubmission,
 } from "@/lib/cinema/repository";
 import {
   CinemaCoverError,
@@ -69,6 +72,9 @@ beforeAll(async () => {
   await client.query(migration);
   // Idempotent re-run must succeed cleanly.
   await client.query(migration);
+  const submissionMigration = await readFile("deploy/postgres/046-cinema-submissions.sql", "utf8");
+  await client.query(submissionMigration);
+  await client.query(submissionMigration);
 
   vi.stubEnv("CINEMA_COVER_DIR", join(directory, "covers"));
 }, 30_000);
@@ -81,6 +87,28 @@ afterAll(async () => {
 });
 
 describe("cinema database, visibility, dedupe, and cover storage", () => {
+  it("stores pending submissions, deduplicates active videos, and records review", async () => {
+    const submission = await createCinemaSubmission({
+      gameName: "PUBG",
+      sourceUrl: "BV1cc411c7mD",
+      submitterHash: "c".repeat(64),
+    }, client);
+    expect(submission.status).toBe("pending");
+    expect(submission.sourceUrl).toBe("https://www.bilibili.com/video/BV1cc411c7mD/");
+    expect((await listManageCinemaSubmissions({ status: "pending" }, client)).map((item) => item.id)).toContain(submission.id);
+
+    await expect(createCinemaSubmission({
+      gameName: "另一个名字",
+      sourceUrl: "BV1cc411c7mD",
+      submitterHash: "d".repeat(64),
+    }, client)).rejects.toMatchObject({ status: 409 });
+
+    const reviewed = await reviewCinemaSubmission(submission.id, "reviewed", "admin@example.com", client);
+    expect(reviewed.status).toBe("reviewed");
+    expect(reviewed.reviewedBy).toBe("admin@example.com");
+    expect((await listManageCinemaSubmissions({ status: "reviewed" }, client)).map((item) => item.id)).toContain(submission.id);
+  });
+
   it("processes, deduplicates, serves, and protects cover images", async () => {
     const png = await sharp({
       create: { width: 120, height: 160, channels: 3, background: "#506844" },
